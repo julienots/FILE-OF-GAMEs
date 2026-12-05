@@ -24,7 +24,7 @@ func lift(pos: Vector2) -> void:
 		e.index = 0
 		e.position = pos
 		e.pressed = pressed
-		root.push_input(e)
+		root.push_input(e, true)   # coordonnées de l'interface (960×540), quelle que soit la fenêtre
 		await process_frame
 	await process_frame
 
@@ -126,7 +126,7 @@ func run() -> void:
 	check(is_instance_valid(panel) and boot.state == "ready", "touch outside the close button keeps the report")
 	var close: Control = panel.get_node("Fermer")
 	await lift(close.get_global_rect().get_center())
-	check(not is_instance_valid(panel), "finger closes the report")
+	check(not is_instance_valid(panel), "finger closes the report (bouton %s, fenêtre %s)" % [close.get_global_rect() if is_instance_valid(close) else "libéré", root.get_visible_rect().size])
 	check(boot.state == "ready", "closing the report does not start the game")
 	await lift(Vector2(480, 370))
 	check(boot.state == "done", "finger on the loading screen starts the game (%s)" % boot.state)
