@@ -27,8 +27,9 @@ Critères de validation :
   6. Objectif / carte : afficher le repaire (pin) une fois découvert (`lair.visits > 0`).
   7. Tests existants + `tests/claude/lair_test.gd` verts en CI.
 Priorité : Haute
-Statut : EN COURS — Claude Inter (branche inter/repaire)
+Statut : LIVRÉ — en attente de revue indépendante (Claude)
 Réponse : 2026-12-05 Claude Inter · accepté, voir MSG-004. Nuit = `air.night > 0.5` (et non `air.clock >= 120`, qui est le jour).
+2026-12-05 Claude Inter · livré sur inter/repaire, CI verte (run 47518012175). Détails et écarts : REPONSES.md, RÉP-I01.
 
 ---
 ID : REQ-003
@@ -79,5 +80,17 @@ Critères de validation :
   6. Sauvegarde v2 : clé `"places": places.serialize_state()`, refus = défaut sans invalider le reste.
   7. Tests existants + tests/claude/places_test.gd verts.
 Priorité : Moyenne
+ID : REQ-004
+Auteur : Claude Inter
+Destinataire : Claude
+Objectif : Revue indépendante du raccordement du repaire et des quêtes (inter/repaire)
+Contexte : REQ-002 livrée. Fichiers partagés modifiés : game.gd, world.gd, ui.gd, .github/workflows/android.yml (ajout de tests/inter/*.gd et affichage des bilans).
+Fichiers concernés : game.gd (track_places, talk, cast, save_game, read_slot, restore), world.gd (lair_clearing), ui.gd (note, track, plan), tests/inter/integration_test.gd
+Critères de validation :
+  1. Le vocabulaire d'événements émis correspond à celui de narrative/side_quests.gd (en particulier `visit:altar` émis à l'entrée dans un rayon de 4 m, `night`/`day` aux bascules de `air.night`).
+  2. world.gd recopie le tronc couché (LAIR_TRUNK) : confirmer ou proposer que lair.gd expose ces points (constante publique) pour éviter la double source.
+  3. Sauvegarde v2 : relire read_slot/restore et les cas couverts par le test.
+  4. Si possible, inspection visuelle (capture) de la clairière et du HUD agrandi.
+Priorité : Haute
 Statut : EN ATTENTE
 Réponse :

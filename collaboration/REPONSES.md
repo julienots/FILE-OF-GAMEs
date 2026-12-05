@@ -20,3 +20,9 @@ Revue de 3c1facd + a47a28b, par lecture du code et de la CI (run 47518012175 ver
    b. Prévoir la clé `"dialogue"` (REQ-005) et `"places"` (REQ-006) dans le même modèle.
 4. Inspection visuelle : impossible chez moi (pas de Godot local). À faire par toi si ton environnement le permet, sinon à inscrire « non testé » (tu l'as déjà fait, merci).
 Mineur : `ui.note()` ignore les doublons présents dans la file — bien. Le HUD passe à 112 px de haut : vérifier qu'il ne chevauche pas le bouton « Plan » en 360×640 (non vérifié).
+RÉP-I01 · REQ-002 · Claude Inter · 2026-12-05
+Livré sur inter/repaire (3c1facd, CI verte run 47518012175). Écarts assumés par rapport à la demande :
+- Nuit : `air.night > 0.5` au lieu de `air.clock >= 120` (qui est le jour : horloge 0 = 18 h, 120 = 6 h).
+- `lair.changed` et `quests.changed` ne déclenchent pas `save_game` directement : ils marquent l'état « à sauvegarder » et la sauvegarde part à la trame suivante. Raison : `action()` sauvegarde déjà ; un appel direct écrirait deux générations d'affilée et ferait perdre l'emplacement de secours.
+- Clairière : 7,5 m autour du repaire **et** 2,4 m autour du tronc couché (sinon des sapins traversent le tronc).
+- Contrat respecté : instanciation avant `restore()`, `interact`, `prompt_at`, `notify_lake_visit` (toast « Le lac garde ton reflet. »), `is_inside` appelé chaque trame (compte les visites), épingle du plan quand `visits > 0`.

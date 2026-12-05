@@ -9,9 +9,20 @@ const SOUNDS=["whisper","apparition","roar"]
 const AXES=[Vector3.BACK,Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD]
 const ALTAR=Vector3(0,0,-35)
 const FILE="user://deversoir"
+const SAVE_VERSION=2
+const MAX_SAVE=65536
+const WORLD=preload("res://world.gd")
+const LAIR_CODE=preload("res://lair/lair.gd")
 var player=preload("res://player.gd").new()
 var air=preload("res://atmosphere.gd").new()
 var ui=preload("res://ui.gd").new()
+var lair=preload("res://lair/lair.tscn").instantiate()
+var quests=preload("res://narrative/side_quests.gd").new()
+var at_lake=false
+var at_altar=false
+var in_lair=false
+var was_night=false
+var dirty=false
 var people=[]
 var heard=0
 var claimed=0
@@ -29,7 +40,7 @@ const HOMES=[Vector3(-11,0,-10),Vector3(11,0,10),Vector3(-11,0,24)]
 const NOTES=["Registre 1891. Quatre noms grattés, une seule adresse.","Facture du clocher. Battant remplacé par une clé de vanne.","Carte postale. Au dos, le lac est dessiné comme une bouche."]
 var relics=[]
 func _ready():
-	add_child(preload("res://world.gd").new())
+	add_child(WORLD.new())
 	player.name="Player"
 	player.position=Vector3(0,0.2,6)
 	add_child(player)
@@ -54,12 +65,46 @@ func _ready():
 		relics.append(ring(HOMES[i]+Vector3.UP*1.3,0.24,Color("ffc662"),true))
 	for i in 3:
 		ring(ALTAR+Vector3.UP*2.4,1.3+i*.23,Color("e9b66a"),true).rotation.y=i*.49
+	lair.name="Lair"
+	lair.position=WORLD.LAIR
+	lair.rotation.y=WORLD.LAIR_YAW
+	add_child(lair)
 	ui.player=player
 	ui.action.connect(action)
 	add_child(ui)
 	restore()
+	was_night=bool(quests.serialize_state()["night"])
+	lair.changed.connect(mark_dirty)
+	quests.changed.connect(mark_dirty)
 	ready_to_save=true
 	refresh()
+
+func mark_dirty():
+	dirty=true
+
+func is_night()->bool:
+	## Horloge : 0 = 18 h 00, 120 = 6 h 00. L'atmosphère calcule déjà la part de nuit.
+	return air.night>0.5
+
+func tell(messages:Array):
+	for m in messages:ui.note(m)
+
+func track_places():
+	## Lieux et horloge qui font avancer le repaire et les quêtes secondaires.
+	var near_lake=player.position.distance_to(WORLD.LAKE)<11
+	if near_lake and not at_lake:
+		if lair.notify_lake_visit():ui.toast("Le lac garde ton reflet.")
+		tell(quests.push("visit:lake"))
+	at_lake=near_lake
+	var inside=lair.is_inside(player.position)
+	if inside and not in_lair:tell(quests.push("visit:lair"))
+	in_lair=inside
+	var near_altar=player.position.distance_to(ALTAR)<4
+	if near_altar and not at_altar:tell(quests.push("visit:altar"))
+	at_altar=near_altar
+	var night=is_night()
+	if night!=was_night:tell(quests.push("night" if night else "day"))
+	was_night=night
 
 func ring(pos:Vector3,r:float,color:Color,vertical:bool=false)->MeshInstance3D:
 	var node=MeshInstance3D.new()
@@ -129,12 +174,13 @@ func _process(dt):
 		else:
 			p.model.rotation.y=lerp_angle(p.model.rotation.y,atan2(-path.x,-path.z),1-exp(-dt*8))
 			p.model.position=p.model.position.move_toward(goal,(3.1 if panic else .72+.12*i)*dt)
+	track_places()
 	poll-=dt
 	if poll<0:
 		poll=.28
 		refresh()
 	save_timer+=dt
-	if save_timer>16:
+	if save_timer>16 or dirty:
 		save_timer=0
 		save_game()
 
@@ -145,6 +191,7 @@ func action(id:String):
 		"transform":
 			player.monster=not player.monster
 			air.effect("transform",player.position)
+			tell(quests.push("form:monster" if player.monster else "form:human"))
 		"power": cast()
 		"cycle":
 			selected=(selected+1)%(mini(2,count_bits(claimed))+1)
@@ -162,6 +209,11 @@ func action(id:String):
 				people[i].fear=0.
 				people[i].last=-1
 				people[i].model.position=AXES[i]*(2.2+i*4.2)
+			lair.restore_state({"v":1,"slots":[0,0],"secret":0,"visits":0})
+			quests.reset()
+			at_lake=false
+			at_altar=false
+			in_lair=false
 		"save":
 			if save_game(): ui.toast("Registre sauvegardé.")
 			return
@@ -175,10 +227,19 @@ func relic_near()->int:
 	return -1
 
 func talk():
+	if lair.prompt_at(player.position)!="":
+		var before=lair.slots.duplicate()
+		var hidden=lair.secret
+		ui.toast(lair.interact(player.position,player.monster,is_night()))
+		for k in 2:
+			if lair.slots[k]!=before[k]:tell(quests.push("lair:slot:%d:%d"%[k,lair.slots[k]]))
+		if lair.secret!=hidden and lair.secret==LAIR_CODE.SECRET_REVEALED:tell(quests.push("secret:lake"))
+		return
 	var s=relic_near()
 	if s>=0:
 		secret|=1<<s
 		ui.toast(NOTES[s])
+		tell(quests.push("relic:%d"%s))
 		return
 	if player.position.distance_to(ALTAR)<4:
 		if claimed!=15:
@@ -200,6 +261,7 @@ func talk():
 		ui.toast(NAMES[i]+" · "+LINES[i])
 		heard|=1<<i
 		people[i].wait=6
+		tell(quests.push("talk:"+NAMES[i]))
 
 func cast():
 	if not player.monster:
@@ -224,6 +286,8 @@ func cast():
 		v.tween_callback(echo.queue_free)
 	var msg="Le bois seul te répond. Rapproche-toi."
 	var previous=count_bits(claimed)
+	var power:String=POWERS[selected]
+	var events=[]
 	for i in 4:
 		if distance(i)>radius: continue
 		var p=people[i]
@@ -234,11 +298,15 @@ func cast():
 		var peer=people[(i+1)%4]
 		if p.model.position.distance_to(peer.model.position)<16:peer.fear=minf(100,peer.fear+9)
 		msg=NAMES[i]+" · "+FRIGHTS[i]
-		if heard&(1<<i) and p.fear>=60:claimed|=1<<i
+		events.append("scare:%s:%s"%[NAMES[i],power])
+		if heard&(1<<i) and p.fear>=60 and not claimed&(1<<i):
+			claimed|=1<<i
+			events.append("echo:"+NAMES[i])
 	if previous<count_bits(claimed):
 		selected=mini(2,count_bits(claimed))
 		msg="Écho recueilli · %d/4 · %s"%( [count_bits(claimed),POWERS[selected]] )
 	ui.toast(msg)
+	for e in events:tell(quests.push(e))
 
 func refresh():
 	var i=closest(true)
@@ -250,6 +318,10 @@ func refresh():
 		else:
 			objective+="Redeviens humain" if player.monster else "Approche et parle"
 	if relic_near()>=0: objective="Archive à portée · interagis"
+	var den=lair.prompt_at(player.position)
+	if den!="": objective="Repaire · "+den
+	var side=quests.objective()
+	if side!="": objective+="\n"+side
 	var stats="%s · %d/4 · %s"%["Créature" if player.monster else "Humain",count_bits(claimed),POWERS[selected]]
 	if cooldown>0:stats+=" · %.1f s"%cooldown
 	var journal="Quatre voix du bourg englouti hantent le déversoir. Écoute les témoins, puis éveille leur souvenir en portant leur peur à 60. Aux anneaux du nord, choisis qui parlera pour les disparus.\n"
@@ -264,13 +336,17 @@ func refresh():
 		relics[j].visible=not (secret&(1<<j))
 		journal+="\n"+(NOTES[j] if secret&(1<<j) else "Archive cachée dans une maison.")
 	journal+="\n\nFins découvertes · %d/2"%count_bits(endings)
+	if lair.visits>0:
+		journal+="\n\nRepaire · %s : %s · %s : %s"%[LAIR_CODE.SLOT_NAMES[0],LAIR_CODE.VARIANTS[0][lair.slots[0]],LAIR_CODE.SLOT_NAMES[1],LAIR_CODE.VARIANTS[1][lair.slots[1]]]
+	journal+="\n\n"+quests.journal()
 	ui.status(objective,stats,journal)
-	ui.track(player.position,pins)
+	ui.track(player.position,pins,WORLD.LAIR if lair.visits>0 else null)
 
 func save_game()->bool:
 	var fears=[]
 	for p in people:fears.append(p.fear)
-	var state=[1,generation+1,heard,claimed,endings,secret,selected,int(player.monster),player.position.x,player.position.z,air.clock]+fears
+	var core=[1,generation+1,heard,claimed,endings,secret,selected,int(player.monster),player.position.x,player.position.z,air.clock]+fears
+	var state={"v":SAVE_VERSION,"core":core,"lair":lair.serialize_state(),"quests":quests.serialize_state()}
 	var f=FileAccess.open(FILE+str((generation+1)%2),FileAccess.WRITE)
 	if f:
 		var data=JSON.stringify(state)
@@ -279,33 +355,53 @@ func save_game()->bool:
 		f.flush()
 		if f.get_error()==OK:
 			generation+=1
+			dirty=false
 			return true
+	dirty=false
 	ui.toast("Impossible d'écrire le registre.")
 	return false
 
+static func core_valid(a)->bool:
+	## Tableau de 15 nombres finis, commun aux formats v1 (fichier entier) et v2 (champ core).
+	if not a is Array or a.size()!=15:return false
+	for x in a:
+		if not (x is float or x is int) or not is_finite(float(x)):return false
+	return a[0]==1
+
+func read_slot(slot:int)->Dictionary:
+	## Renvoie {"core":[...], "lair":?, "quests":?} ou {} si l'emplacement est absent, tronqué ou altéré.
+	var f=FileAccess.open(FILE+str(slot),FileAccess.READ)
+	if not f or f.get_length()>MAX_SAVE:return {}
+	var check=f.get_line()
+	var data=f.get_buffer(f.get_length()-f.get_position()).get_string_from_utf8()
+	if check!=data.sha256_text():return {}
+	var parsed=JSON.parse_string(data)
+	if parsed is Array:parsed={"core":parsed}
+	elif not (parsed is Dictionary and parsed.get("v") is float and parsed["v"]==SAVE_VERSION):return {}
+	if not core_valid(parsed.get("core")):return {}
+	return parsed
+
 func restore():
+	var best={}
 	for slot in 2:
-		var f=FileAccess.open(FILE+str(slot),FileAccess.READ)
-		if not f or f.get_length()>4096:continue
-		var check=f.get_line()
-		var data=f.get_buffer(f.get_length()-f.get_position()).get_string_from_utf8()
-		if check!=data.sha256_text():continue
-		var a=JSON.parse_string(data)
-		if not a is Array or a.size()!=15:continue
-		var valid=true
-		for x in a:
-			if not (x is float or x is int) or not is_finite(float(x)):valid=false
-		if not valid or a[0]!=1 or a[1]<=generation:continue
-		generation=int(a[1])
-		heard=int(a[2])&15
-		claimed=int(a[3])&heard
-		endings=int(a[4])&3
-		secret=int(a[5])&7
-		selected=clampi(int(a[6]),0,mini(2,count_bits(claimed)))
-		player.monster=bool(a[7])
-		if absf(a[8])<55 and absf(a[9])<55:player.position=Vector3(a[8],.2,a[9])
-		air.clock=fposmod(a[10],240.)
-		for i in 4:people[i].fear=clampf(a[11+i],0.,100.)
+		var candidate=read_slot(slot)
+		if candidate.is_empty() or candidate["core"][1]<=generation:continue
+		if best.is_empty() or candidate["core"][1]>best["core"][1]:best=candidate
+	if best.is_empty():return
+	var a:Array=best["core"]
+	generation=int(a[1])
+	heard=int(a[2])&15
+	claimed=int(a[3])&heard
+	endings=int(a[4])&3
+	secret=int(a[5])&7
+	selected=clampi(int(a[6]),0,mini(2,count_bits(claimed)))
+	player.monster=bool(a[7])
+	if absf(a[8])<55 and absf(a[9])<55:player.position=Vector3(a[8],.2,a[9])
+	air.clock=fposmod(a[10],240.)
+	for i in 4:people[i].fear=clampf(a[11+i],0.,100.)
+	# Modules : un refus laisse le module tel quel (par défaut au lancement) sans invalider le reste.
+	if best.has("lair"):lair.restore_state(best["lair"])
+	if best.has("quests"):quests.restore_state(best["quests"])
 
 func _notification(what):
 	if ready_to_save and what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_CLOSE_REQUEST]:save_game()
