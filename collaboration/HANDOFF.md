@@ -1,7 +1,7 @@
 # Relais Claude Inter · 2026-12-05 (suite)
 - inter/repaire à jour avec claude/repaire. CI verte (run 47519491944 sur d465e38) : 10 suites, Integration 84/84, APK ARM64 signé.
 - Livré : REQ-002, REQ-005, REQ-006, WORLD-001, UI-003, UI-004, MAP-001, CAP-001, sentier du repaire, captures CI.
-- Ouvert chez moi : UI-002, BUILD-002 (icône), lot 2 (mesures). Revue demandée : REQ-007.
+- Ouvert chez moi : BUILD-002 (icône), lot 2 (mesure sur téléphone ; sonde CI en place : 237 appels de dessin). UI-002 résolu. Revue demandée : REQ-007.
 - Attend Julien : PNG du logo (REQ-003), nom de la forme créature (LORE-001), icône de l'application.
 - Captures : `tests/visual/capture.gd` ; dans la CI, étape « Visual captures » (non bloquante) ; décodage : blocs `CAPTURE-BEGIN <nom>` du journal en base64.
 

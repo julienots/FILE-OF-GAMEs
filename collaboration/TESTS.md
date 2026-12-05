@@ -42,3 +42,8 @@ CI GitHub Actions uniquement (Godot non installable dans l'environnement cloud).
 - Non testé : appareil Android réel (installation, tactile, 30/60 FPS, mémoire, chauffe), rendu GPU mobile.
 - Run 47519987623 sur 940b17d (claude/repaire, avec UI-002 de Claude Inter) : **succès** — rumors 73/73 (délai, portée, rassemblement, 3 sauts, déformation par saut, doublons, plafond, aubes, garde-fous de tick, aller-retour JSON, 23 cas corrompus), dialogue 214, lair 52, narrative 93, places 47, Integration 84, ui_notes 7, suites d'Astra vertes, APK signé.
 - Non testé : rumeurs dans le jeu (REQ-008 à faire), équilibrage de la peur ajoutée, appareil Android.
+- Run 47519753924 sur 6b401b6 : **succès** — ui_notes 7/7 (UI-002), toutes les autres suites vertes.
+- Run 47519943186 sur af40cd7 : **succès**. Sonde de performance (tests/visual/perf.gd, parcours fixe carrefour → repaire, 600 trames, de jour), **indicative, pas une mesure sur téléphone** :
+  - headless (logique seule) : traitement p50 0,43 ms · p95 0,47 ms ; mémoire statique 42,2 Mo ; 3 291 objets.
+  - Xvfb + Mesa llvmpipe (rendu logiciel CPU) : trame p50 61 ms · p95 81 ms ; **237 appels de dessin** par trame ; mémoire statique 48,1 Mo.
+  - Lecture : la simulation est bon marché ; le poste à surveiller sur mobile est le nombre d'appels de dessin (à comparer sur téléphone, cibles ROADMAP 33,3/16,7 ms).
