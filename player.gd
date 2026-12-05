@@ -15,6 +15,10 @@ var enabled := true:
 var yaw := 0.0
 var pitch := -0.145
 var model = Avatar.new()
+## CREA-001 : la créature quadrupède (pattes écartées de 1,4 m) occupe plus de place que l'humain.
+const HUMAN_RADIUS := .32
+const BEAST_RADIUS := .55
+var capsule := CapsuleShape3D.new()
 var camera := Camera3D.new()
 var _look_yaw := 0.0
 var _look_pitch := -0.145
@@ -33,7 +37,6 @@ var _focused := true
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
-	var capsule := CapsuleShape3D.new()
 	capsule.radius = .32
 	capsule.height = 1.78
 	var shape := CollisionShape3D.new()
@@ -132,6 +135,7 @@ func _key(physical:int,arrow:int) -> float:
 
 func _physics_process(dt:float) -> void:
 	model.monster = monster
+	capsule.radius = move_toward(capsule.radius,BEAST_RADIUS if monster else HUMAN_RADIUS,dt*.9)
 	var move := Vector2.ZERO
 	if enabled and _focused:
 		move = _deadzone(_axis,.075) + Vector2(_key(KEY_D,KEY_RIGHT)-_key(KEY_A,KEY_LEFT),_key(KEY_S,KEY_DOWN)-_key(KEY_W,KEY_UP))

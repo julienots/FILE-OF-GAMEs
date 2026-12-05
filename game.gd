@@ -62,9 +62,13 @@ func _ready():
 		var tag=Label3D.new()
 		tag.position.y=2.25
 		tag.text=NAMES[i]
-		tag.font_size=42
-		tag.pixel_size=0.004
-		tag.modulate=Color("ffe0ab")
+		# UI-006 : encre papier cernée de bleu de Prusse (DIRECTION.md), lisible sur ciel clair comme de nuit.
+		tag.font=preload("res://studio/look.gd").font(preload("res://studio/look.gd").TITLE_FONT)
+		tag.font_size=48
+		tag.pixel_size=0.0058
+		tag.modulate=Color("eee9dd")
+		tag.outline_modulate=Color("1e3f66")
+		tag.outline_size=14
 		tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 		tag.visibility_range_end=15
 		model.add_child(tag)
