@@ -66,3 +66,4 @@ CI GitHub Actions uniquement (Godot non installable dans l'environnement cloud).
 - Exécution locale (Godot 4.5.1, conteneur Claude Inter) sur 628ea3b : toutes les suites vertes, splash 20 (dont UI-005), Integration 99, aucune erreur. Capture locale de la page Réglages (6 boutons de 48 px au-dessus de « Retour ») inspectée.
 - Note : `godot --headless --quit` sur la scène principale affiche une erreur de chargement de places/mysteries.tscn, parce que le moteur quitte pendant le chargement en tâche de fond ; avec `--quit-after 600`, aucune erreur. Pas un défaut du jeu.
 - Non testé : rumeurs pendant un vrai rassemblement de la cloche en partie, icône sur un lanceur Android réel.
+- Runs 47539109097 (24dc9be) et 47539278750 (628ea3b) : **succès** — Integration 99, splash 20, APK ARM64 signé ; l'avertissement « No project icon » a disparu de l'export (BUILD-002 confirmé).
