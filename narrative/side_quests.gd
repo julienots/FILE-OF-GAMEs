@@ -12,6 +12,7 @@ extends RefCounted
 ##   form:monster | form:human  changement de forme
 ##   night | day                bascule de l'horloge
 ##   secret:lake                secret du bassin révélé
+##   fragment:<Site>            fragment de mémoire d'un lieu mystérieux (Puits, Bornes, Barque)
 ## Un motif de besoin accepte « * » pour un segment quelconque (ex. "scare:*:Murmure").
 ##
 ## Contrat : push(event) -> Array[String], objective() -> String, journal() -> String,
@@ -87,6 +88,16 @@ const QUESTS := [
 		],
 		"done": "À l'autel, l'eau a laissé une trace : tu n'es pas venu de la forêt. Tu y es retourné.",
 	},
+	{
+		"id": "cinquieme", "title": "Le cinquième nom", "giver": "", "start": "fragment:*",
+		"intro": "Un lieu de la forêt t'a rendu un morceau de souvenir. Il y en a d'autres.",
+		"steps": [
+			{"text": "Rassemble les trois fragments : le puits, les bornes, la barque.", "need": "fragment:*", "count": 3,
+				"distinct": true, "counts_start": true},
+			{"text": "Rapporte-les au repaire, près du bassin.", "need": "visit:lair"},
+		],
+		"done": "Au repaire, les trois fragments s'assemblent : un passeur, une barque, une nuit de crue. Le cinquième nom était le tien. Le bourg ne t'a pas oublié ; il t'a noyé avec lui.",
+	},
 ]
 
 var _state := {}   # id -> {"step": int, "n": int, "seen": Array[String], "done": bool, "flags": Array[String]}
@@ -142,6 +153,10 @@ func push(event: String) -> Array[String]:
 				_state[id] = _fresh()
 				out.append("Nouvelle quête · %s — %s" % [q["title"], q["intro"]])
 				dirty = true
+				if q["steps"][0].get("counts_start", false):
+					# L'événement de départ compte aussi pour la première étape.
+					_state[id]["n"] = 1
+					_state[id]["seen"] = [event]
 			continue
 		var s: Dictionary = _state[id]
 		if s["done"]:

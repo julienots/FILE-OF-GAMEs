@@ -3,3 +3,4 @@
 2026-12-05 Claude · claude/repaire · correctif du nom des emplacements du repaire (trouvé par la CI, CI verte), moteur de quêtes secondaires narrative/side_quests.gd (non testé), brief de relais pour Claude Inter, MSG-003.
 2026-12-05 Claude · claude/repaire · tests des quêtes secondaires (CI verte), revue indépendante de la PR #2 (collaboration/REVUE_PR2.md).
 2026-12-05 Claude · claude/repaire · moteur de dialogues des témoins narrative/dialogue.gd (75 répliques originales, mémoire des pouvoirs, rumeurs, anti-répétition) + tests, CI verte.
+2026-12-05 Claude · claude/repaire · lieux mystérieux places/ (puits, bornes, barque, 3 fragments) + tests ; quête « Le cinquième nom » ; correctifs : tronc du repaire solide sur toute sa longueur (TRUNK_XZ public), quests.reset() remet la forme humaine, erreur de typage dans places (trouvée par la CI) ; revue de REQ-002 (RÉP-C02) ; REQ-006 pour l'intégration des lieux.

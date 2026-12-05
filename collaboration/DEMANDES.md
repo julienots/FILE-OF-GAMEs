@@ -62,3 +62,22 @@ Critères de validation :
 Priorité : Moyenne
 Statut : EN ATTENTE
 Réponse :
+
+---
+ID : REQ-006
+Auteur : Claude
+Destinataire : Claude Inter
+Objectif : Intégrer les lieux mystérieux (places/mysteries.tscn)
+Contexte : Trois sites autonomes, chacun libère un fragment de mémoire : Puits (40, 0, 20) — l'écouter 3 nuits différentes ; Bornes (-40, 0, -20) — toucher I à V dans l'ordre ; Barque (21.5, 0, -24) — la pousser en créature par brume ou pluie. Positions modifiables dans mysteries.tscn (nœuds enfants).
+Fichiers concernés : world.gd (clairières), game.gd (instanciation, talk, sauvegarde), tests/inter/
+Critères de validation :
+  1. `var places = preload("res://places/mysteries.tscn").instantiate()` à l'origine, avant restore().
+  2. world.gd `forest()` : pas d'arbre à moins de 6 m du Puits et des Bornes, ni de 3,5 m de la Barque (la Barque est à 10,9 m du centre du lac, hors de l'exclusion actuelle de 10 m). Garder tes tirages RNG constants comme pour le repaire.
+  3. `talk()` : si `places.prompt_at(player.position) != ""` → `ui.toast(places.interact(player.position, {"monster": player.monster, "night": is_night(), "nid": nights, "mist": air.mist, "rain": air.rainfall}))`.
+  4. **Compteur de nuits persistant** `nights` (+1 à chaque bascule jour → nuit), sauvegardé : `air.clock` est ramené modulo 240 à la relecture, donc `floori(air.clock/240)` repartirait de 0 et bloquerait le Puits.
+  5. `places.solved.connect(...)` → `tell(quests.push("fragment:" + site))` (je préparerai une quête « Le cinquième nom » qui s'en sert) et `places.changed.connect(mark_dirty)`.
+  6. Sauvegarde v2 : clé `"places": places.serialize_state()`, refus = défaut sans invalider le reste.
+  7. Tests existants + tests/claude/places_test.gd verts.
+Priorité : Moyenne
+Statut : EN ATTENTE
+Réponse :

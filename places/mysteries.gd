@@ -225,7 +225,7 @@ static func _int(x, lo: int, hi: int) -> int:
 
 func _refresh() -> void:
 	for i in _stone_mat.size():
-		var on := _solved["Bornes"] or i < stones_lit
+		var on: bool = _solved["Bornes"] or i < stones_lit
 		_stone_mat[i].emission_enabled = on
 		_stone_mat[i].emission = Color("8fd8c6")
 		_stone_mat[i].emission_energy_multiplier = 1.4 if on else 0.0
