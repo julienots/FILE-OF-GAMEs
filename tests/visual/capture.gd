@@ -1,0 +1,79 @@
+extends SceneTree
+## Captures d'écran pour inspection visuelle (Claude Inter). Rendu réel : pas en --headless.
+## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 960x540 -s tests/visual/capture.gd
+## Les PNG vont dans $CAPTURE_DIR (défaut : user://captures). Ne fait aucune assertion.
+const GAME = preload("res://game.gd")
+const WORLD = preload("res://world.gd")
+var dir := ""
+var g
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func shot(name: String, frames := 20) -> void:
+	for i in frames:
+		await process_frame
+	var img := root.get_texture().get_image()
+	if img == null or img.is_empty():
+		print("capture %s: aucune image (rendu indisponible)" % name)
+		return
+	img.save_png(dir.path_join(name + ".png"))
+	var small := img.duplicate()
+	small.resize(800, int(800.0 * img.get_height() / img.get_width()), Image.INTERPOLATE_BILINEAR)
+	small.save_jpg(dir.path_join(name + ".jpg"), 0.82)
+	print("capture %s %s" % [name, img.get_size()])
+
+func look_from(pos: Vector3, target: Vector3) -> void:
+	g.player.position = pos
+	g.player.velocity = Vector3.ZERO
+	var d := target - pos
+	var yaw := atan2(-d.x, -d.z)
+	g.player.yaw = yaw
+	g.player._look_yaw = yaw
+
+func run() -> void:
+	dir = OS.get_environment("CAPTURE_DIR")
+	if dir == "":
+		dir = ProjectSettings.globalize_path("user://captures")
+	DirAccess.make_dir_recursive_absolute(dir)
+	g = GAME.new()
+	root.add_child(g)
+	await shot("01_titre", 30)
+	g.ui.dispatch("play")
+	g.air.clock = 150.
+	await shot("02_hud_depart")
+	var entrance: Vector3 = (g.lair.to_global(Vector3(0, 0, 1)) - g.lair.global_position).normalized()
+	look_from(WORLD.LAIR + entrance * 11 + Vector3.UP * .2, WORLD.LAIR)
+	await shot("03_repaire_entree")
+	look_from(g.lair.to_global(Vector3(0, 0, 1.5)) + Vector3.UP * .2, g.lair.to_global(Vector3(0, 0, -3)))
+	g.refresh()
+	await shot("04_repaire_interieur")
+	g.ui.toast("Nouvelle quête · Un nid pour l'hiver — Le repaire est froid. Une créature a le droit d'avoir ses habitudes.")
+	await shot("05_message_long")
+	for site in WORLD.PLACES:
+		var c: Vector3 = WORLD.PLACES[site][0]
+		look_from(c + Vector3(0, .2, 7), c)
+		await shot("06_lieu_" + site.to_lower())
+	look_from(WORLD.LAKE + Vector3(-10, .2, 4), WORLD.LAKE)
+	await shot("07_lac_rive")
+	g.air.clock = 60.
+	look_from(WORLD.LAIR + entrance * 9 + Vector3.UP * .2, WORLD.LAIR)
+	await shot("08_repaire_nuit", 30)
+	g.lair.visits = 1
+	g.refresh()
+	g.ui.dispatch("pause")
+	g.ui.dispatch("map")
+	await shot("09_plan")
+	g.ui.dispatch("back")
+	g.ui.dispatch("journal")
+	await shot("10_registre")
+	g.ui.dispatch("back")
+	g.ui.dispatch("play")
+	root.size = Vector2i(640, 360)
+	DisplayServer.window_set_size(Vector2i(640, 360))
+	g.air.clock = 150.
+	look_from(Vector3(0, .2, 6), Vector3(0, 0, -20))
+	g.refresh()
+	await shot("11_hud_640x360", 30)
+	g.ready_to_save = false
+	quit(0)
