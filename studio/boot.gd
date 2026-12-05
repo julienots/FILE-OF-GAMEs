@@ -204,6 +204,24 @@ func build_game() -> void:
 	go.grab_focus()
 	ready_to_play.emit()
 
+## CRASH-001 suite (Claude) : sur téléphone, les Button de cet écran ne recevaient jamais le doigt.
+## ui.gd (dans la partie, qui reçoit l'entrée avant l'interface) consomme les clics souris émulés
+## depuis le tactile (device -1). Le relâcher du doigt est donc traité ici : n'importe où quand
+## le jeu est prêt (« Toucher pour jouer »), sur le bouton pour fermer le rapport.
+func _input(e: InputEvent) -> void:
+	if state == "done" or not (e is InputEventScreenTouch) or e.pressed or e.canceled:
+		return
+	var panel := screen.get_node_or_null("Rapport")
+	if panel:
+		var close: Control = panel.get_node("Fermer")
+		if close.get_global_rect().has_point(e.position):
+			get_viewport().set_input_as_handled()
+			panel.queue_free()
+		return
+	if state == "ready":
+		get_viewport().set_input_as_handled()
+		start()
+
 func start() -> void:
 	if state != "ready":
 		return
@@ -263,5 +281,6 @@ func show_report(report: String) -> void:
 	close.offset_right = 130
 	close.offset_top = -60
 	close.offset_bottom = -8
+	close.name = "Fermer"
 	close.pressed.connect(panel.queue_free)
 	panel.add_child(close)

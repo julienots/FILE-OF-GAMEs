@@ -18,6 +18,20 @@ func _initialize() -> void:
 func lines() -> PackedStringArray:
 	return FileAccess.get_file_as_string(Trace.PATH).strip_edges().split("\n", false)
 
+func lift(pos: Vector2) -> void:
+	for pressed in [true, false]:
+		var e := InputEventScreenTouch.new()
+		e.index = 0
+		e.position = pos
+		e.pressed = pressed
+		root.push_input(e)
+		await process_frame
+	await process_frame
+
+func frames_n(n: int) -> void:
+	for i in n:
+		await process_frame
+
 func plant(text: String) -> void:
 	var f := FileAccess.open(Trace.PATH, FileAccess.WRITE)
 	f.store_string(text)
@@ -106,5 +120,16 @@ func run() -> void:
 	while boot.state != "ready" and Time.get_ticks_msec() - t0 < 60000:
 		await process_frame
 	check(boot.state == "ready", "village built behind the report (%s)" % boot.state)
+
+	# --- Doigt (CRASH-001 suite) : les Button ne reçoivent pas le tactile, boot.gd le traite
+	await lift(Vector2(480, 100))
+	check(is_instance_valid(panel) and boot.state == "ready", "touch outside the close button keeps the report")
+	var close: Control = panel.get_node("Fermer")
+	await lift(close.get_global_rect().get_center())
+	check(not is_instance_valid(panel), "finger closes the report")
+	check(boot.state == "ready", "closing the report does not start the game")
+	await lift(Vector2(480, 370))
+	check(boot.state == "done", "finger on the loading screen starts the game (%s)" % boot.state)
+	await frames_n(30)
 	print("trace checks %d, failures %d" % [checks, failures])
 	quit(0 if failures == 0 else 1)
