@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Utilise UNIQUEMENT les PNG officiels déposés dans studio/ : le logo n'est jamais redessiné.
 ## Si un fichier manque, l'intro est sautée (signal finished immédiat) et le jeu démarre comme avant.
 ## Minutage : mot 0,15 s (rebond 0,62 → 1) · point 0,72 s (chute, rebond, anneau) · reflet 1,05 s ·
-## « STUDIO » 1,1 s · fondu au noir 2,35 s pendant 0,35 s. Toucher pour passer après un premier visionnage complet.
+## « STUDIO » 1,1 s · fondu au noir 2,35 s pendant 0,35 s, puis le voile s'efface sur le titre en 0,25 s. Toucher pour passer après un premier visionnage complet.
 signal finished
 
 const WORD := "res://studio/super-essence-mot.png"
@@ -166,7 +166,18 @@ func finish() -> void:
 	_done = true
 	playing = false
 	finished.emit()
-	queue_free()
+	if not is_instance_valid(veil):
+		queue_free()
+		return
+	# Sortie douce : seul le voile noir reste, puis s'efface sur le titre (0,25 s).
+	for c in root.get_children():
+		if c != veil:
+			c.visible = false
+	veil.modulate.a = 1.0
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := create_tween()
+	t.tween_property(veil, "modulate:a", 0.0, 0.25)
+	t.tween_callback(queue_free)
 
 func _input(e: InputEvent) -> void:
 	if not playing:
