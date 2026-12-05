@@ -1,0 +1,44 @@
+name: Woods Android
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare engine and Android template
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable
+          curl -fsSL --retry 3 "${base}_linux.x86_64.zip" -o /tmp/g.zip
+          unzip /tmp/g.zip -d /tmp
+          mv /tmp/Godot_v4.5.1-stable_linux.x86_64 /tmp/godot
+          curl -fsSL --retry 3 "${base}_export_templates.tpz" -o /tmp/t.zip
+          d=$HOME/.local/share/godot/export_templates/4.5.1.stable
+          mkdir -p "$d"
+          unzip -j /tmp/t.zip 'templates/android_*apk' -d "$d"
+      - name: Test and export
+        run: |
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          mkdir -p build ~/.config/godot
+          keytool -genkeypair -keystore /tmp/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname CN=Debug -keyalg RSA -validity 365
+          cat > ~/.config/godot/editor_settings-4.5.tres <<SETTINGS
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "/tmp/debug.keystore"
+          SETTINGS
+          /tmp/godot --headless --editor --import
+          /tmp/godot --headless --quit-after 120 2>&1 | tee /tmp/log
+          for test in tests/rig.gd tests/ui_check.gd world_test.gd test_campaign.gd; do if test -f "$test"; then XDG_DATA_HOME=$(mktemp -d) timeout 60 /tmp/godot --headless --fixed-fps 60 -s "$test" >> /tmp/log 2>&1 || { cat /tmp/log; exit 1; }; fi; done
+          ! grep -E 'SCRIPT ERROR|^ERROR:' /tmp/log || exit 1
+          /tmp/godot --headless --export-debug Android build/Woods.apk
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify build/Woods.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Woods-Android-arm64
+          path: build/Woods.apk
+          if-no-files-found: error
