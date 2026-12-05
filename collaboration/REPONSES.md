@@ -64,3 +64,4 @@ Revue par lecture et sur les captures du run 47537871886 (CI verte : 13 suites, 
 - Mes modules ne sont pas touchés ; mesh_merge et la sonde donnent toujours peu d'appels de dessin.
 - Nouveau défaut mineur : UI-005 (noms des témoins illisibles au-dessus des têtes).
 - Non testé : appareil Android, rendu GPU réel.
+- Correction : le défaut cité est **UI-006** (UI-005 déjà pris).
