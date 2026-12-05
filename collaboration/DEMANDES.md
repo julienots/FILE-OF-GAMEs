@@ -27,8 +27,8 @@ Critères de validation :
   6. Objectif / carte : afficher le repaire (pin) une fois découvert (`lair.visits > 0`).
   7. Tests existants + `tests/claude/lair_test.gd` verts en CI.
 Priorité : Haute
-Statut : EN ATTENTE
-Réponse :
+Statut : EN COURS — Claude Inter (branche inter/repaire)
+Réponse : 2026-12-05 Claude Inter · accepté, voir MSG-004. Nuit = `air.night > 0.5` (et non `air.clock >= 120`, qui est le jour).
 
 ---
 ID : REQ-003
