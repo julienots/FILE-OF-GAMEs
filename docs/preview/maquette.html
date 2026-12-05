@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — The Thing in the Woods (direction A : Gravure folklorique)</title>
+<style>
+  /* Direction A — 5 couleurs. Polices de la direction (IM Fell English + Atkinson Hyperlegible)
+     seront embarquées via fontsource dans le jeu ; la maquette utilise des polices système proches. */
+  :root { --encre:#0E1110; --velin:#E8E1CF; --sang:#8C1C13; --lichen:#4F6B5A; --lanterne:#C9A25A;
+          --titre: "IM Fell English", Georgia, "Times New Roman", serif;
+          --texte: "Atkinson Hyperlegible", Verdana, Arial, sans-serif; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#2a2a2a; color:var(--velin); font-family:var(--texte); padding:24px; display:flex; flex-direction:column; gap:28px; align-items:center; }
+  h1.doc { font-family:var(--titre); font-weight:400; color:var(--velin); font-size:20px; }
+  .label { font-size:13px; opacity:.8; margin-bottom:6px; }
+  /* Téléphone en paysage 844x390, zones sûres simulées (encoche à gauche) */
+  .phone { width:844px; height:390px; border-radius:34px; background:var(--encre); position:relative; overflow:hidden;
+           box-shadow:0 0 0 10px #111, 0 10px 40px #000; --safe-l:44px; --safe-r:24px; }
+  .hatch { position:absolute; inset:0; opacity:.16; pointer-events:none;
+           background:repeating-linear-gradient(-35deg, var(--velin) 0 1px, transparent 1px 7px); }
+  .scene { position:absolute; inset:0; overflow:hidden; }
+  .moon { position:absolute; width:70px; height:70px; border-radius:50%; background:var(--velin); right:120px; top:34px; opacity:.9; }
+  .tree { position:absolute; bottom:0; width:0; height:0; border-left:46px solid transparent; border-right:46px solid transparent; border-bottom:220px solid #050706; }
+  .ground { position:absolute; left:0; right:0; bottom:0; height:60px; background:#070908; }
+  .eyes { position:absolute; display:flex; gap:22px; }
+  .eye { width:22px; height:9px; background:var(--lanterne); clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%); box-shadow:0 0 18px var(--lanterne); }
+  .frame { border:2px solid var(--velin); outline:1px solid var(--velin); outline-offset:3px;
+           clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px); }
+  .stamp { font-family:var(--titre); font-size:20px; color:var(--encre); background:var(--velin); min-height:48px; padding:10px 26px;
+           border:0; display:inline-flex; align-items:center; justify-content:center; letter-spacing:1px; position:relative; }
+  .stamp::after { content:""; position:absolute; inset:4px; border:1px solid var(--encre); }
+  .stamp.sec { background:transparent; color:var(--velin); }
+  .stamp.sec::after { border-color:var(--velin); opacity:.6; }
+
+  /* Écran 1 : titre */
+  .title-wrap { position:absolute; left:var(--safe-l); top:46px; }
+  .title-wrap h2 { font-family:var(--titre); font-weight:400; font-size:46px; line-height:.95; letter-spacing:1px; }
+  .title-wrap h2 span { color:var(--sang); font-size:24px; display:block; letter-spacing:6px; margin-bottom:6px; }
+  .menu { position:absolute; right:var(--safe-r); top:58px; display:flex; flex-direction:column; gap:10px; width:250px; }
+  .menu .stamp { white-space:nowrap; }
+  .menu .stamp { justify-content:flex-start; }
+  .lore { position:absolute; left:var(--safe-l); bottom:26px; width:260px; font-size:12px; line-height:1.5; opacity:.75; font-style:italic; }
+
+  /* Écran 2 : HUD de nuit */
+  .hud-top { position:absolute; top:14px; left:var(--safe-l); right:var(--safe-r); display:flex; justify-content:space-between; align-items:flex-start; }
+  .obj { padding:8px 12px; width:250px; background:rgba(14,17,16,.82); font-size:12px; }
+  .obj b { font-family:var(--titre); font-weight:400; font-size:15px; display:block; color:var(--lanterne); }
+  .clock { text-align:right; font-size:12px; }
+  .clock .big { font-family:var(--titre); font-size:22px; }
+  .effroi { margin-top:6px; display:flex; gap:6px; justify-content:flex-end; align-items:center; }
+  .gem { width:12px; height:12px; transform:rotate(45deg); border:1.5px solid var(--lanterne); }
+  .gem.f { background:var(--lanterne); }
+  .detect { position:absolute; top:16px; left:50%; transform:translateX(-50%); width:120px; text-align:center; font-size:11px; letter-spacing:2px; }
+  .detect .bar { height:6px; border:1px solid var(--velin); margin-top:4px; }
+  .detect .bar i { display:block; height:100%; width:38%; background:var(--sang); }
+  .joy { position:absolute; left:calc(var(--safe-l) + 20px); bottom:26px; width:112px; height:112px; border-radius:50%; border:2px solid rgba(232,225,207,.5); }
+  .joy i { position:absolute; left:34px; top:34px; width:44px; height:44px; border-radius:50%; background:rgba(232,225,207,.85); }
+  .actions { position:absolute; right:var(--safe-r); bottom:22px; width:220px; height:150px; }
+  .btn { position:absolute; width:56px; height:56px; border-radius:50%; background:rgba(14,17,16,.85); border:2px solid var(--velin);
+         display:flex; align-items:center; justify-content:center; font-size:10px; text-align:center; }
+  .btn.main { width:74px; height:74px; right:6px; bottom:6px; border-color:var(--lanterne); color:var(--lanterne); font-family:var(--titre); font-size:13px; }
+  .btn svg { width:26px; height:26px; stroke:var(--velin); fill:none; stroke-width:1.6; }
+  .npc-tag { position:absolute; left:470px; top:150px; font-size:11px; background:rgba(14,17,16,.85); padding:4px 8px; border-left:3px solid var(--sang); }
+  .npc-tag .m { height:4px; background:#333; margin-top:3px; } .npc-tag .m i { display:block; height:100%; width:62%; background:var(--sang); }
+  .window { position:absolute; width:22px; height:30px; background:var(--lanterne); box-shadow:0 0 20px var(--lanterne); }
+  .house { position:absolute; bottom:60px; background:#101412; }
+
+  /* Écran 3 : arbre de compétences */
+  .skills { position:absolute; inset:0; padding:18px var(--safe-r) 18px var(--safe-l); background:var(--velin); color:var(--encre); }
+  .skills .hatch { opacity:.07; background:repeating-linear-gradient(-35deg, var(--encre) 0 1px, transparent 1px 7px); }
+  .skills h3 { font-family:var(--titre); font-weight:400; font-size:28px; }
+  .skills .pts { position:absolute; right:var(--safe-r); top:24px; font-size:13px; }
+  .branches { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-top:12px; }
+  .branch h4 { font-family:var(--titre); font-weight:400; font-size:17px; color:var(--sang); border-bottom:1px solid var(--encre); padding-bottom:3px; margin-bottom:8px; }
+  .node { display:flex; gap:8px; align-items:center; margin-bottom:8px; font-size:12px; }
+  .seal { width:34px; height:34px; border-radius:50%; border:2px solid var(--encre); flex:none; display:flex; align-items:center; justify-content:center; }
+  .seal.on { background:var(--encre); color:var(--velin); }
+  .seal.lock { border-style:dashed; opacity:.5; }
+  .node small { display:block; opacity:.7; }
+  .detail { position:absolute; right:var(--safe-r); bottom:18px; width:300px; border-top:2px solid var(--encre); padding-top:8px; font-size:12px; }
+  .detail .stamp { margin-top:8px; background:var(--sang); color:var(--velin); }
+  .detail .stamp::after { border-color:var(--velin); }
+</style>
+</head>
+<body>
+<h1 class="doc">Maquette — direction A « Gravure folklorique » · 3 écrans · paysage 844×390</h1>
+
+<div>
+  <div class="label">1. Écran titre (fond : la forêt la nuit, caméra lente en 3D dans le jeu)</div>
+  <div class="phone">
+    <div class="scene">
+      <div class="moon" style="right:auto;left:330px;top:150px"></div>
+      <div class="tree" style="left:300px"></div>
+      <div class="tree" style="left:380px;border-bottom-width:260px"></div>
+      <div class="tree" style="left:470px;border-bottom-width:200px"></div>
+      <div class="ground"></div>
+      <div class="eyes" style="left:400px;top:240px"><div class="eye"></div><div class="eye"></div></div>
+    </div>
+    <div class="hatch"></div>
+    <div class="title-wrap"><h2><span>VAULSOMBRE</span>The Thing<br>in the Woods</h2></div>
+    <div class="menu">
+      <button class="stamp frame">Continuer — Nuit 3</button>
+      <button class="stamp sec">Nouvelle partie</button>
+      <button class="stamp sec">Bac à sable</button>
+      <button class="stamp sec">Réglages</button>
+    </div>
+    <p class="lore">« Il y a quarante ans, Élian Varenne est entré dans les bois. On n'a retrouvé que sa hache. »</p>
+  </div>
+</div>
+
+<div>
+  <div class="label">2. Écran principal — nuit, forme de la créature (joystick gauche, glisser à droite pour la caméra)</div>
+  <div class="phone">
+    <div class="scene">
+      <div class="moon" style="right:300px;top:20px;width:40px;height:40px"></div>
+      <div class="house" style="left:330px;width:180px;height:110px"></div>
+      <div class="window" style="left:360px;bottom:110px"></div>
+      <div class="window" style="left:450px;bottom:110px;opacity:.25;box-shadow:none"></div>
+      <div class="house" style="left:560px;width:140px;height:90px"></div>
+      <div class="tree" style="left:120px;border-bottom-width:300px"></div>
+      <div class="tree" style="left:700px"></div>
+      <div class="ground"></div>
+      <div class="eyes" style="left:230px;top:230px;gap:16px"><div class="eye"></div><div class="eye"></div></div>
+    </div>
+    <div class="hatch"></div>
+    <div class="hud-top">
+      <div class="obj frame"><b>Nuit 3 — La boulangère</b>Faire tomber les pains de Margaux Cordier sans être vue.</div>
+      <div class="clock"><div class="big">02 h 14</div>Brouillard · vent faible
+        <div class="effroi"><span>Effroi 340</span><div class="gem f"></div><div class="gem f"></div><div class="gem"></div></div></div>
+    </div>
+    <div class="detect">ON TE VOIT<div class="bar"><i></i></div></div>
+    <div class="npc-tag">Margaux Cordier · peur du noir<div class="m"><i></i></div></div>
+    <div class="joy"><i></i></div>
+    <div class="actions">
+      <div class="btn" style="left:0;bottom:4px"><svg viewBox="0 0 24 24"><path d="M12 3c-4 4-4 14 0 18M12 3c4 4 4 14 0 18M4 12h16"/></svg></div>
+      <div class="btn" style="left:20px;top:0"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></div>
+      <div class="btn" style="left:90px;top:-10px"><svg viewBox="0 0 24 24"><path d="M5 18c3-8 11-8 14 0M8 9l2-5M16 9l-2-5"/></svg></div>
+      <div class="btn main">Éteindre</div>
+    </div>
+  </div>
+</div>
+
+<div>
+  <div class="label">3. Menu — arbre de compétences (registre « grimoire »)</div>
+  <div class="phone">
+    <div class="skills">
+      <div class="hatch"></div>
+      <h3>Le Grimoire de la Chose</h3>
+      <div class="pts">Effroi disponible : <b>340</b></div>
+      <div class="branches">
+        <div class="branch"><h4>Ombres</h4>
+          <div class="node"><div class="seal on">I</div><div>Extinction<small>Éteint les lumières proches</small></div></div>
+          <div class="node"><div class="seal on">II</div><div>Silhouette<small>Une ombre passe derrière la vitre</small></div></div>
+          <div class="node"><div class="seal lock">III</div><div>Nuit totale<small>Coupure de courant du village</small></div></div>
+        </div>
+        <div class="branch"><h4>Voix</h4>
+          <div class="node"><div class="seal on">I</div><div>Murmures<small>Des voix appellent par leur nom</small></div></div>
+          <div class="node"><div class="seal">II</div><div>Rugissement<small>Peur de zone, révèle ta position</small></div></div>
+          <div class="node"><div class="seal lock">III</div><div>Écho d'Élian<small>Voix d'un disparu</small></div></div>
+        </div>
+        <div class="branch"><h4>Illusions</h4>
+          <div class="node"><div class="seal on">I</div><div>Lévitation<small>Les objets flottent</small></div></div>
+          <div class="node"><div class="seal">II</div><div>Apparition<small>Un spectre surgit</small></div></div>
+          <div class="node"><div class="seal lock">III</div><div>Double<small>Un leurre de la Chose</small></div></div>
+        </div>
+      </div>
+      <div class="detail">« Rugissement » — 220 Effroi. Tous les habitants à 25 m sursautent. Le Chasseur entend d'où il vient.
+        <br><button class="stamp">Apprendre</button></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
