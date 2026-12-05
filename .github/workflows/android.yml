@@ -68,13 +68,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # swangle (ANGLE/Vulkan). swiftshader_indirect écarté : GLES 3.0 plafonné à 261 vecteurs uniformes, Godot y rend un écran gris.
+        # swangle (ANGLE/Vulkan). swiftshader_indirect écarté : GLES 3.0 plafonné à 261 vecteurs uniformes, Godot y rend un écran gris (même avec 8 lumières / 4 par objet : run 47542642070), artefact du pilote.
         gpu: [swangle_indirect]
-        limits: [defaut]
-        include:
-          # Essai : limites de lumières réduites, sur le pilote qui rend gris (vecteurs uniformes dépassés).
-          - gpu: swiftshader_indirect
-            limits: reduites
     steps:
       - uses: actions/checkout@v4
       - name: Prepare engine and Android template
@@ -102,12 +97,6 @@ jobs:
           sed -i 's/architectures\/x86_64=false/architectures\/x86_64=true/' export_presets.cfg
           grep -q 'architectures/x86_64=true' export_presets.cfg || sed -i 's/architectures\/arm64-v8a=true/architectures\/arm64-v8a=true\narchitectures\/x86_64=true/' export_presets.cfg
           sed -i 's|export_path="build/Woods.apk"|export_path="build/Woods-x86_64.apk"|' export_presets.cfg
-          printf 'extends SceneTree\nfunc _initialize():\n\tfor p in ProjectSettings.get_property_list():\n\t\tif String(p.name).begins_with("rendering/limits") or String(p.name).contains("lights"):\n\t\t\tprint(p.name, " = ", ProjectSettings.get_setting(p.name))\n\tquit()\n' > /tmp/limits.gd
-          /tmp/godot --headless -s /tmp/limits.gd || true
-          if [ "${{ matrix.limits }}" = reduites ]; then
-            sed -i 's/^\[rendering\]$/[rendering]\nlimits\/opengl\/max_renderable_lights=8\nlimits\/opengl\/max_lights_per_object=4/' project.godot
-            grep -A4 '^\[rendering\]' project.godot
-          fi
           /tmp/godot --headless --editor --import
           /tmp/godot --headless --export-debug Android build/Woods-x86_64.apk
           ls -la build
@@ -129,6 +118,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Woods-emulator-${{ matrix.gpu }}-${{ matrix.limits }}
+          name: Woods-emulator-${{ matrix.gpu }}
           path: build/emulator
           if-no-files-found: warn
