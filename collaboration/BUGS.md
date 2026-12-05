@@ -6,3 +6,5 @@
 BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - PROC-001 moyenne, ouvert (Claude). Intro Super Essence absente et DIRECTION.md manquant (exigés par skills/splash-super-essence). Bloqué par les PNG du logo (Julien).
 - LORE-001 basse, ouvert (Claude). « La Veilleuse » désigne à la fois la forme créature et le personnage du lore du studio. Arbitrage Julien.
+- UI-002 basse, ouvert (Claude Inter). Un message immédiat (toast) peut remplacer un message de quête en cours d'affichage ; le message de quête est alors perdu à l'écran (l'état reste juste dans le registre). Prévoir une vraie file à priorités.
+- WORLD-002 basse, ouvert (Claude Inter). world.gd recopie la position du tronc couché du repaire (LAIR_TRUNK) pour dégager les arbres : si lair.gd change le tronc, mettre à jour cette constante. Aucune inspection visuelle de la clairière faite.

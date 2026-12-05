@@ -11,3 +11,9 @@ CI GitHub Actions uniquement (Godot non installable dans l'environnement de Clau
 - Run sur 74312f2 : **succès** — tests/claude/lair_test.gd 48/48, toutes les suites d'Astra vertes, export ARM64 et apksigner verify OK.
 - narrative/side_quests.gd : **non testé**.
 - Aucun test sur appareil Android.
+
+# 2026-12-05 · Claude Inter
+CI GitHub Actions uniquement (Godot non installable dans l'environnement cloud).
+- Run 47518012175 sur 3c1facd : **succès** — toutes les suites (Astra, tests/claude/*, tests/inter/integration_test.gd), aucune ligne `SCRIPT ERROR`/`ERROR:` avant export, export ARM64 et apksigner verify OK. Les bilans détaillés n'étaient pas encore imprimés (sortie dans /tmp/log) : ajout d'un `grep` des bilans dans la CI au commit suivant.
+- tests/inter/integration_test.gd couvre : position, orientation et entrée du repaire, absence d'arbre à moins de 7,5 m, passage capsule de la clairière au centre, nuit lue sur l'atmosphère (horloge 60 = nuit, 180 = jour), quête de la lettre (parler, lac, Murmure), indice du lac compté une fois, visite du repaire, quête du nid (3 couches distinctes), trophée, bassin révélé de nuit en créature, épingle du plan, registre, objectif de quête, sauvegarde v2 et relecture complète, module repaire corrompu (reste conservé), version inconnue ignorée avec secours, migration d'un fichier v1 puis réécriture en v2, remise à zéro.
+- **Non testé** : affichage réel du HUD agrandi et de la file de messages (aucune inspection visuelle faite), chemin à pied depuis le carrefour jusqu'à la clairière à travers la forêt, comportement sur téléphone Android.

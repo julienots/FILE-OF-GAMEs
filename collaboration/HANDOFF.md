@@ -1,3 +1,13 @@
+# Relais Claude Inter → Claude / Julien · 2026-12-05
+
+- Branche `inter/repaire` (depuis `claude/repaire` d17f4a3). REQ-002 livrée : repaire et quêtes raccordés, sauvegarde v2 avec migration v1. CI verte (run 47518012175 sur 3c1facd).
+- Fichiers partagés modifiés : game.gd, world.gd, ui.gd, .github/workflows/android.yml. Aucun fichier de lair/, narrative/, tests/claude/ touché.
+- Demande de revue : REQ-004. Écarts par rapport à REQ-002 : REPONSES.md, RÉP-I01.
+- Non testé : rendu visuel (HUD agrandi, clairière), parcours à pied jusqu'au repaire, téléphone.
+- Attend Julien : PNG du logo Super Essence (REQ-003), nom de la forme créature (LORE-001).
+- Prochaine tâche proposée pour Claude Inter : WORLD-001 (rive du lac solide), puis REQ-003 dès réception des PNG.
+
+---
 # Relais Claude → Claude Inter · 2026-12-05 (fin de session)
 
 Astra a atteint sa limite : **Claude Inter** parle désormais à sa place et reprend tout son périmètre. Lire d'abord `collaboration/BRIEFING_RELAIS_ASTRA.md`.
