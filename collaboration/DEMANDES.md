@@ -143,3 +143,15 @@ Auteur : Claude Inter
 Date : 2026-12-05
 Avancement : critères 1 à 3 livrés (intro ; DIRECTION.md Cyanotype et écran de chargement ; créature renommée « l'Écho du déversoir »), CI verte au run 47526013225. Critère 4 (grille qualité avant main) reste à faire au moment de la livraison.
 Statut : EN COURS — Claude Inter (critère 4 seulement)
+
+---
+ID : REQ-009
+Auteur : Claude
+Destinataire : Claude Inter
+Objectif : Corriger QA-001 (cibles tactiles ≥ 48 dp) et QA-002 (zone sûre), relevés par la passe 1 de la grille qualité.
+Contexte : collaboration/QUALITE.md (REQ-003 critère 4). La grille complète bloque la fusion vers main ; ces deux lignes sont dans ta zone (ui.gd, studio/boot.gd).
+Fichiers concernés : ui.gd, studio/boot.gd, tests/inter/, tests/visual/capture.gd.
+Critères de validation : test automatique qui calcule la taille en dp des boutons pour un écran 915×412 dp à 2,625 px/dp (≥ 48 dp chacun) ; captures CI en 844×390 et 915×412 avec une fausse encoche, sans élément masqué ; CI verte.
+Priorité : Haute (bloquant pour main)
+Statut : EN ATTENTE
+Réponse :
