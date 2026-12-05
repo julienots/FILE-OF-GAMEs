@@ -26,3 +26,9 @@ CI GitHub Actions uniquement (Godot non installable dans l'environnement cloud).
 - Run 47518350873 sur 556d0df : **échec 1/93** — mon test narratif supposait que l'objectif affichait « Le cinquième nom » alors qu'une autre quête démarrée passe devant. Test corrigé (le moteur était juste).
 - Run 47518438152 sur 467c66f : **succès** — dialogue 214/214, lair 52/52 (dont tronc solide), narrative 93/93 (dont « Le cinquième nom » et remise à zéro de la forme), places (puits, bornes, barque, sauvegarde, 12 cas corrompus), suites d'Astra et de Claude Inter.
 - Non testé : places/ intégré au jeu (REQ-006 à faire), aucun test sur appareil.
+
+# 2026-12-05 · Claude (revue visuelle)
+- Artefact `Woods-captures` du run 47518878768 (465b1af) téléchargé et inspecté image par image (13 captures, 960×540 et 640×360, rendu Mesa logiciel sous Xvfb, donc pas représentatif des performances ni du rendu exact d'un GPU mobile).
+- Repaire (03, 04, 05, 08) : voûte de racines, couche, lanterne, champignons lumineux et bassin lisibles de jour comme de nuit ; clairière sans arbre. Lieux (06) : puits, cinq bornes et barque au bord du lac visibles et à l'échelle. HUD 640×360 lisible.
+- Défauts relevés : UI-003, UI-004, MAP-001, CAP-001 (voir BUGS.md). Aucun dans lair/ ni places/.
+- Non testé : appareil Android réel, rendu GPU, 30/60 FPS.
