@@ -336,6 +336,53 @@ func run() -> void:
 	check(q.places.fragments() == 0 and q.dialogue.times("Alma", "Murmure") == 0 and q.sites_seen == 0, "reset clears places, sites and dialogue")
 	drop(q)
 
+	# REQ-008 : rumeurs différées. Murmure près d'Alma, Soline hors de portée, puis réunies 21 s.
+	var r = spawn()
+	wipe()
+	for p in r.people:
+		p.wait = 1000.
+	var alma: Vector3 = r.people[0].model.position
+	r.people[1].model.position = alma + Vector3(30, 0, 0)
+	r.people[2].model.position = alma + Vector3(-30, 0, 30)
+	r.people[3].model.position = alma + Vector3(0, 0, -30)
+	r.player.monster = true
+	r.player.position = alma + Vector3(1, .2, 0)
+	r.selected = 0
+	r.cooldown = 0.
+	r.cast()
+	check(r.rumors.count() == 1 and r.rumors.knows(0, 0), "a manifestation near Alma starts one rumour")
+	check(r.place_of(r.player.position) in ["village", "lac", "repaire", "foret"], "manifestation place classified")
+	check(r.place_of(WORLD.LAIR) == "repaire" and r.place_of(WORLD.LAKE + Vector3(9, 0, 0)) == "lac" and r.place_of(Vector3(60, 0, 60)) == "foret", "lair, lake and forest places")
+	for p in r.people:
+		p.flight = 0.
+	r.people[1].model.position = alma + Vector3(1.5, 0, 0)
+	var before: float = r.people[1].fear
+	r.ui.notes.clear()
+	var most := 0
+	for i in 22:
+		var n: int = r.ui.notes.size()
+		r.spread_rumors(1.0)
+		most = maxi(most, r.ui.notes.size() - n)
+	check(r.people[1].fear > before, "Soline hears the rumour and fears more")
+	check(r.rumors.line_for(1) != "", "Soline can repeat the rumour")
+	check(most <= 1, "at most one whisper shown per frame")
+	r.heard = 0b11
+	r.player.monster = false
+	r.player.position = r.people[1].model.position
+	var lines := {}
+	for i in 2:
+		r.ui.toast("")
+		r.talk()
+		lines[r.ui.last_msg] = true
+	check(lines.keys().any(func(l): return r.rumors.line_for(1) in l), "Soline repeats the rumour one time out of two")
+	check(r.save_game(), "save with rumours")
+	drop(r)
+	r = spawn()
+	check(r.rumors.count() == 1 and r.rumors.line_for(1) != "", "rumours restored from the save")
+	r.action("reset")
+	check(r.rumors.count() == 0 and r.rumors.line_for(1) == "", "new game clears rumours")
+	drop(r)
+
 	# CREA-001 : la créature occupe plus de place ; UI-006 : noms lisibles en encre papier cernée
 	var c = spawn()
 	var tag: Label3D = c.people[0]["tag"]
