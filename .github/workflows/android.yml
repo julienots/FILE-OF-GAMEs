@@ -32,7 +32,7 @@ jobs:
           SETTINGS
           /tmp/godot --headless --editor --import
           /tmp/godot --headless --quit-after 120 2>&1 | tee /tmp/log
-          for test in tests/weather.gd tests/rig.gd tests/ui_check.gd world_test.gd test_campaign.gd tests/claude/*.gd; do if test -f "$test"; then XDG_DATA_HOME=$(mktemp -d) timeout 60 /tmp/godot --headless --fixed-fps 60 -s "$test" >> /tmp/log 2>&1 || { cat /tmp/log; exit 1; }; fi; done
+          for test in tests/weather.gd tests/rig.gd tests/ui_check.gd world_test.gd test_campaign.gd tests/claude/*.gd tests/inter/*.gd; do if test -f "$test"; then XDG_DATA_HOME=$(mktemp -d) timeout 60 /tmp/godot --headless --fixed-fps 60 -s "$test" >> /tmp/log 2>&1 || { cat /tmp/log; exit 1; }; fi; done
           ! grep -E 'SCRIPT ERROR|^ERROR:' /tmp/log || exit 1
           /tmp/godot --headless --export-debug Android build/Woods.apk
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)

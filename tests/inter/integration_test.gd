@@ -1,0 +1,232 @@
+extends SceneTree
+## Intégration du repaire et des quêtes dans le jeu, sauvegarde v2 et migration v1 (Claude Inter).
+## Lancer avec un dossier de données vide :
+## XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 -s tests/inter/integration_test.gd
+const WORLD = preload("res://world.gd")
+const LAIR_CODE = preload("res://lair/lair.gd")
+const FILE = "user://deversoir"
+var failures := 0
+var checks := 0
+
+func check(ok: bool, msg: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error("integration: " + msg)
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func wipe() -> void:
+	for i in 2:
+		if FileAccess.file_exists(FILE + str(i)):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(FILE + str(i)))
+
+func write_raw(slot: int, data: String) -> void:
+	var f := FileAccess.open(FILE + str(slot), FileAccess.WRITE)
+	f.store_line(data.sha256_text())
+	f.store_string(data)
+	f.close()
+
+func newest() -> Dictionary:
+	## Contenu du fichier le plus récent : {"slot": n, "data": Variant}.
+	var best := {}
+	for slot in 2:
+		var f := FileAccess.open(FILE + str(slot), FileAccess.READ)
+		if not f:
+			continue
+		f.get_line()
+		var parsed = JSON.parse_string(f.get_buffer(f.get_length() - f.get_position()).get_string_from_utf8())
+		var gen := -1.0
+		if parsed is Dictionary and parsed.get("core") is Array:
+			gen = parsed["core"][1]
+		elif parsed is Array:
+			gen = parsed[1]
+		if gen >= 0 and (best.is_empty() or gen > best["gen"]):
+			best = {"slot": slot, "gen": gen, "data": parsed}
+	return best
+
+func spawn():
+	var g = preload("res://game.gd").new()
+	root.add_child(g)
+	paused = false
+	return g
+
+func drop(g) -> void:
+	g.ready_to_save = false
+	root.remove_child(g)
+	g.free()
+
+func clear_lane(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = .32
+	shape.height = 2.55
+	q.shape = shape
+	q.transform = Transform3D(Basis.IDENTITY, a + Vector3.UP * 1.3)
+	if not space.intersect_shape(q).is_empty():
+		return false
+	q.motion = b - a
+	return space.cast_motion(q)[0] >= 1.
+
+func at(g, local: Vector3) -> void:
+	g.player.position = g.lair.to_global(local) + Vector3.UP * .2
+
+func run() -> void:
+	if FileAccess.file_exists(FILE + "0") or FileAccess.file_exists(FILE + "1"):
+		push_error("Refusing to overwrite existing user saves. Run with temporary XDG_DATA_HOME.")
+		quit(2)
+		return
+
+	# --- Placement du repaire et clairière
+	var g = spawn()
+	check(g.ready_to_save, "game ready")
+	check(g.lair.is_inside_tree(), "lair in scene")
+	check(g.lair.global_position.distance_to(WORLD.LAIR) < .01, "lair position")
+	check(absf(g.lair.rotation.y - WORLD.LAIR_YAW) < .001, "lair yaw")
+	var entrance: Vector3 = (g.lair.to_global(Vector3(0, 0, 1)) - g.lair.global_position).normalized()
+	check(entrance.dot((Vector3.ZERO - WORLD.LAIR).normalized()) > .98, "entrance faces the crossroads")
+	check(WORLD.lair_clearing(WORLD.LAIR) and not WORLD.lair_clearing(WORLD.LAIR + Vector3(20, 0, 0)), "clearing helper")
+	var world = g.get_child(0)
+	var spruce = world.primitives["spruce"]
+	var trees := 0
+	var close := 0
+	for c in world.get_children():
+		if c is MultiMeshInstance3D and c.multimesh.mesh == spruce:
+			for k in c.multimesh.instance_count:
+				var o: Vector3 = c.multimesh.get_instance_transform(k).origin
+				trees += 1
+				if Vector2(o.x - WORLD.LAIR.x, o.z - WORLD.LAIR.z).length() < WORLD.LAIR_CLEAR:
+					close += 1
+	check(trees > 500, "forest still planted (%d)" % trees)
+	check(close == 0, "no tree within %.1f m of the lair (%d)" % [WORLD.LAIR_CLEAR, close])
+	await physics_frame
+	await physics_frame
+	await physics_frame
+	var space: PhysicsDirectSpaceState3D = g.get_world_3d().direct_space_state
+	check(clear_lane(space, WORLD.LAIR + entrance * 6.6, WORLD.LAIR + entrance * .5), "walk from the clearing into the lair")
+
+	# --- Nuit : lue sur l'atmosphère (0 = 18 h, 120 = 6 h)
+	g.air.clock = 60.
+	g.air._illuminate()
+	check(g.is_night(), "clock 60 is night")
+	g.air.clock = 180.
+	g.air._illuminate()
+	check(not g.is_night(), "clock 180 is day")
+
+	# --- Quête « La lettre qui revient » : parler, lac, Murmure
+	if g.player.monster:
+		g.action("transform")
+	g.player.position = g.people[0].model.position
+	g.action("interact")
+	check(g.quests.is_active("lettre"), "talk:Alma starts the letter quest")
+	check(not g.ui.notes.is_empty(), "quest message queued for display")
+	g.player.position = WORLD.LAKE + Vector3(9.5, .2, 0)
+	g.track_places()
+	check(g.lair.secret == LAIR_CODE.SECRET_HINTED, "lake visit hints the lair secret")
+	check(int(g.quests.serialize_state()["q"]["lettre"]["step"]) == 1, "visit:lake advances the letter quest")
+	g.track_places()
+	check(g.lair.secret == LAIR_CODE.SECRET_HINTED, "lake visit counted once")
+	g.player.position = g.people[0].model.position
+	g.action("transform")
+	check(g.quests.is_active("rumeur"), "form:monster starts the rumour quest")
+	g.selected = 0
+	g.cooldown = 0
+	g.action("power")
+	check(g.quests.is_done("lettre"), "scare:Alma:Murmure completes the letter quest")
+
+	# --- Repaire : visite, décorations, secret
+	at(g, Vector3.ZERO)
+	g.track_places()
+	check(g.lair.visits == 1, "entering the lair counts a visit")
+	check(g.quests.is_active("nid"), "visit:lair starts the nest quest")
+	check(g.lair.serialize_state()["visits"] == 1, "visit serialized")
+	at(g, LAIR_CODE.SLOT_POS[0])
+	check(g.lair.prompt_at(g.player.position) != "", "slot prompt")
+	g.refresh()
+	check(g.ui.objective.begins_with("Repaire · "), "objective shows the lair prompt")
+	for n in 4:
+		g.action("interact")
+	check(g.lair.slots[0] == 1, "bed cycled four times")
+	check(g.quests.is_done("nid"), "three distinct beds complete the nest quest")
+	at(g, LAIR_CODE.SLOT_POS[1])
+	g.action("interact")
+	check(g.lair.slots[1] == 1, "trophy changed")
+	at(g, LAIR_CODE.BASIN_POS)
+	g.air.night = 1.
+	if not g.player.monster:
+		g.action("transform")
+	g.action("interact")
+	check(g.lair.secret == LAIR_CODE.SECRET_REVEALED, "basin revealed at night in creature form")
+	check(g.quests.is_active("reflet"), "secret:lake starts the reflection quest")
+
+	# --- Registre et carte
+	g.refresh()
+	check(g.ui.den is Vector3 and g.ui.den.distance_to(WORLD.LAIR) < .01, "lair pin on the map")
+	check("Repaire · " in g.ui.journal and "Quêtes secondaires" in g.ui.journal, "journal lists lair and side quests")
+	check("\n" in g.ui.objective, "side quest objective on the objective line")
+
+	# --- Sauvegarde v2 et relecture
+	check(g.save_game(), "save v2")
+	var last := newest()
+	check(last.get("data") is Dictionary and last["data"].get("v") == 2.0, "file is v2")
+	check(last["data"].get("lair") is Dictionary and last["data"].get("quests") is Dictionary, "v2 carries lair and quests")
+	drop(g)
+	var h = spawn()
+	check(h.heard & 1 == 1, "core restored")
+	check(h.lair.slots[0] == 1 and h.lair.slots[1] == 1, "lair slots restored")
+	check(h.lair.secret == LAIR_CODE.SECRET_REVEALED and h.lair.visits == 1, "lair secret and visits restored")
+	check(h.quests.is_done("lettre") and h.quests.is_done("nid") and h.quests.is_active("reflet"), "quests restored")
+
+	# --- Module corrompu : le reste de la sauvegarde reste valable
+	last = newest()
+	var broken: Dictionary = last["data"]
+	broken["core"][1] = last["gen"] + 1
+	broken["lair"] = {"v": 99, "slots": "x"}
+	write_raw((int(last["gen"]) + 1) % 2, JSON.stringify(broken))
+	drop(h)
+	h = spawn()
+	check(h.generation == int(last["gen"]) + 1, "newest file chosen despite bad lair")
+	check(h.heard & 1 == 1 and h.quests.is_done("lettre"), "core and quests kept when lair is refused")
+	check(h.lair.slots[0] == 0 and h.lair.slots[1] == 0 and h.lair.secret == 0, "refused lair stays default")
+	drop(h)
+
+	# --- Version inconnue : fichier ignoré, l'autre emplacement sert de secours
+	last = newest()
+	var future: Dictionary = last["data"].duplicate(true)
+	future["v"] = 3
+	future["core"][1] = last["gen"] + 1
+	write_raw((int(last["gen"]) + 1) % 2, JSON.stringify(future))
+	h = spawn()
+	check(h.generation == int(last["gen"]), "unknown version ignored, backup slot used")
+	drop(h)
+
+	# --- Migration depuis le format v1 (tableau de 15 nombres)
+	wipe()
+	write_raw(1, JSON.stringify([1, 3, 1, 0, 0, 2, 0, 0, 5.0, 6.0, 30.0, 10, 0, 0, 0]))
+	var m = spawn()
+	check(m.generation == 3 and m.heard == 1 and m.secret == 2, "v1 core migrated")
+	check(m.player.position.distance_to(Vector3(5, .2, 6)) < .01, "v1 position migrated")
+	check(absf(m.people[0].fear - 10.) < .01, "v1 fear migrated")
+	check(m.lair.slots[0] == 0 and m.lair.secret == 0 and m.quests.completed_count() == 0, "modules default after v1")
+	check(m.save_game(), "save after migration")
+	last = newest()
+	check(last["data"] is Dictionary and last["data"].get("v") == 2.0 and int(last["gen"]) == 4, "migrated save rewritten as v2")
+	drop(m)
+	m = spawn()
+	check(m.generation == 4 and m.heard == 1 and m.secret == 2, "migrated save reloads")
+
+	# --- Nouvelle partie : repaire et quêtes remis à zéro
+	at(m, LAIR_CODE.SLOT_POS[0])
+	m.action("interact")
+	m.player.position = m.people[1].model.position
+	if m.player.monster:
+		m.action("transform")
+	m.action("interact")
+	check(m.lair.slots[0] == 1 and m.quests.is_active("battant"), "state before reset")
+	m.action("reset")
+	check(m.lair.slots[0] == 0 and m.lair.visits == 0 and not m.quests.is_active("battant"), "reset clears lair and quests")
+	drop(m)
+
+	print("Integration: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)

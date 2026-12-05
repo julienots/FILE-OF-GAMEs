@@ -13,6 +13,12 @@ const TIMBER = "483535"
 const EDGE = "815c44"
 const LIGHT = "ffc06a"
 const LAKE = Vector3(32,0,-27)
+## Repaire de la créature (lair/, REQ-002) : entrée tournée vers le carrefour.
+const LAIR = Vector3(-38,0,36)
+const LAIR_YAW = 2.33
+const LAIR_CLEAR = 7.5
+## Tronc couché du repaire, en coordonnées locales xz (voir lair.gd, _build_trunk).
+const LAIR_TRUNK = [Vector2(0,-5.8),Vector2(11,-8.8)]
 
 func p(k:String, pos:Vector3, size3:Vector3, tint:String, rot:=Vector3.ZERO, solid:=false):
 	var base := frame * Transform3D(Basis.from_euler(rot),pos)
@@ -195,12 +201,24 @@ func forest():
 				if absf(x)<8 and z< -33:continue
 			var pt:=Vector3(x,0,z)
 			if pt.distance_to(LAKE)<10:continue
+			if lair_clearing(pt):
+				# Mêmes tirages qu'un arbre planté : le reste de la forêt ne bouge pas.
+				rng.randf_range(7,18)
+				rng.randi()
+				rng.randf()
+				continue
 			var h:=rng.randf_range(7,18)
 			var c:String=["304841","3e5849","263b38","475745"][rng.randi()%4]
 			p("spruce",pt,Vector3(h*.83,h,h*.83),c,Vector3(0,rng.randf()*TAU,0))
 			p("cone",pt+Vector3.UP*h*.29,Vector3(.53,h*.60,.53),TIMBER,Vector3.ZERO,maxf(absf(x),absf(z))<56)
 			if maxf(absf(x),absf(z))<55:
 				p("stone",pt+Vector3(.46,.04,0),Vector3(.93,.35,.61),"545854")
+
+static func lair_clearing(pt:Vector3)->bool:
+	var l:=Basis(Vector3.UP,-LAIR_YAW)*(pt-LAIR)
+	var q:=Vector2(l.x,l.z)
+	if q.length()<LAIR_CLEAR:return true
+	return q.distance_to(Geometry2D.get_closest_point_to_segment(q,LAIR_TRUNK[0],LAIR_TRUNK[1]))<2.4
 
 func lake():
 	var mesh:=CylinderMesh.new()
