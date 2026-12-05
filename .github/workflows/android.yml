@@ -46,6 +46,7 @@ jobs:
           XDG_DATA_HOME=$(mktemp -d) timeout 120 /tmp/godot --headless -s tests/visual/perf.gd 2>&1 | grep '^perf' || true
           XDG_DATA_HOME=$(mktemp -d) timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" /tmp/godot --audio-driver Dummy --rendering-driver opengl3 --resolution 960x540 -s tests/visual/perf.gd 2>&1 | grep '^perf' || true
           CAPTURE_DIR=$PWD/build/captures XDG_DATA_HOME=$(mktemp -d) timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" /tmp/godot --audio-driver Dummy --rendering-driver opengl3 --resolution 960x540 -s tests/visual/capture.gd 2>&1 | grep -vE '^\s*$' | tail -40
+          CAPTURE_DIR=$PWD/build/captures XDG_DATA_HOME=$(mktemp -d) timeout 150 xvfb-run -a -s "-screen 0 1280x720x24" /tmp/godot --audio-driver Dummy --rendering-driver opengl3 --resolution 960x540 -s tests/visual/anim_capture.gd 2>&1 | grep -vE '^\s*$' | tail -30
           ls -la build/captures
           for f in build/captures/*.jpg; do echo "CAPTURE-BEGIN $(basename $f)"; base64 -w 0 "$f"; echo; echo "CAPTURE-END"; done
       - uses: actions/upload-artifact@v4

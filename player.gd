@@ -33,6 +33,12 @@ var pad := Control.new()
 var _query := PhysicsShapeQueryParameters3D.new()
 var _probe := SphereShape3D.new()
 var _focused := true
+## Caméra (Claude) : secousse et à-coup de champ de vision à la mue, champ plus large en course.
+const BASE_FOV := 63.0
+var shake := 0.0
+var _kick := 0.0
+var _form_seen := false
+var _age := 0.0
 
 func _ready() -> void:
 	collision_layer = 2
@@ -46,9 +52,11 @@ func _ready() -> void:
 	floor_snap_length = .24
 	add_child(model)
 	model.monster = monster
+	model.dust = true
+	_form_seen = monster
 	add_child(camera)
 	camera.current = true
-	camera.fov = 63.0
+	camera.fov = BASE_FOV
 	camera.near = .055
 	camera.far = 155.0
 	_probe.radius = .19
@@ -159,6 +167,18 @@ func _physics_process(dt:float) -> void:
 	_rig(dt)
 
 func _rig(dt:float) -> void:
+	_age += dt
+	if monster != _form_seen:
+		_form_seen = monster
+		if _age > .5:
+			shake = .55
+			_kick = 1.0
+	shake = move_toward(shake,0.0,dt*.9)
+	_kick = move_toward(_kick,0.0,dt*1.6)
+	var run := clampf(Vector2(velocity.x,velocity.z).length()/6.25,0.0,1.0)
+	# À-coup : le champ se resserre pendant l'anticipation puis s'ouvre au moment de l'éclat.
+	var punch := -5.0*sin(PI*clampf((1.0-_kick)/.25,0.0,1.0)) if _kick > .75 else 9.0*sin(PI*clampf((.75-_kick)/.75,0.0,1.0))
+	camera.fov = lerpf(camera.fov,BASE_FOV+4.0*run+(punch if _kick > 0.0 else 0.0),1.0-exp(-12.0*dt))
 	_height = lerpf(_height,1.76 if monster else 1.56,1.0-exp(-5.0*dt))
 	camera.rotation = Vector3(_look_pitch,_look_yaw,0)
 	var origin := Vector3.UP * _height
@@ -174,6 +194,9 @@ func _rig(dt:float) -> void:
 		if safe.size() > 0 and safe[0] < 1: _reach = maxf(0,_reach * safe[0] - .02)
 	else: _reach = 0.0
 	camera.position = origin + offset.normalized()*_reach
+	if shake > 0.0:
+		var a := shake*shake*.12
+		camera.position += camera.basis * Vector3(sin(Time.get_ticks_msec()*.061)*a,cos(Time.get_ticks_msec()*.047)*a,0.0)
 	model.visible = _reach > (.88 if monster else .53)
 
 func _draw_pad() -> void:

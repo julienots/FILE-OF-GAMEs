@@ -16,6 +16,25 @@ static var cache: Dictionary = {}
 static var shader: Shader
 var st: SurfaceTool
 var bone := 0
+## --- Animation (Claude) : mue en séquence, inclinaison, poussière de pas.
+const TransformFX = preload("res://fx/transform_fx.gd")
+## Durée de la mue : anticipation (0–0,22), échange par dissolution (0,18–0,70), retour avec dépassement.
+const MORPH_TIME := 1.15
+## -1 hors mue, sinon secondes écoulées depuis le changement de forme.
+var morph := -1.0
+## Effets visuels de mue (éclat, onde, flash) : désactivable pour un double ou une scène de test.
+var morph_fx := true
+## Poussière aux pas (le joueur seulement, pour limiter le coût).
+var dust := false
+var lean := 0.0
+var bank := 0.0
+var _was := false
+var _prev_speed := 0.0
+var _prev_yaw := 0.0
+var _feet: Array[CPUParticles3D] = []
+var _last_step := 0
+## Âge du modèle : une forme fixée dans la première demi-seconde (relecture de sauvegarde) s'applique sans mue.
+var _age := 0.0
 var xf := Transform3D.IDENTITY   # repère local d'un groupe (ex. crâne agrandi), appliqué par rod()
 const BARK = "43383f"
 const RIDGE = "886657"
@@ -32,6 +51,12 @@ render_mode cull_disabled;
 uniform float other;
 uniform vec4 motion;
 uniform vec3 state;
+// Mue (Claude) : 0 = forme pleine, 1 = forme disparue ; rise = 1 pour la forme qui apparaît (du sol vers le haut).
+uniform float dissolve = 0.0;
+uniform float rise = 0.0;
+uniform vec3 edge_color = vec3(.44,.84,.76);
+varying vec3 rest;
+float cell(vec3 q){return fract(sin(dot(floor(q),vec3(12.9898,78.233,37.719)))*43758.5453);}
 void bend(inout vec3 p,inout vec3 n,vec2 origin,float a){
 	mat2 r=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
 	p.yz=r*(p.yz-origin)+origin;n.yz=r*n.yz;
@@ -63,6 +88,7 @@ void beast(inout vec3 p,inout vec3 n,float id,float f,float stride,float t,float
 	if(id<6.) p.y+=.012*breath+.03*stride*cos(f*2.);
 }
 void vertex(){
+	rest=VERTEX;
 	float id=floor(UV.x+.1);
 	float k=other;
 	float f=motion.x;
@@ -95,6 +121,16 @@ void fragment(){
 	ALBEDO=COLOR.rgb;
 	ROUGHNESS=.87;
 	EMISSION=COLOR.rgb*(UV.y*(1.45+1.8*other)+state.z*.55+.055);
+	if(dissolve>.001){
+		// Cellules de 7 cm mêlées à la hauteur : la forme part en écailles, du bas (ou du haut) vers l'autre bout.
+		float h=clamp(rest.y/2.4,0.,1.);
+		float m=cell(rest*14.)*.5+mix(h,1.-h,rise)*.5;
+		float d=dissolve*1.1-.05;
+		if(m<d) discard;
+		float edge=1.-smoothstep(0.,.08,m-d);
+		EMISSION+=edge_color*edge*5.;
+		ALBEDO=mix(ALBEDO,edge_color,edge*.6);
+	}
 }
 """
 
@@ -105,6 +141,8 @@ func _ready():
 	clock = variant * 3.91
 	prev = global_position
 	blend = float(monster)
+	_was = monster
+	_prev_yaw = rotation.y
 	_add(false)
 	if variant == 0 or monster:
 		_add(true)
@@ -136,21 +174,124 @@ func _process(dt):
 	prev = global_position
 	diff.y = 0
 	speed = lerpf(speed, minf(8., diff.length()/maxf(dt,0.001)),1.-exp(-13.*dt))
+	var before = phase
 	phase = fmod(phase + dt * (3.+speed*1.9),TAU)
 	clock += dt
 	accent = move_toward(accent,0.,dt*1.55)
 	if monster and forms.size()==1: _add(true)
-	blend = move_toward(blend,float(monster),dt*1.45)
+	_age += dt
+	if monster != _was:
+		_was = monster
+		if _age > .5: _start_morph()
+	if morph >= 0.:
+		morph += dt
+		blend = smoothstep(.18,.70,morph/MORPH_TIME)
+		if not monster: blend = 1.-blend
+		if morph >= MORPH_TIME: morph = -1.
+	else:
+		blend = float(monster)
+	_body_motion(dt)
+	if dust: _steps(before)
 	_draw_pose()
 
+func _start_morph():
+	morph = 0.
+	if not morph_fx or not is_inside_tree(): return
+	var fx = TransformFX.new()
+	fx.color = TransformFX.TO_BEAST if monster else TransformFX.TO_HUMAN
+	add_child(fx)
+	fx.global_position = global_position
+
+## Penché vers l'avant à l'accélération et en course, couché dans les virages.
+func _body_motion(dt):
+	var accel = (speed-_prev_speed)/maxf(dt,.001)
+	_prev_speed = speed
+	var turn = wrapf(rotation.y-_prev_yaw,-PI,PI)/maxf(dt,.001)
+	_prev_yaw = rotation.y
+	var k = .55 if monster else 1.
+	var want_lean = clampf(-(speed*.022+clampf(accel,-12.,12.)*.012)*k,-.26,.12)
+	var want_bank = clampf(turn*speed*.011*k,-.24,.24)
+	lean = lerpf(lean,want_lean,1.-exp(-8.*dt))
+	bank = lerpf(bank,want_bank,1.-exp(-6.*dt))
+
+## Une bouffée de poussière à chaque pose de pied (deux par cycle).
+func _steps(before):
+	if speed < 1.3: return
+	var step = int(floor(phase/PI))
+	var was = int(floor(before/PI))
+	if step == was: return
+	if _feet.is_empty():
+		for i in 2: _feet.append(_dust_emitter())
+	var e = _feet[step%2]
+	var side = -1. if step%2==0 else 1.
+	e.global_position = to_global(Vector3(side*(.45 if monster else .12),.04,-.15 if monster else 0.))
+	e.amount = 10 if speed > 4. else 6
+	e.restart()
+	_last_step += 1
+
+func _dust_emitter() -> CPUParticles3D:
+	var e = CPUParticles3D.new()
+	var m = SphereMesh.new()
+	m.radius = .06
+	m.height = .09
+	m.radial_segments = 5
+	m.rings = 2
+	var mat = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	m.material = mat
+	e.mesh = m
+	e.one_shot = true
+	e.emitting = false
+	e.explosiveness = .9
+	e.lifetime = .55
+	e.local_coords = false
+	e.top_level = true
+	e.direction = Vector3.UP
+	e.spread = 70.
+	e.initial_velocity_min = .4
+	e.initial_velocity_max = 1.1
+	e.gravity = Vector3(0,-.6,0)
+	e.damping_min = 1.
+	e.damping_max = 2.
+	e.scale_amount_min = .6
+	e.scale_amount_max = 1.5
+	var g = Gradient.new()
+	g.set_color(0,Color(.62,.55,.45,.55))
+	g.set_color(1,Color(.62,.55,.45,0.))
+	e.color_ramp = g
+	e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(e)
+	return e
+
 func _draw_pose():
+	var t = morph/MORPH_TIME if morph >= 0. else 1.
+	# Anticipation : le corps se ramasse et tremble ; après l'échange, la nouvelle forme se déploie en dépassant.
+	var squash = 1.-.16*sin(PI*clampf(t/.24,0.,1.)) if t < .24 else 1.
+	var settle = 1.+.10*sin(PI*clampf((t-.55)/.45,0.,1.))*(1.-clampf((t-.55)/.45,0.,1.)) if t > .55 and t < 1. else 1.
+	var shiver = .025*sin(clock*71.)*clampf(1.-absf(t-.3)/.3,0.,1.) if morph >= 0. else 0.
+	var edge = Color("6fd6c2") if monster else Color("ffc06a")
 	for i in forms.size():
-		var g = smoothstep(0.,.85,blend if i==1 else 1.-blend)
-		forms[i].visible = g>.015
+		var mine = (i==1) == monster
+		var d
+		if morph < 0.:
+			d = 0. if mine else 1.
+		else:
+			var swap = smoothstep(.18,.70,t)
+			d = 1.-swap if mine else swap
+		forms[i].visible = d < .995
 		if not forms[i].visible: continue
+		var sc = squash*(settle if mine else 1.)
+		forms[i].scale = Vector3(sc*(2.-squash),sc,sc*(2.-squash)) if squash < 1. else Vector3.ONE*sc
+		forms[i].rotation = Vector3(lean,0.,bank)
+		forms[i].position = Vector3(shiver,0.,0.)
 		var mat = forms[i].material_override as ShaderMaterial
-		mat.set_shader_parameter("motion",Vector4(phase,clampf(speed/3.4,0,1),clock,clampf(fright,0,1)))
-		mat.set_shader_parameter("state",Vector3(sin(PI*accent),g,sin(PI*blend)))
+		mat.set_shader_parameter("motion",Vector4(phase,clampf(speed/3.4,0,1.2),clock,clampf(fright,0,1)))
+		mat.set_shader_parameter("state",Vector3(sin(PI*accent),1.,sin(PI*blend)))
+		mat.set_shader_parameter("dissolve",d)
+		mat.set_shader_parameter("rise",1. if mine else 0.)
+		mat.set_shader_parameter("edge_color",Vector3(edge.r,edge.g,edge.b))
 
 func p(x:float,y:float,z:float=0.) -> Vector3:
 	return Vector3(x,y,z)
