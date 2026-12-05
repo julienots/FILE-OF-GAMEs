@@ -17,7 +17,7 @@ jobs:
           curl -fsSL --retry 3 "${base}_export_templates.tpz" -o /tmp/t.zip
           d=$HOME/.local/share/godot/export_templates/4.5.1.stable
           mkdir -p "$d"
-          unzip -j /tmp/t.zip 'templates/android_*apk' -d "$d"
+          unzip -j /tmp/t.zip 'templates/android_*' 'templates/version.txt' -d "$d"
       - name: Test and export
         run: |
           export JAVA_HOME=$JAVA_HOME_17_X64
@@ -32,7 +32,7 @@ jobs:
           SETTINGS
           /tmp/godot --headless --editor --import
           /tmp/godot --headless --quit-after 120 2>&1 | tee /tmp/log
-          for test in tests/rig.gd tests/ui_check.gd world_test.gd test_campaign.gd; do if test -f "$test"; then XDG_DATA_HOME=$(mktemp -d) timeout 60 /tmp/godot --headless --fixed-fps 60 -s "$test" >> /tmp/log 2>&1 || { cat /tmp/log; exit 1; }; fi; done
+          for test in tests/weather.gd tests/rig.gd tests/ui_check.gd world_test.gd test_campaign.gd; do if test -f "$test"; then XDG_DATA_HOME=$(mktemp -d) timeout 60 /tmp/godot --headless --fixed-fps 60 -s "$test" >> /tmp/log 2>&1 || { cat /tmp/log; exit 1; }; fi; done
           ! grep -E 'SCRIPT ERROR|^ERROR:' /tmp/log || exit 1
           /tmp/godot --headless --export-debug Android build/Woods.apk
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)

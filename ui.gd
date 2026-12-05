@@ -103,12 +103,14 @@ func place(c,x,y,w,h):
 
 func label_at(s,x,y,w,h,n,col=PAPER):
 	var l=Label.new()
-	l.text=s
+	l.size=Vector2(w,h)
 	l.add_theme_font_size_override("font_size",n)
 	l.add_theme_color_override("font_color",col)
 	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	return place(l,x,y,w,h)
+	place(l,x,y,w,h)
+	l.text=s
+	return l
 
 func slab(x,y,w,h,col):
 	var s=ColorRect.new()
