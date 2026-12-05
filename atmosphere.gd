@@ -28,6 +28,7 @@ var beds: Dictionary = {}
 var bank: Dictionary = {}
 var cursor := 0
 var synthesizer := Thread.new()
+const Trace = preload("res://common/trace.gd")
 const FRONTS := ["Accalmie","Brume","Pluie","Orage","Grand vent","Accalmie","Brume","Grand vent","Pluie"]
 # Packed as rain, fog, wind, storm
 const AIR := {
@@ -194,6 +195,7 @@ func _illuminate():
 	dust.set_shader_parameter("wind",gale)
 
 func _physics_process(dt):
+	Trace.once("physique (atmosphère)")
 	clock += dt
 	flash = move_toward(flash,0.0,dt*1.45)
 	tick += dt
@@ -250,10 +252,12 @@ func effect(kind:String,pos:Vector3):
 	p.stream = bank[kind]
 	p.pitch_scale = rng.randf_range(0.91,1.09)
 	p.volume_db = -9 if kind in ["wood","step","bird","creak","owl"] else -2
+	Trace.once("son : " + kind)
 	p.play()
 
 func _mix():
 	if synthesizer.is_started() and not synthesizer.is_alive():
+		Trace.once("sons synthétisés")
 		bank = synthesizer.wait_to_finish()
 		for k in ["wind","rain","strings"]:
 			var bed := AudioStreamPlayer.new()
@@ -261,6 +265,7 @@ func _mix():
 			bed.stream = bank[k]
 			add_child(bed)
 			beds[k] = bed
+			Trace.once("son : ambiance " + k)
 			bed.play()
 	var roof := 0.34 if sheltered else 1.0
 	var gain := {"wind":(0.19+0.37*gale)*roof,"rain":rainfall*0.46*roof,"strings":0.08+night*0.16+mist*0.08}

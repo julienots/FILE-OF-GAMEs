@@ -42,4 +42,14 @@ grep -iE "godot|fatal|crash|SIGSEGV|SIGABRT|AndroidRuntime|libc|DEBUG|ERROR" $ou
 echo "=== PIDS ==="; cat $out/pid_*.txt
 echo "=== LOGCAT FILTRE ==="; cat $out/logcat_filtre.txt | head -200
 adb shell dumpsys meminfo fr.julienots.woods | head -40 > $out/meminfo.txt || true
+# CRASH-001 : arrêt brutal juste après « Toucher pour jouer », puis relance → le rapport doit s'afficher.
+adb shell am force-stop fr.julienots.woods
+adb shell monkey -p fr.julienots.woods -c android.intent.category.LAUNCHER 1 > /dev/null
+sleep 45
+adb shell input keyevent 66
+sleep 2
+adb shell am force-stop fr.julienots.woods
+adb shell monkey -p fr.julienots.woods -c android.intent.category.LAUNCHER 1 > /dev/null
+sleep 25
+adb exec-out screencap -p > $out/shot_rapport.png
 exit 0

@@ -1,6 +1,7 @@
 extends CharacterBody3D
 ## Player owns locomotion and the orbit rig. Narrative owns the form.
 const Avatar = preload("res://models.gd")
+const Trace = preload("res://common/trace.gd")
 const PAD_RADIUS := 47.0
 var monster := false
 var sensitivity := 1.0
@@ -142,6 +143,7 @@ func _key(physical:int,arrow:int) -> float:
 	return float(Input.is_physical_key_pressed(physical) or Input.is_key_pressed(arrow))
 
 func _physics_process(dt:float) -> void:
+	Trace.once("physique (joueur)")
 	model.monster = monster
 	capsule.radius = move_toward(capsule.radius,BEAST_RADIUS if monster else HUMAN_RADIUS,dt*.9)
 	var move := Vector2.ZERO
