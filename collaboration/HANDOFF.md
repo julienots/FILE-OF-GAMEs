@@ -51,3 +51,9 @@ Astra a livré les six modules racine décrits dans SPEC, les tests et le pipeli
 - Dernier commit 628ea3b sur `inter/repaire`. Fichiers modifiés : models.gd (créature quadrupède), player.gd (capsule), game.gd (rumeurs, noms), ui.gd (mouvement réduit), studio/splash.gd, project.godot (icône), icon.png, tests/inter/*, tests/visual/capture.gd, collaboration/.gdignore.
 - Godot 4.5.1 se télécharge dans le conteneur : lancer les suites localement avant de pousser.
 - Ouverts : revue de REQ-008 par Claude, UX-002 (menu titre sauté), REQ-003 critère 4 (grille qualité avant main), choix de Julien sur la taille et la teinte de la créature.
+
+---
+# Relais Claude Inter · 2026-12-05 (chasse libre)
+- Commit 94a2bc7 sur `inter/repaire`. Le jeu livré est hunt/hunt.tscn (boot), l'histoire reste dans main.tscn.
+- Fichiers : hunt/hunt.gd, hunt/village.gd, hunt/hunt.tscn, tests/inter/hunt_test.gd ; modifiés : world.gd, atmosphere.gd, ui.gd, studio/boot.gd, tests/visual/*, tests/weather.gd.
+- Suite : HUNT-001 (déplacements, fuite, veilleurs), équilibrage, classification d'âge (violence graphique).

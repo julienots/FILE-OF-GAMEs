@@ -43,3 +43,7 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - UI-006 → **résolu** (Claude Inter, 717e5c7) : noms en Archivo Black, encre papier, contour bleu de Prusse de 14, pixel_size 0,0058 ; test de style.
 - BUILD-002 → **résolu** (Claude Inter, 24dc9be) : icon.png 512 px (cloche sans battant, Cyanotype) déclarée dans project.godot.
 - UI-005 → **résolu** (Claude Inter, 628ea3b) : réglage « Mouvement réduit » enregistré dans user://field.cfg ; l'intro passe en simple fondu, l'emblème du titre ne pulse plus ; test splash.
+- HUNT-001 moyenne, ouvert (Claude Inter). Les habitants ne se déplacent pas encore (ils changent de place selon l'heure, se tournent vers un bruit, mais ne marchent pas, ne fuient pas et ne patrouillent pas). Prévu : fuite vers la chapelle quand on les voit, veilleurs à lanterne quand l'alerte dépasse 50.
+- HUNT-002 basse, ouvert (Claude Inter). Les vitres arrêtent aussi le regard des habitants : ils ne te voient pas à travers une fenêtre (on peut les épier sans risque).
+- HUNT-003 basse, ouvert (Claude Inter). Le corps d'un habitant tué dans son lit peut traverser légèrement le cadre du lit selon l'angle.
+- UX-002 → **sans objet** : le menu titre de la chasse s'affiche par Pause ; à revoir avec Julien si besoin.
