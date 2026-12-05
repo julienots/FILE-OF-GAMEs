@@ -97,7 +97,10 @@ func _init() -> void:
 	reset()
 
 func reset() -> void:
+	## Nouvelle partie : progression effacée, forme humaine. La nuit suit l'horloge du monde
+	## (non remise à zéro), game.gd la renvoie au prochain basculement.
 	_state.clear()
+	_monster = false
 	for q in QUESTS:
 		if q["start"] == null:
 			_state[q["id"]] = _fresh()

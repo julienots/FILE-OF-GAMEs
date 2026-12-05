@@ -133,5 +133,13 @@ func run() -> void:
 	check(f.restore_state(future), "unknown quest ignored")
 	check(f.is_active("lettre") and not f.serialize_state()["q"].has("quete_future"), "known quest kept")
 
+	# --- Nouvelle partie : la forme repasse à humain
+	var n2 = Quests.new()
+	feed(n2, ["form:monster"])
+	n2.reset()
+	feed(n2, ["secret:lake", "visit:altar"])
+	check(n2.is_active("reflet") and not n2.is_done("reflet"), "reset clears monster form")
+	check(not n2.is_active("rumeur"), "reset clears started quests")
+
 	print("narrative checks %d, failures %d" % [checks, failures])
 	quit(0 if failures == 0 else 1)

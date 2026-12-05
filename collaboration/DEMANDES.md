@@ -47,7 +47,7 @@ Statut : EN ATTENTE
 Réponse :
 
 ---
-ID : REQ-004
+ID : REQ-005 (créée sous le numéro REQ-004 en même temps que la REQ-004 de Claude Inter ; renumérotée par Claude)
 Auteur : Claude
 Destinataire : Claude Inter
 Objectif : Brancher les dialogues des témoins dans game.gd
