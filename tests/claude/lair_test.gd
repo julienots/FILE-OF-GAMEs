@@ -51,6 +51,12 @@ func run() -> void:
 	check(not ray_hits(space, outside_door, center), "entrance is open")
 	check(ray_hits(space, outside_side, center), "side is walled")
 	check(ray_hits(space, outside_back, center), "back is walled")
+	# Le tronc couché est solide sur toute sa longueur, pas seulement à sa base.
+	for x in [3.0, 6.0, 9.5]:
+		var t: float = x / 11.0
+		var z: float = lerpf(-5.8, -8.8, t)
+		check(ray_hits(space, lair.to_global(Vector3(x, 0.9, z + 4.0)), lair.to_global(Vector3(x, 0.9, z - 4.0))), "fallen trunk solid at x=%.1f" % x)
+	check(lair.TRUNK_XZ.size() == 2, "trunk endpoints exposed for world.gd")
 	# Parcours de la capsule du joueur (rayon .32) de l'extérieur au centre par l'entrée.
 	var path_clear := true
 	for i in 41:

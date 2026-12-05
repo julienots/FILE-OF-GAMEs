@@ -26,6 +26,11 @@ const VARIANTS := [
 ]
 const SLOT_POS := [Vector3(-2.3, 0, -1.6), Vector3(2.3, 0, -1.7)]
 const BASIN_POS := Vector3(0, 0, -3.0)
+## Tronc couché, en coordonnées locales : extrémités au sol (xz) et rayons. Source unique
+## pour world.gd (clairière sans arbres) et pour la collision ci-dessous.
+const TRUNK_XZ := [Vector2(0, -5.8), Vector2(11.0, -8.8)]
+const TRUNK_Y := [1.3, 0.7]
+const TRUNK_R := [1.45, 0.7]
 const SECRET_HIDDEN := 0
 const SECRET_HINTED := 1
 const SECRET_REVEALED := 2
@@ -302,8 +307,20 @@ func _build_floor() -> void:
 
 func _build_trunk() -> void:
 	## Le chêne renversé : tronc couché derrière la clairière, dont les racines forment la voûte.
-	var trunk := _tube(_bezier(Vector3(0, 1.3, -RADIUS - 0.6), Vector3(4.5, 1.1, -RADIUS - 2.2), Vector3(11.0, 0.7, -RADIUS - 3.6), 8), 1.45, 0.7, 10)
+	var a := Vector3(TRUNK_XZ[0].x, TRUNK_Y[0], TRUNK_XZ[0].y)
+	var b := Vector3(TRUNK_XZ[1].x, TRUNK_Y[1], TRUNK_XZ[1].y)
+	var mid := Vector3(4.5, 1.1, -RADIUS - 2.2)
+	var trunk := _tube(_bezier(a, mid, b, 8), TRUNK_R[0], TRUNK_R[1], 10)
 	_mesh(trunk, _bark, Vector3.ZERO)
+	# Collision le long du tronc (le tube visuel n'en a pas) : sphères qui se chevauchent.
+	var pts := _bezier(a, mid, b, 12)
+	for i in pts.size():
+		var col_s := CollisionShape3D.new()
+		var sph := SphereShape3D.new()
+		sph.radius = lerpf(TRUNK_R[0], TRUNK_R[1], float(i) / (pts.size() - 1)) * 0.95
+		col_s.shape = sph
+		col_s.position = pts[i]
+		_body.add_child(col_s)
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(3.0, 2.8, 2.8)

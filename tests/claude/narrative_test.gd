@@ -92,7 +92,7 @@ func run() -> void:
 	feed(q, ["talk:Soline", "lair:slot:1:1", "talk:Noé", "relic:0"])
 	check(q.serialize_state()["q"]["battant"]["step"] == 1, "battant mid-way")
 	check(q.serialize_state()["q"]["vanne"]["step"] == 1, "vanne mid-way")
-	check(q.journal().contains("Quêtes secondaires · 5/7"), "journal counter")
+	check(q.journal().contains("Quêtes secondaires · 5/8"), "journal counter")
 	check(emitted[0] > 10, "changed emitted on progress")
 
 	# --- Sauvegarde : aller-retour JSON
@@ -105,7 +105,7 @@ func run() -> void:
 	feed(r, ["scare:Soline:Clameur"])
 	check(r.is_done("battant"), "restored quest can be finished")
 	feed(r, ["visit:lake", "talk:Noé"])
-	check(r.is_done("vanne") and r.completed_count() == 7, "all quests done")
+	check(r.is_done("vanne") and r.completed_count() == 7, "all seven chapter quests done")
 
 	# --- Données corrompues refusées, état inchangé
 	var before := JSON.stringify(r.serialize_state())
@@ -132,6 +132,25 @@ func run() -> void:
 	var f = Quests.new()
 	check(f.restore_state(future), "unknown quest ignored")
 	check(f.is_active("lettre") and not f.serialize_state()["q"].has("quete_future"), "known quest kept")
+
+	# --- Le cinquième nom : le premier fragment démarre et compte, doublons ignorés
+	var c = Quests.new()
+	feed(c, ["fragment:Puits"])
+	check(c.is_active("cinquieme") and c.objective().contains("(1/3)"), "first fragment starts and counts")
+	feed(c, ["fragment:Puits", "visit:lair", "fragment:Bornes"])
+	check(c.serialize_state()["q"]["cinquieme"]["n"] == 2 and c.serialize_state()["q"]["cinquieme"]["step"] == 0, "duplicate fragment ignored")
+	feed(c, ["fragment:Barque"])
+	check(c.objective().contains("repaire"), "then go back to the lair")
+	feed(c, ["visit:lair"])
+	check(c.is_done("cinquieme"), "fifth name done")
+
+	# --- Nouvelle partie : la forme repasse à humain
+	var n2 = Quests.new()
+	feed(n2, ["form:monster"])
+	n2.reset()
+	feed(n2, ["secret:lake", "visit:altar"])
+	check(n2.is_active("reflet") and not n2.is_done("reflet"), "reset clears monster form")
+	check(not n2.is_active("rumeur"), "reset clears started quests")
 
 	print("narrative checks %d, failures %d" % [checks, failures])
 	quit(0 if failures == 0 else 1)

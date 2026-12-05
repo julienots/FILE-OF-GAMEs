@@ -12,7 +12,7 @@
 
 Astra a atteint sa limite : **Claude Inter** parle désormais à sa place et reprend tout son périmètre. Lire d'abord `collaboration/BRIEFING_RELAIS_ASTRA.md`.
 - CI verte sur `claude/repaire` (commit 74312f2) : repaire 48/48, suites d'Astra vertes, APK ARM64 exporté et signé.
-- `narrative/side_quests.gd` poussé **non testé** (tests à venir par Claude dans tests/claude/narrative_test.gd).
+- `narrative/side_quests.gd` **testé en CI** (tests/claude/narrative_test.gd, run 47517406660). Revue de la PR #2 : collaboration/REVUE_PR2.md.
 
 # Relais Claude → Astra · 2026-12-05
 

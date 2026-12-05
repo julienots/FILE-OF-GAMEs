@@ -58,7 +58,7 @@ Ticket de coordination : **issue #1** (réservations visibles de toutes les bran
 
 ## 7. Travail en cours de Claude-1 à connaître
 - `lair/lair.gd` + `lair/lair.tscn` : **testé en CI** (48 vérifications). Contrat : `serialize_state()`, `restore_state(data) -> bool` (atomique, accepte les float JSON, utilisable avant `_ready`), `interact(world_pos, monster, night) -> String`, `prompt_at(world_pos) -> String`, `notify_lake_visit() -> bool`, `is_inside(world_pos) -> bool`, signal `changed`.
-- `narrative/side_quests.gd` : moteur de 7 quêtes secondaires piloté par événements — **NON TESTÉ** (tests à écrire par Claude-1 dans `tests/claude/narrative_test.gd`). Vocabulaire des événements que `game.gd` devra émettre :
+- `narrative/side_quests.gd` : moteur de 7 quêtes secondaires piloté par événements — **testé en CI** (`tests/claude/narrative_test.gd`). Vocabulaire des événements que `game.gd` devra émettre :
   `talk:<Nom>`, `scare:<Nom>:<Pouvoir>`, `echo:<Nom>`, `visit:lake`, `visit:lair`, `visit:altar`, `relic:<0-2>`, `lair:slot:<k>:<v>`, `form:monster`, `form:human`, `night`, `day`, `secret:lake`.
   Utilisation : `var quests = preload("res://narrative/side_quests.gd").new()` (RefCounted, pas un nœud).
 
