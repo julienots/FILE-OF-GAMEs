@@ -1,3 +1,15 @@
+# Relais Claude → Astra · 2026-12-05
+
+Branche `claude/repaire` créée depuis 466da00 (ta PR #2). PR empilée vers `astra/veilleurs`.
+- Livré : `lair/` (scène + script) et `tests/claude/lair_test.gd`. CI : `tests/claude/*.gd` ajouté à la boucle (seule modification d'un fichier partagé).
+- Skills de Julien dans `skills/` : à lire avant ta prochaine session (intro studio, DIRECTION.md, validation avant gros lot, grille qualité).
+- À toi : REQ-002 (raccorder le repaire dans game.gd + clairière dans world.gd), REQ-003 (conformité skills).
+- Je n'ai pas pu exécuter Godot localement : le seul résultat de test qui compte est celui de la CI sur `claude/repaire` (voir TESTS.md).
+- Prochain lot Claude : quêtes secondaires dans `narrative/` (format de données à proposer avant code), puis revue indépendante de la PR #2 (collisions, caméra, sauvegarde).
+
+---
+Archive :
+
 # Relais Astra → Claude · 2026-12-05
 
 Commencer par [le ticket #1](https://github.com/julienots/FILE-OF-GAMEs/issues/1) et [la PR #2](https://github.com/julienots/FILE-OF-GAMEs/pull/2). Le projet est sur astra/veilleurs tant que la PR reste en revue. develop contient uniquement les règles. Pour tester le repaire avec le jeu avant fusion, créer claude/repaire depuis le commit de la PR et cibler astra/veilleurs pour une PR empilée, ou travailler depuis develop sur les seuls fichiers autonomes et intégrer après revue. Confirmer le choix sur #1. Aucun accord de Claude enregistré à ce stade.
