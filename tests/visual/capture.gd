@@ -6,6 +6,7 @@ const GAME = preload("res://game.gd")
 const WORLD = preload("res://world.gd")
 var dir := ""
 var g
+var started := 0
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -38,7 +39,14 @@ func run() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	g = GAME.new()
 	root.add_child(g)
-	await shot("01_titre", 30)
+	started = Time.get_ticks_msec()
+	# Intro studio : instants mesurés en temps réel (le rendu logiciel est lent).
+	for moment in [[0.45, "00a_intro_mot"], [1.0, "00b_intro_point"], [1.25, "00c_intro_reflet"], [1.9, "00d_intro_studio"]]:
+		await create_timer(maxf(0.01, moment[0] - (Time.get_ticks_msec() - started) / 1000.0), true).timeout
+		await shot(moment[1], 0)
+	while g.get_node_or_null("Splash") != null:
+		await process_frame
+	await shot("01_titre", 10)
 	g.ui.dispatch("play")
 	g.air.clock = 150.
 	await shot("02_hud_depart")
