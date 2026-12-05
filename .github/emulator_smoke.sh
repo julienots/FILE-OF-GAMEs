@@ -41,4 +41,5 @@ adb logcat -d > $out/logcat.txt
 grep -iE "godot|fatal|crash|SIGSEGV|SIGABRT|AndroidRuntime|libc|DEBUG|ERROR" $out/logcat.txt | grep -v "chatty" | head -300 > $out/logcat_filtre.txt
 echo "=== PIDS ==="; cat $out/pid_*.txt
 echo "=== LOGCAT FILTRE ==="; cat $out/logcat_filtre.txt | head -200
+adb shell dumpsys meminfo fr.julienots.woods | head -40 > $out/meminfo.txt || true
 exit 0
