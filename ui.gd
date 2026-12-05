@@ -13,6 +13,7 @@ var journal = ""
 var hero = Vector3.ZERO
 var witnesses = []
 var den = null
+var sites = []
 var notes = []
 var end_title = ""
 var end_body = ""
@@ -68,10 +69,12 @@ func status(o:String,s:String,j:String):
 	if is_instance_valid(mission): mission.text=o
 	if is_instance_valid(metrics): metrics.text=s
 
-func track(h:Vector3,w:Array,lair=null):
+func track(h:Vector3,w:Array,lair=null,places:=[]):
+	## places : [[position, résolu], ...] pour les lieux déjà découverts.
 	hero=h
 	witnesses=w.duplicate()
 	den=lair
+	sites=places.duplicate()
 
 func note(msg:String):
 	## Message différé (quêtes) : affiché quand le message en cours a fini, sans l'écraser.
@@ -176,6 +179,10 @@ func chart(c:Control):
 	if den is Vector3:
 		var d=Vector2(den.x,den.z)*2.2
 		c.draw_colored_polygon(PackedVector2Array([d+Vector2(0,-8),d+Vector2(7,0),d+Vector2(0,8),d+Vector2(-7,0)]),MIST)
+	for site in sites:
+		var q=Vector2(site[0].x,site[0].z)*2.2
+		if site[1]: c.draw_circle(q,6,MIST)
+		else: c.draw_arc(q,6,0,TAU,16,MIST,2)
 	var p=Vector2(hero.x,hero.z)*2.2
 	c.draw_circle(p,8,INK)
 	c.draw_circle(p,5,Color.AQUAMARINE)
@@ -201,13 +208,14 @@ func redraw():
 		slab(23,18,3,112,COPPER)
 		metrics=label_at(stats,39,22,375,23,14,COPPER)
 		mission=label_at(objective,39,46,373,78,15)
+		mission.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 		btn("Plan","map",w-184,18,74,48)
 		btn("Pause","pause",w-102,18,78,48)
 		btn("Interagir","interact",w-250,h-144,108,54)
 		btn("Muer","transform",w-134,h-144,110,54)
 		btn("Choisir","cycle",w-250,h-82,108,56)
 		btn("Invoquer","power",w-134,h-82,110,56,true)
-		notice=label_at(last_msg,0.5*w-240,h-236,480,84,16)
+		notice=label_at(last_msg,23,138,406,74,15)
 		notice.add_theme_stylebox_override("normal",box(INK,COPPER))
 		notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		notice.visible=until>0
@@ -253,6 +261,7 @@ func redraw():
 			label_at("Voix restantes",165,y+399,142,31,16,COPPER)
 			label_at("□ Rituel",321,y+399,96,31,16)
 			if den is Vector3: label_at("◇ Repaire",321,y+423,110,26,15,MIST)
+			if sites.size(): label_at("○ Lieu étrange",165,y+423,150,26,15,MIST)
 		"journal":
 			var scroll=ScrollContainer.new()
 			place(scroll,36,y+137,388,288)

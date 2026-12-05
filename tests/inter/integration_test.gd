@@ -280,6 +280,9 @@ func run() -> void:
 		q.action("interact")
 		q.action("interact")
 	check(q.places.is_solved("Puits"), "well solved over three nights")
+	check(q.sites_seen & 1 == 1, "well discovered")
+	q.refresh()
+	check(q.ui.sites.size() == 1 and q.ui.sites[0][1] == true, "solved well pinned on the map")
 	check(q.quests.is_active("cinquieme"), "fragment starts the fifth-name quest")
 
 	# Bornes dans l'ordre I à V
@@ -310,11 +313,13 @@ func run() -> void:
 
 	# Sauvegarde : nuits, lieux et dialogues relus ; lieu corrompu sans perte du reste
 	var saved_nights: int = q.nights
+	var saved_seen: int = q.sites_seen
 	check(q.save_game(), "save with places")
 	drop(q)
 	q = spawn()
 	check(q.nights == saved_nights, "nights restored")
 	check(q.places.fragments() == 3, "places restored")
+	check(q.sites_seen == saved_seen and saved_seen > 0, "discovered sites restored")
 	check(q.dialogue.times("Alma", "Murmure") == 1, "dialogue memory restored")
 	last = newest()
 	var bad: Dictionary = last["data"]
@@ -327,7 +332,7 @@ func run() -> void:
 	check(q.generation == int(last["gen"]) + 1 and q.places.fragments() == 0, "refused places stay default")
 	check(q.nights == 0 and q.dialogue.times("Alma", "Murmure") == 1 and q.quests.is_done("cinquieme"), "bad nights ignored, other modules kept")
 	q.action("reset")
-	check(q.places.fragments() == 0 and q.dialogue.times("Alma", "Murmure") == 0, "reset clears places and dialogue")
+	check(q.places.fragments() == 0 and q.dialogue.times("Alma", "Murmure") == 0 and q.sites_seen == 0, "reset clears places, sites and dialogue")
 	drop(q)
 
 	print("Integration: %d checks, %d failures" % [checks, failures])

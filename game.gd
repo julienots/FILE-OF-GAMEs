@@ -13,6 +13,7 @@ const SAVE_VERSION=2
 const MAX_SAVE=65536
 const WORLD=preload("res://world.gd")
 const LAIR_CODE=preload("res://lair/lair.gd")
+const PLACES_CODE=preload("res://places/mysteries.gd")
 var player=preload("res://player.gd").new()
 var air=preload("res://atmosphere.gd").new()
 var ui=preload("res://ui.gd").new()
@@ -23,6 +24,8 @@ var places=preload("res://places/mysteries.tscn").instantiate()
 ## Nuits écoulées depuis le début de la partie (+1 à chaque bascule jour → nuit), sauvegardé :
 ## air.clock repart modulo 240 à la relecture.
 var nights=0
+## Lieux mystérieux découverts (bit par site de WORLD.PLACES, dans l'ordre de PLACES_CODE.SITES), sauvegardé.
+var sites_seen=0
 var at_lake=false
 var at_altar=false
 var in_lair=false
@@ -114,6 +117,11 @@ func track_places():
 	var near_altar=player.position.distance_to(ALTAR)<4
 	if near_altar and not at_altar:tell(quests.push("visit:altar"))
 	at_altar=near_altar
+	var sites=PLACES_CODE.SITES
+	for k in sites.size():
+		if not sites_seen&(1<<k) and player.position.distance_to(WORLD.PLACES[sites[k]][0])<12:
+			sites_seen|=1<<k
+			dirty=true
 	var night=is_night()
 	if night!=was_night:
 		if night:
@@ -229,6 +237,7 @@ func action(id:String):
 			quests.reset()
 			dialogue=preload("res://narrative/dialogue.gd").new()
 			places.restore_state({"v":1,"well":[],"stones":0,"boat":false,"solved":[false,false,false]})
+			sites_seen=0
 			at_lake=false
 			at_altar=false
 			in_lair=false
@@ -366,13 +375,17 @@ func refresh():
 	if places.fragments()>0:journal+="\n\nFragments de mémoire · %d/3"%places.fragments()
 	journal+="\n\n"+quests.journal()
 	ui.status(objective,stats,journal)
-	ui.track(player.position,pins,WORLD.LAIR if lair.visits>0 else null)
+	var found=[]
+	for k in PLACES_CODE.SITES.size():
+		if sites_seen&(1<<k) or places.is_solved(PLACES_CODE.SITES[k]):
+			found.append([WORLD.PLACES[PLACES_CODE.SITES[k]][0],places.is_solved(PLACES_CODE.SITES[k])])
+	ui.track(player.position,pins,WORLD.LAIR if lair.visits>0 else null,found)
 
 func save_game()->bool:
 	var fears=[]
 	for p in people:fears.append(p.fear)
 	var core=[1,generation+1,heard,claimed,endings,secret,selected,int(player.monster),player.position.x,player.position.z,air.clock]+fears
-	var state={"v":SAVE_VERSION,"core":core,"nights":nights,"lair":lair.serialize_state(),"quests":quests.serialize_state(),"dialogue":dialogue.serialize_state(),"places":places.serialize_state()}
+	var state={"v":SAVE_VERSION,"core":core,"nights":nights,"seen":sites_seen,"lair":lair.serialize_state(),"quests":quests.serialize_state(),"dialogue":dialogue.serialize_state(),"places":places.serialize_state()}
 	var f=FileAccess.open(FILE+str((generation+1)%2),FileAccess.WRITE)
 	if f:
 		var data=JSON.stringify(state)
@@ -430,6 +443,8 @@ func restore():
 	if best.has("quests"):quests.restore_state(best["quests"])
 	if best.has("dialogue"):dialogue.restore_state(best["dialogue"])
 	if best.has("places"):places.restore_state(best["places"])
+	var seen=best.get("seen")
+	if seen is float and seen==floorf(seen) and seen>=0 and seen<8:sites_seen=int(seen)
 	var n=best.get("nights")
 	if (n is float or n is int) and is_finite(float(n)) and n>=0 and n<=100000000 and float(n)==floorf(float(n)):nights=int(n)
 

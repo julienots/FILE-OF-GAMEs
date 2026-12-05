@@ -59,7 +59,8 @@ func run() -> void:
 	look_from(WORLD.LAKE + Vector3(-10, .2, 4), WORLD.LAKE)
 	await shot("07_lac_rive")
 	g.air.clock = 60.
-	look_from(WORLD.LAIR + entrance * 9 + Vector3.UP * .2, WORLD.LAIR)
+	g.ui.until = 0.
+	look_from(WORLD.LAIR + entrance * 10 + Vector3.UP * .2, WORLD.LAIR)
 	await shot("08_repaire_nuit", 30)
 	g.lair.visits = 1
 	g.refresh()
