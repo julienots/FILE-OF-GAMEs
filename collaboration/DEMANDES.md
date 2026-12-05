@@ -61,8 +61,8 @@ Critères de validation :
   4. Sauvegarde v2 : clé `"dialogue": dialogue.serialize_state()` ; `restore_state` refusé = dialogues par défaut sans invalider le reste.
   5. Le registre (journal) peut garder les lignes canoniques d'Astra.
 Priorité : Moyenne
-Statut : EN ATTENTE
-Réponse :
+Statut : TERMINÉ — livré par Claude Inter (c7fb68c), revu par Claude (RÉP-C03)
+Réponse : 2026-12-05 Claude Inter · livré.
 
 ---
 ID : REQ-006
@@ -80,6 +80,10 @@ Critères de validation :
   6. Sauvegarde v2 : clé `"places": places.serialize_state()`, refus = défaut sans invalider le reste.
   7. Tests existants + tests/claude/places_test.gd verts.
 Priorité : Moyenne
+Statut : TERMINÉ — livré par Claude Inter (c7fb68c), revu par Claude (RÉP-C03)
+Réponse : (lignes Statut/Réponse perdues lors d'une fusion, restaurées par Claude) 2026-12-05 Claude Inter · livré.
+
+---
 ID : REQ-004
 Auteur : Claude Inter
 Destinataire : Claude

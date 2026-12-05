@@ -18,6 +18,11 @@ var air=preload("res://atmosphere.gd").new()
 var ui=preload("res://ui.gd").new()
 var lair=preload("res://lair/lair.tscn").instantiate()
 var quests=preload("res://narrative/side_quests.gd").new()
+var dialogue=preload("res://narrative/dialogue.gd").new()
+var places=preload("res://places/mysteries.tscn").instantiate()
+## Nuits écoulées depuis le début de la partie (+1 à chaque bascule jour → nuit), sauvegardé :
+## air.clock repart modulo 240 à la relecture.
+var nights=0
 var at_lake=false
 var at_altar=false
 var in_lair=false
@@ -69,6 +74,8 @@ func _ready():
 	lair.position=WORLD.LAIR
 	lair.rotation.y=WORLD.LAIR_YAW
 	add_child(lair)
+	places.name="Places"
+	add_child(places)
 	ui.player=player
 	ui.action.connect(action)
 	add_child(ui)
@@ -76,11 +83,16 @@ func _ready():
 	was_night=bool(quests.serialize_state()["night"])
 	lair.changed.connect(mark_dirty)
 	quests.changed.connect(mark_dirty)
+	places.changed.connect(mark_dirty)
+	places.solved.connect(on_place_solved)
 	ready_to_save=true
 	refresh()
 
 func mark_dirty():
 	dirty=true
+
+func on_place_solved(site:String,_text:String):
+	tell(quests.push("fragment:"+site))
 
 func is_night()->bool:
 	## Horloge : 0 = 18 h 00, 120 = 6 h 00. L'atmosphère calcule déjà la part de nuit.
@@ -103,7 +115,11 @@ func track_places():
 	if near_altar and not at_altar:tell(quests.push("visit:altar"))
 	at_altar=near_altar
 	var night=is_night()
-	if night!=was_night:tell(quests.push("night" if night else "day"))
+	if night!=was_night:
+		if night:
+			nights+=1
+			dirty=true
+		tell(quests.push("night" if night else "day"))
 	was_night=night
 
 func ring(pos:Vector3,r:float,color:Color,vertical:bool=false)->MeshInstance3D:
@@ -211,6 +227,8 @@ func action(id:String):
 				people[i].model.position=AXES[i]*(2.2+i*4.2)
 			lair.restore_state({"v":1,"slots":[0,0],"secret":0,"visits":0})
 			quests.reset()
+			dialogue=preload("res://narrative/dialogue.gd").new()
+			places.restore_state({"v":1,"well":[],"stones":0,"boat":false,"solved":[false,false,false]})
 			at_lake=false
 			at_altar=false
 			in_lair=false
@@ -235,6 +253,9 @@ func talk():
 			if lair.slots[k]!=before[k]:tell(quests.push("lair:slot:%d:%d"%[k,lair.slots[k]]))
 		if lair.secret!=hidden and lair.secret==LAIR_CODE.SECRET_REVEALED:tell(quests.push("secret:lake"))
 		return
+	if places.prompt_at(player.position)!="":
+		ui.toast(places.interact(player.position,{"monster":player.monster,"night":is_night(),"nid":nights,"mist":air.mist,"rain":air.rainfall}))
+		return
 	var s=relic_near()
 	if s>=0:
 		secret|=1<<s
@@ -258,7 +279,8 @@ func talk():
 	if distance(i)>4:ui.toast("Approche un témoin ou un anneau doré.")
 	elif player.monster:ui.toast("Reprends visage humain pour parler.")
 	else:
-		ui.toast(NAMES[i]+" · "+LINES[i])
+		var context={"heard":bool(heard&(1<<i)),"fear":people[i].fear,"echo":bool(claimed&(1<<i)),"night":is_night()}
+		ui.toast(NAMES[i]+" · "+dialogue.line_for(NAMES[i],context))
 		heard|=1<<i
 		people[i].wait=6
 		tell(quests.push("talk:"+NAMES[i]))
@@ -299,6 +321,7 @@ func cast():
 		if p.model.position.distance_to(peer.model.position)<16:peer.fear=minf(100,peer.fear+9)
 		msg=NAMES[i]+" · "+FRIGHTS[i]
 		events.append("scare:%s:%s"%[NAMES[i],power])
+		dialogue.remember(NAMES[i],power)
 		if heard&(1<<i) and p.fear>=60 and not claimed&(1<<i):
 			claimed|=1<<i
 			events.append("echo:"+NAMES[i])
@@ -320,6 +343,8 @@ func refresh():
 	if relic_near()>=0: objective="Archive à portée · interagis"
 	var den=lair.prompt_at(player.position)
 	if den!="": objective="Repaire · "+den
+	var site=places.prompt_at(player.position)
+	if site!="": objective="Lieu étrange · "+site
 	var side=quests.objective()
 	if side!="": objective+="\n"+side
 	var stats="%s · %d/4 · %s"%["Créature" if player.monster else "Humain",count_bits(claimed),POWERS[selected]]
@@ -338,6 +363,7 @@ func refresh():
 	journal+="\n\nFins découvertes · %d/2"%count_bits(endings)
 	if lair.visits>0:
 		journal+="\n\nRepaire · %s : %s · %s : %s"%[LAIR_CODE.SLOT_NAMES[0],LAIR_CODE.VARIANTS[0][lair.slots[0]],LAIR_CODE.SLOT_NAMES[1],LAIR_CODE.VARIANTS[1][lair.slots[1]]]
+	if places.fragments()>0:journal+="\n\nFragments de mémoire · %d/3"%places.fragments()
 	journal+="\n\n"+quests.journal()
 	ui.status(objective,stats,journal)
 	ui.track(player.position,pins,WORLD.LAIR if lair.visits>0 else null)
@@ -346,7 +372,7 @@ func save_game()->bool:
 	var fears=[]
 	for p in people:fears.append(p.fear)
 	var core=[1,generation+1,heard,claimed,endings,secret,selected,int(player.monster),player.position.x,player.position.z,air.clock]+fears
-	var state={"v":SAVE_VERSION,"core":core,"lair":lair.serialize_state(),"quests":quests.serialize_state()}
+	var state={"v":SAVE_VERSION,"core":core,"nights":nights,"lair":lair.serialize_state(),"quests":quests.serialize_state(),"dialogue":dialogue.serialize_state(),"places":places.serialize_state()}
 	var f=FileAccess.open(FILE+str((generation+1)%2),FileAccess.WRITE)
 	if f:
 		var data=JSON.stringify(state)
@@ -402,6 +428,10 @@ func restore():
 	# Modules : un refus laisse le module tel quel (par défaut au lancement) sans invalider le reste.
 	if best.has("lair"):lair.restore_state(best["lair"])
 	if best.has("quests"):quests.restore_state(best["quests"])
+	if best.has("dialogue"):dialogue.restore_state(best["dialogue"])
+	if best.has("places"):places.restore_state(best["places"])
+	var n=best.get("nights")
+	if (n is float or n is int) and is_finite(float(n)) and n>=0 and n<=100000000 and float(n)==floorf(float(n)):nights=int(n)
 
 func _notification(what):
 	if ready_to_save and what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_CLOSE_REQUEST]:save_game()

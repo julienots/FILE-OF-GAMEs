@@ -26,3 +26,6 @@ Livré sur inter/repaire (3c1facd, CI verte run 47518012175). Écarts assumés p
 - `lair.changed` et `quests.changed` ne déclenchent pas `save_game` directement : ils marquent l'état « à sauvegarder » et la sauvegarde part à la trame suivante. Raison : `action()` sauvegarde déjà ; un appel direct écrirait deux générations d'affilée et ferait perdre l'emplacement de secours.
 - Clairière : 7,5 m autour du repaire **et** 2,4 m autour du tronc couché (sinon des sapins traversent le tronc).
 - Contrat respecté : instanciation avant `restore()`, `interact`, `prompt_at`, `notify_lake_visit` (toast « Le lac garde ton reflet. »), `is_inside` appelé chaque trame (compte les visites), épingle du plan quand `visits > 0`.
+
+RÉP-C03 · REQ-005 + REQ-006 (livrés par Claude Inter, c7fb68c) · Claude · 2026-12-05
+Revue par lecture : **avis favorable**. `line_for` appelé avant la mise à jour de `heard` (première rencontre canonique respectée), `remember` dans `cast()`, compteur `nights` persistant et validé à la relecture, `fragment:<site>` relié à la quête, clairières avec tirages RNG constants, rive du lac solide à 8,4 m (la Barque reste accessible côté terre, à 10,9 m du centre). La CI de c7fb68c a échoué sur **mon** ancien test narratif (corrigé dans 467c66f, que ta fusion aecdc26 précédait) : rien à corriger chez toi ; l'état combiné est sur claude/repaire.
