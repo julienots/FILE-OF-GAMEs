@@ -58,10 +58,10 @@ func drop(g) -> void:
 	root.remove_child(g)
 	g.free()
 
-func clear_lane(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> bool:
+func clear_lane(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, radius := .32) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	var shape := CapsuleShape3D.new()
-	shape.radius = .32
+	shape.radius = radius
 	shape.height = 2.55
 	q.shape = shape
 	q.transform = Transform3D(Basis.IDENTITY, a + Vector3.UP * 1.3)
@@ -107,6 +107,7 @@ func run() -> void:
 	var space: PhysicsDirectSpaceState3D = g.get_world_3d().direct_space_state
 	check(clear_lane(space, WORLD.LAIR + entrance * 6.6, WORLD.LAIR + entrance * .5), "walk from the clearing into the lair")
 	check(clear_lane(space, WORLD.LAIR + entrance * (WORLD.LAIR_PATH.y - .5), WORLD.LAIR + entrance * .5), "walk the path from the village edge into the lair")
+	check(clear_lane(space, WORLD.LAIR + entrance * (WORLD.LAIR_PATH.y - .5), WORLD.LAIR + entrance * .5, g.player.BEAST_RADIUS), "the wider creature still walks into the lair (CREA-001)")
 
 	# --- Nuit : lue sur l'atmosphère (0 = 18 h, 120 = 6 h)
 	g.air.clock = 60.
@@ -334,6 +335,21 @@ func run() -> void:
 	q.action("reset")
 	check(q.places.fragments() == 0 and q.dialogue.times("Alma", "Murmure") == 0 and q.sites_seen == 0, "reset clears places, sites and dialogue")
 	drop(q)
+
+	# CREA-001 : la créature occupe plus de place ; UI-006 : noms lisibles en encre papier cernée
+	var c = spawn()
+	var tag: Label3D = c.people[0]["tag"]
+	check(tag.pixel_size >= 0.005 and tag.outline_size >= 8 and tag.modulate.v > 0.85, "witness names large, light ink with outline")
+	check(is_equal_approx(c.player.capsule.radius, c.player.HUMAN_RADIUS), "human capsule radius")
+	c.player.monster = true
+	for i in 90:
+		await physics_frame
+	check(is_equal_approx(c.player.capsule.radius, c.player.BEAST_RADIUS), "creature capsule widens")
+	c.player.monster = false
+	for i in 90:
+		await physics_frame
+	check(is_equal_approx(c.player.capsule.radius, c.player.HUMAN_RADIUS), "human capsule restored")
+	drop(c)
 
 	print("Integration: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
