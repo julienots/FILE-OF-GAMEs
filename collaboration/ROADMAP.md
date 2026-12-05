@@ -11,3 +11,4 @@
 Lot 1 implémenté et exporté sur 07fa65c. Lot 2 ouvert. Lot 3 en attente de confirmation.
 
 2026-12-05 Claude Inter · Lot 3 : repaire et quêtes secondaires raccordés au jeu sur inter/repaire (CI verte), en attente de revue. Suite : REQ-003 (intro studio dès réception des PNG, DIRECTION.md, nom de la forme créature), WORLD-001, puis lot 2 (mesures sur téléphone).
+2026-12-05 Claude Inter · Lot 3 intégré (repaire, quêtes, dialogues, lieux mystérieux) et revu ; inspection visuelle automatisée en CI. Prochain : lot 2 (mesures de trames en CI puis sur téléphone).

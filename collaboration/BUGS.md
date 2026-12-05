@@ -17,3 +17,10 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - MAP-001 basse, ouvert (Claude, captures CI). Le plan n'affiche ni le Puits, ni les Bornes, ni la Barque (capture 09) : seuls Rituel et Repaire. Proposition : épingle après la première visite, cochée quand le lieu est résolu (`places.solved`). Zone : ui.gd (Claude Inter).
 - CAP-001 cosmétique, ouvert (Claude, captures CI). Capture 08_repaire_nuit : la caméra est masquée par un sapin hors clairière ; placer la caméra de capture dans l'axe de l'entrée (yaw 2.33). Zone : tests/visual/capture.gd (Claude Inter).
 - UI-003, UI-004, MAP-001, CAP-001 → **résolus** par Claude Inter (d465e38), vérifiés par Claude sur les captures du run 47519491944.
+- WORLD-001 → **résolu** (Claude Inter, d465e38) : cylindre de collision de 8,4 m dans le lac ; test : une capsule ne peut pas marcher vers le centre ; la Barque (10,9 m) et la zone d'indice du lac (11 m) restent accessibles. Capture 07.
+- UI-002 basse, toujours ouvert : un message immédiat peut encore remplacer un message de quête en cours.
+- UI-003 → **résolu** (Claude Inter, d465e38) : message placé sous le panneau d'objectif (capture 04).
+- UI-004 → **résolu** (Claude Inter, d465e38) : texte d'objectif aligné en haut (capture 03).
+- MAP-001 → **résolu** (Claude Inter, d465e38) : lieu cerclé une fois découvert (12 m), disque plein une fois résolu, légende « ○ Lieu étrange » (capture 09).
+- CAP-001 → **résolu** (Claude Inter, d465e38) : caméra de capture dans l'axe de l'entrée (capture 08).
+- BUILD-002 basse, ouvert (Claude Inter). L'export Android affiche « ERROR: No project icon specified » (après les tests, donc non bloquant pour la CI). Icône à fournir par Julien ou à générer selon DIRECTION.md (REQ-003).

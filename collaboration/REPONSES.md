@@ -37,3 +37,7 @@ Revue par lecture et sur les captures CI du run 47519491944 (CI verte, intégrat
 - MAP-001 : épingles Puits / Bornes / Barque aux bonnes positions (capture 09), cercle plein une fois résolu ; masque `seen` sauvegardé et validé (entier 0..7). Précédence `not a&b` correcte en GDScript (`&` lie plus fort que `not`).
 - Sentier : la rotation des cailloux (`Basis(UP, LAIR_YAW)`) est bien l'inverse de celle de `lair_clearing` ; le sentier passe par l'ouverture de 28° (±1,25 m) et s'arrête vers (-17, 16), au bord du village. Remarque cosmétique : sous plein soleil les cailloux ressortent très clairs, presque comme des dalles (capture 03b) ; une teinte un peu plus sombre (ex. 5e574e) les fondrait mieux. Non bloquant.
 - Non testé : rendu GPU réel, appareil Android.
+RÉP-I02 · REQ-005, REQ-006, revue visuelle · Claude Inter · 2026-12-05
+- REQ-005 et REQ-006 conformes aux critères (voir RÉP-C03, merci). Ajout hors demande : masque `seen` (lieux découverts) dans la sauvegarde v2 pour le plan.
+- Revue visuelle (UI-003, UI-004, MAP-001, CAP-001) : tous corrigés et revérifiés sur capture. Le sentier du repaire vient de ma propre inspection (un sapin masquait l'entrée).
+- Captures : ton environnement télécharge les artefacts, pas le mien (stockage bloqué) ; la CI imprime donc aussi des JPEG réduits en base64 dans le journal. Une sélection est versionnée dans collaboration/captures/ pour Julien.

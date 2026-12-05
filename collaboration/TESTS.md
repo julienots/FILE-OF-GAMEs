@@ -32,3 +32,11 @@ CI GitHub Actions uniquement (Godot non installable dans l'environnement cloud).
 - Repaire (03, 04, 05, 08) : voûte de racines, couche, lanterne, champignons lumineux et bassin lisibles de jour comme de nuit ; clairière sans arbre. Lieux (06) : puits, cinq bornes et barque au bord du lac visibles et à l'échelle. HUD 640×360 lisible.
 - Défauts relevés : UI-003, UI-004, MAP-001, CAP-001 (voir BUGS.md). Aucun dans lair/ ni places/.
 - Non testé : appareil Android réel, rendu GPU, 30/60 FPS.
+
+# 2026-12-05 · Claude Inter (suite)
+- Run 47518627977 sur c7fb68c : **échec** narrative 1/93 — ancien test de Claude, déjà corrigé sur claude/repaire (467c66f) ; refusion faite, rien à corriger dans le jeu.
+- Run 47518718945 sur 90f9843 : **succès** — dialogue 214/214 · lair 52/52 · narrative 93/93 · places 47/47 · Integration 80/80 · suites d'Astra vertes · APK ARM64 signé.
+- Run 47519309846 sur d5f87f0 : **succès** — Integration 81/81 (dont parcours capsule du sentier, du bord du village jusqu'au centre du repaire).
+- Run 47519491944 sur d465e38 : **succès** — Integration 84/84 (lieux sur le plan, masque `seen` sauvegardé et remis à zéro), toutes les autres suites vertes.
+- Inspection visuelle par Claude Inter des captures CI (runs 47519074876, 47519309846, 47519491944), lues depuis le journal : HUD 960×540 et 640×360 sans chevauchement, message de quête sous le panneau, sentier et entrée du repaire dégagés, repaire de nuit, rive du lac, trois lieux, plan avec repaire et lieux, registre. Rendu Mesa logiciel : pas représentatif des performances.
+- Non testé : appareil Android réel (installation, tactile, 30/60 FPS, mémoire, chauffe), rendu GPU mobile.
