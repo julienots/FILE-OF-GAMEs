@@ -68,8 +68,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # swiftshader : GLES natif plafonné (261 vecteurs uniformes) ; swangle : GLES via ANGLE/Vulkan, plus proche d'un pilote de téléphone.
-        gpu: [swiftshader_indirect, swangle_indirect]
+        # swangle (ANGLE/Vulkan). swiftshader_indirect écarté : GLES 3.0 plafonné à 261 vecteurs uniformes, Godot y rend un écran gris.
+        gpu: [swangle_indirect]
     steps:
       - uses: actions/checkout@v4
       - name: Prepare engine and Android template
