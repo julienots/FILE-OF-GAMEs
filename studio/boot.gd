@@ -153,6 +153,9 @@ func set_progress(p: float) -> void:
 	pct.text = "%d %%" % roundi(progress)
 
 func _process(dt: float) -> void:
+	if state == "done":
+		set_process(false)   # l'écran est détruit après le fondu : plus rien à animer
+		return
 	_lore_t += dt
 	if _lore_t > 2.6:
 		_lore_t = 0.0

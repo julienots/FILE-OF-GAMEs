@@ -144,11 +144,11 @@ func slab(x,y,w,h,col):
 	place(s,x,y,w,h)
 	return s
 
-func panel(x,y,w,h):
+func panel(x,y,w,h,grain=0.13):
 	## Fiche d'archive : aplat bleu de Prusse, ombre de repérage, trame d'impression.
 	slab(x+3,y+3,w,h,NIGHT)
 	slab(x,y,w,h,INK)
-	slab(x,y,w,h,Color.WHITE).material=Look.trame()
+	slab(x,y,w,h,Color.WHITE).material=Look.trame(Color(PAPER,grain))
 
 func box(fill,border):
 	var sb=Look.plate(fill)
@@ -239,7 +239,7 @@ func redraw():
 	var h=get_viewport().get_visible_rect().size.y
 	var y=(h-540)*0.5
 	if page=="play":
-		panel(23,18,406,112)
+		panel(23,18,406,112,0.06)
 		slab(23,18,4,112,PAPER)
 		metrics=label_at(stats,39,22,375,23,14,COPPER)
 		mission=label_at(objective,39,46,373,78,15)
@@ -267,9 +267,9 @@ func redraw():
 	match page:
 		"title":
 			label_at("DOSSIER    001     /     LES QUATRE VOIX",36,y+84,395,29,14,MIST)
-			label_at("THE THING",30,y+112,420,86,65)
-			label_at("IN THE WOODS",31,y+184,425,76,52)
-			label_at("Quatre voix ont gardé votre souvenir.\nRetrouvez-les sous votre autre peau.",36,y+281,393,64,20,MIST)
+			label_at("THE THING",33,y+118,420,70,50)
+			label_at("IN THE WOODS",33,y+180,425,62,40)
+			label_at("Quatre voix ont gardé votre souvenir.\nRetrouvez-les sous votre autre peau.",36,y+268,400,90,16,MIST)
 			btn("Entrer dans le village","play",36,y+383,246,55,true)
 			btn("Réglages","options",292,y+383,137,55)
 			label_at("ENQUÊTE SOLO     /     HORS LIGNE",36,y+469,396,29,13,COPPER)
