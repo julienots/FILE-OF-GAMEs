@@ -48,7 +48,7 @@ func _ready() -> void:
 	_burst.scale_amount_min = 0.6
 	_burst.scale_amount_max = 1.4
 	_burst.scale_amount_curve = _fall_curve()
-	_burst.color_ramp = _ramp(color, Color("10213a"))
+	_burst.color_ramp = _ramp(_deep(color), Color("10213a"))
 	# Poussière lumineuse qui monte lentement après l'éclat.
 	_motes = _particles(_mote_mesh, 26, 1.5, 0.55)
 	_motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
@@ -136,6 +136,11 @@ static func _fall_curve() -> Curve:
 	c.add_point(Vector2(0.6, 0.75))
 	c.add_point(Vector2(1.0, 0.0))
 	return c
+
+
+## Teinte plus profonde pour les éclats : la couleur claire des bords se perd en plein jour.
+static func _deep(c: Color) -> Color:
+	return Color.from_hsv(c.h, minf(1.0, c.s * 1.6), c.v * 0.72)
 
 
 static func _ramp(a: Color, b: Color) -> Gradient:

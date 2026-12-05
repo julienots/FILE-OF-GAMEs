@@ -122,14 +122,14 @@ void fragment(){
 	ROUGHNESS=.87;
 	EMISSION=COLOR.rgb*(UV.y*(1.45+1.8*other)+state.z*.55+.055);
 	if(dissolve>.001){
-		// Cellules de 7 cm mêlées à la hauteur : la forme part en écailles, du bas (ou du haut) vers l'autre bout.
+		// Cellules de 11 cm mêlées à la hauteur : la forme part en écailles, du bas (ou du haut) vers l'autre bout.
 		float h=clamp(rest.y/2.4,0.,1.);
-		float m=cell(rest*14.)*.5+mix(h,1.-h,rise)*.5;
-		float d=dissolve*1.1-.05;
+		float m=cell(rest*9.)*.45+mix(h,1.-h,rise)*.55;
+		float d=dissolve*1.16-.08;
 		if(m<d) discard;
-		float edge=1.-smoothstep(0.,.08,m-d);
-		EMISSION+=edge_color*edge*5.;
-		ALBEDO=mix(ALBEDO,edge_color,edge*.6);
+		float edge=1.-smoothstep(0.,.13,m-d);
+		ALBEDO=mix(ALBEDO,edge_color,edge*.85);
+		EMISSION=mix(EMISSION,edge_color*2.2,edge);
 	}
 }
 """
@@ -272,6 +272,8 @@ func _draw_pose():
 	var settle = 1.+.10*sin(PI*clampf((t-.55)/.45,0.,1.))*(1.-clampf((t-.55)/.45,0.,1.)) if t > .55 and t < 1. else 1.
 	var shiver = .025*sin(clock*71.)*clampf(1.-absf(t-.3)/.3,0.,1.) if morph >= 0. else 0.
 	var edge = Color("6fd6c2") if monster else Color("ffc06a")
+	# Le corps se charge de lumière pendant l'anticipation, juste avant l'éclat.
+	var charge = 1.6*sin(PI*clampf(t/.36,0.,1.)) if morph >= 0. and t < .36 else 0.
 	for i in forms.size():
 		var mine = (i==1) == monster
 		var d
@@ -288,7 +290,7 @@ func _draw_pose():
 		forms[i].position = Vector3(shiver,0.,0.)
 		var mat = forms[i].material_override as ShaderMaterial
 		mat.set_shader_parameter("motion",Vector4(phase,clampf(speed/3.4,0,1.2),clock,clampf(fright,0,1)))
-		mat.set_shader_parameter("state",Vector3(sin(PI*accent),1.,sin(PI*blend)))
+		mat.set_shader_parameter("state",Vector3(sin(PI*accent),1.,maxf(sin(PI*blend),charge)))
 		mat.set_shader_parameter("dissolve",d)
 		mat.set_shader_parameter("rise",1. if mine else 0.)
 		mat.set_shader_parameter("edge_color",Vector3(edge.r,edge.g,edge.b))
