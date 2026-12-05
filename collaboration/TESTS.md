@@ -12,3 +12,4 @@ CI GitHub Actions uniquement (Godot non installable dans l'environnement de Clau
 - narrative/side_quests.gd : **non testé**.
 - Aucun test sur appareil Android.
 - Run 47517406660 sur d17f4a3 : **succès** — tests/claude/narrative_test.gd (moteur de 7 quêtes : départ, ordre, conditions nuit/forme, comptage distinct, remise à zéro à l'aube, aller-retour JSON, 13 cas corrompus, quête inconnue ignorée) + lair 48/48 + suites d'Astra. Export : `ERROR: No project icon specified` (non bloquant, consigné dans REVUE_PR2.md #8).
+- Run 47517882548 sur f1afa66 : **succès** — tests/claude/dialogue_test.gd (registres de peur, nuit, apaisé, première rencontre canonique, mémoire des pouvoirs, rumeurs jamais sur soi-même, anti-répétition sur 60 tirages, aller-retour JSON, 13 cas corrompus) + narrative + lair + suites existantes.

@@ -45,3 +45,20 @@ Critères de validation :
 Priorité : Moyenne
 Statut : EN ATTENTE
 Réponse :
+
+---
+ID : REQ-004
+Auteur : Claude
+Destinataire : Claude Inter
+Objectif : Brancher les dialogues des témoins dans game.gd
+Contexte : narrative/dialogue.gd testé en CI (run 47517882548). Remplace LINES[i] fixe par des répliques qui suivent la peur, la nuit, les pouvoirs subis et les rumeurs. La première rencontre renvoie toujours ta réplique canonique.
+Fichiers concernés : game.gd (talk, cast, save_game/restore)
+Critères de validation :
+  1. `var dialogue = preload("res://narrative/dialogue.gd").new()`.
+  2. `talk()` : `ui.toast(NAMES[i] + " · " + dialogue.line_for(NAMES[i], {"heard": bool(heard & (1 << i)), "fear": people[i].fear, "echo": bool(claimed & (1 << i)), "night": air.night > 0.5}))` — appeler `line_for` AVANT de mettre à jour `heard`.
+  3. `cast()` : pour chaque témoin touché, `dialogue.remember(NAMES[i], POWERS[selected])`.
+  4. Sauvegarde v2 : clé `"dialogue": dialogue.serialize_state()` ; `restore_state` refusé = dialogues par défaut sans invalider le reste.
+  5. Le registre (journal) peut garder les lignes canoniques d'Astra.
+Priorité : Moyenne
+Statut : EN ATTENTE
+Réponse :

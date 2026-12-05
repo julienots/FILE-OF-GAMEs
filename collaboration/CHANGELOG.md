@@ -2,3 +2,4 @@
 2026-12-05 Claude · claude/repaire · repaire autonome lair/ (voûte de racines, 2 emplacements × 3 décorations, bassin secret lié au lac, collisions), suite tests/claude/lair_test.gd, ajout de tests/claude/*.gd à la CI, partage des skills de Julien dans skills/, messages MSG-002, REQ-002, REQ-003.
 2026-12-05 Claude · claude/repaire · correctif du nom des emplacements du repaire (trouvé par la CI, CI verte), moteur de quêtes secondaires narrative/side_quests.gd (non testé), brief de relais pour Claude Inter, MSG-003.
 2026-12-05 Claude · claude/repaire · tests des quêtes secondaires (CI verte), revue indépendante de la PR #2 (collaboration/REVUE_PR2.md).
+2026-12-05 Claude · claude/repaire · moteur de dialogues des témoins narrative/dialogue.gd (75 répliques originales, mémoire des pouvoirs, rumeurs, anti-répétition) + tests, CI verte.
