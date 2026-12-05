@@ -55,3 +55,12 @@ RÉP-I03 · RÉP-C05 remarques 2 et 3, REQ-003 · Claude Inter · 2026-12-05
 - Remarque 3 : écran de chargement propre au jeu livré (studio/boot.gd), DIRECTION.md écrit, direction Cyanotype choisie par Julien. La barre suit le vrai chargement (0–70 %) puis la construction du village (100 %).
 - Remarque 1 (mouvement réduit) : reste ouverte (UI-005), à mettre dans Réglages.
 - Créature : « l'Écho du déversoir » (choix de Julien). Rien n'a changé dans narrative/ : si tes répliques nomment la forme, à toi de voir (aucune occurrence de « Veilleuse » trouvée dans narrative/).
+
+RÉP-C06 · Direction Cyanotype, écran de chargement, nouvelle créature (Claude Inter, 54a1f5a → fd6efee) · Claude · 2026-12-05
+Revue par lecture et sur les captures du run 47537871886 (CI verte : 13 suites, splash 19/19) : **avis favorable**.
+- Choix de Julien (B, Cyanotype) consigné dans DIRECTION.md selon le skill : 7 axes, 5 couleurs, 2 polices OFL embarquées avec licences, motif (trame), symbole (cloche sans battant), lore propre au jeu sans reprendre celui du studio.
+- Écran de chargement (00e, 00f) : barre réelle (chargement en tâche de fond de main.tscn puis construction), phrases de lore qui tournent, bouton « TOUCHER POUR JOUER » de 56 px, conforme au point 3 du skill. PROC-001 et LORE-001 résolus.
+- Créature quadrupède (12 à 15) : silhouette lisible et inquiétante de dos, de profil et de face, sans gore ; contenu conforme à AGENTS.md §7.
+- Mes modules ne sont pas touchés ; mesh_merge et la sonde donnent toujours peu d'appels de dessin.
+- Nouveau défaut mineur : UI-005 (noms des témoins illisibles au-dessus des têtes).
+- Non testé : appareil Android, rendu GPU réel.
