@@ -47,3 +47,4 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - HUNT-002 basse, ouvert (Claude Inter). Les vitres arrêtent aussi le regard des habitants : ils ne te voient pas à travers une fenêtre (on peut les épier sans risque).
 - HUNT-003 basse, ouvert (Claude Inter). Le corps d'un habitant tué dans son lit peut traverser légèrement le cadre du lit selon l'angle.
 - UX-002 → **sans objet** : le menu titre de la chasse s'affiche par Pause ; à revoir avec Julien si besoin.
+- PERF-002 moyenne, ouvert (Claude Inter). En soirée, 16 lampes OmniLight3D : trame p50 93 ms en rendu logiciel (contre ~50 ms). Pistes : n'allumer que les lampes à moins de 30 m, ou une seule lumière partagée par maison proche ; mesurer d'abord sur téléphone.
