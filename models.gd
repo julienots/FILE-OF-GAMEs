@@ -1,5 +1,6 @@
 extends Node3D
-## L'Écho du déversoir (forme créature ; nom « la Veilleuse » réservé au lore du studio). Corps en bois de saule, masque de chouette et anneau d'ambre.
+## L'Écho du déversoir (forme créature ; nom « la Veilleuse » réservé au lore du studio) : quadrupède décharné
+## en bois noyé, genoux d'araignée plus hauts que le dos, crâne pâle à six yeux au bout d'un long cou, bois et queue-fouet.
 ## One surface per form. UV.x encodes an anatomical segment for vertex animation.
 var variant := 0
 var monster := false
@@ -34,6 +35,32 @@ void bend(inout vec3 p,inout vec3 n,vec2 origin,float a){
 	mat2 r=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
 	p.yz=r*(p.yz-origin)+origin;n.yz=r*n.yz;
 }
+void beast(inout vec3 p,inout vec3 n,float id,float f,float stride,float t,float pose,float panic){
+	// Quadrupède : 6-9 cuisses (avant G, avant D, arrière G, arrière D), 10-13 bas des pattes,
+	// 1 cou et crâne, 5 queue. Allure en diagonale : avant gauche avec arrière droite.
+	float breath=sin(t*1.7);
+	if(id>=6. && id<=13.){
+		float leg=id>=10.?id-10.:id-6.;
+		bool front=leg<2.;
+		float ph=(leg==0.||leg==3.)?0.:3.14159;
+		float hz=front?-.55:.55;
+		float kz=front?-.72:.72;
+		float fidget=.05*sin(t*(1.3+leg*.37)+leg*2.1)*(1.-stride);
+		if(id>=10.) bend(p,n,vec2(1.82,kz),.55*stride*max(cos(f+ph),0.)+fidget);
+		bend(p,n,vec2(1.28,hz),.42*stride*sin(f+ph)+fidget*.6);
+	}else if(id==1.){
+		// Tête : tressautements irréguliers, se relève quand un pouvoir est lancé.
+		float jerk=step(.86,sin(t*1.13)*sin(t*.71))*sin(t*31.);
+		float reach=max(-.62-p.z,0.);
+		p.x+=reach*(.10*jerk+.05*sin(t*.9));
+		bend(p,n,vec2(1.36,-.62),.035*breath+.55*pose+.30*panic-.12*stride+.08*jerk);
+	}else if(id==5.){
+		float tail=max(p.z-.75,0.);
+		p.x+=sin(t*2.6-tail*3.)*.22*tail;
+		p.y+=sin(t*1.9-tail*2.)*.06*tail;
+	}
+	if(id<6.) p.y+=.012*breath+.03*stride*cos(f*2.);
+}
 void vertex(){
 	float id=floor(UV.x+.1);
 	float k=other;
@@ -44,6 +71,12 @@ void vertex(){
 	float pose=state.x;
 	float g=state.y;
 	float side=mod(id,2.)<.5?-1.:1.;
+	if(k>.5){
+		beast(VERTEX,NORMAL,id,f,stride,motion.z,pose,panic);
+		VERTEX.xz*=g;
+		VERTEX.y*=mix(.68,1.,g);
+		return;
+	}
 	float w=side*sin(f)*stride;
 	if(id>=6. && id<=9.){
 		if(id>=8.) bend(VERTEX,NORMAL,vec2(.47+.09*k,-.025),-.58*stride*max(side*cos(f),0.));
@@ -160,6 +193,9 @@ func band(y:float,top:float,r:float,t:float,c:String,z:float=0.,flat:float=.78):
 	rod(p(0,y,z),p(0,top,z),r,t,c,10,flat)
 
 func _build(k:bool):
+	if k:
+		_build_beast()
+		return
 	var coat = COATS[variant%8]
 	var skin = SKINS[variant%4]
 	var hair = HAIRS[variant%4]
@@ -244,3 +280,91 @@ func _build(k:bool):
 		elif variant%3==1:
 			band(1.69,1.732,.120,.124,coat,0.,1.)
 			band(1.732,1.825,.115,.035,coat,0.,1.)
+
+const VOID = "120f14"
+
+func _build_beast():
+	## Silhouette lisible de loin : masse sombre basse, genoux pointus au-dessus du dos, crâne pâle en avant.
+	bone=0
+	rod(p(0,1.33,-.78),p(0,1.31,-.32),.17,.27,BARK,9,.8)
+	rod(p(0,1.31,-.32),p(0,1.24,.30),.27,.11,BARK,9,.8)
+	rod(p(0,1.24,.30),p(0,1.27,.62),.11,.20,BARK,9,.8)
+	rod(p(0,1.27,.62),p(0,1.22,.84),.20,.07,BARK,9,.8)
+	# Côtes saillantes, ouvertes sous le ventre.
+	for j in 6:
+		var z=-.62+.14*j
+		for s in [-1.,1.]:
+			var a=p(.05*s,1.47,z)
+			var b=p(.30*s,1.26,z+.03)
+			var c=p(.22*s,1.04,z+.07)
+			rod(a,b,.024,.022,BONE,5)
+			rod(b,c,.022,.014,BONE,5)
+			rod(c,p(.07*s,.99,z+.10),.014,.004,BONE,4)
+	# Échine en échardes de bois.
+	for j in 10:
+		var z=-.74+.17*j
+		var y=1.42-.04*abs(j-4)
+		rod(p(0,y,z),p(.03*sin(j*2.7),y+.16+.10*abs(sin(j*1.9)),z+.13),.05,.002,BONE if j%3==0 else RIDGE,5,.6)
+	# Filaments d'algues qui pendent du ventre.
+	for j in 8:
+		var z=-.5+.15*j
+		var s=1. if j%2 else -1.
+		rod(p(.09*s,1.08,z),p(.11*s,.80-.12*abs(sin(j*3.1)),z+.06),.013,.001,DARK,4)
+	for i in 4:
+		var front=i<2
+		var s=-1. if i%2==0 else 1.
+		var hz=-.55 if front else .55
+		var dz=-1. if front else 1.
+		var hip=p(.20*s,1.28,hz)
+		var knee=p(.62*s,1.82,hz+.17*dz)
+		var ankle=p(.70*s,.42,hz+.30*dz)
+		var foot=p(.64*s,.05,hz+.22*dz)
+		bone=6+i
+		rod(hip,knee,.085,.05,BARK,7)
+		rod(knee,knee+p(.04*s,.13,.02*dz),.05,.001,BONE,5)
+		bone=10+i
+		rod(knee,ankle,.05,.03,DARK,6)
+		rod(ankle,foot,.03,.022,DARK,6)
+		# Trois doigts osseux trop longs posés à plat.
+		for j in 3:
+			var a=(j-1)*.55
+			var tip=foot+p(.26*s*sin(a)+.05*s,-.03,-.24*cos(a)*dz*(-1. if front else .6))
+			rod(foot,tip,.022,.004,BONE,4)
+	bone=1
+	# Long cou de vertèbres qui descend vers l'avant.
+	var neck=[p(0,1.40,-.70),p(0,1.36,-.88),p(0,1.28,-1.04),p(0,1.18,-1.18)]
+	for j in 3:
+		rod(neck[j],neck[j+1],.10-.012*j,.085-.012*j,BARK,7)
+		rod(neck[j]+p(0,.07,0),neck[j]+p(0,.17,.03),.035,.001,RIDGE,4)
+	# Crâne pâle allongé, museau vers le bas.
+	rod(p(0,1.20,-1.12),p(0,1.17,-1.24),.10,.15,BONE,9,.8)
+	rod(p(0,1.17,-1.24),p(0,1.07,-1.58),.15,.06,BONE,9,.65)
+	# Gueule ouverte : intérieur noir, mâchoire pendante, dents fines.
+	rod(p(0,1.06,-1.24),p(0,.96,-1.50),.08,.03,VOID,7,.7)
+	rod(p(0,1.03,-1.22),p(0,.86,-1.47),.08,.03,BONE,7,.55)
+	for j in 6:
+		var z=-1.28-.045*j
+		for s in [-1.,1.]:
+			rod(p(.045*s,1.06-.012*j,z),p(.042*s,.98-.012*j,z-.01),.011,.001,BONE,4)
+			rod(p(.040*s,.92-.01*j,z+.01),p(.038*s,.99-.01*j,z),.009,.001,BONE,4)
+	# Six yeux en deux rangées, de taille inégale.
+	for j in 3:
+		for s in [-1.,1.]:
+			var c=p((.085-.012*j)*s,1.20-.03*j,-1.26-.08*j)
+			rod(c,c+p(.02*s,0,-.004),.030-.006*j,.022-.005*j,VOID,6)
+			rod(c+p(.012*s,0,-.01),c+p(.026*s,0,-.012),.016-.003*j,.012-.003*j,LITE,5)
+	# Bois de cerf noyés, asymétriques.
+	for s in [-1.,1.]:
+		var fork=p(.24*s,1.52,-1.02)
+		var tip=p(.40*s,1.78+.08*s,-.92)
+		rod(p(.07*s,1.27,-1.14),fork,.045,.03,BARK)
+		rod(fork,tip,.03,.012,RIDGE)
+		rod(tip,tip+p(.06*s,.16,.05),.012,.001,BONE)
+		rod(fork,p(.15*s,1.74,-1.10),.02,.001,BONE)
+		rod(tip,p(.55*s,1.82,-.80),.014,.001,RIDGE)
+	bone=5
+	# Queue-fouet qui traîne presque au sol.
+	var tail=[p(0,1.22,.80),p(0,1.08,1.18),p(0,.82,1.55),p(0,.55,1.92),p(0,.36,2.30)]
+	for j in 4:
+		rod(tail[j],tail[j+1],.07-.015*j,.055-.015*j,BARK,6)
+		rod(tail[j]+p(0,.05,.1),tail[j]+p(0,.14,.2),.02,.001,BONE,4)

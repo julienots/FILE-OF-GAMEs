@@ -92,6 +92,7 @@ func run() -> void:
 	g.ui.dispatch("back")
 	g.ui.dispatch("play")
 	root.size = Vector2i(640, 360)
+	await creature_shots()
 	DisplayServer.window_set_size(Vector2i(640, 360))
 	g.air.clock = 150.
 	look_from(Vector3(0, .2, 6), Vector3(0, 0, -20))
@@ -99,3 +100,30 @@ func run() -> void:
 	await shot("11_hud_640x360", 30)
 	g.ready_to_save = false
 	quit(0)
+
+func creature_shots() -> void:
+	## Forme créature (l'Écho du déversoir) : de dos (caméra du jeu), de profil en marche, de face, de nuit.
+	g.air.clock = 150.
+	g.ui.until = 0.
+	look_from(Vector3(0, .2, 6), Vector3(0, 0, -20))
+	g.player.monster = true
+	await shot("12_creature_dos", 90)
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	cam.make_current()
+	var base: Vector3 = g.player.position
+	for i in 24:
+		g.player.position = base + Vector3(0, 0, -.11 * i)
+		var w: Vector3 = g.player.model.global_position
+		cam.look_at_from_position(w + Vector3(4.2, 1.5, -.6), w + Vector3(0, 1.0, -.3))
+		await process_frame
+	await shot("13_creature_profil_marche", 0)
+	var m: Vector3 = g.player.model.global_position
+	cam.look_at_from_position(m + Vector3(.9, 1.25, -4.2), m + Vector3(0, 1.1, -1.0))
+	await shot("14_creature_face", 20)
+	g.air.clock = 60.
+	cam.look_at_from_position(m + Vector3(2.6, 1.3, -3.2), m + Vector3(0, 1.1, -.6))
+	await shot("15_creature_nuit", 40)
+	cam.queue_free()
+	g.player.camera.make_current()
+	g.player.monster = false
