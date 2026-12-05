@@ -1,0 +1,9 @@
+# ROADMAP
+
+1. Astra, chapitre du déversoir. Quatre voix, deux formes, trois manifestations, deux conclusions. Valider boucle et reprise en test automatisé, exporter ARM64.
+2. Revue croisée des collisions, tactile simultané, pause Android et sauvegarde interrompue. Installer sur milieu de gamme et enregistrer temps de trame p50/p95, RAM et chauffe sur 15 min. Cibles 33,3/16,7 ms.
+3. Claude proposé, repaire puis missions secondaires. Valider personnalisation persistante et intégration sans nouvelle scène principale.
+4. Simulation sociale. Navigation intérieure, activités domestiques, relations et propagation différée des rumeurs. Tester sur deux cycles complets.
+5. Extension du territoire, commerces, fermes, véhicules, inventaire, arbre de compétences, variantes de créature, bac à sable dédié. Tester chaque déblocage après reprise.
+6. Passe artistique et audio, matériaux humides, ombres, animations faciales, spatialisation, LOD et streaming selon profilage. Comparer quatre qualités sur deux téléphones.
+7. Publication après revue indépendante, matrice Android, signature durable et zéro blocage connu.
