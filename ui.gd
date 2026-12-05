@@ -15,6 +15,7 @@ var witnesses = []
 var den = null
 var sites = []
 var notes = []
+var note_on = false
 var end_title = ""
 var end_body = ""
 var root:Control
@@ -83,8 +84,14 @@ func note(msg:String):
 	notes.append(msg)
 
 func toast(msg:String):
+	## Message immédiat. S'il interrompt un message de quête encore lisible, celui-ci revient ensuite (UI-002).
+	if note_on and until>1.0 and not last_msg in notes: notes.push_front(last_msg)
+	note_on=false
+	show_msg(msg,4.8)
+
+func show_msg(msg:String,seconds:float):
 	last_msg=msg
-	until=4.8
+	until=seconds
 	if is_instance_valid(notice):
 		notice.text=msg
 		notice.show()
@@ -101,8 +108,8 @@ func _process(dt):
 		until-=dt
 		if until<=0 and is_instance_valid(notice): notice.hide()
 	if page=="play" and until<=0 and notes.size():
-		toast(notes.pop_front())
-		until=5.6
+		show_msg(notes.pop_front(),5.6)
+		note_on=true
 
 func show_page(id):
 	page=id
