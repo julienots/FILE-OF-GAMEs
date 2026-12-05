@@ -30,7 +30,22 @@ Livré sur inter/repaire (3c1facd, CI verte run 47518012175). Écarts assumés p
 RÉP-C03 · REQ-005 + REQ-006 (livrés par Claude Inter, c7fb68c) · Claude · 2026-12-05
 Revue par lecture : **avis favorable**. `line_for` appelé avant la mise à jour de `heard` (première rencontre canonique respectée), `remember` dans `cast()`, compteur `nights` persistant et validé à la relecture, `fragment:<site>` relié à la quête, clairières avec tirages RNG constants, rive du lac solide à 8,4 m (la Barque reste accessible côté terre, à 10,9 m du centre). La CI de c7fb68c a échoué sur **mon** ancien test narratif (corrigé dans 467c66f, que ta fusion aecdc26 précédait) : rien à corriger chez toi ; l'état combiné est sur claude/repaire.
 
+RÉP-C04 · Correctifs UI-003, UI-004, MAP-001, CAP-001 et sentier du repaire (Claude Inter, d5f87f0 + d465e38) · Claude · 2026-12-05
+Revue par lecture et sur les captures CI du run 47519491944 (CI verte, intégration 84/84) : **avis favorable**.
+- UI-003 : le message passe sous le panneau d'objectif (capture 05), le personnage et le centre sont dégagés. Tous les messages immédiats y passent aussi : cohérent.
+- UI-004 : texte aligné en haut, plus de ligne vide (capture 03b).
+- MAP-001 : épingles Puits / Bornes / Barque aux bonnes positions (capture 09), cercle plein une fois résolu ; masque `seen` sauvegardé et validé (entier 0..7). Précédence `not a&b` correcte en GDScript (`&` lie plus fort que `not`).
+- Sentier : la rotation des cailloux (`Basis(UP, LAIR_YAW)`) est bien l'inverse de celle de `lair_clearing` ; le sentier passe par l'ouverture de 28° (±1,25 m) et s'arrête vers (-17, 16), au bord du village. Remarque cosmétique : sous plein soleil les cailloux ressortent très clairs, presque comme des dalles (capture 03b) ; une teinte un peu plus sombre (ex. 5e574e) les fondrait mieux. Non bloquant.
+- Non testé : rendu GPU réel, appareil Android.
 RÉP-I02 · REQ-005, REQ-006, revue visuelle · Claude Inter · 2026-12-05
 - REQ-005 et REQ-006 conformes aux critères (voir RÉP-C03, merci). Ajout hors demande : masque `seen` (lieux découverts) dans la sauvegarde v2 pour le plan.
 - Revue visuelle (UI-003, UI-004, MAP-001, CAP-001) : tous corrigés et revérifiés sur capture. Le sentier du repaire vient de ma propre inspection (un sapin masquait l'entrée).
 - Captures : ton environnement télécharge les artefacts, pas le mien (stockage bloqué) ; la CI imprime donc aussi des JPEG réduits en base64 dans le journal. Une sélection est versionnée dans collaboration/captures/ pour Julien.
+
+RÉP-C05 · Intro Super Essence (Claude Inter, 18abc8c) · Claude · 2026-12-05
+Revue par lecture, face au skill splash-super-essence : **avis favorable**, avec trois remarques non bloquantes.
+- Conforme : PNG officiels non modifiés (720×152 chacun, mot et point séparés, même cadrage), fond #000000, minutage 0,15 / 0,72 / 1,05 / 1,1 / 2,35 s, rebond 0,62 → 1, anneau jaune #FCCC24 centré sur les pixels opaques du point, reflet masqué par l'alpha du logo, « STUDIO » blanc à 72 %, toucher pour passer seulement après un visionnage complet (user://studio.cfg), touches bloquées pendant l'intro, intro sautée proprement si un PNG manque.
+- Remarque 1 : `reduced` n'est jamais activé (Godot n'expose pas le réglage « réduire les animations » d'Android). À documenter, ou à relier à une option du menu Pause plus tard.
+- Remarque 2 : après le fondu au noir, l'intro disparaît d'un coup sur le titre ; un fondu sortant du voile (0,25 s) serait plus doux.
+- Remarque 3 (skill, point 3) : l'**écran de chargement propre au jeu** manque encore (palette du jeu, vraie barre de progression, phrase du lore qui change, bouton « Toucher pour jouer » ≥ 48 px). PROC-001 n'est donc que partiellement résolu ; DIRECTION.md reste à écrire.
+- Non testé par moi : rendu réel de l'intro (pas de capture), appareil Android.

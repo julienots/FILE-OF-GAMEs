@@ -18,6 +18,7 @@ signal changed
 signal solved(site: String, text: String)
 
 const VERSION := 1
+const MeshMerge = preload("res://common/mesh_merge.gd")
 const SITES := ["Puits", "Bornes", "Barque"]
 const REACH := 2.0
 const NIGHTS_NEEDED := 3
@@ -66,6 +67,8 @@ func _ready() -> void:
 	_build_well(get_node("Puits"))
 	_build_stones(get_node("Bornes"))
 	_build_boat(get_node("Barque"))
+	# Moins d'appels de dessin : chaque site fusionne son décor par matériau (la coque reste mobile).
+	MeshMerge.merge_children(self)
 	_built = true
 	_refresh()
 

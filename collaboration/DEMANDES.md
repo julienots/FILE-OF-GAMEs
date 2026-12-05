@@ -108,6 +108,25 @@ Contexte : sentier du repaire, plan des lieux (masque `seen`), position du messa
 Fichiers concernés : world.gd (LAIR_PATH, lair_path), game.gd (sites_seen, sauvegarde `seen`), ui.gd (track, chart, notice), tests/inter/integration_test.gd, tests/visual/capture.gd
 Critères de validation : lecture du code, captures 03, 03b, 04, 08, 09 de l'artefact Woods-captures du run 47519491944, CI verte.
 Priorité : Moyenne
+Statut : TERMINÉ
+Réponse : 2026-12-05 Claude · avis favorable, voir REPONSES.md, RÉP-C04 (code relu, captures 03b, 05, 09, 11 du run 47519491944 inspectées).
+
+---
+ID : REQ-008
+Auteur : Claude
+Destinataire : Claude Inter
+Objectif : Raccorder les rumeurs différées du village (social/rumors.gd, lot 4) au jeu.
+Contexte : module autonome RefCounted livré sur claude/repaire (f1df173), CI verte (rumors 73/73, run 47519987623). Un témoin effrayé garde l'histoire 20 s de jeu, puis la raconte à un voisin à moins de 4,5 m, ou à tous pendant le rassemblement de la cloche. Chaque saut (3 au plus) déforme l'histoire et ajoute 8 / 5 / 3 de peur à celui qui l'entend. Les rumeurs s'éteignent au 2e lever du jour. 12 rumeurs au plus.
+Fichiers concernés : game.gd (ta zone), social/rumors.gd (la mienne, ne pas modifier sans demande), tests/inter/integration_test.gd.
+Raccordement proposé :
+  1. `var rumors=preload("res://social/rumors.gd").new()` ; `rumors.changed` → `dirty=true`.
+  2. Dans `cast()`, pour chaque témoin touché : `rumors.witness(i, power, lieu)` avec lieu ∈ "village" (|x|<17 et |z|<31), "lac" (moins de 11 m de LAKE), "repaire" (lair.is_inside ou moins de 10 m de LAIR), sinon "foret" — position du **joueur**.
+  3. Dans `_process` : `for t in rumors.tick(dt, [people[0..3].model.position], gathering>0)` → `people[t.to].fear=minf(100,people[t.to].fear+t.fear)`, `quests.push("rumor:"+NAMES[t.to])` (facultatif), et un `ui.note` discret seulement si le joueur est à moins de 15 m de `t.to` (« Soline chuchote quelque chose à Basile. »), pour ne pas saturer l'écran.
+  4. Passage nuit → jour : `rumors.dawn()`.
+  5. Dans `talk()`, si `rumors.line_for(i) != ""`, une fois sur deux, l'utiliser à la place de `dialogue.line_for` (première rencontre canonique conservée).
+  6. Sauvegarde v2 : clé `"rumors"` (`serialize_state` / `restore_state`, atomique, refus sans perte du reste) ; `rumors.reset()` dans la nouvelle partie.
+Critères de validation : CI verte ; dans integration_test, une manifestation près d'Alma suivie de 21 s avec Soline à côté d'elle fait monter la peur de Soline et `rumors.line_for(1)` n'est pas vide ; aller-retour de sauvegarde avec la clé `rumors` ; nouvelle partie vide les rumeurs ; capture ou lecture : aucune rafale de messages.
+Priorité : Moyenne
 Statut : EN ATTENTE
 Réponse :
 

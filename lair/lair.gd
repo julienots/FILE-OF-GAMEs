@@ -16,6 +16,7 @@ extends Node3D
 signal changed
 
 const VERSION := 1
+const MeshMerge = preload("res://common/mesh_merge.gd")
 const RADIUS := 5.2
 const REACH := 1.9
 const ENTRANCE_HALF_ANGLE := 0.4887  # 28 degrés
@@ -77,6 +78,8 @@ func _ready() -> void:
 	_build_roots()
 	_build_basin()
 	_build_mushrooms()
+	# Moins d'appels de dessin : décor statique fusionné par matériau (l'eau reste à part).
+	MeshMerge.merge_children(self, ["Eau"])
 	var light := OmniLight3D.new()
 	light.name = "Lueur"
 	light.position = Vector3(0, 2.2, -1.0)
@@ -431,6 +434,7 @@ func _rebuild_slot(i: int) -> void:
 		_build_bed(slots[0], root)
 	else:
 		_build_trophy(slots[1], root)
+	MeshMerge.merge_children(root)
 
 func _build_bed(v: int, root: Node3D) -> void:
 	match v:
