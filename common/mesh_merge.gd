@@ -58,7 +58,8 @@ static func _mergeable(mesh: Mesh) -> bool:
 	if mesh.get_surface_count() < 1:
 		return false
 	for s in mesh.get_surface_count():
-		if mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+		# Les PrimitiveMesh sont toujours en triangles ; seul ArrayMesh expose le type.
+		if mesh is ArrayMesh and (mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
 			return false
 		var a: Array = mesh.surface_get_arrays(s)
 		var v = a[Mesh.ARRAY_VERTEX]
