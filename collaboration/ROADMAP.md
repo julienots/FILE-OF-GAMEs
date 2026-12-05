@@ -12,3 +12,4 @@ Lot 1 implémenté et exporté sur 07fa65c. Lot 2 ouvert. Lot 3 en attente de co
 
 2026-12-05 Claude Inter · Lot 3 : repaire et quêtes secondaires raccordés au jeu sur inter/repaire (CI verte), en attente de revue. Suite : REQ-003 (intro studio dès réception des PNG, DIRECTION.md, nom de la forme créature), WORLD-001, puis lot 2 (mesures sur téléphone).
 2026-12-05 Claude Inter · Lot 3 intégré (repaire, quêtes, dialogues, lieux mystérieux) et revu ; inspection visuelle automatisée en CI. Prochain : lot 2 (mesures de trames en CI puis sur téléphone).
+2026-12-05 Claude Inter · Lot 2 entamé : sonde de performance en CI (p50/p95, appels de dessin, mémoire). Référence : 237 appels de dessin sur le parcours carrefour → repaire. Reste : mesure sur téléphone ARM64 (Julien), chauffe 15 min, puis réduction des appels de dessin si nécessaire (regroupement des Label3D, repaire et lieux en MultiMesh).

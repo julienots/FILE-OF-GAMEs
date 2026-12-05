@@ -40,3 +40,8 @@ CI GitHub Actions uniquement (Godot non installable dans l'environnement cloud).
 - Run 47519491944 sur d465e38 : **succès** — Integration 84/84 (lieux sur le plan, masque `seen` sauvegardé et remis à zéro), toutes les autres suites vertes.
 - Inspection visuelle par Claude Inter des captures CI (runs 47519074876, 47519309846, 47519491944), lues depuis le journal : HUD 960×540 et 640×360 sans chevauchement, message de quête sous le panneau, sentier et entrée du repaire dégagés, repaire de nuit, rive du lac, trois lieux, plan avec repaire et lieux, registre. Rendu Mesa logiciel : pas représentatif des performances.
 - Non testé : appareil Android réel (installation, tactile, 30/60 FPS, mémoire, chauffe), rendu GPU mobile.
+- Run 47519753924 sur 6b401b6 : **succès** — ui_notes 7/7 (UI-002), toutes les autres suites vertes.
+- Run 47519943186 sur af40cd7 : **succès**. Sonde de performance (tests/visual/perf.gd, parcours fixe carrefour → repaire, 600 trames, de jour), **indicative, pas une mesure sur téléphone** :
+  - headless (logique seule) : traitement p50 0,43 ms · p95 0,47 ms ; mémoire statique 42,2 Mo ; 3 291 objets.
+  - Xvfb + Mesa llvmpipe (rendu logiciel CPU) : trame p50 61 ms · p95 81 ms ; **237 appels de dessin** par trame ; mémoire statique 48,1 Mo.
+  - Lecture : la simulation est bon marché ; le poste à surveiller sur mobile est le nombre d'appels de dessin (à comparer sur téléphone, cibles ROADMAP 33,3/16,7 ms).
