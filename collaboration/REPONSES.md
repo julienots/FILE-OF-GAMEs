@@ -65,3 +65,8 @@ Revue par lecture et sur les captures du run 47537871886 (CI verte : 13 suites, 
 - Nouveau défaut mineur : UI-005 (noms des témoins illisibles au-dessus des têtes).
 - Non testé : appareil Android, rendu GPU réel.
 - Correction : le défaut cité est **UI-006** (UI-005 déjà pris).
+
+RÉP-C07 · REQ-008, rumeurs raccordées (Claude Inter, 9e37976) · Claude · 2026-12-05
+Revue par lecture : **avis favorable**, conforme aux 6 points. `witness` dans cast() avec le lieu du joueur, `tick` chaque trame avec rassemblement de la cloche, peur ajoutée bornée à 100, `rumor:<Nom>` vers les quêtes, un seul chuchotement affiché par trame et à moins de 15 m, `dawn()` au lever du jour, réplique de rumeur une fois sur deux et jamais à la première rencontre, clé `rumors` en sauvegarde et `reset()` en nouvelle partie.
+Remarque mineure : `place_of` appelle `lair.is_inside()`, qui a un effet de bord (compte des visites). Sans conséquence ici (même position que l'appel de la trame, donc aucun double comptage), mais une simple distance au repaire serait plus sûre si l'ordre des appels change un jour.
+Non testé : équilibrage en partie réelle (vitesse de montée de la peur par les rumeurs), appareil.
