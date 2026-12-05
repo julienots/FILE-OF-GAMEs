@@ -18,8 +18,8 @@ size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); echo "size $size"
 adb shell dumpsys SurfaceFlinger | grep -i "GLES" > $out/gles.txt || true
 w=${size%x*}; h=${size#*x}; if [ $w -lt $h ]; then t=$w; w=$h; h=$t; fi
 adb shell dumpsys input | grep -iE "orientation|SurfaceOrientation|Viewport" | head -8 > $out/input.txt || true
-# « Toucher pour jouer » : le bouton a le focus → Entrée ; plus un toucher au centre (repère paysage, puis portrait).
-adb shell input keyevent 66
+# « Toucher pour jouer » : vrais touchers seulement (plus de touche Entrée, qui masquait le bug du tactile).
+adb shell input tap $((w/2)) $((h/2))
 sleep 1
 adb shell input tap $((w/2)) $((h*370/540))
 sleep 1
@@ -46,7 +46,7 @@ adb shell dumpsys meminfo fr.julienots.woods | head -40 > $out/meminfo.txt || tr
 adb shell am force-stop fr.julienots.woods
 adb shell monkey -p fr.julienots.woods -c android.intent.category.LAUNCHER 1 > /dev/null
 sleep 45
-adb shell input keyevent 66
+adb shell input tap $((w/2)) $((h/2))
 sleep 2
 adb shell am force-stop fr.julienots.woods
 adb shell monkey -p fr.julienots.woods -c android.intent.category.LAUNCHER 1 > /dev/null
