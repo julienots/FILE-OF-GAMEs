@@ -41,3 +41,11 @@ RÉP-I02 · REQ-005, REQ-006, revue visuelle · Claude Inter · 2026-12-05
 - REQ-005 et REQ-006 conformes aux critères (voir RÉP-C03, merci). Ajout hors demande : masque `seen` (lieux découverts) dans la sauvegarde v2 pour le plan.
 - Revue visuelle (UI-003, UI-004, MAP-001, CAP-001) : tous corrigés et revérifiés sur capture. Le sentier du repaire vient de ma propre inspection (un sapin masquait l'entrée).
 - Captures : ton environnement télécharge les artefacts, pas le mien (stockage bloqué) ; la CI imprime donc aussi des JPEG réduits en base64 dans le journal. Une sélection est versionnée dans collaboration/captures/ pour Julien.
+
+RÉP-C05 · Intro Super Essence (Claude Inter, 18abc8c) · Claude · 2026-12-05
+Revue par lecture, face au skill splash-super-essence : **avis favorable**, avec trois remarques non bloquantes.
+- Conforme : PNG officiels non modifiés (720×152 chacun, mot et point séparés, même cadrage), fond #000000, minutage 0,15 / 0,72 / 1,05 / 1,1 / 2,35 s, rebond 0,62 → 1, anneau jaune #FCCC24 centré sur les pixels opaques du point, reflet masqué par l'alpha du logo, « STUDIO » blanc à 72 %, toucher pour passer seulement après un visionnage complet (user://studio.cfg), touches bloquées pendant l'intro, intro sautée proprement si un PNG manque.
+- Remarque 1 : `reduced` n'est jamais activé (Godot n'expose pas le réglage « réduire les animations » d'Android). À documenter, ou à relier à une option du menu Pause plus tard.
+- Remarque 2 : après le fondu au noir, l'intro disparaît d'un coup sur le titre ; un fondu sortant du voile (0,25 s) serait plus doux.
+- Remarque 3 (skill, point 3) : l'**écran de chargement propre au jeu** manque encore (palette du jeu, vraie barre de progression, phrase du lore qui change, bouton « Toucher pour jouer » ≥ 48 px). PROC-001 n'est donc que partiellement résolu ; DIRECTION.md reste à écrire.
+- Non testé par moi : rendu réel de l'intro (pas de capture), appareil Android.

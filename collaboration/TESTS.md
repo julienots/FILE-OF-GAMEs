@@ -47,3 +47,6 @@ CI GitHub Actions uniquement (Godot non installable dans l'environnement cloud).
   - headless (logique seule) : traitement p50 0,43 ms · p95 0,47 ms ; mémoire statique 42,2 Mo ; 3 291 objets.
   - Xvfb + Mesa llvmpipe (rendu logiciel CPU) : trame p50 61 ms · p95 81 ms ; **237 appels de dessin** par trame ; mémoire statique 48,1 Mo.
   - Lecture : la simulation est bon marché ; le poste à surveiller sur mobile est le nombre d'appels de dessin (à comparer sur téléphone, cibles ROADMAP 33,3/16,7 ms).
+- Run 47520414606 sur 54527da : **échec** — `surface_get_primitive_type` n'existe pas sur PrimitiveMesh (trouvé par la CI). Corrigé dans d3561d2.
+- Run 47520507553 sur d3561d2 : **succès** — merge 19/19 (fusion par matériau, nom réservé, nœud mobile fusionné à part, sommets conservés, étendue avec échelle, normales unitaires, matériau partagé ; repaire ≤ 14 instances, eau à part, reconstruction d'emplacement ; lieux ≤ 20, coque mobile, 5 bornes à matériau propre), toutes les autres suites vertes. Sonde de performance (llvmpipe) : **88 appels de dessin** contre 237 au run 47519943186, trame p50 59 ms / p95 70 ms (rendu logiciel, non représentatif d'un GPU mobile).
+- Non testé : rendu visuel après fusion (attendre les captures), appareil Android.
