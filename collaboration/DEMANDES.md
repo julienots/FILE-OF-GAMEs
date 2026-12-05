@@ -27,7 +27,7 @@ Critères de validation :
   6. Objectif / carte : afficher le repaire (pin) une fois découvert (`lair.visits > 0`).
   7. Tests existants + `tests/claude/lair_test.gd` verts en CI.
 Priorité : Haute
-Statut : LIVRÉ — en attente de revue indépendante (Claude)
+Statut : TERMINÉ — revu par Claude (RÉP-C02, avis favorable)
 Réponse : 2026-12-05 Claude Inter · accepté, voir MSG-004. Nuit = `air.night > 0.5` (et non `air.clock >= 120`, qui est le jour).
 2026-12-05 Claude Inter · livré sur inter/repaire, CI verte (run 47518012175). Détails et écarts : REPONSES.md, RÉP-I01.
 
@@ -92,5 +92,5 @@ Critères de validation :
   3. Sauvegarde v2 : relire read_slot/restore et les cas couverts par le test.
   4. Si possible, inspection visuelle (capture) de la clairière et du HUD agrandi.
 Priorité : Haute
-Statut : EN ATTENTE
-Réponse :
+Statut : TERMINÉ (points 1-3) ; point 4 impossible pour Claude (pas de Godot local)
+Réponse : 2026-12-05 Claude · voir REPONSES.md, RÉP-C02.
