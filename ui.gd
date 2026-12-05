@@ -41,6 +41,17 @@ const SETTINGS = "user://field.cfg"
 const STEPS = [0.5,0.75,1.0,1.25,1.5,2.0]
 const SCALES = [0.60,0.78,0.92,1.0]
 var emblem:Control
+## Textes et commandes propres au mode de jeu (les valeurs par défaut sont celles de l'histoire « Les quatre voix »).
+var controls = [["Interagir","interact",false],["Muer","transform",false],["Choisir","cycle",false],["Invoquer","power",true]]
+var texts = {
+	"file":"DOSSIER    001     /     LES QUATRE VOIX",
+	"tagline":"Quatre voix ont gardé votre souvenir.\nRetrouvez-les sous votre autre peau.",
+	"enter":"Entrer dans le village",
+	"targets":"Voix restantes",
+	"goal":"□ Rituel",
+	"site":"○ Lieu étrange",
+	"help":"Écoutez chaque témoin sous forme humaine. Muez, puis invoquez à proximité. Au terme du parcours, votre forme au rituel décide du sort du village.",
+}
 
 func _ready():
 	layer = 20
@@ -208,7 +219,7 @@ func chart(c:Control):
 		var shade=COPPER if i==0 else Color(COPPER,0.22)
 		c.draw_line(Vector2(-120,i*22),Vector2(120,i*22),shade)
 		c.draw_line(Vector2(i*22,-120),Vector2(i*22,120),shade)
-	c.draw_rect(Rect2(-7,-84,14,14),PAPER,false,2)
+	if texts["goal"]!="": c.draw_rect(Rect2(-7,-84,14,14),PAPER,false,2)
 	for v in witnesses:
 		c.draw_circle(Vector2(v.x,v.z)*2.2,5,COPPER)
 	if den is Vector3:
@@ -247,10 +258,10 @@ func redraw():
 		mission.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 		btn("Plan","map",w-184,18,74,48)
 		btn("Pause","pause",w-102,18,78,48)
-		btn("Interagir","interact",w-250,h-144,108,54)
-		btn("Muer","transform",w-134,h-144,110,54)
-		btn("Choisir","cycle",w-250,h-82,108,56)
-		btn("Invoquer","power",w-134,h-82,110,56,true)
+		var slots=[[w-250,h-144,108,54],[w-134,h-144,110,54],[w-250,h-82,108,56],[w-134,h-82,110,56]]
+		for k in mini(4,controls.size()):
+			var c=controls[k]
+			btn(c[0],c[1],slots[k][0],slots[k][1],slots[k][2],slots[k][3],c[2])
 		notice=label_at(last_msg,23,138,406,74,15)
 		notice.add_theme_stylebox_override("normal",Look.plate(PAPER))
 		notice.add_theme_color_override("font_color",Color(INK,1.0))
@@ -267,11 +278,11 @@ func redraw():
 	if names.has(page): label_at(names[page],36,y+63,400,60,32)
 	match page:
 		"title":
-			label_at("DOSSIER    001     /     LES QUATRE VOIX",36,y+84,395,29,14,MIST)
+			label_at(texts["file"],36,y+84,395,29,14,MIST)
 			label_at("THE THING",33,y+118,420,70,50)
 			label_at("IN THE WOODS",33,y+180,425,62,40)
-			label_at("Quatre voix ont gardé votre souvenir.\nRetrouvez-les sous votre autre peau.",36,y+268,400,90,16,MIST)
-			btn("Entrer dans le village","play",36,y+383,246,55,true)
+			label_at(texts["tagline"],36,y+268,400,90,16,MIST)
+			btn(texts["enter"],"play",36,y+383,246,55,true)
 			btn("Réglages","options",292,y+383,137,55)
 			label_at("ENQUÊTE SOLO     /     HORS LIGNE",36,y+469,396,29,13,COPPER)
 			emblem=place(Control.new(),(w+475)*0.5,h*0.5,1,1)
@@ -297,17 +308,17 @@ func redraw():
 			c.draw.connect(chart.bind(c))
 			label_at("N",227,y+118,40,24,15,COPPER)
 			label_at("Vous",72,y+399,90,31,16,PAPER)
-			label_at("Voix restantes",165,y+399,142,31,16,COPPER)
-			label_at("□ Rituel",321,y+399,96,31,16)
+			label_at(texts["targets"],165,y+399,142,31,16,COPPER)
+			if texts["goal"]!="": label_at(texts["goal"],321,y+399,96,31,16)
 			if den is Vector3: label_at("◇ Repaire",321,y+423,110,26,15,MIST)
-			if sites.size(): label_at("○ Lieu étrange",165,y+423,150,26,15,MIST)
+			if sites.size(): label_at(texts["site"],165,y+423,152,26,15,MIST)
 		"journal":
 			var scroll=ScrollContainer.new()
 			place(scroll,36,y+137,388,288)
 			scroll.mouse_filter=Control.MOUSE_FILTER_STOP
 			scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 			var l=Label.new()
-			l.text=journal+"\n\nÉcoutez chaque témoin sous forme humaine. Muez, puis invoquez à proximité. Au terme du parcours, votre forme au rituel décide du sort du village."
+			l.text=journal+"\n\n"+texts["help"]
 			l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 			l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			scroll.add_child(l)
@@ -323,7 +334,7 @@ func redraw():
 
 func dispatch(id):
 	match id:
-		"interact","transform","power","cycle":
+		"interact","transform","power","cycle","attack":
 			if page=="play": action.emit(id)
 		"save","confirm":
 			show_page("play")
@@ -377,10 +388,10 @@ func _input(e):
 			if not e.canceled and b.get_global_rect().has_point(e.position): id=b.get_meta("id")
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode==KEY_ESCAPE: id="back"
-		elif page=="play": id={KEY_E:"interact",KEY_F:"transform",KEY_SPACE:"power",KEY_R:"cycle",KEY_M:"map"}.get(e.keycode,"")
+		elif page=="play": id={KEY_E:"interact",KEY_F:"transform",KEY_SPACE:"power",KEY_R:"cycle",KEY_Q:"attack",KEY_M:"map"}.get(e.keycode,"")
 	if e is InputEventJoypadButton and e.pressed:
 		if e.button_index==JOY_BUTTON_START: id="back"
-		elif page=="play": id={JOY_BUTTON_A:"interact",JOY_BUTTON_B:"transform",JOY_BUTTON_X:"power",JOY_BUTTON_Y:"cycle"}.get(e.button_index,"")
+		elif page=="play": id={JOY_BUTTON_A:"interact",JOY_BUTTON_B:"transform",JOY_BUTTON_X:"power",JOY_BUTTON_Y:controls[2][1] if controls.size()>2 else "cycle"}.get(e.button_index,"")
 		elif e.button_index==JOY_BUTTON_B: id="back"
 		elif e.button_index==JOY_BUTTON_A:
 			for b in buttons:

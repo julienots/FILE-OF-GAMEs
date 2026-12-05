@@ -3,6 +3,8 @@ extends Node3D
 # Solar time and the fronts are deterministic, including after loading.
 # Solar cycle starts at 18:00. The weather cycle deliberately slips against it.
 var clock := 0.0
+## Vitesse de l'horloge (1 = journée de 240 s). La chasse libre la ralentit pour des nuits plus longues.
+var pace := 1.0
 var weather := "Les derniers feux"
 var night := 0.0
 var rainfall := 0.0
@@ -194,7 +196,7 @@ func _illuminate():
 	dust.set_shader_parameter("wind",gale)
 
 func _physics_process(dt):
-	clock += dt
+	clock += dt*pace
 	flash = move_toward(flash,0.0,dt*1.45)
 	tick += dt
 	var cam := get_viewport().get_camera_3d()
@@ -276,7 +278,7 @@ static func _synthesize() -> Dictionary:
 	var result := {}
 	var noise := RandomNumberGenerator.new()
 	noise.seed = 822
-	var durations := {"wind":5.0,"rain":4.0,"strings":8.0,"transform":1.25,"whisper":1.3,"apparition":1.65,"roar":1.5,"ritual":3.0,"thunder":3.0,"owl":1.0,"creak":0.8,"step":0.19,"wood":0.23,"bird":0.36}
+	var durations := {"wind":5.0,"rain":4.0,"strings":8.0,"transform":1.25,"whisper":1.3,"apparition":1.65,"roar":1.5,"ritual":3.0,"thunder":3.0,"owl":1.0,"creak":0.8,"step":0.19,"wood":0.23,"bird":0.36,"scream":1.2,"strike":0.5}
 	for k in durations:
 		var span:float = durations[k]
 		var samples := int(12000*span)
@@ -308,6 +310,8 @@ static func _synthesize() -> Dictionary:
 				"creak": y=0.18*sin(w*(217+24*t)+2*sin(w*23))*sin(PI*u)
 				"step": y=(0.65*band+0.28*sin(w*108))*exp(-20*t)
 				"wood": y=(0.32*sin(w*170)+0.23*sin(w*467)+slow)*exp(-20*t)
+				"scream": y=(0.30*sin(w*(760+260*sin(w*5.5))+1.5*sin(w*11))+0.20*band)*pow(sin(PI*u),0.6)*(1.0-0.5*u)
+				"strike": y=(0.9*band+0.5*slow*3.0+0.25*sin(w*(70-40*t)))*exp(-9*t)
 			y *= minf(1,t*125)*minf(1,(span-t)*35)
 			buf.encode_s16(i*2,int(clampf(y,-0.9,0.9)*32767))
 		var sample := AudioStreamWAV.new()

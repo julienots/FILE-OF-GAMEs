@@ -1,9 +1,9 @@
 extends SceneTree
 ## Sonde de performance (lot 2, Claude Inter). Mesure indicative, sans assertion :
-## parcours fixe du carrefour au repaire, de jour, temps entre trames et temps de traitement.
+## parcours fixe du carrefour au repaire, en soirée (lampes allumées), dans la chasse libre (jeu livré).
 ## En CI : une fois en --headless (logique seule), une fois sous Xvfb/Mesa (rendu logiciel).
 ## Les chiffres ne représentent PAS un téléphone ; ils servent à repérer les régressions.
-const GAME = preload("res://game.gd")
+const GAME = preload("res://hunt/hunt.gd")
 const WORLD = preload("res://world.gd")
 const FRAMES := 600
 
@@ -21,7 +21,8 @@ func run() -> void:
 	g.ui.dispatch("play")
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	g.air.clock = 150.
+	g.air.clock = 10.
+	g.village.update_routine(true)
 	for i in 30:
 		await process_frame
 	var path := [Vector3(0, .2, 30), Vector3(0, .2, 0), Vector3(-17, .2, 16), WORLD.LAIR + Vector3(0, .2, 0)]

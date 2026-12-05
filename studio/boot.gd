@@ -6,7 +6,8 @@ signal ready_to_play
 
 const Look = preload("res://studio/look.gd")
 const Splash = preload("res://studio/splash.gd")
-const GAME_SCENE := "res://main.tscn"
+## Chasse libre (choix de Julien) ; l'histoire « Les quatre voix » reste dans main.tscn.
+const GAME_SCENE := "res://hunt/hunt.tscn"
 const LORE := [
 	"Pour sauver le village, on a noyé le vieux bourg.",
 	"Quatre témoins ont gardé une voix sous la langue.",

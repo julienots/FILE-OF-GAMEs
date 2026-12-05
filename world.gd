@@ -9,6 +9,7 @@ var primitives := {}
 var body := StaticBody3D.new()
 var paint := StandardMaterial3D.new()
 var amber := StandardMaterial3D.new()
+var glass := StandardMaterial3D.new()
 const TIMBER = "483535"
 const EDGE = "815c44"
 const LIGHT = "ffc06a"
@@ -27,6 +28,34 @@ const PLACES = {"Puits":[Vector3(40,0,20),6.0],"Bornes":[Vector3(-40,0,-20),6.0]
 ## Eau infranchissable : le joueur s'arrête sur la rive (WORLD-001).
 const LAKE_RADIUS = 9.0
 const SHORE = 8.4
+## Chasse libre : 16 maisons habitées. 8 le long de l'allée nord-sud (x = ±10), 8 le long de l'allée est-ouest.
+const NAMES = ["LES ORMES","LA POSTE","MAISON DU SEL","LA VEILLE","LA FERME","BUREAU DES BRUMES","ÉPICERIE","LE REFUGE","LES SAULES","LA FORGE","MAISON BASSE","LE MOULIN","LA TANNERIE","LES TROIS PUITS","LA CROIX","LE BOUT DU MONDE"]
+## Porte : ouverture de DOOR_W m centrée sur l'avant (z local = 4), charnière à x = -DOOR_W/2.
+const DOOR_W = 1.3
+const DOOR_H = 2.85
+## Fenêtres de façade : trou de WIN_W × WIN_H centré en (±2,6 ; 1,85).
+const WIN_W = 1.2
+const WIN_H = 1.2
+## [{frame, name}] des maisons habitables, dans l'ordre de NAMES.
+var houses := []
+
+static func house_frames()->Array:
+	## Repères des 16 maisons, calculés sans construire le monde (tests, sauvegarde).
+	var out:=[]
+	for side in [-1,1]:
+		for z in [-24,-10,10,24]:
+			out.append(Transform3D(Basis(Vector3.UP,-side*PI/2),Vector3(side*10,0,z)))
+	for row in [-1,1]:
+		for x in [-35,-23,23,35]:
+			out.append(Transform3D(Basis(Vector3.UP,0.0 if row<0 else PI),Vector3(x,0,row*10)))
+	return out
+
+static func village_clearing(pt:Vector3)->bool:
+	## Terrain dégagé autour des maisons de l'allée est-ouest (les autres sont dans le bourg déjà dégagé).
+	for f in house_frames().slice(8):
+		var l:Vector3=f.affine_inverse()*pt
+		if absf(l.x)<6.5 and l.z>-6.5 and l.z<8.5:return true
+	return false
 
 func p(k:String, pos:Vector3, size3:Vector3, tint:String, rot:=Vector3.ZERO, solid:=false):
 	var base := frame * Transform3D(Basis.from_euler(rot),pos)
@@ -49,6 +78,19 @@ func block(x:float,y:float,z:float,w:float,h:float,d:float,c:String,solid:=false
 func glow(x:float,y:float,z:float,w:float,h:float,d:float):
 	p("light",Vector3(x,y,z),Vector3(w,h,d),LIGHT)
 
+func pane(x:float,y:float,z:float,w:float,h:float,d:float):
+	## Vitre légèrement teintée : laisse voir l'intérieur et les habitants.
+	p("glass",Vector3(x,y,z),Vector3(w,h,d),"9fb8d4")
+
+func lantern_ew(x:float,z:float):
+	## Lanterne de l'allée est-ouest (bras tourné vers l'allée).
+	block(x,1.8,z,.16,3.6,.16,TIMBER,true)
+	var dz:=-signf(z)
+	block(x,3.44,z+dz*.33,.13,.13,.88,EDGE)
+	block(x,3.19,z+dz*.63,.045,.46,.045,TIMBER)
+	glow(x,2.81,z+dz*.63,.24,.4,.24)
+	for h in [2.56,3.05]:block(x,h,z+dz*.63,.34,.09,.34,"333235")
+
 func _ready():
 	rng.seed=37916
 	add_child(body)
@@ -65,15 +107,19 @@ func _ready():
 	rock.radial_segments=7
 	rock.rings=3
 	rock.height=1
-	primitives={"box":BoxMesh.new(),"light":BoxMesh.new(),"cone":cone,"stone":rock,"spruce":spruce_mesh()}
+	glass.vertex_color_use_as_albedo=true
+	glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color=Color(1,1,1,.22)
+	glass.roughness=0.08
+	glass.metallic_specular=0.9
+	glass.cull_mode=BaseMaterial3D.CULL_DISABLED
+	primitives={"box":BoxMesh.new(),"light":BoxMesh.new(),"glass":BoxMesh.new(),"cone":cone,"stone":rock,"spruce":spruce_mesh()}
 	terrain()
-	var names=["LES ORMES","LA POSTE","MAISON DU SEL","LA VEILLE","LA FERME","BUREAU DES BRUMES","ÉPICERIE","LE REFUGE"]
-	var i:=0
-	for side in [-1,1]:
-		for z in [-24,-10,10,24]:
-			frame=Transform3D(Basis(Vector3.UP,-side*PI/2),Vector3(side*10,0,z))
-			cottage(names[i],i)
-			i+=1
+	var frames:=house_frames()
+	for i in frames.size():
+		frame=frames[i]
+		cottage(NAMES[i],i)
+		houses.append({"frame":frames[i],"name":NAMES[i]})
 	frame=Transform3D(Basis.IDENTITY,Vector3(0,0,-45))
 	cottage("SAINTE CENDRE",8)
 	block(0,7,-1,2.8,6,2.8,"736762")
@@ -87,6 +133,9 @@ func _ready():
 	for side in [-1,1]:
 		for z in [-30,-16,-5,5,16,30]:
 			lantern(side*4.45,z)
+	for side in [-1,1]:
+		for x in [-41,-29,-17,17,29,41]:
+			lantern_ew(x,side*4.45)
 	forest()
 	lake()
 	lair_path()
@@ -127,15 +176,32 @@ func cottage(title:String,n:int):
 	var roof:String=["543d3a","384351","5a4440","475555"][n%4]
 	block(0,.012,0,8,.02,8,EDGE)
 	block(0,1.8,-4,8,3.6,.25,plaster,true)
+	var hw:=WIN_W*.5
+	var wy0:=1.85-WIN_H*.5
+	var wy1:=1.85+WIN_H*.5
 	for side in [-1,1]:
 		block(side*4,1.8,0,.22,3.6,8,plaster,true)
-		block(side*2.6,1.8,4,2.8,3.6,.24,plaster,true)
+		# Façade percée d'une vraie fenêtre (on voit l'intérieur) : quatre morceaux de mur autour du trou.
+		var c:float=side*2.6
+		var lo:=1.2
+		var hi:=4.0
+		block(side*((lo+2.6-hw)*.5),1.8,4,(2.6-hw-lo),3.6,.24,plaster,true)
+		block(side*((2.6+hw+hi)*.5),1.8,4,(hi-2.6-hw),3.6,.24,plaster,true)
+		block(c,wy0*.5,4,WIN_W,wy0,.24,plaster,true)
+		block(c,(wy1+3.6)*.5,4,WIN_W,3.6-wy1,.24,plaster,true)
+		wall(frame*Transform3D(Basis.IDENTITY,Vector3(c,1.85,4)),Vector3(WIN_W,WIN_H,.24))
+		pane(c,1.85,4.0,WIN_W,WIN_H,.03)
 		for x in [1.2,3.95]:block(side*x,1.8,4.14,.17,3.6,.15,TIMBER)
 		block(side*2.6,.45,4.14,2.8,.25,.15,TIMBER)
-		block(side*2.6,1.85,4.14,1.5,1.5,.13,TIMBER)
-		for dx in [-.32,.32]:
-			for h in [1.55,2.19]:glow(side*2.6+dx,h,4.22,.54,.52,.02)
+		# Cadre et croisillons de la fenêtre.
+		block(c,wy1+.05,4.16,WIN_W+.2,.1,.12,TIMBER)
+		block(c,wy0-.05,4.16,WIN_W+.2,.1,.12,TIMBER)
+		for dx in [-hw-.05,hw+.05]:block(c+dx,1.85,4.16,.1,WIN_H+.2,.12,TIMBER)
+		block(c,1.85,4.16,.06,WIN_H,.08,TIMBER)
+		block(c,1.85,4.16,WIN_W,.06,.08,TIMBER)
 		block(side*2.6,1.07,4.21,1.75,.14,.44,EDGE)
+		# Ouverture de porte réduite à DOOR_W : la porte elle-même est animée par hunt/village.gd.
+		block(side*(DOOR_W*.5+(1.2-DOOR_W*.5)*.5),1.46,4,1.2-DOOR_W*.5,2.92,.24,plaster,true)
 		p("box",Vector3(side*2.25,5.0,0),Vector3(5.53,.2,9.3),roof,Vector3(0,0,-side*.61),true)
 		for j in 9:
 			block(side*j*.50,6.67-j*.35,0,.055,.062,9.23,TIMBER)
@@ -154,9 +220,10 @@ func cottage(title:String,n:int):
 	sign.visibility_range_end=23
 	sign.transform=frame*Transform3D(Basis.IDENTITY,Vector3(0,3.29,4.34))
 	add_child(sign)
-	block(-2.55,.42,-2.1,1.6,.8,2.7,TIMBER,true)
-	block(-2.55,.88,-2.1,1.58,.18,2.65,"74656a")
-	p("stone",Vector3(-2.55,1.04,-3),Vector3(1.07,.26,.52),"c3b79f")
+	for bz in [-2.1,1.0]:
+		block(-2.55,.42,bz,1.6,.8,2.7,TIMBER,true)
+		block(-2.55,.88,bz,1.58,.18,2.65,"74656a" if bz<0 else "6a5f72")
+		p("stone",Vector3(-2.55,1.04,bz-.9),Vector3(1.07,.26,.52),"c3b79f")
 	block(2.5,.91,-2,1.8,.13,1.35,EDGE)
 	for a in [-.76,.76]:
 		for b in [-.54,.54]:block(2.5+a,.45,-2+b,.11,.9,.11,TIMBER)
@@ -210,7 +277,7 @@ func forest():
 				if absf(x)<8 and z< -33:continue
 			var pt:=Vector3(x,0,z)
 			if pt.distance_to(LAKE)<10:continue
-			if lair_clearing(pt) or place_clearing(pt):
+			if lair_clearing(pt) or place_clearing(pt) or village_clearing(pt):
 				# Mêmes tirages qu'un arbre planté : le reste de la forêt ne bouge pas.
 				rng.randf_range(7,18)
 				rng.randi()
@@ -291,7 +358,8 @@ func bake():
 			mm.set_instance_color(idx,parts[id][idx][1])
 		var inst:=MultiMeshInstance3D.new()
 		inst.multimesh=mm
-		inst.material_override=amber if k=="light" else paint
+		inst.material_override=amber if k=="light" else glass if k=="glass" else paint
+		if k=="glass":inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if k=="spruce" or k=="stone":inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(inst)
 	parts.clear()

@@ -39,7 +39,7 @@ func run():
 	var timeout=Time.get_ticks_msec()+10000
 	while a.bank.size()==0 and Time.get_ticks_msec()<timeout:
 		await create_timer(.1).timeout
-	verify(a.bank.size()==14,"bank")
+	verify(a.bank.size()==16,"bank")   # 14 + cri et frappe de la chasse libre
 	for k in a.bank:
 		verify(a.bank[k].get_length()>0.1,k)
 	a.effect("ritual",Vector3.ZERO)

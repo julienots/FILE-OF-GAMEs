@@ -96,6 +96,7 @@ func run() -> void:
 	g.ui.dispatch("play")
 	root.size = Vector2i(640, 360)
 	await creature_shots()
+	await hunt_shots()
 	DisplayServer.window_set_size(Vector2i(640, 360))
 	g.air.clock = 150.
 	look_from(Vector3(0, .2, 6), Vector3(0, 0, -20))
@@ -130,3 +131,52 @@ func creature_shots() -> void:
 	cam.queue_free()
 	g.player.camera.make_current()
 	g.player.monster = false
+
+func hunt_shots() -> void:
+	## Chasse libre : maisons éclairées le soir, habitants vus par la fenêtre, chambre de nuit, mise à mort, HUD, plan.
+	var v = g.village
+	g.air.clock = 12.
+	v.update_routine(true)
+	g.was_phase = v.phase()
+	g.ui.until = 0.
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	cam.make_current()
+	var f: Transform3D = v.frames[1]
+	g.player.position = f * Vector3(0, .2, 9)
+	cam.look_at_from_position(f * Vector3(-5, 2.2, 13), f * Vector3(0, 1.6, 2))
+	await shot("16_maisons_soir", 40)
+	cam.look_at_from_position(f * Vector3(2.4, 1.75, 5.6), f * Vector3(2.4, 1.2, -1.5))
+	await shot("17_par_la_fenetre", 20)
+	# Nuit : la créature est entrée, les habitants dorment.
+	g.air.clock = 70.
+	v.update_routine(true)
+	g.was_phase = v.phase()
+	v.doors[1]["open"] = true
+	g.player.monster = true
+	g.player.position = f * Vector3(0.6, .2, 1.0)
+	cam.look_at_from_position(f * Vector3(1.6, 2.6, 2.6), f * Vector3(-2.4, 0.9, -1.0))
+	await shot("18_chambre_nuit", 40)
+	# Mise à mort au soir, lampe allumée, par-derrière.
+	g.air.clock = 12.
+	v.update_routine(true)
+	g.was_phase = v.phase()
+	var r: Dictionary = v.residents[2]
+	var face := Vector3(-sin(r["yaw"]), 0, -cos(r["yaw"]))
+	g.player.position = r["pos"] - face * 1.0 + Vector3(0, .2, 0)
+	g.action("attack")
+	for i in 30:
+		await process_frame
+	cam.look_at_from_position(r["pos"] + Vector3(1.8, 2.2, 1.8), r["pos"] + Vector3(0, .3, 0))
+	await shot("19_mise_a_mort", 60)
+	cam.queue_free()
+	g.player.camera.make_current()
+	g.player.position = v.frames[2] * Vector3(0, .2, 5.3)
+	look_from(g.player.position, v.frames[2] * Vector3(0, .2, 0))
+	g.refresh()
+	await shot("20_hud_chasse", 20)
+	g.ui.dispatch("pause")
+	g.ui.dispatch("map")
+	await shot("21_plan_chasse", 10)
+	g.ui.dispatch("back")
+	g.ui.dispatch("play")
