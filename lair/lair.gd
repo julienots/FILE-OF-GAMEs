@@ -401,6 +401,9 @@ func _apply_secret_visual() -> void:
 
 func _rebuild_slot(i: int) -> void:
 	if _deco[i] != null:
+		# Détacher avant libération : sinon le nouveau nœud hérite d'un nom automatique
+		# (l'ancien « EmplacementN » existe encore jusqu'à la fin de la frame).
+		remove_child(_deco[i])
 		_deco[i].queue_free()
 	var root := Node3D.new()
 	root.name = "Emplacement%d" % i
