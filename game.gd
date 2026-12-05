@@ -20,6 +20,9 @@ var ui=preload("res://ui.gd").new()
 var lair=preload("res://lair/lair.tscn").instantiate()
 var quests=preload("res://narrative/side_quests.gd").new()
 var dialogue=preload("res://narrative/dialogue.gd").new()
+## Rumeurs différées du village (social/rumors.gd, Claude ; REQ-008).
+var rumors=preload("res://social/rumors.gd").new()
+var rumor_turn:=[false,false,false,false]
 var places=preload("res://places/mysteries.tscn").instantiate()
 ## Nuits écoulées depuis le début de la partie (+1 à chaque bascule jour → nuit), sauvegardé :
 ## air.clock repart modulo 240 à la relecture.
@@ -91,6 +94,7 @@ func _ready():
 	lair.changed.connect(mark_dirty)
 	quests.changed.connect(mark_dirty)
 	places.changed.connect(mark_dirty)
+	rumors.changed.connect(mark_dirty)
 	places.solved.connect(on_place_solved)
 	ready_to_save=true
 	refresh()
@@ -131,6 +135,8 @@ func track_places():
 		if night:
 			nights+=1
 			dirty=true
+		else:
+			rumors.dawn()
 		tell(quests.push("night" if night else "day"))
 	was_night=night
 
@@ -185,6 +191,7 @@ func _process(dt):
 			people[i].fear=minf(100,people[i].fear+18)
 			ui.toast(NAMES[i]+" a entendu son nom dans les canalisations.")
 			air.effect("whisper",people[i].model.position)
+	spread_rumors(dt)
 	for i in 4:
 		var p=people[i]
 		p.wait-=dt
@@ -240,6 +247,8 @@ func action(id:String):
 			lair.restore_state({"v":1,"slots":[0,0],"secret":0,"visits":0})
 			quests.reset()
 			dialogue=preload("res://narrative/dialogue.gd").new()
+			rumors.reset()
+			rumor_turn=[false,false,false,false]
 			places.restore_state({"v":1,"well":[],"stones":0,"boat":false,"solved":[false,false,false]})
 			sites_seen=0
 			at_lake=false
@@ -293,10 +302,36 @@ func talk():
 	elif player.monster:ui.toast("Reprends visage humain pour parler.")
 	else:
 		var context={"heard":bool(heard&(1<<i)),"fear":people[i].fear,"echo":bool(claimed&(1<<i)),"night":is_night()}
-		ui.toast(NAMES[i]+" · "+dialogue.line_for(NAMES[i],context))
+		var line:String=dialogue.line_for(NAMES[i],context)
+		# Une fois sur deux, un témoin qui a entendu une rumeur la répète (jamais à la première rencontre).
+		var rumor:String=rumors.line_for(i)
+		if context["heard"] and rumor!="":
+			rumor_turn[i]=not rumor_turn[i]
+			if rumor_turn[i]:line=rumor
+		ui.toast(NAMES[i]+" · "+line)
 		heard|=1<<i
 		people[i].wait=6
 		tell(quests.push("talk:"+NAMES[i]))
+
+func place_of(pos:Vector3)->String:
+	## Lieu de la manifestation, au sens de social/rumors.gd.
+	if lair.is_inside(pos) or pos.distance_to(WORLD.LAIR)<10:return "repaire"
+	if pos.distance_to(WORLD.LAKE)<11:return "lac"
+	if absf(pos.x)<17 and absf(pos.z)<31:return "village"
+	return "foret"
+
+func spread_rumors(dt:float):
+	var spots:=[]
+	for p in people:spots.append(p.model.position)
+	var told:=false
+	for t in rumors.tick(dt,spots,gathering>0):
+		var to:int=t["to"]
+		people[to].fear=minf(100,people[to].fear+float(t["fear"]))
+		tell(quests.push("rumor:"+NAMES[to]))
+		# Un seul chuchotement affiché par trame, et seulement à portée d'oreille.
+		if not told and player.position.distance_to(people[to].model.position)<15:
+			ui.note("%s chuchote quelque chose à %s."%[NAMES[int(t["from"])],NAMES[to]])
+			told=true
 
 func cast():
 	if not player.monster:
@@ -335,6 +370,7 @@ func cast():
 		msg=NAMES[i]+" · "+FRIGHTS[i]
 		events.append("scare:%s:%s"%[NAMES[i],power])
 		dialogue.remember(NAMES[i],power)
+		rumors.witness(i,power,place_of(player.position))
 		if heard&(1<<i) and p.fear>=60 and not claimed&(1<<i):
 			claimed|=1<<i
 			events.append("echo:"+NAMES[i])
@@ -389,7 +425,7 @@ func save_game()->bool:
 	var fears=[]
 	for p in people:fears.append(p.fear)
 	var core=[1,generation+1,heard,claimed,endings,secret,selected,int(player.monster),player.position.x,player.position.z,air.clock]+fears
-	var state={"v":SAVE_VERSION,"core":core,"nights":nights,"seen":sites_seen,"lair":lair.serialize_state(),"quests":quests.serialize_state(),"dialogue":dialogue.serialize_state(),"places":places.serialize_state()}
+	var state={"v":SAVE_VERSION,"core":core,"nights":nights,"seen":sites_seen,"lair":lair.serialize_state(),"quests":quests.serialize_state(),"dialogue":dialogue.serialize_state(),"places":places.serialize_state(),"rumors":rumors.serialize_state()}
 	var f=FileAccess.open(FILE+str((generation+1)%2),FileAccess.WRITE)
 	if f:
 		var data=JSON.stringify(state)
@@ -447,6 +483,7 @@ func restore():
 	if best.has("quests"):quests.restore_state(best["quests"])
 	if best.has("dialogue"):dialogue.restore_state(best["dialogue"])
 	if best.has("places"):places.restore_state(best["places"])
+	if best.has("rumors"):rumors.restore_state(best["rumors"])
 	var seen=best.get("seen")
 	if seen is float and seen==floorf(seen) and seen>=0 and seen<8:sites_seen=int(seen)
 	var n=best.get("nights")
