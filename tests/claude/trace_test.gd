@@ -89,7 +89,7 @@ func run() -> void:
 
 	# --- Écran de démarrage : rapport affiché après un arrêt brutal
 	plant("1 ms · image 1 · démarrage\n2 ms · image 2 · toucher pour jouer\n")
-	var boot = load("res://studio/boot.gd").new()
+	var boot = load("res://studio/boot.tscn").instantiate()
 	root.add_child(boot)
 	await process_frame
 	var panel: Node = boot.screen.find_child("Rapport", true, false)
@@ -102,9 +102,8 @@ func run() -> void:
 	check(text_ok, "report text on screen")
 	check(Trace.active() and lines()[0].contains("démarrage"), "boot opened a new journal")
 	# Attendre la fin du chargement en arrière-plan avant de quitter.
-	for i in 3000:
-		if boot.state in ["ready", "done"]:
-			break
+	var t0 := Time.get_ticks_msec()
+	while boot.state != "ready" and Time.get_ticks_msec() - t0 < 60000:
 		await process_frame
 	check(boot.state == "ready", "village built behind the report (%s)" % boot.state)
 	print("trace checks %d, failures %d" % [checks, failures])
