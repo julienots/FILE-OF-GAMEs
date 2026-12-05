@@ -1,7 +1,7 @@
 # THE THING IN THE WOODS
 ## Chapitre I · Les voix du déversoir
 
-Le village a noyé son ancien quartier. Quatre témoins ont gardé une voix sous la langue. De jour comme de nuit, approche-les sous visage humain, écoute leurs histoires, puis deviens la Veilleuse. Manifeste un pouvoir à proximité jusqu’à recueillir leur écho. Les voix ouvrent le rituel de la chapelle au nord. Ta forme au moment du rituel détermine la conclusion. Trois archives dorées sont cachées dans les maisons.
+Le village a noyé son ancien quartier. Quatre témoins ont gardé une voix sous la langue. De jour comme de nuit, approche-les sous visage humain, écoute leurs histoires, puis deviens l’Écho du déversoir. Manifeste un pouvoir à proximité jusqu’à recueillir leur écho. Les voix ouvrent le rituel de la chapelle au nord. Ta forme au moment du rituel détermine la conclusion. Trois archives dorées sont cachées dans les maisons.
 
 ### Jouer
 

@@ -59,10 +59,24 @@ func run() -> void:
 	await frames(2)
 	check(ended == 2, "touch skips the intro")
 
-	# Le jeu lance l'intro par-dessus le titre
-	var g = preload("res://game.gd").new()
-	root.add_child(g)
-	check(g.get_node_or_null("Splash") != null, "game adds the studio intro")
-	g.ready_to_save = false
+	# Démarrage complet : intro → chargement réel → bouton → partie
+	var boot = load("res://studio/boot.tscn").instantiate()
+	root.add_child(boot)
+	await frames(2)
+	check(boot.get_node_or_null("Splash") != null, "boot plays the studio intro first")
+	var waited := 0
+	while boot.state != "ready" and waited < 900:
+		await process_frame
+		waited += 1
+	check(boot.state == "ready", "loading reaches the ready state (%d frames)" % waited)
+	check(is_equal_approx(boot.progress, 100.0), "progress bar at 100 %")
+	check(boot.game != null and boot.game.ready_to_save, "game built behind the loading screen")
+	check(boot.go.visible and boot.go.size.y >= 48, "play button visible and at least 48 px high")
+	check(boot.lore.text in boot.LORE, "a lore line is shown")
+	boot.go.pressed.emit()
+	await frames(30)
+	check(boot.state == "done" and boot.game.ui.page == "play", "touch to play starts the game")
+	check(not paused, "tree unpaused once playing")
+	boot.game.ready_to_save = false
 	print("splash checks %d, failures %d" % [checks, failures])
 	quit(1 if failures else 0)

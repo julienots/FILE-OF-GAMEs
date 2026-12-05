@@ -1,5 +1,5 @@
 extends Node3D
-## La Veilleuse. Corps en bois de saule, masque de chouette et anneau d'ambre.
+## L'Écho du déversoir (forme créature ; nom « la Veilleuse » réservé au lore du studio). Corps en bois de saule, masque de chouette et anneau d'ambre.
 ## One surface per form. UV.x encodes an anatomical segment for vertex animation.
 var variant := 0
 var monster := false

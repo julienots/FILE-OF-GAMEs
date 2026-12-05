@@ -1,10 +1,13 @@
 extends CanvasLayer
 signal action(id:String)
 var player
-const INK = Color(0.032,0.065,0.071,0.96)
-const PAPER = Color(0.94,0.91,0.82)
-const COPPER = Color(0.98,0.63,0.34)
-const MIST = Color(0.69,0.79,0.76)
+## Direction Cyanotype (DIRECTION.md) : INK = bleu de Prusse, PAPER = papier, COPPER = demi-teinte, MIST = papier vieilli.
+const Look = preload("res://studio/look.gd")
+const INK = Color(0.118,0.247,0.4,0.95)
+const PAPER = Color(0.933,0.914,0.867)
+const COPPER = Color(0.624,0.722,0.831)
+const MIST = Color(0.788,0.749,0.659)
+const NIGHT = Color(0.063,0.129,0.227)
 var page = "title"
 var parent_page = "title"
 var objective = "Écoutez les voix du village."
@@ -127,6 +130,7 @@ func label_at(s,x,y,w,h,n,col=PAPER):
 	var l=Label.new()
 	l.size=Vector2(w,h)
 	l.add_theme_font_size_override("font_size",n)
+	if n>=30: l.add_theme_font_override("font",Look.font(Look.TITLE_FONT))
 	l.add_theme_color_override("font_color",col)
 	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -138,27 +142,43 @@ func slab(x,y,w,h,col):
 	var s=ColorRect.new()
 	s.color=col
 	place(s,x,y,w,h)
+	return s
+
+func panel(x,y,w,h):
+	## Fiche d'archive : aplat bleu de Prusse, ombre de repérage, trame d'impression.
+	slab(x+3,y+3,w,h,NIGHT)
+	slab(x,y,w,h,INK)
+	slab(x,y,w,h,Color.WHITE).material=Look.trame()
 
 func box(fill,border):
-	var sb=StyleBoxFlat.new()
-	sb.bg_color=fill
+	var sb=Look.plate(fill)
 	sb.border_color=border
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(4)
+	sb.set_border_width_all(0)
 	return sb
 
 func btn(s,id,x,y,w,h,hot=false):
 	var b=Button.new()
-	b.text=s
+	b.text=s.to_upper()
 	b.set_meta("id",id)
-	b.add_theme_font_size_override("font_size",16)
-	for key in ["normal","hover","pressed","hover_pressed"]:
-		b.add_theme_stylebox_override(key,box(COPPER if hot else INK,Color(0.48,0.59,0.54)))
-	var focus=box(Color.TRANSPARENT,PAPER)
-	focus.set_border_width_all(2)
+	b.add_theme_font_override("font",Look.font(Look.TITLE_FONT))
+	b.add_theme_font_size_override("font_size",14)
+	# Aplat papier à texte bleu ; bouton principal bleu à filet papier. À l'appui, la couche décalée revient en place.
+	var face=Look.plate(Color(INK,1.0) if hot else PAPER)
+	if hot:
+		face.border_color=PAPER
+		face.set_border_width_all(2)
+		face.set_expand_margin_all(0)
+	var down=face.duplicate()
+	down.shadow_offset=Vector2.ZERO
+	for key in ["normal","hover"]: b.add_theme_stylebox_override(key,face)
+	for key in ["pressed","hover_pressed"]: b.add_theme_stylebox_override(key,down)
+	var focus=Look.plate(Color.TRANSPARENT,false)
+	focus.border_color=COPPER
+	focus.set_border_width_all(3)
+	focus.set_expand_margin_all(3)
 	b.add_theme_stylebox_override("focus",focus)
 	for key in ["font_color","font_focus_color","font_hover_color","font_pressed_color"]:
-		b.add_theme_color_override(key,INK if hot else PAPER)
+		b.add_theme_color_override(key,PAPER if hot else Color(INK,1.0))
 	place(b,x,y,w,h)
 	b.mouse_filter=Control.MOUSE_FILTER_STOP
 	b.focus_mode=Control.FOCUS_NONE if page=="play" else Control.FOCUS_ALL
@@ -166,18 +186,25 @@ func btn(s,id,x,y,w,h,hot=false):
 	buttons.append(b)
 
 func seal(c:Control):
-	for i in range(14):
-		var pts=PackedVector2Array()
-		for j in range(101):
-			var a=j*TAU/100
-			var r=(12+i*6)*(1+0.06*sin(a*3+i*0.17)+0.04*cos(a*7))
-			pts.append(Vector2(r*cos(a),1.13*r*sin(a)))
-		c.draw_polyline(pts,Color(0.98,0.72,0.44,0.64),1.15,true)
-	c.draw_line(Vector2(0,-134),Vector2(0,134),COPPER,1,true)
+	## Symbole du jeu : la cloche sans battant, sur des ondes d'eau.
+	for i in range(9):
+		var r=40+i*13
+		c.draw_arc(Vector2(0,70),r,PI*1.08,PI*1.92,40,Color(COPPER,0.55-i*0.05),1.4,true)
+		c.draw_arc(Vector2(0,70),r,PI*0.12,PI*0.88,40,Color(COPPER,0.35-i*0.03),1.2,true)
+	var side=PackedVector2Array()
+	for i in 25:
+		var t=i/24.0
+		side.append(Vector2(-lerpf(14,48,pow(t,1.8)),lerpf(-80,0,t)))
+	var shape=side.duplicate()
+	for i in range(side.size()-1,-1,-1): shape.append(Vector2(-side[i].x,side[i].y))
+	shape.append(side[0])
+	c.draw_polyline(shape,PAPER,3.0,true)
+	c.draw_line(Vector2(-56,0),Vector2(56,0),PAPER,3.0,true)
+	c.draw_rect(Rect2(-7,-96,14,16),PAPER,false,3.0)
 
 func chart(c:Control):
 	for i in range(-5,6):
-		var shade=MIST if i==0 else Color(0.18,0.25,0.24)
+		var shade=COPPER if i==0 else Color(COPPER,0.22)
 		c.draw_line(Vector2(-120,i*22),Vector2(120,i*22),shade)
 		c.draw_line(Vector2(i*22,-120),Vector2(i*22,120),shade)
 	c.draw_rect(Rect2(-7,-84,14,14),PAPER,false,2)
@@ -191,8 +218,8 @@ func chart(c:Control):
 		if site[1]: c.draw_circle(q,6,MIST)
 		else: c.draw_arc(q,6,0,TAU,16,MIST,2)
 	var p=Vector2(hero.x,hero.z)*2.2
-	c.draw_circle(p,8,INK)
-	c.draw_circle(p,5,Color.AQUAMARINE)
+	c.draw_circle(p,8,NIGHT)
+	c.draw_circle(p,5,PAPER)
 
 func redraw():
 	if not is_inside_tree(): return
@@ -202,6 +229,7 @@ func redraw():
 	root=Control.new()
 	root.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	root.theme=Look.theme()
 	buttons.clear()
 	fingers.clear()
 	mission=null
@@ -211,8 +239,8 @@ func redraw():
 	var h=get_viewport().get_visible_rect().size.y
 	var y=(h-540)*0.5
 	if page=="play":
-		slab(23,18,406,112,INK)
-		slab(23,18,3,112,COPPER)
+		panel(23,18,406,112)
+		slab(23,18,4,112,PAPER)
 		metrics=label_at(stats,39,22,375,23,14,COPPER)
 		mission=label_at(objective,39,46,373,78,15)
 		mission.vertical_alignment=VERTICAL_ALIGNMENT_TOP
@@ -223,15 +251,17 @@ func redraw():
 		btn("Choisir","cycle",w-250,h-82,108,56)
 		btn("Invoquer","power",w-134,h-82,110,56,true)
 		notice=label_at(last_msg,23,138,406,74,15)
-		notice.add_theme_stylebox_override("normal",box(INK,COPPER))
+		notice.add_theme_stylebox_override("normal",Look.plate(PAPER))
+		notice.add_theme_color_override("font_color",Color(INK,1.0))
 		notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		notice.visible=until>0
 		return
-	slab(0,0,w,h,Color(0.02,0.04,0.05,0.31))
+	slab(0,0,w,h,Color(NIGHT,0.42))
 	slab(0,0,475,h,INK)
-	slab(474,0,1,h,Color(0.52,0.42,0.3))
+	slab(0,0,475,h,Color.WHITE).material=Look.trame()
+	slab(475,0,3,h,NIGHT)
 	label_at("A R C H I V E S    /    PHÉNOMÈNES FORESTIERS",36,y+20,398,26,13,COPPER)
-	slab(36,y+58,396,1,Color(0.34,0.39,0.36))
+	slab(36,y+58,396,1,Color(COPPER,0.6))
 	var names={"pause":"Interlude","map":"Relevé de terrain","journal":"Dépositions","options":"Réglages","reset":"Effacer le dossier ?","ending":end_title}
 	if names.has(page): label_at(names[page],36,y+63,400,60,32)
 	match page:
@@ -264,7 +294,7 @@ func redraw():
 			var c=place(Control.new(),235,y+268,1,1)
 			c.draw.connect(chart.bind(c))
 			label_at("N",227,y+118,40,24,15,COPPER)
-			label_at("Vous",72,y+399,90,31,16,Color.AQUAMARINE)
+			label_at("Vous",72,y+399,90,31,16,PAPER)
 			label_at("Voix restantes",165,y+399,142,31,16,COPPER)
 			label_at("□ Rituel",321,y+399,96,31,16)
 			if den is Vector3: label_at("◇ Repaire",321,y+423,110,26,15,MIST)
@@ -334,7 +364,7 @@ func _input(e):
 			for b in buttons:
 				if b.get_global_rect().has_point(e.position):
 					fingers[e.index]=b
-					b.modulate=Color(0.76,0.81,0.78)
+					b.modulate=Color(0.86,0.9,0.95)
 					get_viewport().set_input_as_handled()
 					break
 		elif fingers.has(e.index):

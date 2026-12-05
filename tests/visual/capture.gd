@@ -2,7 +2,7 @@ extends SceneTree
 ## Captures d'écran pour inspection visuelle (Claude Inter). Rendu réel : pas en --headless.
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 960x540 -s tests/visual/capture.gd
 ## Les PNG vont dans $CAPTURE_DIR (défaut : user://captures). Ne fait aucune assertion.
-const GAME = preload("res://game.gd")
+const BOOT = preload("res://studio/boot.tscn")
 const WORLD = preload("res://world.gd")
 var dir := ""
 var g
@@ -37,17 +37,26 @@ func run() -> void:
 	if dir == "":
 		dir = ProjectSettings.globalize_path("user://captures")
 	DirAccess.make_dir_recursive_absolute(dir)
-	g = GAME.new()
-	root.add_child(g)
+	var boot = BOOT.instantiate()
+	root.add_child(boot)
 	started = Time.get_ticks_msec()
 	# Intro studio : instants mesurés en temps réel (le rendu logiciel est lent).
-	var splash = g.get_node_or_null("Splash")
+	var splash = boot.get_node_or_null("Splash")
 	for moment in [[0.45, "00a_intro_mot"], [1.0, "00b_intro_point"], [1.25, "00c_intro_reflet"], [1.9, "00d_intro_studio"]]:
 		while is_instance_valid(splash) and splash.elapsed < moment[0]:
 			await process_frame
 		await shot(moment[1], 0)
-	while g.get_node_or_null("Splash") != null:
+	while is_instance_valid(splash):
 		await process_frame
+	await shot("00e_chargement", 2)
+	while boot.state != "ready":
+		await process_frame
+	await shot("00f_pret", 4)
+	g = boot.game
+	boot.start()
+	await shot("01a_entree", 30)
+	# Le menu titre n'apparaît plus au lancement (l'écran de chargement le remplace) ; vérifié ici pour le style.
+	g.ui.show_page("title")
 	await shot("01_titre", 10)
 	g.ui.dispatch("play")
 	g.air.clock = 150.

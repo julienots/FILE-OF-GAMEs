@@ -90,9 +90,6 @@ func _ready():
 	places.solved.connect(on_place_solved)
 	ready_to_save=true
 	refresh()
-	var splash=preload("res://studio/splash.gd").new()
-	splash.name="Splash"
-	add_child(splash)
 
 func mark_dirty():
 	dirty=true
