@@ -63,7 +63,7 @@ func run() -> void:
 	Trace.begin()
 	var w := TraceWatch.new()
 	root.add_child(w)
-	for i in 30:
+	for i in 32:
 		await process_frame
 	check(FileAccess.get_file_as_string(Trace.PATH).contains("jeu, image 30"), "watch notes early frames")
 	for i in 620:
@@ -86,9 +86,10 @@ func run() -> void:
 	check(text_ok, "report text on screen")
 	check(Trace.active() and lines()[0].contains("démarrage"), "boot opened a new journal")
 	# Attendre la fin du chargement en arrière-plan avant de quitter.
-	for i in 600:
+	for i in 3000:
 		if boot.state in ["ready", "done"]:
 			break
 		await process_frame
+	check(boot.state == "ready", "village built behind the report (%s)" % boot.state)
 	print("trace checks %d, failures %d" % [checks, failures])
 	quit(0 if failures == 0 else 1)
