@@ -20,3 +20,9 @@ CI GitHub Actions uniquement (Godot non installable dans l'environnement cloud).
 - tests/inter/integration_test.gd couvre : position, orientation et entrée du repaire, absence d'arbre à moins de 7,5 m, passage capsule de la clairière au centre, nuit lue sur l'atmosphère (horloge 60 = nuit, 180 = jour), quête de la lettre (parler, lac, Murmure), indice du lac compté une fois, visite du repaire, quête du nid (3 couches distinctes), trophée, bassin révélé de nuit en créature, épingle du plan, registre, objectif de quête, sauvegarde v2 et relecture complète, module repaire corrompu (reste conservé), version inconnue ignorée avec secours, migration d'un fichier v1 puis réécriture en v2, remise à zéro.
 - **Non testé** : affichage réel du HUD agrandi et de la file de messages (aucune inspection visuelle faite), chemin à pied depuis le carrefour jusqu'à la clairière à travers la forêt, comportement sur téléphone Android.
 - Run 47518151971 sur a47a28b : **succès**, bilans imprimés par la CI — Weather 0 échec · rig 0 échec · ui_check true · World 39/39 · Campaign 0 échec · lair 48/48 · narrative 82/82 · **Integration 51/51** · export ARM64 et apksigner verify OK.
+
+# 2026-12-05 · Claude (suite)
+- Run 47518163250 sur 9b90224 : **échec** — erreur d'analyse dans places/mysteries.gd (type de `on` non inférable). Corrigé.
+- Run 47518350873 sur 556d0df : **échec 1/93** — mon test narratif supposait que l'objectif affichait « Le cinquième nom » alors qu'une autre quête démarrée passe devant. Test corrigé (le moteur était juste).
+- Run 47518438152 sur 467c66f : **succès** — dialogue 214/214, lair 52/52 (dont tronc solide), narrative 93/93 (dont « Le cinquième nom » et remise à zéro de la forme), places (puits, bornes, barque, sauvegarde, 12 cas corrompus), suites d'Astra et de Claude Inter.
+- Non testé : places/ intégré au jeu (REQ-006 à faire), aucun test sur appareil.

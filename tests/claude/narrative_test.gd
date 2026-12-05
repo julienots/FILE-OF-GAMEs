@@ -140,7 +140,7 @@ func run() -> void:
 	feed(c, ["fragment:Puits", "visit:lair", "fragment:Bornes"])
 	check(c.serialize_state()["q"]["cinquieme"]["n"] == 2 and c.serialize_state()["q"]["cinquieme"]["step"] == 0, "duplicate fragment ignored")
 	feed(c, ["fragment:Barque"])
-	check(c.objective().contains("repaire"), "then go back to the lair")
+	check(c.serialize_state()["q"]["cinquieme"]["step"] == 1, "then go back to the lair")
 	feed(c, ["visit:lair"])
 	check(c.is_done("cinquieme"), "fifth name done")
 
