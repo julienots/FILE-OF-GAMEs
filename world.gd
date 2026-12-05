@@ -17,8 +17,13 @@ const LAKE = Vector3(32,0,-27)
 const LAIR = Vector3(-38,0,36)
 const LAIR_YAW = 2.33
 const LAIR_CLEAR = 7.5
-## Tronc couché du repaire, en coordonnées locales xz (voir lair.gd, _build_trunk).
-const LAIR_TRUNK = [Vector2(0,-5.8),Vector2(11,-8.8)]
+const LAIR_CODE = preload("res://lair/lair.gd")
+## Lieux mystérieux (places/, REQ-006) : centre et rayon sans arbre. Doit suivre places/mysteries.tscn
+## (vérifié par tests/inter/integration_test.gd).
+const PLACES = {"Puits":[Vector3(40,0,20),6.0],"Bornes":[Vector3(-40,0,-20),6.0],"Barque":[Vector3(21.5,0,-24),3.5]}
+## Eau infranchissable : le joueur s'arrête sur la rive (WORLD-001).
+const LAKE_RADIUS = 9.0
+const SHORE = 8.4
 
 func p(k:String, pos:Vector3, size3:Vector3, tint:String, rot:=Vector3.ZERO, solid:=false):
 	var base := frame * Transform3D(Basis.from_euler(rot),pos)
@@ -201,7 +206,7 @@ func forest():
 				if absf(x)<8 and z< -33:continue
 			var pt:=Vector3(x,0,z)
 			if pt.distance_to(LAKE)<10:continue
-			if lair_clearing(pt):
+			if lair_clearing(pt) or place_clearing(pt):
 				# Mêmes tirages qu'un arbre planté : le reste de la forêt ne bouge pas.
 				rng.randf_range(7,18)
 				rng.randi()
@@ -218,12 +223,17 @@ static func lair_clearing(pt:Vector3)->bool:
 	var l:=Basis(Vector3.UP,-LAIR_YAW)*(pt-LAIR)
 	var q:=Vector2(l.x,l.z)
 	if q.length()<LAIR_CLEAR:return true
-	return q.distance_to(Geometry2D.get_closest_point_to_segment(q,LAIR_TRUNK[0],LAIR_TRUNK[1]))<2.4
+	return q.distance_to(Geometry2D.get_closest_point_to_segment(q,LAIR_CODE.TRUNK_XZ[0],LAIR_CODE.TRUNK_XZ[1]))<2.4
+
+static func place_clearing(pt:Vector3)->bool:
+	for k in PLACES:
+		if pt.distance_to(PLACES[k][0])<PLACES[k][1]:return true
+	return false
 
 func lake():
 	var mesh:=CylinderMesh.new()
-	mesh.top_radius=9
-	mesh.bottom_radius=9
+	mesh.top_radius=LAKE_RADIUS
+	mesh.bottom_radius=LAKE_RADIUS
 	mesh.height=.06
 	mesh.radial_segments=36
 	var sh:=Shader.new()
@@ -243,6 +253,13 @@ ROUGHNESS=.27;
 	mi.mesh=mesh
 	mi.position=LAKE
 	add_child(mi)
+	var col:=CollisionShape3D.new()
+	var water:=CylinderShape3D.new()
+	water.radius=SHORE
+	water.height=1.6
+	col.shape=water
+	col.position=LAKE+Vector3.UP*.8
+	body.add_child(col)
 	for i in 39:
 		var theta:=i*TAU/39
 		p("stone",LAKE+Vector3(cos(theta),0,sin(theta))*9,Vector3(.83,.4,.57),"676660")

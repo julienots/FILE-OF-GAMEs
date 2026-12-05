@@ -4,6 +4,7 @@ extends SceneTree
 ## XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 -s tests/inter/integration_test.gd
 const WORLD = preload("res://world.gd")
 const LAIR_CODE = preload("res://lair/lair.gd")
+const GAME = preload("res://game.gd")
 const FILE = "user://deversoir"
 var failures := 0
 var checks := 0
@@ -47,7 +48,7 @@ func newest() -> Dictionary:
 	return best
 
 func spawn():
-	var g = preload("res://game.gd").new()
+	var g = GAME.new()
 	root.add_child(g)
 	paused = false
 	return g
@@ -227,6 +228,106 @@ func run() -> void:
 	m.action("reset")
 	check(m.lair.slots[0] == 0 and m.lair.visits == 0 and not m.quests.is_active("battant"), "reset clears lair and quests")
 	drop(m)
+
+	# --- Lieux mystérieux, dialogues, nuits, lac (REQ-005, REQ-006, WORLD-001)
+	wipe()
+	var q = spawn()
+	for site in WORLD.PLACES:
+		var node: Node3D = q.places.get_node(site)
+		check(node.global_position.distance_to(WORLD.PLACES[site][0]) < .01, "world clearing follows the %s scene node" % site)
+	var near_place := 0
+	world = q.get_child(0)
+	spruce = world.primitives["spruce"]
+	for c in world.get_children():
+		if c is MultiMeshInstance3D and c.multimesh.mesh == spruce:
+			for k in c.multimesh.instance_count:
+				if WORLD.place_clearing(c.multimesh.get_instance_transform(k).origin):
+					near_place += 1
+	check(near_place == 0, "no tree in the mystery clearings (%d)" % near_place)
+	await physics_frame
+	await physics_frame
+	space = q.get_world_3d().direct_space_state
+	check(not clear_lane(space, WORLD.LAKE + Vector3(12, 0, 0), WORLD.LAKE), "lake water blocks walking")
+
+	# Dialogues : première rencontre canonique, puis répliques qui se souviennent des pouvoirs
+	if q.player.monster:
+		q.action("transform")
+	q.player.position = q.people[0].model.position
+	q.action("interact")
+	check(q.ui.last_msg == "Alma · " + GAME.LINES[0], "first meeting keeps the canonical line")
+	q.action("transform")
+	q.selected = 0
+	q.cooldown = 0
+	q.action("power")
+	check(q.dialogue.times("Alma", "Murmure") == 1, "power remembered by the dialogue engine")
+	q.action("transform")
+	q.player.position = q.people[0].model.position
+	q.action("interact")
+	check(q.ui.last_msg.begins_with("Alma · ") and q.ui.last_msg != "Alma · " + GAME.LINES[0], "later line differs from the first")
+
+	# Nuits : compteur persistant, le puits demande trois nuits différentes
+	var well: Vector3 = q.places.get_node("Puits").global_position + Vector3(1.6, .2, 0)
+	var start_nights: int = q.nights
+	for night in 3:
+		q.air.night = 0.
+		q.track_places()
+		q.air.night = 1.
+		q.track_places()
+		check(q.nights == start_nights + night + 1, "night counted %d" % (night + 1))
+		q.player.position = well
+		check(q.places.prompt_at(q.player.position) != "", "well prompt")
+		q.action("interact")
+		q.action("interact")
+	check(q.places.is_solved("Puits"), "well solved over three nights")
+	check(q.quests.is_active("cinquieme"), "fragment starts the fifth-name quest")
+
+	# Bornes dans l'ordre I à V
+	var ring: Node3D = q.places.get_node("Bornes")
+	for i in 5:
+		q.player.position = ring.to_global(q.places._stone_pos(i)) + Vector3(0, .2, 0)
+		q.action("interact")
+	check(q.places.is_solved("Bornes"), "stones solved in order")
+
+	# Barque : créature, par brume
+	q.player.position = q.places.get_node("Barque").global_position + Vector3(0, .2, 0)
+	check(q.places.prompt_at(q.player.position) != "", "boat prompt")
+	if q.player.monster:
+		q.action("transform")
+	q.action("interact")
+	check(not q.places.is_solved("Barque"), "boat refuses human arms")
+	q.action("transform")
+	q.air.mist = 1.
+	q.action("interact")
+	check(q.places.is_solved("Barque") and q.places.fragments() == 3, "boat pushed in the mist")
+	q.player.position = Vector3(0, .2, 6)
+	q.track_places()
+	at(q, Vector3.ZERO)
+	q.track_places()
+	check(q.quests.is_done("cinquieme"), "fragments brought back to the lair")
+	q.refresh()
+	check("Fragments de mémoire · 3/3" in q.ui.journal, "fragments in the journal")
+
+	# Sauvegarde : nuits, lieux et dialogues relus ; lieu corrompu sans perte du reste
+	var saved_nights: int = q.nights
+	check(q.save_game(), "save with places")
+	drop(q)
+	q = spawn()
+	check(q.nights == saved_nights, "nights restored")
+	check(q.places.fragments() == 3, "places restored")
+	check(q.dialogue.times("Alma", "Murmure") == 1, "dialogue memory restored")
+	last = newest()
+	var bad: Dictionary = last["data"]
+	bad["core"][1] = last["gen"] + 1
+	bad["places"] = {"v": 1, "well": [1, 1], "stones": 9, "boat": "x", "solved": []}
+	bad["nights"] = -4
+	write_raw((int(last["gen"]) + 1) % 2, JSON.stringify(bad))
+	drop(q)
+	q = spawn()
+	check(q.generation == int(last["gen"]) + 1 and q.places.fragments() == 0, "refused places stay default")
+	check(q.nights == 0 and q.dialogue.times("Alma", "Murmure") == 1 and q.quests.is_done("cinquieme"), "bad nights ignored, other modules kept")
+	q.action("reset")
+	check(q.places.fragments() == 0 and q.dialogue.times("Alma", "Murmure") == 0, "reset clears places and dialogue")
+	drop(q)
 
 	print("Integration: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
