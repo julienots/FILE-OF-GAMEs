@@ -17,6 +17,9 @@ const LAKE = Vector3(32,0,-27)
 const LAIR = Vector3(-38,0,36)
 const LAIR_YAW = 2.33
 const LAIR_CLEAR = 7.5
+## Sentier dégagé devant l'entrée, jusqu'au bord du village (distances locales le long de +Z).
+const LAIR_PATH = Vector2(5.0,29.0)
+const LAIR_PATH_HALF = 2.4
 const LAIR_CODE = preload("res://lair/lair.gd")
 ## Lieux mystérieux (places/, REQ-006) : centre et rayon sans arbre. Doit suivre places/mysteries.tscn
 ## (vérifié par tests/inter/integration_test.gd).
@@ -86,6 +89,7 @@ func _ready():
 			lantern(side*4.45,z)
 	forest()
 	lake()
+	lair_path()
 	bake()
 
 func terrain():
@@ -223,12 +227,22 @@ static func lair_clearing(pt:Vector3)->bool:
 	var l:=Basis(Vector3.UP,-LAIR_YAW)*(pt-LAIR)
 	var q:=Vector2(l.x,l.z)
 	if q.length()<LAIR_CLEAR:return true
+	if q.y>LAIR_PATH.x and q.y<LAIR_PATH.y and absf(q.x)<LAIR_PATH_HALF:return true
 	return q.distance_to(Geometry2D.get_closest_point_to_segment(q,LAIR_CODE.TRUNK_XZ[0],LAIR_CODE.TRUNK_XZ[1]))<2.4
 
 static func place_clearing(pt:Vector3)->bool:
 	for k in PLACES:
 		if pt.distance_to(PLACES[k][0])<PLACES[k][1]:return true
 	return false
+
+func lair_path():
+	## Cailloux du sentier, tirage séparé pour ne rien déplacer ailleurs.
+	var pebbles:=RandomNumberGenerator.new()
+	pebbles.seed=5511
+	var turn:=Basis(Vector3.UP,LAIR_YAW)
+	for i in 90:
+		var local:=Vector3(pebbles.randf_range(-1.25,1.25),-0.02,pebbles.randf_range(LAIR_CLEAR-1.5,LAIR_PATH.y))
+		p("box",LAIR+turn*local,Vector3(pebbles.randf_range(.12,.5),.05,.2),"766d62",Vector3(0,pebbles.randf_range(-.6,.6)+LAIR_YAW,0))
 
 func lake():
 	var mesh:=CylinderMesh.new()

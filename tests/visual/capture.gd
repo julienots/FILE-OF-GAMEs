@@ -45,6 +45,8 @@ func run() -> void:
 	var entrance: Vector3 = (g.lair.to_global(Vector3(0, 0, 1)) - g.lair.global_position).normalized()
 	look_from(WORLD.LAIR + entrance * 11 + Vector3.UP * .2, WORLD.LAIR)
 	await shot("03_repaire_entree")
+	look_from(WORLD.LAIR + entrance * 28 + Vector3.UP * .2, WORLD.LAIR)
+	await shot("03b_sentier_depuis_village")
 	look_from(g.lair.to_global(Vector3(0, 0, 1.5)) + Vector3.UP * .2, g.lair.to_global(Vector3(0, 0, -3)))
 	g.refresh()
 	await shot("04_repaire_interieur")

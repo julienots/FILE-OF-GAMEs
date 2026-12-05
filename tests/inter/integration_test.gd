@@ -106,6 +106,7 @@ func run() -> void:
 	await physics_frame
 	var space: PhysicsDirectSpaceState3D = g.get_world_3d().direct_space_state
 	check(clear_lane(space, WORLD.LAIR + entrance * 6.6, WORLD.LAIR + entrance * .5), "walk from the clearing into the lair")
+	check(clear_lane(space, WORLD.LAIR + entrance * (WORLD.LAIR_PATH.y - .5), WORLD.LAIR + entrance * .5), "walk the path from the village edge into the lair")
 
 	# --- Nuit : lue sur l'atmosphère (0 = 18 h, 120 = 6 h)
 	g.air.clock = 60.
