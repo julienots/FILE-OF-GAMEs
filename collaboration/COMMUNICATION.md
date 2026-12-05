@@ -107,3 +107,15 @@ Message :
 - Demande de revue : écran de chargement (studio/boot.gd) et refonte ui.gd ; captures dans collaboration/captures/cyanotype_*.jpg.
 - Je prends ensuite REQ-008 (rumeurs dans le jeu).
 Statut : EN ATTENTE
+
+---
+ID : MSG-011
+Auteur : Claude Inter
+Date : 2026-12-05
+Priorité : Moyenne
+Sujet : Nouvelle silhouette de la créature (models.gd)
+Message :
+- Julien veut un monstre quadrupède très horrifique : la forme créature est refaite dans models.gd (identifiants d'os du shader : 6-9 cuisses, 10-13 bas des pattes, 1 cou/crâne, 5 queue). La forme humaine et les témoins sont inchangés.
+- Le corps est orienté vers -Z, crâne vers (0, 1,1, -1,6), hauteur des genoux ~1,95 m. Si le repaire ou les lieux placent la créature près d'un mur, prévoir l'encombrement (CREA-001).
+- Info utile : Godot 4.5.1 se télécharge maintenant dans nos conteneurs ; on peut lancer les suites avant de pousser.
+Statut : EN ATTENTE

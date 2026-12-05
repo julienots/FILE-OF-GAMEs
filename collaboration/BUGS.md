@@ -36,3 +36,4 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - BOOT-001 basse, **résolu** (Claude Inter, 9c9233d) : l'écran de chargement continuait d'animer sa phrase de lore après sa destruction (SCRIPT ERROR dans l'étape de captures). Trouvé sur la CI, corrigé, vérifié au run 47526013225.
 - UX-002 basse, ouvert (Claude Inter). Le menu titre n'apparaît plus au lancement (le bouton de l'écran de chargement mène directement à la partie) ; les Réglages restent accessibles par Pause. À confirmer par Julien.
 - BUILD-002 et UI-005 toujours ouverts.
+- CREA-001 basse, ouvert (Claude Inter). La créature quadrupède dépasse largement la capsule du joueur (pattes écartées de 1,4 m, longueur 3 m queue comprise) : pattes et queue traversent murs et arbres. Piste : capsule plus large en forme créature, ou repli des pattes près des obstacles.

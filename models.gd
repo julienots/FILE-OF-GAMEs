@@ -16,6 +16,7 @@ static var cache: Dictionary = {}
 static var shader: Shader
 var st: SurfaceTool
 var bone := 0
+var xf := Transform3D.IDENTITY   # repère local d'un groupe (ex. crâne agrandi), appliqué par rod()
 const BARK = "43383f"
 const RIDGE = "886657"
 const DARK = "282632"
@@ -71,14 +72,10 @@ void vertex(){
 	float pose=state.x;
 	float g=state.y;
 	float side=mod(id,2.)<.5?-1.:1.;
+	float w=side*sin(f)*stride;
 	if(k>.5){
 		beast(VERTEX,NORMAL,id,f,stride,motion.z,pose,panic);
-		VERTEX.xz*=g;
-		VERTEX.y*=mix(.68,1.,g);
-		return;
-	}
-	float w=side*sin(f)*stride;
-	if(id>=6. && id<=9.){
+	}else if(id>=6. && id<=9.){
 		if(id>=8.) bend(VERTEX,NORMAL,vec2(.47+.09*k,-.025),-.58*stride*max(side*cos(f),0.));
 		bend(VERTEX,NORMAL,vec2(.87+.17*k,0.),.53*w);
 	}else{
@@ -97,7 +94,7 @@ void vertex(){
 void fragment(){
 	ALBEDO=COLOR.rgb;
 	ROUGHNESS=.87;
-	EMISSION=COLOR.rgb*(UV.y*1.45+state.z*.55+.055);
+	EMISSION=COLOR.rgb*(UV.y*(1.45+1.8*other)+state.z*.55+.055);
 }
 """
 
@@ -160,6 +157,9 @@ func p(x:float,y:float,z:float=0.) -> Vector3:
 
 # Capped tapered segments with flat facets, optional flattened profile.
 func rod(a:Vector3,b:Vector3,r:float,t:float,c:String,n:int=7,flat:float=1.):
+	if xf != Transform3D.IDENTITY:
+		var k=xf.basis.get_scale().x
+		a=xf*a; b=xf*b; r*=k; t*=k
 	var arm = (b-a).normalized()
 	var u = arm.cross(Vector3.FORWARD if abs(arm.z)<.92 else Vector3.UP).normalized()
 	var v = arm.cross(u)*flat
@@ -282,21 +282,22 @@ func _build(k:bool):
 			band(1.732,1.825,.115,.035,coat,0.,1.)
 
 const VOID = "120f14"
+const EYE = "*fff1c4"
 
 func _build_beast():
 	## Silhouette lisible de loin : masse sombre basse, genoux pointus au-dessus du dos, crâne pâle en avant.
 	bone=0
-	rod(p(0,1.33,-.78),p(0,1.31,-.32),.17,.27,BARK,9,.8)
-	rod(p(0,1.31,-.32),p(0,1.24,.30),.27,.11,BARK,9,.8)
-	rod(p(0,1.24,.30),p(0,1.27,.62),.11,.20,BARK,9,.8)
-	rod(p(0,1.27,.62),p(0,1.22,.84),.20,.07,BARK,9,.8)
+	rod(p(0,1.36,-.80),p(0,1.33,-.32),.22,.34,BARK,9,.85)
+	rod(p(0,1.33,-.32),p(0,1.24,.30),.34,.14,BARK,9,.85)
+	rod(p(0,1.24,.30),p(0,1.27,.62),.14,.24,BARK,9,.85)
+	rod(p(0,1.27,.62),p(0,1.22,.86),.24,.08,BARK,9,.85)
 	# Côtes saillantes, ouvertes sous le ventre.
 	for j in 6:
 		var z=-.62+.14*j
 		for s in [-1.,1.]:
 			var a=p(.05*s,1.47,z)
-			var b=p(.30*s,1.26,z+.03)
-			var c=p(.22*s,1.04,z+.07)
+			var b=p(.37*s,1.26,z+.03)
+			var c=p(.27*s,1.00,z+.07)
 			rod(a,b,.024,.022,BONE,5)
 			rod(b,c,.022,.014,BONE,5)
 			rod(c,p(.07*s,.99,z+.10),.014,.004,BONE,4)
@@ -320,11 +321,11 @@ func _build_beast():
 		var ankle=p(.70*s,.42,hz+.30*dz)
 		var foot=p(.64*s,.05,hz+.22*dz)
 		bone=6+i
-		rod(hip,knee,.085,.05,BARK,7)
+		rod(hip,knee,.11,.065,BARK,7)
 		rod(knee,knee+p(.04*s,.13,.02*dz),.05,.001,BONE,5)
 		bone=10+i
-		rod(knee,ankle,.05,.03,DARK,6)
-		rod(ankle,foot,.03,.022,DARK,6)
+		rod(knee,ankle,.065,.036,DARK,6)
+		rod(ankle,foot,.036,.026,DARK,6)
 		# Trois doigts osseux trop longs posés à plat.
 		for j in 3:
 			var a=(j-1)*.55
@@ -336,7 +337,9 @@ func _build_beast():
 	for j in 3:
 		rod(neck[j],neck[j+1],.10-.012*j,.085-.012*j,BARK,7)
 		rod(neck[j]+p(0,.07,0),neck[j]+p(0,.17,.03),.035,.001,RIDGE,4)
-	# Crâne pâle allongé, museau vers le bas.
+	# Crâne pâle allongé, museau vers le bas, agrandi de 35 % autour de la base du cou.
+	var base=p(0,1.18,-1.18)
+	xf=Transform3D(Basis().scaled(Vector3.ONE*1.35),base-base*1.35)
 	rod(p(0,1.20,-1.12),p(0,1.17,-1.24),.10,.15,BONE,9,.8)
 	rod(p(0,1.17,-1.24),p(0,1.07,-1.58),.15,.06,BONE,9,.65)
 	# Gueule ouverte : intérieur noir, mâchoire pendante, dents fines.
@@ -350,9 +353,10 @@ func _build_beast():
 	# Six yeux en deux rangées, de taille inégale.
 	for j in 3:
 		for s in [-1.,1.]:
-			var c=p((.085-.012*j)*s,1.20-.03*j,-1.26-.08*j)
-			rod(c,c+p(.02*s,0,-.004),.030-.006*j,.022-.005*j,VOID,6)
-			rod(c+p(.012*s,0,-.01),c+p(.026*s,0,-.012),.016-.003*j,.012-.003*j,LITE,5)
+			var c=p((.148-.028*j)*s,1.19-.035*j,-1.27-.08*j)
+			rod(c,c+p(.02*s,0,-.004),.036-.006*j,.028-.005*j,VOID,6)
+			rod(c+p(.012*s,0,-.01),c+p(.03*s,0,-.014),.022-.004*j,.017-.003*j,EYE,6)
+	xf=Transform3D.IDENTITY
 	# Bois de cerf noyés, asymétriques.
 	for s in [-1.,1.]:
 		var fork=p(.24*s,1.52,-1.02)
