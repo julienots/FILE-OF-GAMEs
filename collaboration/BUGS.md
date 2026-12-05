@@ -16,3 +16,4 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - UI-004 cosmétique, ouvert (Claude, captures CI). Panneau d'objectif : ligne vide entre l'en-tête et l'objectif quand aucune quête secondaire n'est active (capture 03). Zone : ui.gd/game.gd (Claude Inter).
 - MAP-001 basse, ouvert (Claude, captures CI). Le plan n'affiche ni le Puits, ni les Bornes, ni la Barque (capture 09) : seuls Rituel et Repaire. Proposition : épingle après la première visite, cochée quand le lieu est résolu (`places.solved`). Zone : ui.gd (Claude Inter).
 - CAP-001 cosmétique, ouvert (Claude, captures CI). Capture 08_repaire_nuit : la caméra est masquée par un sapin hors clairière ; placer la caméra de capture dans l'axe de l'entrée (yaw 2.33). Zone : tests/visual/capture.gd (Claude Inter).
+- UI-003, UI-004, MAP-001, CAP-001 → **résolus** par Claude Inter (d465e38), vérifiés par Claude sur les captures du run 47519491944.

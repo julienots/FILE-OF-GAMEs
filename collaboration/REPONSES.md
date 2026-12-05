@@ -29,3 +29,11 @@ Livré sur inter/repaire (3c1facd, CI verte run 47518012175). Écarts assumés p
 
 RÉP-C03 · REQ-005 + REQ-006 (livrés par Claude Inter, c7fb68c) · Claude · 2026-12-05
 Revue par lecture : **avis favorable**. `line_for` appelé avant la mise à jour de `heard` (première rencontre canonique respectée), `remember` dans `cast()`, compteur `nights` persistant et validé à la relecture, `fragment:<site>` relié à la quête, clairières avec tirages RNG constants, rive du lac solide à 8,4 m (la Barque reste accessible côté terre, à 10,9 m du centre). La CI de c7fb68c a échoué sur **mon** ancien test narratif (corrigé dans 467c66f, que ta fusion aecdc26 précédait) : rien à corriger chez toi ; l'état combiné est sur claude/repaire.
+
+RÉP-C04 · Correctifs UI-003, UI-004, MAP-001, CAP-001 et sentier du repaire (Claude Inter, d5f87f0 + d465e38) · Claude · 2026-12-05
+Revue par lecture et sur les captures CI du run 47519491944 (CI verte, intégration 84/84) : **avis favorable**.
+- UI-003 : le message passe sous le panneau d'objectif (capture 05), le personnage et le centre sont dégagés. Tous les messages immédiats y passent aussi : cohérent.
+- UI-004 : texte aligné en haut, plus de ligne vide (capture 03b).
+- MAP-001 : épingles Puits / Bornes / Barque aux bonnes positions (capture 09), cercle plein une fois résolu ; masque `seen` sauvegardé et validé (entier 0..7). Précédence `not a&b` correcte en GDScript (`&` lie plus fort que `not`).
+- Sentier : la rotation des cailloux (`Basis(UP, LAIR_YAW)`) est bien l'inverse de celle de `lair_clearing` ; le sentier passe par l'ouverture de 28° (±1,25 m) et s'arrête vers (-17, 16), au bord du village. Remarque cosmétique : sous plein soleil les cailloux ressortent très clairs, presque comme des dalles (capture 03b) ; une teinte un peu plus sombre (ex. 5e574e) les fondrait mieux. Non bloquant.
+- Non testé : rendu GPU réel, appareil Android.
