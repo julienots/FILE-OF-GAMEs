@@ -36,6 +36,7 @@ var first = false
 var rate = 60
 var quality = 2
 var silent = false
+var calm = false   # UI-005 : mouvement réduit (intro en simple fondu, emblème immobile)
 const SETTINGS = "user://field.cfg"
 const STEPS = [0.5,0.75,1.0,1.25,1.5,2.0]
 const SCALES = [0.60,0.78,0.92,1.0]
@@ -46,7 +47,7 @@ func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().quit_on_go_back = false
 	if cfg.load(SETTINGS)==OK:
-		for key in ["sensitivity","quality","first","rate","silent"]:
+		for key in ["sensitivity","quality","first","rate","silent","calm"]:
 			var v = cfg.get_value("options",key,get(key))
 			if typeof(v)==typeof(get(key)): set(key,v)
 	sensitivity=clampi(sensitivity,0,5)
@@ -106,7 +107,7 @@ func ending(title:String,body:String):
 
 func _process(dt):
 	seconds+=dt
-	if page=="title" and is_instance_valid(emblem): emblem.modulate.a=0.7+0.24*sin(seconds*1.15)
+	if page=="title" and is_instance_valid(emblem) and not calm: emblem.modulate.a=0.7+0.24*sin(seconds*1.15)
 	if page=="play" and until>0:
 		until-=dt
 		if until<=0 and is_instance_valid(notice): notice.hide()
@@ -285,11 +286,12 @@ func redraw():
 			btn("Nouvelle partie","reset",36,y+363,390,51)
 			label_at("Pouce gauche pour marcher, droit pour regarder. Choisir change le pouvoir à invoquer.",36,y+441,389,62,16,MIST)
 		"options":
-			btn("Sensibilité   /   %d %%"%int(STEPS[sensitivity]*100),"sens",36,y+128,390,49)
-			btn("Vue   /   "+("subjective" if first else "extérieure"),"view",36,y+187,390,49)
-			btn("Résolution 3D   /   %d %%"%roundi(SCALES[quality]*100),"qual",36,y+246,390,49)
-			btn("Limite   /   %d images par seconde"%rate,"fps",36,y+305,390,49)
-			btn("Son   /   "+("coupé" if silent else "actif"),"mute",36,y+364,390,49)
+			btn("Sensibilité   /   %d %%"%int(STEPS[sensitivity]*100),"sens",36,y+122,390,48)
+			btn("Vue   /   "+("subjective" if first else "extérieure"),"view",36,y+176,390,48)
+			btn("Résolution 3D   /   %d %%"%roundi(SCALES[quality]*100),"qual",36,y+230,390,48)
+			btn("Limite   /   %d images par seconde"%rate,"fps",36,y+284,390,48)
+			btn("Son   /   "+("coupé" if silent else "actif"),"mute",36,y+338,390,48)
+			btn("Mouvement réduit   /   "+("oui" if calm else "non"),"calm",36,y+392,390,48)
 		"map":
 			var c=place(Control.new(),235,y+268,1,1)
 			c.draw.connect(chart.bind(c))
@@ -342,8 +344,9 @@ func dispatch(id):
 				"fps": rate=90-rate
 				"view": first=not first
 				"mute": silent=not silent
+				"calm": calm=not calm
 			apply()
-			for k in ["sensitivity","quality","first","rate","silent"]: cfg.set_value("options",k,get(k))
+			for k in ["sensitivity","quality","first","rate","silent","calm"]: cfg.set_value("options",k,get(k))
 			if cfg.save(SETTINGS)!=OK: toast("Réglages temporaires, écriture impossible.")
 			redraw()
 			for b in buttons:

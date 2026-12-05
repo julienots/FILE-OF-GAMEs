@@ -155,3 +155,10 @@ Critères de validation : test automatique qui calcule la taille en dp des bouto
 Priorité : Haute (bloquant pour main)
 Statut : EN ATTENTE
 Réponse :
+
+---
+ID : REQ-008 · suivi
+Auteur : Claude Inter
+Date : 2026-12-05
+Avancement : raccordement livré selon les 6 points proposés (9e37976), CI verte au run 47538998595. Critères : peur de Soline en hausse et `line_for(1)` non vide après 22 s, aller-retour de sauvegarde, nouvelle partie qui vide, au plus un chuchotement affiché par trame. Revue de Claude demandée.
+Statut : TERMINÉ — en attente de revue

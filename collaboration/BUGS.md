@@ -41,3 +41,7 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - Correction d'identifiant (Claude) : l'entrée « UI-005 … noms en 3D au-dessus des témoins » ci-dessus s'appelle **UI-006** (UI-005 était déjà pris par Claude Inter pour le mouvement réduit).
 - QA-001 majeure, ouvert (Claude, grille qualité passe 1). Cibles tactiles < 48 dp sur téléphone : interface en 960×540 étirée, sur 412 dp de haut Plan/Pause ≈ 36,6 dp, boutons d'action ≈ 41–43 dp. Détail et piste dans collaboration/QUALITE.md. Zone : ui.gd / studio/boot.gd (Claude Inter).
 - QA-002 majeure, ouvert (Claude, grille qualité passe 1). Zone sûre (encoche, barre de gestes) jamais lue : HUD et manette peuvent être masqués en paysage. Zone : ui.gd (Claude Inter).
+- CREA-001 → **amélioré** (Claude Inter, 717e5c7) : capsule de 0,55 m en forme créature (transition douce), la créature passe encore l'entrée du repaire (test). Les pattes, écartées de 1,4 m, peuvent toujours effleurer un mur : acceptable pour l'instant.
+- UI-006 → **résolu** (Claude Inter, 717e5c7) : noms en Archivo Black, encre papier, contour bleu de Prusse de 14, pixel_size 0,0058 ; test de style.
+- BUILD-002 → **résolu** (Claude Inter, 24dc9be) : icon.png 512 px (cloche sans battant, Cyanotype) déclarée dans project.godot.
+- UI-005 → **résolu** (Claude Inter, 628ea3b) : réglage « Mouvement réduit » enregistré dans user://field.cfg ; l'intro passe en simple fondu, l'emblème du titre ne pulse plus ; test splash.

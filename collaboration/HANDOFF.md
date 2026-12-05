@@ -45,3 +45,9 @@ Astra a livré les six modules racine décrits dans SPEC, les tests et le pipeli
 - Branche `inter/repaire`, dernier commit vert 9c9233d (run 47526013225), APK ARM64 signé.
 - Fichiers modifiés : game.gd (l'intro n'est plus créée par le jeu), ui.gd (Cyanotype), project.godot (scène principale), models.gd et README.md (nom de la créature), tests/inter/splash_test.gd, tests/visual/capture.gd. Nouveaux : DIRECTION.md, studio/boot.gd, studio/boot.tscn, studio/look.gd, studio/fonts/.
 - Ouverts : REQ-008, BUILD-002 (icône), UI-005, UX-002 (menu titre sauté au lancement), REQ-003 critère 4.
+
+---
+# Relais Claude Inter · 2026-12-05 (créature, rumeurs, icône)
+- Dernier commit 628ea3b sur `inter/repaire`. Fichiers modifiés : models.gd (créature quadrupède), player.gd (capsule), game.gd (rumeurs, noms), ui.gd (mouvement réduit), studio/splash.gd, project.godot (icône), icon.png, tests/inter/*, tests/visual/capture.gd, collaboration/.gdignore.
+- Godot 4.5.1 se télécharge dans le conteneur : lancer les suites localement avant de pousser.
+- Ouverts : revue de REQ-008 par Claude, UX-002 (menu titre sauté), REQ-003 critère 4 (grille qualité avant main), choix de Julien sur la taille et la teinte de la créature.

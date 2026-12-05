@@ -59,6 +59,19 @@ func run() -> void:
 	await frames(2)
 	check(ended == 2, "touch skips the intro")
 
+	# UI-005 : le réglage « Mouvement réduit » du jeu passe l'intro en simple fondu
+	var opts := ConfigFile.new()
+	opts.set_value("options", "calm", true)
+	opts.save(Splash.FIELD)
+	var s3 = Splash.new()
+	s3.finished.connect(func(): ended += 1)
+	root.add_child(s3)
+	await frames(2)
+	check(s3.reduced and is_equal_approx(s3.word.scale.x, 1.0), "reduced motion setting: fade only, no bounce")
+	touch()
+	await frames(2)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Splash.FIELD))
+
 	# Démarrage complet : intro → chargement réel → bouton → partie
 	var boot = load("res://studio/boot.tscn").instantiate()
 	root.add_child(boot)

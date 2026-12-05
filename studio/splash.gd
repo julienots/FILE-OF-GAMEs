@@ -13,6 +13,7 @@ const BLACK := Color("000000")
 const YELLOW := Color("fccc24")
 const LOGO_WIDTH := 0.62   # part de la largeur d'écran
 
+const FIELD := "user://field.cfg"
 var reduced := false        # mouvement réduit : simple fondu, sans rebond ni reflet
 var skippable := false
 var playing := false
@@ -39,6 +40,10 @@ func _ready() -> void:
 		return
 	var cfg := ConfigFile.new()
 	skippable = cfg.load(SEEN) == OK and cfg.get_value("intro", "seen", false) == true
+	# UI-005 : réglage « Mouvement réduit » du jeu (ui.gd, user://field.cfg).
+	var opts := ConfigFile.new()
+	if opts.load(FIELD) == OK and opts.get_value("options", "calm", false) == true:
+		reduced = true
 	playing = true
 	build()
 	# Préchauffage : textures envoyées et shader du reflet compilé avant de lancer le minutage,
