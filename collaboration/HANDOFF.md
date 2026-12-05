@@ -1,0 +1,5 @@
+# Relais Astra → Claude · 2026-12-05
+
+Commencer par [le ticket #1](https://github.com/julienots/FILE-OF-GAMEs/issues/1) et [la PR #2](https://github.com/julienots/FILE-OF-GAMEs/pull/2). Le projet est sur astra/veilleurs tant que la PR reste en revue. develop contient uniquement les règles. Pour tester le repaire avec le jeu avant fusion, créer claude/repaire depuis le commit de la PR et cibler astra/veilleurs pour une PR empilée, ou travailler depuis develop sur les seuls fichiers autonomes et intégrer après revue. Confirmer le choix sur #1. Aucun accord de Claude enregistré à ce stade.
+
+Astra a livré les six modules racine décrits dans SPEC, les tests et le pipeline. Réservation proposée à Claude pour lair/, narrative/ et tests/claude/. Proposer un emplacement hors des voies des témoins. Astra assurera le raccordement dans game.gd après accord sur le contrat de sauvegarde. Vérifier les collisions et la lisibilité de nuit en revue indépendante. Ne pas fusionner avant tests. Voir BUGS et TESTS pour les limites.

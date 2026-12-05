@@ -1,0 +1,325 @@
+extends CanvasLayer
+signal action(id:String)
+var player
+const INK = Color(0.032,0.065,0.071,0.96)
+const PAPER = Color(0.94,0.91,0.82)
+const COPPER = Color(0.98,0.63,0.34)
+const MIST = Color(0.69,0.79,0.76)
+var page = "title"
+var parent_page = "title"
+var objective = "Écoutez les voix du village."
+var stats = ""
+var journal = ""
+var hero = Vector3.ZERO
+var witnesses = []
+var end_title = ""
+var end_body = ""
+var root:Control
+var mission:Label
+var metrics:Label
+var notice:Label
+var last_msg = ""
+var until = 0.0
+var seconds = 0.0
+var buttons:Array[Button] = []
+var fingers = {}
+var cfg = ConfigFile.new()
+var sensitivity = 2
+var first = false
+var rate = 60
+var quality = 2
+var silent = false
+const SETTINGS = "user://field.cfg"
+const STEPS = [0.5,0.75,1.0,1.25,1.5,2.0]
+const SCALES = [0.60,0.78,0.92,1.0]
+var emblem:Control
+
+func _ready():
+	layer = 20
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().quit_on_go_back = false
+	if cfg.load(SETTINGS)==OK:
+		for key in ["sensitivity","quality","first","rate","silent"]:
+			var v = cfg.get_value("options",key,get(key))
+			if typeof(v)==typeof(get(key)): set(key,v)
+	sensitivity=clampi(sensitivity,0,5)
+	quality=clampi(quality,0,3)
+	if rate != 30: rate=60
+	apply()
+	show_page("title")
+	get_viewport().size_changed.connect(redraw)
+
+func apply():
+	Engine.max_fps=rate
+	var atmosphere=get_parent().get_node_or_null("Atmosphere")
+	if atmosphere and atmosphere.has_method("set_quality"): atmosphere.set_quality(quality)
+	get_viewport().scaling_3d_scale=SCALES[quality]
+	AudioServer.set_bus_mute(0,silent)
+	if is_instance_valid(player):
+		player.sensitivity=STEPS[sensitivity]
+		player.first_person=first
+
+func status(o:String,s:String,j:String):
+	objective=o
+	stats=s
+	journal=j
+	if is_instance_valid(mission): mission.text=o
+	if is_instance_valid(metrics): metrics.text=s
+
+func track(h:Vector3,w:Array):
+	hero=h
+	witnesses=w.duplicate()
+
+func toast(msg:String):
+	last_msg=msg
+	until=4.8
+	if is_instance_valid(notice):
+		notice.text=msg
+		notice.show()
+
+func ending(title:String,body:String):
+	end_title=title
+	end_body=body
+	show_page("ending")
+
+func _process(dt):
+	seconds+=dt
+	if page=="title" and is_instance_valid(emblem): emblem.modulate.a=0.7+0.24*sin(seconds*1.15)
+	if page=="play" and until>0:
+		until-=dt
+		if until<=0 and is_instance_valid(notice): notice.hide()
+
+func show_page(id):
+	page=id
+	get_tree().paused=id!="play"
+	redraw()
+
+func place(c,x,y,w,h):
+	root.add_child(c)
+	c.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	c.position=Vector2(x,y)
+	c.size=Vector2(w,h)
+	return c
+
+func label_at(s,x,y,w,h,n,col=PAPER):
+	var l=Label.new()
+	l.size=Vector2(w,h)
+	l.add_theme_font_size_override("font_size",n)
+	l.add_theme_color_override("font_color",col)
+	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	place(l,x,y,w,h)
+	l.text=s
+	return l
+
+func slab(x,y,w,h,col):
+	var s=ColorRect.new()
+	s.color=col
+	place(s,x,y,w,h)
+
+func box(fill,border):
+	var sb=StyleBoxFlat.new()
+	sb.bg_color=fill
+	sb.border_color=border
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	return sb
+
+func btn(s,id,x,y,w,h,hot=false):
+	var b=Button.new()
+	b.text=s
+	b.set_meta("id",id)
+	b.add_theme_font_size_override("font_size",16)
+	for key in ["normal","hover","pressed","hover_pressed"]:
+		b.add_theme_stylebox_override(key,box(COPPER if hot else INK,Color(0.48,0.59,0.54)))
+	var focus=box(Color.TRANSPARENT,PAPER)
+	focus.set_border_width_all(2)
+	b.add_theme_stylebox_override("focus",focus)
+	for key in ["font_color","font_focus_color","font_hover_color","font_pressed_color"]:
+		b.add_theme_color_override(key,INK if hot else PAPER)
+	place(b,x,y,w,h)
+	b.mouse_filter=Control.MOUSE_FILTER_STOP
+	b.focus_mode=Control.FOCUS_NONE if page=="play" else Control.FOCUS_ALL
+	b.pressed.connect(dispatch.bind(id))
+	buttons.append(b)
+
+func seal(c:Control):
+	for i in range(14):
+		var pts=PackedVector2Array()
+		for j in range(101):
+			var a=j*TAU/100
+			var r=(12+i*6)*(1+0.06*sin(a*3+i*0.17)+0.04*cos(a*7))
+			pts.append(Vector2(r*cos(a),1.13*r*sin(a)))
+		c.draw_polyline(pts,Color(0.98,0.72,0.44,0.64),1.15,true)
+	c.draw_line(Vector2(0,-134),Vector2(0,134),COPPER,1,true)
+
+func chart(c:Control):
+	for i in range(-5,6):
+		var shade=MIST if i==0 else Color(0.18,0.25,0.24)
+		c.draw_line(Vector2(-120,i*22),Vector2(120,i*22),shade)
+		c.draw_line(Vector2(i*22,-120),Vector2(i*22,120),shade)
+	c.draw_rect(Rect2(-7,-84,14,14),PAPER,false,2)
+	for v in witnesses:
+		c.draw_circle(Vector2(v.x,v.z)*2.2,5,COPPER)
+	var p=Vector2(hero.x,hero.z)*2.2
+	c.draw_circle(p,8,INK)
+	c.draw_circle(p,5,Color.AQUAMARINE)
+
+func redraw():
+	if not is_inside_tree(): return
+	if is_instance_valid(root):
+		root.hide()
+		root.queue_free()
+	root=Control.new()
+	root.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	buttons.clear()
+	fingers.clear()
+	mission=null
+	metrics=null
+	notice=null
+	var w=get_viewport().get_visible_rect().size.x
+	var h=get_viewport().get_visible_rect().size.y
+	var y=(h-540)*0.5
+	if page=="play":
+		slab(23,18,406,92,INK)
+		slab(23,18,3,92,COPPER)
+		metrics=label_at(stats,39,22,375,23,14,COPPER)
+		mission=label_at(objective,39,48,373,53,16)
+		btn("Plan","map",w-184,18,74,48)
+		btn("Pause","pause",w-102,18,78,48)
+		btn("Interagir","interact",w-250,h-144,108,54)
+		btn("Muer","transform",w-134,h-144,110,54)
+		btn("Choisir","cycle",w-250,h-82,108,56)
+		btn("Invoquer","power",w-134,h-82,110,56,true)
+		notice=label_at(last_msg,0.5*w-225,h-194,450,48,17)
+		notice.add_theme_stylebox_override("normal",box(INK,COPPER))
+		notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		notice.visible=until>0
+		return
+	slab(0,0,w,h,Color(0.02,0.04,0.05,0.31))
+	slab(0,0,475,h,INK)
+	slab(474,0,1,h,Color(0.52,0.42,0.3))
+	label_at("A R C H I V E S    /    PHÉNOMÈNES FORESTIERS",36,y+20,398,26,13,COPPER)
+	slab(36,y+58,396,1,Color(0.34,0.39,0.36))
+	var names={"pause":"Interlude","map":"Relevé de terrain","journal":"Dépositions","options":"Réglages","reset":"Effacer le dossier ?","ending":end_title}
+	if names.has(page): label_at(names[page],36,y+63,400,60,32)
+	match page:
+		"title":
+			label_at("DOSSIER    001     /     LES QUATRE VOIX",36,y+84,395,29,14,MIST)
+			label_at("THE THING",30,y+112,420,86,65)
+			label_at("IN THE WOODS",31,y+184,425,76,52)
+			label_at("Quatre voix ont gardé votre souvenir.\nRetrouvez-les sous votre autre peau.",36,y+281,393,64,20,MIST)
+			btn("Entrer dans le village","play",36,y+383,246,55,true)
+			btn("Réglages","options",292,y+383,137,55)
+			label_at("ENQUÊTE SOLO     /     HORS LIGNE",36,y+469,396,29,13,COPPER)
+			emblem=place(Control.new(),(w+475)*0.5,h*0.5,1,1)
+			emblem.draw.connect(seal.bind(emblem))
+		"pause":
+			label_at(stats,36,y+123,396,37,17,COPPER)
+			btn("Reprendre","play",36,y+172,390,53,true)
+			btn("Journal","journal",36,y+237,190,51)
+			btn("Plan","map",238,y+237,188,51)
+			btn("Sauvegarder","save",36,y+300,190,51)
+			btn("Réglages","options",238,y+300,188,51)
+			btn("Nouvelle partie","reset",36,y+363,390,51)
+			label_at("Pouce gauche pour marcher, droit pour regarder. Choisir change le pouvoir à invoquer.",36,y+441,389,62,16,MIST)
+		"options":
+			btn("Sensibilité   /   %d %%"%int(STEPS[sensitivity]*100),"sens",36,y+128,390,49)
+			btn("Vue   /   "+("subjective" if first else "extérieure"),"view",36,y+187,390,49)
+			btn("Résolution 3D   /   %d %%"%roundi(SCALES[quality]*100),"qual",36,y+246,390,49)
+			btn("Limite   /   %d images par seconde"%rate,"fps",36,y+305,390,49)
+			btn("Son   /   "+("coupé" if silent else "actif"),"mute",36,y+364,390,49)
+		"map":
+			var c=place(Control.new(),235,y+268,1,1)
+			c.draw.connect(chart.bind(c))
+			label_at("N",227,y+118,40,24,15,COPPER)
+			label_at("Vous",72,y+399,90,31,16,Color.AQUAMARINE)
+			label_at("Voix restantes",165,y+399,142,31,16,COPPER)
+			label_at("□ Rituel",321,y+399,96,31,16)
+		"journal":
+			var scroll=ScrollContainer.new()
+			place(scroll,36,y+137,388,288)
+			scroll.mouse_filter=Control.MOUSE_FILTER_STOP
+			scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+			var l=Label.new()
+			l.text=journal+"\n\nÉcoutez chaque témoin sous forme humaine. Muez, puis invoquez à proximité. Au terme du parcours, votre forme au rituel décide du sort du village."
+			l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			scroll.add_child(l)
+		"reset":
+			label_at("La progression sauvegardée sera remplacée.",36,y+165,380,65,20)
+			btn("Conserver ma partie","back",36,y+320,390,56,true)
+			btn("Effacer et recommencer","confirm",36,y+392,390,53)
+		"ending":
+			label_at(end_body,36,y+147,389,195,21)
+			btn("Explorer librement","play",36,y+430,390,55,true)
+	if page in ["journal","map","options"]: btn("Retour","back",36,y+454,390,51,true)
+	if buttons.size(): buttons[0].grab_focus()
+
+func dispatch(id):
+	match id:
+		"interact","transform","power","cycle":
+			if page=="play": action.emit(id)
+		"save","confirm":
+			show_page("play")
+			action.emit("save" if id=="save" else "reset")
+		"options","map","journal","reset":
+			parent_page=page
+			show_page(id)
+		"back":
+			if page=="title": return
+			if page=="play": show_page("pause")
+			elif page in ["pause","ending"]: show_page("play")
+			else: show_page(parent_page)
+		"play","pause": show_page(id)
+		_:
+			match id:
+				"sens": sensitivity=(sensitivity+1)%6
+				"qual": quality=(quality+1)%4
+				"fps": rate=90-rate
+				"view": first=not first
+				"mute": silent=not silent
+			apply()
+			for k in ["sensitivity","quality","first","rate","silent"]: cfg.set_value("options",k,get(k))
+			if cfg.save(SETTINGS)!=OK: toast("Réglages temporaires, écriture impossible.")
+			redraw()
+			for b in buttons:
+				if b.get_meta("id")==id: b.grab_focus()
+
+func _notification(what):
+	if not is_inside_tree(): return
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST: dispatch("back")
+	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT] and page=="play": show_page("pause")
+
+func _input(e):
+	var id=""
+	if e is InputEventMouseButton and e.device==-1:
+		get_viewport().set_input_as_handled()
+		return
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			for b in buttons:
+				if b.get_global_rect().has_point(e.position):
+					fingers[e.index]=b
+					b.modulate=Color(0.76,0.81,0.78)
+					get_viewport().set_input_as_handled()
+					break
+		elif fingers.has(e.index):
+			var b=fingers[e.index]
+			fingers.erase(e.index)
+			b.modulate=Color.WHITE
+			if not e.canceled and b.get_global_rect().has_point(e.position): id=b.get_meta("id")
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode==KEY_ESCAPE: id="back"
+		elif page=="play": id={KEY_E:"interact",KEY_F:"transform",KEY_SPACE:"power",KEY_R:"cycle",KEY_M:"map"}.get(e.keycode,"")
+	if e is InputEventJoypadButton and e.pressed:
+		if e.button_index==JOY_BUTTON_START: id="back"
+		elif page=="play": id={JOY_BUTTON_A:"interact",JOY_BUTTON_B:"transform",JOY_BUTTON_X:"power",JOY_BUTTON_Y:"cycle"}.get(e.button_index,"")
+		elif e.button_index==JOY_BUTTON_B: id="back"
+		elif e.button_index==JOY_BUTTON_A:
+			for b in buttons:
+				if b.has_focus(): id=b.get_meta("id")
+	if id!="":
+		get_viewport().set_input_as_handled()
+		dispatch(id)

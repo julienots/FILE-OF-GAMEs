@@ -1,0 +1,6 @@
+# 2026-12-05 · Astra
+
+Godot 4.7.2 Linux. Pour chaque script, lancer XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 -s CHEMIN. Les cinq suites passent. tests/rig.gd couvre neuf cas caméra et gestes simulés. world_test.gd couvre 39 rayons et balayages. test_campaign.gd couvre 30 assertions avec déplacements imposés et délais raccourcis, deux fins, restauration et corruption. tests/ui_check.gd vérifie les menus et une action tactile synthétique. tests/weather.gd vérifie abri, orage, qualité et génération sonore. Voir BUGS pour avertissement de fermeture.
+
+Inspection visuelle sous Linux Mesa à 960 × 540 du titre, HUD humain et créature, plan, registre, réglages et nuit déclenchée par horloge de test. Correction des textes après première inspection. Aucune mesure Android. À tester sur téléphone ARM64, installation, lancement en mode avion, deux pouces, franchir les portes, parcourir les quatre témoins sans raccourcis, changer de forme au rituel, suspendre et reprendre, forcer l’arrêt et restaurer. Mesurer trames et mémoire sur 15 minutes.
+CI Godot 4.5.1 sur 07fa65c, cinq suites, démarrage 120 trames, export debug ARM64 et vérification de signature réussis. https://github.com/julienots/FILE-OF-GAMEs/actions/runs/47516367225
