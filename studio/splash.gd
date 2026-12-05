@@ -26,6 +26,7 @@ var shine: ShaderMaterial
 var _ring_t := -1.0
 var _ring_center := Vector2.ZERO
 var _done := false
+var elapsed := -1.0         # temps écoulé depuis le début de l'animation (après préchauffage)
 
 static func available() -> bool:
 	return ResourceLoader.exists(WORD) and ResourceLoader.exists(DOT)
@@ -38,8 +39,17 @@ func _ready() -> void:
 		return
 	var cfg := ConfigFile.new()
 	skippable = cfg.load(SEEN) == OK and cfg.get_value("intro", "seen", false) == true
+	playing = true
 	build()
-	play()
+	# Préchauffage : textures envoyées et shader du reflet compilé avant de lancer le minutage,
+	# sinon la première image bloque et l'animation saute (skill : attendre le décodage).
+	shine.set_shader_parameter("sweep", -0.3)
+	word.modulate.a = 0.004
+	dot.modulate.a = 0.004
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not _done:
+		play()
 
 func build() -> void:
 	root = Control.new()
@@ -108,6 +118,7 @@ func frame(tex: Texture2D, pos: Vector2, size: Vector2) -> TextureRect:
 
 func play() -> void:
 	playing = true
+	elapsed = 0.0
 	var t := create_tween().set_parallel(true)
 	if reduced:
 		t.tween_property(word, "modulate:a", 1.0, 0.4).set_delay(0.15)
@@ -128,6 +139,8 @@ func play() -> void:
 	t.chain().tween_callback(complete)
 
 func _process(dt: float) -> void:
+	if elapsed >= 0.0:
+		elapsed += dt
 	if _ring_t >= 0.0:
 		_ring_t += dt
 		if _ring_t > 0.6:

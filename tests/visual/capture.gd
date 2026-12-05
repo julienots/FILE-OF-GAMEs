@@ -41,8 +41,10 @@ func run() -> void:
 	root.add_child(g)
 	started = Time.get_ticks_msec()
 	# Intro studio : instants mesurés en temps réel (le rendu logiciel est lent).
+	var splash = g.get_node_or_null("Splash")
 	for moment in [[0.45, "00a_intro_mot"], [1.0, "00b_intro_point"], [1.25, "00c_intro_reflet"], [1.9, "00d_intro_studio"]]:
-		await create_timer(maxf(0.01, moment[0] - (Time.get_ticks_msec() - started) / 1000.0), true).timeout
+		while is_instance_valid(splash) and splash.elapsed < moment[0]:
+			await process_frame
 		await shot(moment[1], 0)
 	while g.get_node_or_null("Splash") != null:
 		await process_frame
