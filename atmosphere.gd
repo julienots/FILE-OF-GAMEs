@@ -29,6 +29,8 @@ var bank: Dictionary = {}
 var cursor := 0
 var synthesizer := Thread.new()
 const Trace = preload("res://common/trace.gd")
+## Silence ajouté après chaque son synthétisé (images), voir CRASH-001.
+const PAD_FRAMES := 64
 const FRONTS := ["Accalmie","Brume","Pluie","Orage","Grand vent","Accalmie","Brume","Grand vent","Pluie"]
 # Packed as rain, fog, wind, storm
 const AIR := {
@@ -315,12 +317,16 @@ static func _synthesize() -> Dictionary:
 				"wood": y=(0.32*sin(w*170)+0.23*sin(w*467)+slow)*exp(-20*t)
 			y *= minf(1,t*125)*minf(1,(span-t)*35)
 			buf.encode_s16(i*2,int(clampf(y,-0.9,0.9)*32767))
+		# CRASH-001 (Claude) : Godot 4.5 lit l'image d'indice loop_end incluse. loop_end = samples
+		# lisait 2 octets après le tampon : plantage natif (SIGSEGV, fil AudioTrack) sur Android 15,
+		# où les grands tampons touchent une page protégée. Dernière image valide + marge de silence.
+		buf.resize((samples + PAD_FRAMES)*2)
 		var sample := AudioStreamWAV.new()
 		sample.mix_rate = 12000
 		sample.format = AudioStreamWAV.FORMAT_16_BITS
 		sample.data = buf
 		if looped:
 			sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			sample.loop_end = samples
+			sample.loop_end = samples - 1
 		result[k] = sample
 	return result
