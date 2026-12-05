@@ -7,3 +7,5 @@
 5. Extension du territoire, commerces, fermes, véhicules, inventaire, arbre de compétences, variantes de créature, bac à sable dédié. Tester chaque déblocage après reprise.
 6. Passe artistique et audio, matériaux humides, ombres, animations faciales, spatialisation, LOD et streaming selon profilage. Comparer quatre qualités sur deux téléphones.
 7. Publication après revue indépendante, matrice Android, signature durable et zéro blocage connu.
+
+Lot 1 implémenté et exporté sur 07fa65c. Lot 2 ouvert. Lot 3 en attente de confirmation.
