@@ -11,3 +11,4 @@ CI GitHub Actions uniquement (Godot non installable dans l'environnement de Clau
 - Run sur 74312f2 : **succès** — tests/claude/lair_test.gd 48/48, toutes les suites d'Astra vertes, export ARM64 et apksigner verify OK.
 - narrative/side_quests.gd : **non testé**.
 - Aucun test sur appareil Android.
+- Run 47517406660 sur d17f4a3 : **succès** — tests/claude/narrative_test.gd (moteur de 7 quêtes : départ, ordre, conditions nuit/forme, comptage distinct, remise à zéro à l'aube, aller-retour JSON, 13 cas corrompus, quête inconnue ignorée) + lair 48/48 + suites d'Astra. Export : `ERROR: No project icon specified` (non bloquant, consigné dans REVUE_PR2.md #8).

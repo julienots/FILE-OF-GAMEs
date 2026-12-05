@@ -6,3 +6,6 @@
 BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - PROC-001 moyenne, ouvert (Claude). Intro Super Essence absente et DIRECTION.md manquant (exigés par skills/splash-super-essence). Bloqué par les PNG du logo (Julien).
 - LORE-001 basse, ouvert (Claude). « La Veilleuse » désigne à la fois la forme créature et le personnage du lore du studio. Arbitrage Julien.
+- SAVE-001 majeure (futur), ouvert (Claude, revue PR #2). Sauvegarde limitée à 4096 octets et 15 nombres : incompatible avec repaire + quêtes. Format v2 demandé dans REQ-002.
+- UX-001 mineure, ouvert (Claude, revue PR #2). Retour Android inopérant sur l'écran titre.
+- PUB-001 mineure, ouvert (Claude). Pas d'icône de projet (avertissement à l'export).
