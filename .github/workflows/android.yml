@@ -65,6 +65,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        # swiftshader : GLES natif plafonné (261 vecteurs uniformes) ; swangle : GLES via ANGLE/Vulkan, plus proche d'un pilote de téléphone.
+        gpu: [swiftshader_indirect, swangle_indirect]
     steps:
       - uses: actions/checkout@v4
       - name: Prepare engine and Android template
@@ -107,12 +112,12 @@ jobs:
           arch: x86_64
           target: google_apis
           force-avd-creation: false
-          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-options: -no-snapshot -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim
           disable-animations: true
           script: bash .github/emulator_smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Woods-emulator
+          name: Woods-emulator-${{ matrix.gpu }}
           path: build/emulator
           if-no-files-found: warn

@@ -15,6 +15,7 @@ for t in 5 12 25 40; do
   adb shell pidof fr.julienots.woods > $out/pid_${t}s.txt || echo "NO PROCESS" > $out/pid_${t}s.txt
 done
 size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); echo "size $size"
+adb shell dumpsys SurfaceFlinger | grep -i "GLES" > $out/gles.txt || true
 w=${size%x*}; h=${size#*x}; if [ $w -lt $h ]; then t=$w; w=$h; h=$t; fi
 # « Toucher pour jouer » (centre, 370/540 de la hauteur), puis « Muer » (bas droite).
 adb shell input tap $((w/2)) $((h*370/540))
