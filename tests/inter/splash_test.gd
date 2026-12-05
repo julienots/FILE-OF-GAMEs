@@ -64,11 +64,11 @@ func run() -> void:
 	root.add_child(boot)
 	await frames(2)
 	check(boot.get_node_or_null("Splash") != null, "boot plays the studio intro first")
-	var waited := 0
-	while boot.state != "ready" and waited < 900:
+	# --fixed-fps fait défiler les images sans attendre : le chargement en tâche de fond se mesure en temps réel.
+	var t0 := Time.get_ticks_msec()
+	while boot.state != "ready" and Time.get_ticks_msec() - t0 < 60000:
 		await process_frame
-		waited += 1
-	check(boot.state == "ready", "loading reaches the ready state (%d frames)" % waited)
+	check(boot.state == "ready", "loading reaches the ready state (state %s, %.0f %%, %d ms)" % [boot.state, boot.progress, Time.get_ticks_msec() - t0])
 	check(is_equal_approx(boot.progress, 100.0), "progress bar at 100 %")
 	check(boot.game != null and boot.game.ready_to_save, "game built behind the loading screen")
 	check(boot.go.visible and boot.go.size.y >= 48, "play button visible and at least 48 px high")
@@ -77,6 +77,6 @@ func run() -> void:
 	await frames(30)
 	check(boot.state == "done" and boot.game.ui.page == "play", "touch to play starts the game")
 	check(not paused, "tree unpaused once playing")
-	boot.game.ready_to_save = false
+	if boot.game: boot.game.ready_to_save = false
 	print("splash checks %d, failures %d" % [checks, failures])
 	quit(1 if failures else 0)
