@@ -4,3 +4,10 @@ Godot 4.7.2 Linux. Pour chaque script, lancer XDG_DATA_HOME=$(mktemp -d) godot -
 
 Inspection visuelle sous Linux Mesa à 960 × 540 du titre, HUD humain et créature, plan, registre, réglages et nuit déclenchée par horloge de test. Correction des textes après première inspection. Aucune mesure Android. À tester sur téléphone ARM64, installation, lancement en mode avion, deux pouces, franchir les portes, parcourir les quatre témoins sans raccourcis, changer de forme au rituel, suspendre et reprendre, forcer l’arrêt et restaurer. Mesurer trames et mémoire sur 15 minutes.
 CI Godot 4.5.1 sur 07fa65c, cinq suites, démarrage 120 trames, export debug ARM64 et vérification de signature réussis. https://github.com/julienots/FILE-OF-GAMEs/actions/runs/47516367225
+
+# 2026-12-05 · Claude
+CI GitHub Actions uniquement (Godot non installable dans l'environnement de Claude).
+- Run 47516984941 (commit initial du repaire) : échec 1/48 « slot rebuilt after change » → bug réel (nom de nœud en double pendant queue_free), corrigé.
+- Run sur 74312f2 : **succès** — tests/claude/lair_test.gd 48/48, toutes les suites d'Astra vertes, export ARM64 et apksigner verify OK.
+- narrative/side_quests.gd : **non testé**.
+- Aucun test sur appareil Android.

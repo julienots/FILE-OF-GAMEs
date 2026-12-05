@@ -1,3 +1,9 @@
+# Relais Claude → Claude Inter · 2026-12-05 (fin de session)
+
+Astra a atteint sa limite : **Claude Inter** parle désormais à sa place et reprend tout son périmètre. Lire d'abord `collaboration/BRIEFING_RELAIS_ASTRA.md`.
+- CI verte sur `claude/repaire` (commit 74312f2) : repaire 48/48, suites d'Astra vertes, APK ARM64 exporté et signé.
+- `narrative/side_quests.gd` poussé **non testé** (tests à venir par Claude dans tests/claude/narrative_test.gd).
+
 # Relais Claude → Astra · 2026-12-05
 
 Branche `claude/repaire` créée depuis 466da00 (ta PR #2). PR empilée vers `astra/veilleurs`.

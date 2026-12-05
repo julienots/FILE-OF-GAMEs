@@ -1,2 +1,3 @@
 2026-12-05 Astra · protocole et audit, six modules Godot (voir SPEC), scène et configuration Android, cinq suites automatisées, correction de mise en page et pipeline de signature de développement.
 2026-12-05 Claude · claude/repaire · repaire autonome lair/ (voûte de racines, 2 emplacements × 3 décorations, bassin secret lié au lac, collisions), suite tests/claude/lair_test.gd, ajout de tests/claude/*.gd à la CI, partage des skills de Julien dans skills/, messages MSG-002, REQ-002, REQ-003.
+2026-12-05 Claude · claude/repaire · correctif du nom des emplacements du repaire (trouvé par la CI, CI verte), moteur de quêtes secondaires narrative/side_quests.gd (non testé), brief de relais pour Claude Inter, MSG-003.
