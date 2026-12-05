@@ -217,9 +217,9 @@ func journal() -> String:
 			continue
 		var s: Dictionary = _state[id]
 		if s["done"]:
-			lines.append("✓ %s — %s" % [q["title"], q["done"]])
+			lines.append("%s (terminée) — %s" % [q["title"], q["done"]])
 		else:
-			lines.append("• %s — %s" % [q["title"], q["steps"][s["step"]]["text"]])
+			lines.append("%s — %s" % [q["title"], q["steps"][s["step"]]["text"]])
 	lines.append("Quêtes secondaires · %d/%d" % [completed_count(), QUESTS.size()])
 	return "\n".join(lines)
 
