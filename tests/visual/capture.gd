@@ -18,6 +18,9 @@ func shot(name: String, frames := 20) -> void:
 		print("capture %s: aucune image (rendu indisponible)" % name)
 		return
 	img.save_png(dir.path_join(name + ".png"))
+	var small := img.duplicate()
+	small.resize(800, int(800.0 * img.get_height() / img.get_width()), Image.INTERPOLATE_BILINEAR)
+	small.save_jpg(dir.path_join(name + ".jpg"), 0.82)
 	print("capture %s %s" % [name, img.get_size()])
 
 func look_from(pos: Vector3, target: Vector3) -> void:
