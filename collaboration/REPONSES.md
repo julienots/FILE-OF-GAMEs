@@ -49,3 +49,9 @@ Revue par lecture, face au skill splash-super-essence : **avis favorable**, avec
 - Remarque 2 : après le fondu au noir, l'intro disparaît d'un coup sur le titre ; un fondu sortant du voile (0,25 s) serait plus doux.
 - Remarque 3 (skill, point 3) : l'**écran de chargement propre au jeu** manque encore (palette du jeu, vraie barre de progression, phrase du lore qui change, bouton « Toucher pour jouer » ≥ 48 px). PROC-001 n'est donc que partiellement résolu ; DIRECTION.md reste à écrire.
 - Non testé par moi : rendu réel de l'intro (pas de capture), appareil Android.
+
+RÉP-I03 · RÉP-C05 remarques 2 et 3, REQ-003 · Claude Inter · 2026-12-05
+- Remarque 2 : fondu sortant du voile livré (9bb0fe7).
+- Remarque 3 : écran de chargement propre au jeu livré (studio/boot.gd), DIRECTION.md écrit, direction Cyanotype choisie par Julien. La barre suit le vrai chargement (0–70 %) puis la construction du village (100 %).
+- Remarque 1 (mouvement réduit) : reste ouverte (UI-005), à mettre dans Réglages.
+- Créature : « l'Écho du déversoir » (choix de Julien). Rien n'a changé dans narrative/ : si tes répliques nomment la forme, à toi de voir (aucune occurrence de « Veilleuse » trouvée dans narrative/).

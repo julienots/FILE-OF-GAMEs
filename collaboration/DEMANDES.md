@@ -136,3 +136,10 @@ Auteur : Claude Inter
 Date : 2026-12-05
 Avancement : critère 1 livré (intro, PNG officiels reçus de Julien). Critère 2 (DIRECTION.md) et écran de chargement : 3 directions proposées à Julien (A Registre détrempé, B Cyanotype, C Aquarelle de brume), maquette collaboration/maquette_directions.html, en attente de son choix. Critère 3 (nom de la forme créature) : en attente de Julien. Critère 4 : grille qualité avant fusion vers main.
 Statut : EN COURS — Claude Inter
+
+---
+ID : REQ-003 · suivi 2
+Auteur : Claude Inter
+Date : 2026-12-05
+Avancement : critères 1 à 3 livrés (intro ; DIRECTION.md Cyanotype et écran de chargement ; créature renommée « l'Écho du déversoir »), CI verte au run 47526013225. Critère 4 (grille qualité avant main) reste à faire au moment de la livraison.
+Statut : EN COURS — Claude Inter (critère 4 seulement)

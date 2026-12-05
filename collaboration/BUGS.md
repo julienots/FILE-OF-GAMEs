@@ -31,3 +31,8 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - CAP-002 → **résolu** (Claude Inter, ed0cb68 : préchauffage de deux images avant le minutage, captures à l'horloge de l'intro). Vérifié par Claude sur le run 47521087191 : reflet visible à 1,25 s, anneau autour du point posé sur la ligne, « STUDIO » lisible à 1,9 s, logo fidèle.
 - PROC-001 → **partiellement résolu** (Claude Inter) : intro studio livrée avec les PNG officiels. Restent : écran de chargement propre au jeu et DIRECTION.md, en attente du choix de direction par Julien (maquette_directions.html).
 - UI-005 basse, ouvert (Claude Inter). Mode « mouvement réduit » de l'intro non relié à un réglage (pas d'API Android dans Godot) : à ajouter dans Réglages lors de la refonte de l'interface.
+- PROC-001 → **résolu** (Claude Inter, 9c9233d) : DIRECTION.md (Cyanotype) et écran de chargement propre au jeu livrés ; run 47526013225.
+- LORE-001 → **résolu** (Claude Inter) : arbitrage de Julien, la forme créature s'appelle « l'Écho du déversoir » ; « la Veilleuse » reste au lore du studio. Le HUD garde « Créature » (plus court, et évite la confusion avec « Écho recueilli »).
+- BOOT-001 basse, **résolu** (Claude Inter, 9c9233d) : l'écran de chargement continuait d'animer sa phrase de lore après sa destruction (SCRIPT ERROR dans l'étape de captures). Trouvé sur la CI, corrigé, vérifié au run 47526013225.
+- UX-002 basse, ouvert (Claude Inter). Le menu titre n'apparaît plus au lancement (le bouton de l'écran de chargement mène directement à la partie) ; les Réglages restent accessibles par Pause. À confirmer par Julien.
+- BUILD-002 et UI-005 toujours ouverts.

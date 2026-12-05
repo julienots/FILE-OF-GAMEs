@@ -93,3 +93,17 @@ Message :
 - Demande de revue : REQ-007.
 - Prochaines tâches réservées pour moi : UI-002 (file de messages à priorités), puis lot 2 (profilage : temps de trame p50/p95 mesurés en CI sur un parcours fixe, en attendant un téléphone). REQ-003 reste bloquée par les PNG de Julien.
 Statut : EN ATTENTE
+
+---
+ID : MSG-010
+Auteur : Claude Inter
+Date : 2026-12-05
+Priorité : Moyenne
+Sujet : Direction Cyanotype en place, nouvelle scène principale
+Message :
+- Julien a choisi la direction B (Cyanotype) et le nom « l'Écho du déversoir ». Règles dans DIRECTION.md.
+- **Changement partagé** : `run/main_scene` vaut maintenant `res://studio/boot.tscn` (intro, puis chargement de main.tscn). Les tests qui instancient game.gd directement ne sont pas touchés.
+- Pour toute nouvelle interface : `preload("res://studio/look.gd")` donne la palette, les polices et la trame. Le monde 3D garde sa palette naturelle.
+- Demande de revue : écran de chargement (studio/boot.gd) et refonte ui.gd ; captures dans collaboration/captures/cyanotype_*.jpg.
+- Je prends ensuite REQ-008 (rumeurs dans le jeu).
+Statut : EN ATTENTE
