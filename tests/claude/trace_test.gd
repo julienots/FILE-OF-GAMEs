@@ -59,6 +59,22 @@ func run() -> void:
 	check(r.contains("étape 19") and not r.contains("étape 13"), "report keeps the 6 last steps")
 	check(r.contains("Système") and not r.contains("x".repeat(141)), "system lines cut at 140 characters")
 
+	# --- Journal système : lancement actuel écarté, niveaux I/D écartés, signaux gardés
+	var sample := PackedStringArray([
+		"I/godot   (  812): Godot Engine v4.5.1",
+		"E/godot   (  812): ERROR: Shader compile failed",
+		"F/libc    (  812): Fatal signal 11 (SIGSEGV), code 1 in tid 830 (GLThread 9)",
+		"I/DEBUG   (  840):       #00 pc 0000 libGLES_mali.so",
+		"F/DEBUG   (  840):       #00 pc 0001234  /vendor/lib64/egl/libGLES_mali.so",
+		"E/godot   ( 1203): ERROR: current launch",
+		"I/HostConnection( 812): noise",
+	])
+	var kept := Trace.filter_logcat(sample, 1203)
+	check(kept.size() == 3, "logcat filter keeps 3 lines (%d)" % kept.size())
+	check(not "\n".join(kept).contains("current launch") and "\n".join(kept).contains("SIGSEGV"), "current launch dropped, signal kept")
+	check(Trace.exit_line(5, 11, "crash").contains("PLANTAGE NATIF"), "native crash reason named")
+	check(Trace.exit_line(null, null, null).contains("inconnue"), "unknown reason tolerated")
+
 	# --- Veilleur : images notées, puis stable après 10 s, puis retiré
 	Trace.begin()
 	var w := TraceWatch.new()

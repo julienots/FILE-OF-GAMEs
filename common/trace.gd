@@ -104,20 +104,37 @@ static func _logcat() -> PackedStringArray:
 		keep.append("journal système illisible")
 		return keep
 	var lines: PackedStringArray = String(out[0]).split("\n", false)
-	# Le lancement actuel commence à la dernière ligne « Godot Engine v » : on regarde avant.
-	var cut := lines.size()
-	for i in range(lines.size() - 1, -1, -1):
-		if lines[i].contains("Godot Engine v"):
-			cut = i
-			break
-	for i in range(maxi(0, cut - 4000), cut):
-		var l := lines[i]
+	keep = filter_logcat(lines, OS.get_process_id())
+	if keep.size() > 22:
+		keep = keep.slice(keep.size() - 22)
+	return keep
+
+
+const REASONS := {1: "sortie volontaire", 2: "tué par un signal", 3: "mémoire insuffisante", 4: "plantage Java",
+		5: "PLANTAGE NATIF", 6: "NE RÉPOND PAS (ANR)", 7: "échec d'initialisation", 9: "ressources excessives",
+		10: "arrêt demandé", 11: "arrêté par l'utilisateur", 13: "autre", 14: "gelé"}
+
+
+static func exit_line(reason, status, description) -> String:
+	var r: int = reason if reason is int else -1
+	return "Sortie Android : %s (raison %d), statut %s, %s" % [REASONS.get(r, "inconnue"), r, str(status), str(description)]
+
+
+## Format « brief » : « E/tag ( pid): message ». Garde avertissements, erreurs et plantages des
+## lancements précédents (le PID actuel est écarté), plus toute ligne de signal fatal.
+static func filter_logcat(lines: PackedStringArray, current_pid: int) -> PackedStringArray:
+	var keep := PackedStringArray()
+	var mine := "(%5d)" % current_pid
+	for l in lines:
+		if l.contains(mine) or l.contains("( %d)" % current_pid):
+			continue
+		var level := l.substr(0, 2)
+		if not (level in ["W/", "E/", "F/"] or l.contains("Fatal signal")):
+			continue
 		for k in KEYS:
 			if l.contains(k):
 				keep.append(l)
 				break
-	if keep.size() > 22:
-		keep = keep.slice(keep.size() - 22)
 	return keep
 
 
@@ -136,16 +153,15 @@ static func _exit_reasons() -> PackedStringArray:
 		var am = ctx.call("getSystemService", "activity")
 		if am != null:
 			var list = am.call("getHistoricalProcessExitReasons", ctx.call("getPackageName"), 0, 1)
+			var info = null
 			if list is Array:
-				for info in list:
-					if info != null:
-						res.append(str(info.call("toString")))
+				info = list[0] if list.size() > 0 else null
 			elif list != null:
 				var n = list.call("size")
 				if n is int and n > 0:
-					var info = list.call("get", 0)
-					if info != null:
-						res.append(str(info.call("toString")))
+					info = list.call("get", 0)
+			if info != null:
+				res.append(exit_line(info.call("getReason"), info.call("getStatus"), info.call("getDescription")))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(JNI_GUARD))
 	return res
 
