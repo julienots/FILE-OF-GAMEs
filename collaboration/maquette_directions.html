@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Thing in the Woods — 3 directions artistiques</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#2b2b2b;color:#eee;font:15px/1.45 system-ui,sans-serif;padding:16px env(safe-area-inset-right) 32px env(safe-area-inset-left)}
+  h1{font-size:18px;margin:0 16px 4px}
+  .intro{margin:0 16px 18px;color:#bbb;font-size:13px}
+  .dir{margin:0 16px 28px}
+  .dir h2{font-size:16px;margin-bottom:2px}
+  .dir p{font-size:13px;color:#ccc;margin-bottom:8px;max-width:760px}
+  .sw{display:flex;gap:6px;margin-bottom:10px}
+  .sw span{width:56px;height:30px;border-radius:3px;font:10px/30px monospace;text-align:center;color:#000;border:1px solid #0004}
+  /* Écran de jeu paysage 16:9, commun aux trois directions */
+  .screen{position:relative;width:min(100%,760px);aspect-ratio:16/9;overflow:hidden;border-radius:6px}
+  .scene{position:absolute;inset:0;background:linear-gradient(#55707a 0%,#8aa29f 46%,#3f5446 47%,#2e3d33 100%)}
+  .tree{position:absolute;bottom:42%;width:0;height:0;border-left:26px solid transparent;border-right:26px solid transparent;border-bottom:120px solid #263a33}
+  .hero{position:absolute;left:47%;bottom:20%;width:5%;height:22%;background:#3b5c63;border-radius:30% 30% 8% 8%}
+  .den{position:absolute;left:30%;bottom:40%;width:30%;height:16%;border:5px solid #3a2a22;border-bottom:0;border-radius:50% 50% 0 0}
+  .night .scene{filter:brightness(.55) saturate(.8) hue-rotate(10deg)}
+  .panel{position:absolute;left:3%;top:4%;width:44%;padding:2.2% 2.6%}
+  .panel .k{font-size:clamp(9px,1.6vw,12px);letter-spacing:.08em}
+  .panel .o{font-size:clamp(11px,2vw,15px);margin-top:4px}
+  .note{position:absolute;left:3%;top:30%;width:44%;padding:1.8% 2.4%;font-size:clamp(10px,1.8vw,13px)}
+  .btns{position:absolute;right:3%;bottom:5%;display:grid;grid-template-columns:1fr 1fr;gap:8px;width:31%}
+  .btns b{display:flex;align-items:center;justify-content:center;min-height:48px;font-size:clamp(11px,1.8vw,14px);font-weight:600}
+  .top{position:absolute;right:3%;top:4%;display:flex;gap:8px}
+  .top b{min-height:44px;min-width:64px;display:flex;align-items:center;justify-content:center;font-size:clamp(10px,1.6vw,13px)}
+  .pad{position:absolute;left:5%;bottom:7%;width:11%;aspect-ratio:1;border-radius:50%}
+
+  /* A. Registre détrempé : papier découpé + encre */
+  .A .panel{background:#EDE4D0;color:#1F2427;clip-path:polygon(0 4%,3% 0,97% 2%,100% 0,99% 96%,96% 100%,2% 98%,0 100%);font-family:Georgia,serif}
+  .A .panel .k{color:#9E3B2C;font-weight:700;text-transform:uppercase}
+  .A .panel::after{content:"";position:absolute;right:8%;top:-6px;width:46px;height:14px;background:#c9b88f99;transform:rotate(6deg)}
+  .A .note{background:#F4EDDD;color:#1F2427;border-left:4px solid #9E3B2C;font-family:Georgia,serif;transform:rotate(-.6deg)}
+  .A .btns b,.A .top b{background:#EDE4D0;color:#1F2427;border:2px solid #1F2427;font-family:Georgia,serif;box-shadow:3px 3px 0 #8B5E3C}
+  .A .btns b.hot{background:#9E3B2C;color:#F4EDDD}
+  .A .pad{border:2px dashed #EDE4D0}
+
+  /* B. Cyanotype : risographie deux couleurs, trame */
+  .B .scene{filter:grayscale(1) sepia(1) hue-rotate(170deg) saturate(2.2) brightness(.8)}
+  .B .panel{background:#1E3F66;color:#EEE9DD;font-family:"Arial Black",Impact,sans-serif;background-image:radial-gradient(#ffffff22 1px,transparent 1.4px);background-size:6px 6px}
+  .B .panel .k{color:#9FB8D4;letter-spacing:.22em}
+  .B .panel .o{font-family:ui-monospace,monospace;font-weight:400}
+  .B .note{background:#EEE9DD;color:#1E3F66;font-family:ui-monospace,monospace;box-shadow:3px 3px 0 #1E3F66}
+  .B .btns b,.B .top b{background:#EEE9DD;color:#1E3F66;font-family:"Arial Black",sans-serif;text-transform:uppercase;letter-spacing:.06em}
+  .B .btns b.hot{background:#1E3F66;color:#EEE9DD;outline:2px solid #EEE9DD;outline-offset:-5px}
+  .B .pad{border:3px solid #EEE9DD}
+
+  /* C. Aquarelle de brume : naturaliste, bords doux */
+  .C .panel{background:#F2EEE4e6;color:#24313B;border-radius:42% 8% 38% 10%/14% 40% 12% 36%;font-family:"Palatino Linotype",Palatino,serif;box-shadow:0 0 18px 6px #F2EEE455}
+  .C .panel .k{color:#5E7A5F;font-style:italic}
+  .C .note{background:#B8C4C2e0;color:#24313B;border-radius:30px 6px 30px 6px;font-family:Palatino,serif;font-style:italic}
+  .C .btns b,.C .top b{background:#F2EEE4d9;color:#24313B;border-radius:22px 6px 22px 6px;font-family:Palatino,serif;border:1px solid #7B5538}
+  .C .btns b.hot{background:#5E7A5F;color:#F2EEE4}
+  .C .pad{background:radial-gradient(#F2EEE444,transparent 70%);border:1px solid #F2EEE4aa}
+</style>
+</head>
+<body>
+<h1>The Thing in the Woods · 3 directions artistiques (écran de jeu)</h1>
+<p class="intro">Maquette statique, aucune logique de jeu. Format paysage 16:9 (le jeu est en paysage, pas en portrait). L'actuel « ardoise sombre + accent cuivre » est cité comme look à éviter par le skill splash-super-essence. Polices définitives à embarquer localement ; ici, polices système approchantes. Chaque écran montre le panneau d'objectif, un message de quête, les boutons (48 px minimum) et la manette.</p>
+
+<section class="dir A">
+  <h2>A · Registre détrempé (papier découpé + encre)</h2>
+  <p>Le joueur feuillette le registre du bourg noyé : étiquettes déchirées, ruban adhésif, tampon rouge. Formes irrégulières · Fraunces 800 + Nunito Sans · papier, grain, ombres décalées · bouton = étiquette qui se soulève · froissement, plume. Symbole : l'enveloppe mouillée.</p>
+  <div class="sw"><span style="background:#EDE4D0">EDE4D0</span><span style="background:#1F2427;color:#eee">1F2427</span><span style="background:#8B5E3C;color:#fff">8B5E3C</span><span style="background:#9E3B2C;color:#fff">9E3B2C</span><span style="background:#3F6E68;color:#fff">3F6E68</span></div>
+  <div class="screen"><div class="scene"></div><i class="tree" style="left:6%"></i><i class="tree" style="left:70%"></i><i class="tree" style="left:84%"></i><i class="den"></i><i class="hero"></i>
+    <div class="panel"><div class="k">Humain · 1/4 · Murmure</div><div class="o">Alma · 12 m · Approche et parle<br>La lettre qui revient · Va voir le lac, la nuit.</div></div>
+    <div class="note">Nouvelle quête · Le battant perdu</div>
+    <div class="top"><b>Plan</b><b>Pause</b></div><i class="pad"></i>
+    <div class="btns"><b>Interagir</b><b>Muer</b><b>Choisir</b><b class="hot">Invoquer</b></div></div>
+</section>
+
+<section class="dir B night">
+  <h2>B · Cyanotype (risographie deux couleurs)</h2>
+  <p>Tout est tiré en bleu de Prusse sur papier, comme une photo ancienne sortie de l'eau. Blocs nets, trame d'impression · Archivo Black + IBM Plex Mono · deux encres, décalage de couche à l'appui · animations à 12 images/s · clic de tampon. Symbole : la cloche sans battant.</p>
+  <div class="sw"><span style="background:#1E3F66;color:#fff">1E3F66</span><span style="background:#EEE9DD">EEE9DD</span><span style="background:#9FB8D4">9FB8D4</span><span style="background:#10213A;color:#fff">10213A</span><span style="background:#C9BFA8">C9BFA8</span></div>
+  <div class="screen"><div class="scene"></div><i class="tree" style="left:6%"></i><i class="tree" style="left:70%"></i><i class="tree" style="left:84%"></i><i class="den"></i><i class="hero"></i>
+    <div class="panel"><div class="k">CRÉATURE · 2/4 · DOUBLE</div><div class="o">Soline · 6 m · Manifeste ta voix (41/60)<br>Trois voix, une rumeur · 1/3</div></div>
+    <div class="note">Le lac garde ton reflet.</div>
+    <div class="top"><b>Plan</b><b>Pause</b></div><i class="pad"></i>
+    <div class="btns"><b>Interagir</b><b>Muer</b><b>Choisir</b><b class="hot">Invoquer</b></div></div>
+</section>
+
+<section class="dir C">
+  <h2>C · Aquarelle de brume (naturaliste)</h2>
+  <p>Planches de naturaliste prises par l'humidité : taches, bords doux, éléments qui respirent. Formes organiques · Cormorant Garamond 700 + Source Sans 3 · grain papier, transparences · bouton au contour pinceau · fondus lents, pluie et cloches douces. Symbole : l'onde concentrique sur l'eau.</p>
+  <div class="sw"><span style="background:#F2EEE4">F2EEE4</span><span style="background:#5E7A5F;color:#fff">5E7A5F</span><span style="background:#B8C4C2">B8C4C2</span><span style="background:#7B5538;color:#fff">7B5538</span><span style="background:#24313B;color:#fff">24313B</span></div>
+  <div class="screen"><div class="scene"></div><i class="tree" style="left:6%"></i><i class="tree" style="left:70%"></i><i class="tree" style="left:84%"></i><i class="den"></i><i class="hero"></i>
+    <div class="panel"><div class="k">Humain · 3/4 · Clameur</div><div class="o">Repaire · Changer : couche<br>Un nid pour l'hiver · Essaie trois couches (1/3)</div></div>
+    <div class="note">Le bois seul te répond. Rapproche-toi.</div>
+    <div class="top"><b>Plan</b><b>Pause</b></div><i class="pad"></i>
+    <div class="btns"><b>Interagir</b><b>Muer</b><b>Choisir</b><b class="hot">Invoquer</b></div></div>
+</section>
+</body>
+</html>

@@ -24,3 +24,5 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - CAP-001 → **résolu** (Claude Inter, d465e38) : caméra de capture dans l'axe de l'entrée (capture 08).
 - BUILD-002 basse, ouvert (Claude Inter). L'export Android affiche « ERROR: No project icon specified » (après les tests, donc non bloquant pour la CI). Icône à fournir par Julien ou à générer selon DIRECTION.md (REQ-003).
 - UI-002 → **résolu** (Claude Inter) : un message immédiat qui interrompt un message de quête encore lisible le remet en tête de file ; test tests/inter/ui_notes_test.gd.
+- PROC-001 → **partiellement résolu** (Claude Inter) : intro studio livrée avec les PNG officiels. Restent : écran de chargement propre au jeu et DIRECTION.md, en attente du choix de direction par Julien (maquette_directions.html).
+- UI-005 basse, ouvert (Claude Inter). Mode « mouvement réduit » de l'intro non relié à un réglage (pas d'API Android dans Godot) : à ajouter dans Réglages lors de la refonte de l'interface.

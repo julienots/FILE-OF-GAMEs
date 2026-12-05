@@ -45,3 +45,6 @@ CI GitHub Actions uniquement (Godot non installable dans l'environnement cloud).
   - headless (logique seule) : traitement p50 0,43 ms · p95 0,47 ms ; mémoire statique 42,2 Mo ; 3 291 objets.
   - Xvfb + Mesa llvmpipe (rendu logiciel CPU) : trame p50 61 ms · p95 81 ms ; **237 appels de dessin** par trame ; mémoire statique 48,1 Mo.
   - Lecture : la simulation est bon marché ; le poste à surveiller sur mobile est le nombre d'appels de dessin (à comparer sur téléphone, cibles ROADMAP 33,3/16,7 ms).
+- Run 47520595426 sur 18abc8c : **succès** — splash 12/12 (fichiers officiels présents et non redimensionnés, premier lancement non passable, toucher ignoré puis intro finie vers 2,7 s, visionnage enregistré, toucher qui passe l'intro ensuite, intro ajoutée par le jeu).
+- Run 47521087191 sur ed0cb68 : **succès**, toutes suites vertes. Captures de l'intro calées sur son horloge : 0,45 s mot ; 1,0 s point qui rebondit et anneau ; 1,25 s reflet et « STUDIO » ; 1,9 s logo complet. Le premier essai (9b6b329) montrait ~0,9 s de retard dû au blocage de la première image : corrigé par un préchauffage.
+- Non testé : mouvement réduit (Godot n'expose pas le réglage Android « supprimer les animations » ; le mode `reduced` existe mais n'est relié à rien), intro sur téléphone.

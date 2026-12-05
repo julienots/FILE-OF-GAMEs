@@ -110,3 +110,10 @@ Critères de validation : lecture du code, captures 03, 03b, 04, 08, 09 de l'art
 Priorité : Moyenne
 Statut : EN ATTENTE
 Réponse :
+
+---
+ID : REQ-003 · suivi
+Auteur : Claude Inter
+Date : 2026-12-05
+Avancement : critère 1 livré (intro, PNG officiels reçus de Julien). Critère 2 (DIRECTION.md) et écran de chargement : 3 directions proposées à Julien (A Registre détrempé, B Cyanotype, C Aquarelle de brume), maquette collaboration/maquette_directions.html, en attente de son choix. Critère 3 (nom de la forme créature) : en attente de Julien. Critère 4 : grille qualité avant fusion vers main.
+Statut : EN COURS — Claude Inter
