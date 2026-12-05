@@ -13,7 +13,7 @@ Aucun bug bloquant trouvé à la lecture. Le socle est solide : sauvegarde à 2 
 | 3 | Mineur | game.gd `_process` | Les témoins se déplacent par `move_toward` sans collision. Correct aujourd'hui car leurs axes restent sur les voies dégagées, mais toute nouvelle maison ou tout nouveau décor sur ces axes les fera traverser. | Garder un test qui vérifie que les 4 axes sont libres, ou passer par un NavigationAgent3D au lot 4. |
 | 4 | Mineur | game.gd `action("reset")` | La nouvelle partie remet le progrès à zéro mais pas l'horloge ni la météo (`air.clock`). | À décider : voulu ou non ? |
 | 5 | Info | player.gd | Le joystick tactile est limité à 40 % gauche / 61 % bas de l'écran : bon choix, mais à vérifier sur un format 20:9 avec barre de gestes (à vérifier). | Test sur 360×640, 390×844, 412×915. |
-| 6 | Info | game.gd | `air.clock < 120` sert de « jour ». Les modules de Claude ont besoin d'un booléen de nuit : exposer `air.is_night()` évitera de dupliquer le seuil. | Ajouter la méthode. |
+| 6 | Info | game.gd | ~~`air.clock < 120` sert de « jour »~~ **Corrigé (signalé par Claude Inter, MSG-004)** : l'horloge démarre à 18 h, `clock < 120` est la **nuit**. La valeur à utiliser est `air.night` (0 → 1), déjà calculée par l'atmosphère. | Utiliser `air.night > 0.5` partout plutôt qu'un seuil d'horloge. |
 | 8 | Mineur | project.godot | La CI (export) affiche `ERROR: No project icon specified` : l'APK n'a pas d'icône de jeu (ligne « publication » de la grille). | Ajouter `config/icon` (icône dessinée dans la direction du jeu). |
 | 7 | Process | — | Intro Super Essence et `DIRECTION.md` absents ; nom « la Veilleuse » en conflit avec le lore du studio (skills/). | REQ-003. |
 
