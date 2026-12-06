@@ -55,6 +55,8 @@ var _rng := RandomNumberGenerator.new()
 var _blood: StandardMaterial3D
 ## Veilleurs à lanterne (hunt/watch.gd), créés par hunt.gd ; facultatifs.
 var watch: Node3D
+## Chasseurs de l'Ordre (hunt/hunters.gd), créés par hunt.gd ; facultatifs. Même forme que les veilleurs.
+var hunters: Node3D
 ## Corps que la créature traîne (dictionnaire d'habitant ou de veilleur), sinon {}.
 var carried: Dictionary = {}
 ## Secondes pendant lesquelles les pattes de la créature laissent des empreintes de sang.
@@ -394,6 +396,8 @@ func _process(dt: float) -> void:
 			_carry_step(r)
 	if watch:
 		watch.tick(dt)
+	if hunters:
+		hunters.tick(dt)
 	_trail(dt)
 	while _t >= STEP:
 		_t -= STEP
@@ -480,6 +484,8 @@ func scream(r: Dictionary) -> void:
 	alarm.emit(r["id"], r["pos"])
 	if watch:
 		watch.raise_search(r["pos"])
+	if hunters:
+		hunters.alarm(r["pos"])
 	if r.has("manor"):
 		manor.place(r)
 	else:
@@ -629,7 +635,10 @@ func attack(pos: Vector3) -> Dictionary:
 	## Mise à mort. Un habitant éveillé qui fait face à la créature a le temps de crier.
 	var id := victim_near(pos)
 	if id < 0:
-		return watch.attack(pos) if watch else {}
+		var hit: Dictionary = watch.attack(pos) if watch else {}
+		if hit.is_empty() and hunters:
+			hit = hunters.attack(pos)
+		return hit
 	var r: Dictionary = residents[id]
 	var to := pos - (r["pos"] as Vector3)
 	var face := Vector3(-sin(r["yaw"]), 0, -cos(r["yaw"]))
@@ -748,10 +757,11 @@ func dawn() -> Array:
 func name_of(id: int) -> String:
 	if id >= 0 and id < residents.size():
 		return residents[id]["name"]
-	if watch:
-		for w in watch.list:
-			if w["id"] == id:
-				return w["name"]
+	for g in [watch, hunters]:
+		if g:
+			for w in g.list:
+				if w["id"] == id:
+					return w["name"]
 	return "?"
 
 func bodies() -> Array:
@@ -759,10 +769,11 @@ func bodies() -> Array:
 	for r in residents:
 		if r["state"] == "dead":
 			out.append(r)
-	if watch:
-		for w in watch.list:
-			if w["state"] == "dead":
-				out.append(w)
+	for g in [watch, hunters]:
+		if g:
+			for w in g.list:
+				if w["state"] == "dead":
+					out.append(w)
 	return out
 
 func body_near(pos: Vector3) -> Dictionary:
@@ -879,6 +890,8 @@ func watched() -> float:
 			m = maxf(m, r["sus"])
 	if watch:
 		m = maxf(m, watch.watched())
+	if hunters:
+		m = maxf(m, hunters.watched())
 	return m
 
 func prompt_at(pos: Vector3, monster: bool) -> String:
@@ -895,6 +908,10 @@ func prompt_at(pos: Vector3, monster: bool) -> String:
 		var w: Dictionary = watch.victim(pos)
 		if not w.is_empty():
 			return "%s, veilleur · %s · Attaquer" % [w["name"], watch.doing(w)]
+	if hunters and monster:
+		var hh: Dictionary = hunters.victim(pos)
+		if not hh.is_empty():
+			return "%s, chasseur de l'Ordre · %s · Attaquer" % [hh["name"], hunters.doing(hh)]
 	var h := door_near(pos)
 	if h < 0 and monster:
 		var b := body_near(pos)
@@ -923,6 +940,8 @@ func serialize_state() -> Dictionary:
 	var out := {"v": 1, "r": rs, "d": ds}
 	if watch:
 		out["w"] = watch.serialize()
+	if hunters:
+		out["h"] = hunters.serialize()
 	return out
 
 func restore_state(data) -> bool:
@@ -939,7 +958,7 @@ func restore_state(data) -> bool:
 		for x in e:
 			if not (x is float or x is int) or not is_finite(float(x)):
 				return false
-		if not int(e[0]) in [0, 1] or not int(e[1]) in [0, 1] or absf(e[2]) > 60 or e[3] < -3.2 or e[3] > 8.0 or absf(e[4]) > 60 or absf(e[5]) > 10:
+		if not int(e[0]) in [0, 1] or not int(e[1]) in [0, 1] or absf(e[2]) > WORLD.WIDE_EDGE or e[3] < -3.2 or e[3] > 8.0 or absf(e[4]) > WORLD.WIDE_EDGE or absf(e[5]) > 10:
 			return false
 	for x in ds:
 		if not (x is float or x is int) or not int(x) in [0, 1]:
@@ -959,6 +978,8 @@ func restore_state(data) -> bool:
 		doors[h]["broken"] = int(ds[h]) == 1
 	if watch and data.has("w"):
 		watch.restore(data["w"])
+	if hunters and data.has("h"):
+		hunters.restore(data["h"])
 	update_routine(true)
 	changed.emit()
 	return true
@@ -972,6 +993,8 @@ func reset() -> void:
 	_marks.clear()
 	if watch:
 		watch.reset()
+	if hunters:
+		hunters.reset()
 	for r in residents:
 		if r["blood"] != null and is_instance_valid(r["blood"]):
 			r["blood"].queue_free()

@@ -18,6 +18,7 @@ func pct(a: Array, p: float) -> float:
 func run() -> void:
 	var g = GAME.new()
 	root.add_child(g)
+	g.lore.seen = true  # le prologue animé prendrait la caméra
 	g.ui.dispatch("play")
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)

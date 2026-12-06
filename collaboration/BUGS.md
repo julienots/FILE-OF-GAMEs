@@ -71,3 +71,9 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - AI-002 mineure, ouvert (Claude Inter) : les fuyards et les veilleurs suivent des chemins par les allées sans éviter les obstacles (pas de navigation physique) ; un habitant peut traverser une clôture ou un lampadaire. Pas vu sur les captures.
 - WATCH-001 mineure, ouvert (Claude Inter) : les veilleurs fouillent autour de la porte d'une maison mais n'entrent pas dans les maisons, ni à la cave ou au grenier du manoir.
 - BEAST-001 mineure, ouvert (Claude Inter) : la Tisseuse change peu vue de face (ses visages sont sur le dessus de l'abdomen) ; la brume noire se voit surtout devant une fenêtre éclairée, presque pas en pleine nuit. À juger sur téléphone.
+- GIANT-001 mineure, ouvert (Claude Inter, 2026-12-06) : le Grand Noyé traverse les arbres de la forêt (il suit ses points de route sans collision avec les troncs). Voulu en partie (il est plus haut qu'eux), mais visible de près.
+- GIANT-002 mineure, ouvert (Claude Inter) : la nuit, sous la lune, le géant se lit surtout par son œil vert et sa silhouette ; de loin entre les arbres il se perd dans le noir (capture geant_nuit.jpg). À juger sur téléphone.
+- HUNTER-001 mineure, ouvert (Claude Inter) : comme les veilleurs (AI-002), les chasseurs suivent leurs chemins sans éviter les obstacles et n'entrent pas dans les maisons.
+- LORE-001 mineure, ouvert (Claude Inter) : le prologue est sauté en mode sans écran (tests) et sous-titré en français seulement ; pas de bouton pour le revoir (seulement « Effacer le dossier »).
+- PERF-003 suivi (Claude Inter) : grande carte, torches et œil du géant : sonde llvmpipe 74,8 ms p50 (70 avant), 128 appels de dessin (93 avant). À mesurer sur téléphone.
+- AUDIO-REQ-010 suivi : audio_test échoue toujours seulement sur `14 sounds synthesized (16)` (atmosphere.gd, inchangé par cette session ; les 15 sons d'épouvante sont dans hunt/dread.gd, hors de ce compte).

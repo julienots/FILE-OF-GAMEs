@@ -113,6 +113,12 @@ func show_msg(msg:String,seconds:float):
 		notice.text=msg
 		notice.show()
 
+func read(title:String,body:String):
+	## Lecture d'un document trouvé (chasse, Claude Inter) : titre et texte qui défile, puis retour au jeu.
+	end_title=title
+	end_body=body
+	show_page("read")
+
 func ending(title:String,body:String):
 	end_title=title
 	end_body=body
@@ -277,7 +283,7 @@ func redraw():
 	slab(475,0,3,h,NIGHT)
 	label_at("A R C H I V E S    /    PHÉNOMÈNES FORESTIERS",36,y+20,398,26,13,COPPER)
 	slab(36,y+58,396,1,Color(COPPER,0.6))
-	var names={"pause":"Interlude","map":"Relevé de terrain","journal":"Dépositions","options":"Réglages","reset":"Effacer le dossier ?","ending":end_title}
+	var names={"pause":"Interlude","map":"Relevé de terrain","journal":"Dépositions","options":"Réglages","reset":"Effacer le dossier ?","ending":end_title,"read":end_title}
 	if names.has(page): label_at(names[page],36,y+63,400,60,32)
 	match page:
 		"title":
@@ -338,6 +344,17 @@ func redraw():
 			l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 			l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			scroll.add_child(l)
+		"read":
+			var rs=ScrollContainer.new()
+			place(rs,36,y+137,388,300)
+			rs.mouse_filter=Control.MOUSE_FILTER_STOP
+			rs.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+			var rl=Label.new()
+			rl.text=end_body
+			rl.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			rl.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			rs.add_child(rl)
+			btn("Reprendre","play",36,y+454,390,51,true)
 		"reset":
 			label_at("La progression sauvegardée sera remplacée.",36,y+165,380,65,20)
 			btn("Conserver ma partie","back",36,y+320,390,56,true)
@@ -363,7 +380,7 @@ func dispatch(id):
 		"back":
 			if page=="title": return
 			if page=="play": show_page("pause")
-			elif page in ["pause","ending"]: show_page("play")
+			elif page in ["pause","ending","read"]: show_page("play")
 			else: show_page(parent_page)
 		"play","pause": show_page(id)
 		_:

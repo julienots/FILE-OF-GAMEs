@@ -2,6 +2,7 @@ extends Node3D
 ## Chasse libre (Claude Inter, choix de Julien du 2026-12-05) : la créature rôde dans Val-des-Cendres.
 ## Aucun objectif guidé : 28 habitants dans 16 maisons, nuits plus longues, alerte du village.
 const WORLD = preload("res://world.gd")
+const OUTSKIRTS = preload("res://hunt/outskirts.gd")
 const VILLAGE = preload("res://hunt/village.gd")
 const MANOR = preload("res://hunt/manor.gd")
 const ATLAS = preload("res://hunt/atlas.gd")
@@ -23,6 +24,15 @@ var manor = MANOR.new()
 var dread = preload("res://hunt/dread.gd").new()
 ## Veilleurs à lanterne (rondes, fouilles, tocsin).
 var watch = preload("res://hunt/watch.gd").new()
+var hunters = preload("res://hunt/hunters.gd").new()
+var giant = preload("res://hunt/giant.gd").new()
+var fireflies: CPUParticles3D
+var lore = preload("res://hunt/lore.gd").new()
+## Vie de la créature (Claude Inter) : balles des chasseurs, main du Grand Noyé. À zéro, elle s'effondre
+## et se réveille au repaire. Se refait lentement, vite au repaire.
+const MAX_HP := 100.0
+var hp := MAX_HP
+var _hurt_t := 99.0
 ## Ralenti de la mise à mort (désactivé avec « Mouvement réduit »).
 const FINISHER_SCALE := 0.3
 const FINISHER_TIME := 0.5
@@ -42,6 +52,8 @@ var _flash: ColorRect
 
 func _ready() -> void:
 	world.manor_site = true
+	world.wide = true
+	world.extra = OUTSKIRTS.build
 	add_child(world)
 	manor.name = "Manoir"
 	add_child(manor)
@@ -65,7 +77,16 @@ func _ready() -> void:
 	watch.village = village
 	village.watch = watch
 	village.add_child(watch)
+	hunters.name = "Chasseurs"
+	hunters.village = village
+	hunters.hunt = self
+	village.hunters = hunters
+	village.add_child(hunters)
 	add_child(village)
+	giant.name = "GrandNoye"
+	giant.hunt = self
+	add_child(giant)
+	_make_fireflies()
 	ui.player = player
 	ui.controls = [["Agir", "interact", false], ["Muer", "transform", false], ["Effrayer", "power", false], ["Attaquer", "attack", true], ["Sauter", "jump", false]]
 	ui.texts = {
@@ -75,7 +96,7 @@ func _ready() -> void:
 		"targets": "",
 		"goal": "",
 		"site": "○ Habitée ● Vide",
-		"help": "Rôde sans te faire voir. Une porte se pousse en silence ; verrouillée, elle s'enfonce, mais tout le quartier l'entend. Effrayer fige de terreur ceux qui t'entendent à travers les murs. Frappe par-derrière ou dans leur sommeil : un habitant qui te fait face a le temps de crier. Le jour, reprends visage humain ou dors au repaire. Au bout de la grand-rue, le manoir des Verne : six personnes y vivent sur deux étages, dînent ensemble à la tombée de la nuit et dorment en haut. Sous la maison, une cave où personne n'entend rien ; sous le toit, un grenier où les enfants se cachent. Six créatures au choix, sur l'écran titre ou dans la pause (Créature suivante), chacune avec sa vitesse, son saut, son bruit, sa terreur et son allonge. Sauter : bouton Sauter (ou Espace) ; une lourde retombée s'entend.",
+		"help": "Rôde sans te faire voir. Une porte se pousse en silence ; verrouillée, elle s'enfonce, mais tout le quartier l'entend. Effrayer fige de terreur ceux qui t'entendent à travers les murs. Frappe par-derrière ou dans leur sommeil : un habitant qui te fait face a le temps de crier. Le jour, reprends visage humain ou dors au repaire. Au bout de la grand-rue, le manoir des Verne : six personnes y vivent sur deux étages, dînent ensemble à la tombée de la nuit et dorment en haut. Sous la maison, une cave où personne n'entend rien ; sous le toit, un grenier où les enfants se cachent. Six créatures au choix, sur l'écran titre ou dans la pause (Créature suivante), chacune avec sa vitesse, son saut, son bruit, sa terreur et son allonge. Sauter : bouton Sauter (ou Espace) ; une lourde retombée s'entend. Au-delà du bourg : le cimetière et la crypte des Verne, le déversoir, le moulin noyé, Cendres-le-Bas englouti, le camp de l'Ordre et la fosse du Grand Noyé. Dix pages racontent ce qui s'est passé en 1887 : Agir pour les lire. La nuit, le Grand Noyé marche dans les bois ; s'il te voit, fuis ou cache-toi dans une maison. Les chasseurs de l'Ordre battent la forêt à la torche et marchent sur le bourg quand l'alerte monte : leurs balles te blessent. À zéro de vie, tu te réveilles au repaire.",
 	}
 	ui.action.connect(action)
 	ui.atlas = func(c: Control, side: float): ATLAS.draw(c, side, self)
@@ -85,6 +106,9 @@ func _ready() -> void:
 	add_child(dread)
 	_creature_text()
 	add_child(ui)
+	lore.name = "Lore"
+	lore.hunt = self
+	add_child(lore)
 	_flash = ColorRect.new()
 	_flash.color = Color(0.45, 0.0, 0.0, 0.0)
 	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -130,10 +154,20 @@ func clock_text() -> String:
 
 func _process(dt: float) -> void:
 	cooldown = maxf(0.0, cooldown - dt)
+	# Lucioles : elles suivent la créature, seulement la nuit et loin des maisons éclairées.
+	if fireflies:
+		fireflies.global_position = player.global_position
+		fireflies.emitting = air.night > 0.5
+	# Prologue animé au premier lancement (pas pendant les tests sans écran).
+	if not lore.seen and not lore.playing and ui.page == "play" and DisplayServer.get_name() != "headless":
+		lore.play()
 	# Le sang sèche lentement sur la créature.
 	if player.model.gore > 0.0:
 		player.model.gore = maxf(0.0, player.model.gore - dt * 0.004)
 	_flash.color.a = move_toward(_flash.color.a, 0.0, dt * 0.9)
+	_hurt_t += dt
+	if _hurt_t > 6.0 and hp < MAX_HP:
+		hp = minf(MAX_HP, hp + dt * (8.0 if lair.is_inside(player.global_position) else 1.5))
 	var ph: String = village.phase()
 	if ph != was_phase:
 		_phase_changed(was_phase, ph)
@@ -183,6 +217,41 @@ func _on_tocsin(id: int, _pos: Vector3) -> void:
 	dread.play_far("bell", Vector3(0, 12, -45))
 	dirty = true
 
+func hurt(amount: float, reason: String) -> void:
+	## Blessure de la créature : éclair rouge, secousse, sang à l'écran ; à zéro, elle s'effondre.
+	if not ready_to_save or hp <= 0.0:
+		return
+	hp = maxf(0.0, hp - amount)
+	_hurt_t = 0.0
+	_flash.color.a = maxf(_flash.color.a, 0.5)
+	player.shake = maxf(player.shake, 0.45)
+	dread.splat = maxf(dread.splat, 0.7)
+	ui.toast("%s  (vie %d)" % [reason, roundi(hp)])
+	if hp <= 0.0:
+		collapse()
+	dirty = true
+
+func collapse() -> void:
+	if not village.carried.is_empty():
+		village.drop()
+		player.burden = 1.0
+	hp = MAX_HP
+	_hurt_t = 99.0
+	player.position = lair_door()
+	if player is CharacterBody3D:
+		player.velocity = Vector3.ZERO
+	alert = maxf(0.0, alert - 10.0)
+	_flash.color.a = 0.9
+	ui.note("Tu t'effondres. Tu te réveilles au repaire, la gueule pleine de terre et de sang.")
+
+func gunshot(at: Vector3) -> void:
+	dread.play_at("shot", at, 4.0)
+	alert = minf(100.0, alert + 2.0)
+
+func giant_seen() -> void:
+	ui.toast("Le Grand Noyé t'a vu. Fuis, ou cache-toi dans une maison.")
+	dread.pulse = 1.0
+
 func _on_killed(_id: int) -> void:
 	kills += 1
 	dread.sting()
@@ -203,7 +272,10 @@ func action(id: String) -> void:
 		return
 	match id:
 		"interact":
-			if lair.is_inside(player.global_position) and village.phase() == "day":
+			var pg: int = lore.page_near(player.global_position)
+			if pg >= 0 and village.carried.is_empty():
+				lore.read(pg)
+			elif lair.is_inside(player.global_position) and village.phase() == "day":
 				air.clock = ceilf(air.clock / 240.0) * 240.0
 				village.update_routine(true)
 				ui.toast("Tu dors au creux des racines jusqu'au soir.")
@@ -285,6 +357,8 @@ func action(id: String) -> void:
 			alert = 0.0
 			nights = 0
 			kills = 0
+			hp = MAX_HP
+			giant.reset()
 			air.clock = 0.0
 			player.monster = true
 			player.position = lair_door()
@@ -294,7 +368,7 @@ func action(id: String) -> void:
 	dirty = true
 
 func refresh() -> void:
-	var stats := "%s · Nuit %d · %s" % ["Créature" if player.monster else "Humain", maxi(1, nights), clock_text()]
+	var stats := "%s · Nuit %d · %s · Vie %d" % ["Créature" if player.monster else "Humain", maxi(1, nights), clock_text(), roundi(hp)]
 	if cooldown > 0.0:
 		stats += " · %.0f s" % ceilf(cooldown)
 	var objective := "Habitants %d/%d · Alerte %d %%" % [village.alive(), village.residents.size(), roundi(alert)]
@@ -306,6 +380,8 @@ func refresh() -> void:
 		context = "Repaire · Porte pour dormir jusqu'au soir"
 	elif context == "" and village.phase() == "day" and player.monster:
 		context = "Il fait jour : on te verra de loin."
+	if context == "":
+		context = lore.prompt(player.global_position)
 	if context != "":
 		objective += "\n" + context
 	var journal := "Registre de chasse · nuit %d\nHabitants %d/%d · alerte %d %%\n" % [maxi(1, nights), village.alive(), village.residents.size(), roundi(alert)]
@@ -314,6 +390,7 @@ func refresh() -> void:
 		var n: int = village.house_alive(h)
 		journal += "\n%s · %s" % [village.house_name(h), ("%d %s" % [n, "habitants" if n > 1 else "habitant"]) if n > 0 else "vide"]
 		houses.append([village.frames[h].origin, n == 0])
+	journal += lore.journal()
 	ui.status(objective, stats, journal)
 	ui.track(player.global_position, [], WORLD.LAIR, houses)
 
@@ -322,7 +399,8 @@ func refresh() -> void:
 func save_game() -> bool:
 	dirty = false
 	var state := {"v": SAVE_VERSION, "gen": generation + 1, "clock": air.clock, "alert": alert, "nights": nights, "kills": kills,
-		"monster": player.monster, "species": species, "x": player.position.x, "z": player.position.z, "village": village.serialize_state()}
+		"monster": player.monster, "species": species, "x": player.position.x, "z": player.position.z, "village": village.serialize_state(),
+		"lore": lore.serialize()}
 	var f := FileAccess.open(FILE + str((generation + 1) % 2), FileAccess.WRITE)
 	if f == null:
 		return false
@@ -364,10 +442,11 @@ func restore() -> void:
 	air.clock = fposmod(best["clock"], 240.0 * 1000.0)
 	alert = clampf(best["alert"], 0.0, 100.0)
 	nights = clampi(int(best["nights"]), 0, 100000)
-	if absf(best["x"]) < 55 and absf(best["z"]) < 55:
+	if absf(best["x"]) < WORLD.WIDE_EDGE - 1.0 and absf(best["z"]) < WORLD.WIDE_EDGE - 1.0:
 		player.position = Vector3(best["x"], 0.2, best["z"])
 	if best.get("monster") is bool:
 		player.monster = best["monster"]
+	lore.restore(best.get("lore"))
 	var sp = best.get("species")
 	if (sp is float or sp is int) and int(sp) >= 0 and int(sp) < SPECIES.size():
 		set_species(int(sp))
@@ -378,3 +457,40 @@ func restore() -> void:
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST] and ready_to_save:
 		save_game()
+
+func _make_fireflies() -> void:
+	## Vie nocturne (Claude Inter) : un seul nuage de particules, un seul appel de dessin.
+	fireflies = CPUParticles3D.new()
+	fireflies.name = "Lucioles"
+	fireflies.amount = 40
+	fireflies.lifetime = 6.0
+	fireflies.preprocess = 3.0
+	fireflies.local_coords = false
+	fireflies.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	fireflies.emission_box_extents = Vector3(11, 1.2, 11)
+	fireflies.direction = Vector3.UP
+	fireflies.spread = 180.0
+	fireflies.gravity = Vector3.ZERO
+	fireflies.initial_velocity_min = 0.1
+	fireflies.initial_velocity_max = 0.35
+	fireflies.orbit_velocity_min = -0.05
+	fireflies.orbit_velocity_max = 0.05
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.7, 1.0, 0.4, 0.0))
+	fade.set_color(1, Color(0.7, 1.0, 0.4, 0.0))
+	fade.add_point(0.3, Color(0.75, 1.0, 0.45, 1.0))
+	fade.add_point(0.7, Color(0.75, 1.0, 0.45, 0.8))
+	fireflies.color_ramp = fade
+	var dot := QuadMesh.new()
+	dot.size = Vector2(0.16, 0.16)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(1, 1, 1)
+	dot.material = m
+	fireflies.mesh = dot
+	fireflies.position = Vector3(0, 1.0, 0)
+	fireflies.emitting = false
+	add_child(fireflies)

@@ -44,6 +44,32 @@ const WIN_H = 1.2
 var houses := []
 ## Chasse libre : terrain dégagé au bout de la grand-rue pour le manoir (hunt/manor.gd). Faux dans l'histoire.
 var manor_site := false
+## Chasse libre (Claude Inter) : carte agrandie à 232 m de côté, forêt prolongée et six lieux hors du bourg.
+## `extra` est appelé avant la fusion des maillages pour y ajouter les décors (hunt/outskirts.gd).
+var wide := false
+var extra := Callable()
+const WIDE_EDGE := 116.0
+## Lieux hors du bourg : [centre, rayon dégagé, point de départ du sentier sur une allée].
+const ZONES := {
+	"Cimetière": [Vector3(-30, 0, -80), 14.0, Vector3(0, 0, -80)],
+	"Déversoir": [Vector3(78, 0, -62), 16.0, Vector3(78, 0, 0)],
+	"Camp de l'Ordre": [Vector3(80, 0, 44), 13.0, Vector3(80, 0, 0)],
+	"Moulin noyé": [Vector3(-82, 0, -24), 12.0, Vector3(-82, 0, 0)],
+	"Fosse du Noyé": [Vector3(-74, 0, 82), 16.0, Vector3(-74, 0, 0)],
+	"Cendres-le-Bas": [Vector3(26, 0, 90), 18.0, Vector3(0, 0, 90)],
+}
+
+static func wild_clearing(pt: Vector3) -> bool:
+	## Lieux hors du bourg et leurs sentiers (pas d'arbre dessus).
+	for k in ZONES:
+		var z: Array = ZONES[k]
+		if Vector2(pt.x, pt.z).distance_to(Vector2(z[0].x, z[0].z)) < z[1]:
+			return true
+		var a := Vector2(z[2].x, z[2].z)
+		var b := Vector2(z[0].x, z[0].z)
+		if Vector2(pt.x, pt.z).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(pt.x, pt.z), a, b)) < 2.8:
+			return true
+	return false
 
 static func house_frames()->Array:
 	## Repères des 16 maisons, calculés sans construire le monde (tests, sauvegarde).
@@ -154,8 +180,12 @@ func _ready():
 		for x in [-41,-29,-17,17,29,41]:
 			lantern_ew(x,side*4.45)
 	forest()
+	if wide:
+		wild_forest()
 	lake()
 	lair_path()
+	if extra.is_valid():
+		extra.call(self)
 	bake()
 
 ## Cave du manoir (hunt/manor.gd) : le sol plein est évidé sous la maison (x, z, largeur, profondeur, monde)
@@ -171,21 +201,24 @@ static func around(outer:Rect2,hole:Rect2) -> Array:
 		Rect2(hole.end.x,hole.position.y,outer.end.x-hole.end.x,hole.size.y)]
 
 func terrain():
+	var half := WIDE_EDGE + 4.0 if wide else 60.0
 	if manor_site:
-		for r in around(Rect2(-60,-60,120,120),CELLAR_HOLE):
+		for r in around(Rect2(-half,-half,half*2.0,half*2.0),CELLAR_HOLE):
 			var c:Vector2=r.get_center()
 			wall(Transform3D(Basis.IDENTITY,Vector3(c.x,-0.55,c.y)),Vector3(r.size.x,1.1,r.size.y))
 	else:
 		wall(Transform3D(Basis.IDENTITY,Vector3(0,-0.55,0)),Vector3(120,1.1,120))
+	var edge := WIDE_EDGE if wide else 56.0
 	for side in [-1,1]:
-		wall(Transform3D(Basis.IDENTITY,Vector3(side*56,3,0)),Vector3(2,8,120))
-		wall(Transform3D(Basis.IDENTITY,Vector3(0,3,side*56)),Vector3(120,8,2))
+		wall(Transform3D(Basis.IDENTITY,Vector3(side*edge,3,0)),Vector3(2,8,edge*2.0+8.0))
+		wall(Transform3D(Basis.IDENTITY,Vector3(0,3,side*edge)),Vector3(edge*2.0+8.0,8,2))
 	var ground:Mesh
 	if manor_site:
 		var st:=SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		st.set_normal(Vector3.UP)
-		for r in around(Rect2(-80,-80,160,160),CELLAR_STAIR):
+		var g := 140.0 if wide else 80.0
+		for r in around(Rect2(-g,-g,g*2.0,g*2.0),CELLAR_STAIR):
 			var a:=Vector3(r.position.x,0,r.position.y)
 			var b:=Vector3(r.end.x,0,r.position.y)
 			var c:=Vector3(r.end.x,0,r.end.y)
@@ -324,7 +357,7 @@ func forest():
 				if absf(x)<8 and z< -33:continue
 			var pt:=Vector3(x,0,z)
 			if pt.distance_to(LAKE)<10:continue
-			if lair_clearing(pt) or place_clearing(pt) or village_clearing(pt) or (manor_site and absf(x) < 12.5 and z > 35.5 and z < 57.0):
+			if lair_clearing(pt) or place_clearing(pt) or village_clearing(pt) or (manor_site and absf(x) < 12.5 and z > 35.5 and z < 57.0) or (wide and maxf(absf(x),absf(z)) >= 56.0):
 				# Mêmes tirages qu'un arbre planté : le reste de la forêt ne bouge pas.
 				rng.randf_range(7,18)
 				rng.randi()
@@ -336,6 +369,31 @@ func forest():
 			p("cone",pt+Vector3.UP*h*.29,Vector3(.53,h*.60,.53),TIMBER,Vector3.ZERO,maxf(absf(x),absf(z))<56)
 			if maxf(absf(x),absf(z))<55:
 				p("stone",pt+Vector3(.46,.04,0),Vector3(.93,.35,.61),"545854")
+
+func wild_forest():
+	## Forêt au-delà de l'ancien mur (chasse seulement) : plus clairsemée, tirage à part, allées prolongées.
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = 8821
+	var step := 6.4
+	var n := int(WIDE_EDGE / step)
+	for a in range(-n, n + 1):
+		for b in range(-n, n + 1):
+			var x := a * step + r2.randf_range(-2.0, 2.0)
+			var z := b * step + r2.randf_range(-2.0, 2.0)
+			var h := r2.randf_range(8, 21)
+			var c: String = ["304841","3e5849","263b38","475745","2b3a33"][r2.randi() % 5]
+			var spin := r2.randf() * TAU
+			if maxf(absf(x), absf(z)) < 58.0 or maxf(absf(x), absf(z)) > WIDE_EDGE - 1.0:
+				continue
+			if minf(absf(x), absf(z)) < 5.3:
+				continue
+			var pt := Vector3(x, 0, z)
+			if wild_clearing(pt) or pt.distance_to(LAKE) < 10:
+				continue
+			p("spruce", pt, Vector3(h * .8, h, h * .8), c, Vector3(0, spin, 0))
+			p("cone", pt + Vector3.UP * h * .29, Vector3(.6, h * .6, .6), TIMBER, Vector3.ZERO, true)
+			if (a + b) % 3 == 0:
+				p("stone", pt + Vector3(.5, .04, 0), Vector3(1.1, .4, .7), "545854")
 
 static func lair_clearing(pt:Vector3)->bool:
 	var l:=Basis(Vector3.UP,-LAIR_YAW)*(pt-LAIR)

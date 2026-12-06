@@ -312,7 +312,7 @@ func run() -> void:
 		if not dread.bank.is_empty():
 			break
 		await process_frame
-	check(dread.bank.size() == 8, "eight horror sounds synthesized, creature rattle included (%d)" % dread.bank.size())
+	check(dread.bank.size() == 15 and dread.bank.has("roar") and dread.bank.has("shot") and dread.bank.has("owl"), "fifteen horror and forest sounds synthesized (%d)" % dread.bank.size())
 	var safe := true
 	for k in dread.bank:
 		var wav: AudioStreamWAV = dread.bank[k]
@@ -336,7 +336,7 @@ func run() -> void:
 		check(is_equal_approx(v.reach, Avatar.SPECIES[k]["reach"]), "%s: attack reach" % Avatar.SPECIES[k]["name"])
 		var mat: ShaderMaterial = g.player.model.forms[1].material_override
 		check(mat.get_shader_parameter("rig") == Avatar.SPECIES[k]["rig"], "%s: animation rig" % Avatar.SPECIES[k]["name"])
-	check(tris.size() == 6, "six different creature meshes")
+	check(tris.size() == Avatar.SPECIES.size() and tris.size() == 8, "eight different creature meshes (%d)" % tris.size())
 	g.set_species(3)
 	g.ui.show_page("title")
 	g.ui.dispatch("creature")

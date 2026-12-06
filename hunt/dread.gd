@@ -8,7 +8,8 @@ extends Node
 const Trace = preload("res://common/trace.gd")
 const RATE := 12000
 const PAD_FRAMES := 64  # silence de fin de tampon, voir CRASH-001
-const SOUNDS := {"drone": 6.0, "heart": 0.9, "sting": 1.6, "knock": 1.3, "sob": 2.6, "bell": 4.0, "breath": 2.2, "rattle": 1.5}
+const SOUNDS := {"drone": 6.0, "heart": 0.9, "sting": 1.6, "knock": 1.3, "sob": 2.6, "bell": 4.0, "breath": 2.2, "rattle": 1.5,
+	"stomp": 1.3, "roar": 3.2, "shot": 1.8, "owl": 1.7, "wind": 5.0, "crow": 1.5, "dog": 1.3}
 ## Distance à laquelle on entend battre le cœur d'un habitant vivant.
 const HEART_RANGE := 7.0
 
@@ -27,6 +28,10 @@ var _next_sting := 22.0
 ## Râle de la créature (cliquetis de gorge et grondement), qui part d'elle quand une proie est proche.
 var voice := AudioStreamPlayer3D.new()
 var _next_rattle := 6.0
+## Vie de la forêt et sons du monde (Claude Inter) : quatre lecteurs 3D à tour de rôle.
+var pool: Array[AudioStreamPlayer3D] = []
+var _pool_i := 0
+var _next_life := 8.0
 var _flicker := 0.0
 var _next_flicker := 30.0
 var _rng := RandomNumberGenerator.new()
@@ -71,6 +76,12 @@ func _ready() -> void:
 	far.max_distance = 80.0
 	far.max_db = 0.0
 	add_child(far)
+	for i in 4:
+		var a := AudioStreamPlayer3D.new()
+		a.unit_size = 12.0
+		a.max_distance = 110.0
+		add_child(a)
+		pool.append(a)
 	voice.unit_size = 6.0
 	voice.max_distance = 40.0
 	add_child(voice)
@@ -152,6 +163,19 @@ func _process(dt: float) -> void:
 	if player.monster and _next_rattle <= 0.0 and not bank.is_empty():
 		_next_rattle = _rng.randf_range(7.0, 14.0)
 		rattle()
+	# La forêt vit : hibou, vent, corbeaux, chiens du bourg quand la créature rôde près des maisons.
+	_next_life -= dt
+	if _next_life <= 0.0 and not bank.is_empty():
+		_next_life = _rng.randf_range(8.0, 18.0)
+		var kinds: Array = ["wind", "crow", "crow"] if n < 0.5 else ["owl", "owl", "wind", "crow"]
+		if n >= 0.5 and player.monster and village.inside(player.global_position) < 0 and player.global_position.length() < 50.0:
+			kinds.append("dog")
+			kinds.append("dog")
+		var kind: String = kinds[_rng.randi() % kinds.size()]
+		var away := Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)).normalized() * _rng.randf_range(14.0, 40.0)
+		if kind == "dog":
+			away = (Vector3(_rng.randf_range(-30, 30), 0, _rng.randf_range(-30, 30)) - player.global_position)
+		play_at(kind, player.global_position + away + Vector3.UP * (6.0 if kind in ["owl", "crow"] else 1.0), -2.0)
 	# Les lumières du manoir vacillent parfois la nuit.
 	_next_flicker -= dt * n
 	if _next_flicker <= 0.0:
@@ -170,6 +194,18 @@ func play_far(kind: String, pos: Vector3) -> void:
 	far.volume_db = -4.0 if kind in ["breath", "sting"] else -1.0
 	Trace.once("son : " + kind)
 	far.play()
+
+func play_at(kind: String, pos: Vector3, db := 0.0) -> void:
+	if not bank.has(kind) or pool.is_empty():
+		return
+	var a: AudioStreamPlayer3D = pool[_pool_i]
+	_pool_i = (_pool_i + 1) % pool.size()
+	a.global_position = pos
+	a.stream = bank[kind]
+	a.pitch_scale = _rng.randf_range(0.9, 1.06)
+	a.volume_db = db
+	Trace.once("son : " + kind)
+	a.play()
 
 func rattle() -> void:
 	if not bank.has("rattle"):
@@ -196,6 +232,8 @@ static func _synthesize() -> Dictionary:
 		var samples := int(RATE * span)
 		var buf := PackedByteArray()
 		buf.resize((samples + PAD_FRAMES) * 2)
+		var raw := PackedFloat32Array()
+		raw.resize(samples)
 		var slow := 0.0
 		var band := 0.0
 		for i in samples:
@@ -232,9 +270,62 @@ static func _synthesize() -> Dictionary:
 					click = band * exp(-60.0 * ct) * 1.4
 					var growl := (0.25 * sin(w * 58.0 + 2.5 * sin(w * 3.7)) + 0.4 * slow * 6.0) * sin(PI * u)
 					y = click * (1.0 - u * 0.4) + growl * 0.55
+				"stomp":
+					y = (0.85 * sin(w * 36.0 * (1.0 - 0.3 * u)) + slow * 7.0) * exp(-4.5 * t) + band * exp(-28.0 * t) * 0.55
+				"roar":
+					var env := pow(sin(PI * u), 0.7)
+					var g := 0.4 * sin(w * 70.0 + 4.0 * sin(w * 31.0)) + 0.28 * sin(w * 104.0 + 2.0 * sin(w * 7.0)) + 0.5 * band + slow * 2.0
+					y = tanh(g * 2.6) * 0.62 * env
+				"shot":
+					y = band * exp(-55.0 * t) * 1.3 + 0.7 * sin(w * 52.0) * exp(-7.0 * t) + slow * 3.0 * exp(-3.0 * t)
+				"owl":
+					var hoot := 0.0
+					for c in [[0.1, 0.35], [0.75, 0.2], [1.05, 0.38]]:
+						var tc: float = t - c[0]
+						if tc > 0.0 and tc < c[1]:
+							hoot += sin(PI * tc / c[1])
+					y = 0.32 * sin(w * (370.0 - 25.0 * u)) * hoot + 0.03 * band * hoot
+				"wind":
+					y = (slow * 3.2 + band * 0.18) * pow(sin(PI * u), 2.0) * (0.6 + 0.4 * sin(TAU * u * 3.0))
+				"crow":
+					var caw := 0.0
+					for c in [0.05, 0.48, 0.9]:
+						var tc: float = t - c
+						if tc > 0.0 and tc < 0.28:
+							caw += sin(PI * tc / 0.28)
+					var saw := fmod(t * (430.0 - 120.0 * fmod(t * 3.4, 1.0)), 1.0) * 2.0 - 1.0
+					y = (0.22 * saw + 0.25 * band) * caw
+				"dog":
+					var bark := 0.0
+					for c in [0.05, 0.42]:
+						var tc: float = t - c
+						if tc > 0.0 and tc < 0.2:
+							bark += exp(-14.0 * tc) * minf(1.0, tc * 200.0)
+					y = (0.35 * sin(w * (520.0 - 600.0 * fmod(t, 0.37))) + 0.4 * band) * bark
 				"breath":
 					var env := pow(sin(PI * fmod(u * 2.0, 1.0)), 2.0)
 					y = (band - slow) * 0.9 * env + 0.05 * sin(w * 70.0) * env
+			raw[i] = y
+		# Réverbération de forêt (filtres en peigne) sur tout sauf le grondement en boucle : les sons
+		# portent et traînent entre les troncs. L'écho du coup de fusil revient des collines.
+		if k != "drone":
+			var wet := raw.duplicate()
+			for dl in [443, 557, 661, 797]:
+				var g := 0.5
+				var comb := PackedFloat32Array()
+				comb.resize(samples)
+				for i in samples:
+					comb[i] = raw[i] + (comb[i - dl] * g if i >= dl else 0.0)
+				for i in samples:
+					wet[i] += comb[i] * 0.16
+			if k == "shot" or k == "roar":
+				var far := int(RATE * 0.38)
+				for i in range(far, samples):
+					wet[i] += wet[i - far] * 0.35
+			raw = wet
+		for i in samples:
+			var t := float(i) / RATE
+			var y := raw[i]
 			y *= minf(1.0, t * 120.0) * minf(1.0, (span - t) * (6.0 if k == "drone" else 30.0)) if k != "drone" else 1.0
 			buf.encode_s16(i * 2, int(clampf(y, -0.9, 0.9) * 32767))
 		var s := AudioStreamWAV.new()

@@ -227,6 +227,12 @@ const SPECIES = [
 	{"name": "La Mère-Corbeau", "rig": Vector4(1.15, 1.75, .45, .75), "head": Vector4(2.0, -.50, .55, .9),
 		"mouth": Vector3(0, 1.92, -1.2), "speed": 1.1, "noise": 0.8, "scare": 9.0, "reach": 2.0,
 		"text": "Plumes en lambeaux, ailes en béquilles, bec d'os et grappe d'yeux. Furtive et effrayante."},
+	{"name": "La Mariée", "rig": Vector4(1.1, 1.65, .55, .75), "head": Vector4(1.0, -.70, .70, .95),
+		"mouth": Vector3(0, .56, -1.06), "speed": 1.05, "noise": 0.35, "scare": 9.0, "reach": 2.0,
+		"text": "Noyée le soir de ses noces. Elle marche à l'envers, cambrée, la tête pendue, et sourit jusqu'aux oreilles. Presque silencieuse."},
+	{"name": "Le Sans-Visage", "rig": Vector4(1.35, 2.25, .50, .70), "head": Vector4(1.45, -.72, .70, 1.1),
+		"mouth": Vector3(0, 1.54, -1.36), "speed": 1.2, "noise": 0.9, "scare": 11.0, "reach": 2.6,
+		"text": "Trop grand, trop maigre, des bras plus longs que lui. Sa tête lisse s'ouvre en quatre lèvres de dents. La pire des terreurs."},
 ]
 
 func set_species(k: int) -> void:
@@ -621,6 +627,8 @@ func _build_beast():
 		3: return _build_maw()
 		4: return _build_flayed()
 		5: return _build_crow()
+		6: return _build_bride()
+		7: return _build_faceless()
 	_build_echo()
 
 func _build_echo():
@@ -1064,3 +1072,119 @@ func _build_crow():
 	for j in 7:
 		var a=-.9+j*.3
 		rod(p(0,1.15,.55),p(.55*sin(a),.55+.2*cos(a),1.45),.07,.004,PITCH if j%2 else PLUME,3,.25)
+
+const DRESS = "cfc6b4"
+const SKIN_DEAD = "a9a49c"
+
+func _build_bride():
+	## La Mariée : renversée en pont, ventre vers le ciel, robe de noces pourrie qui pend en lambeaux,
+	## tête à l'envers sous les épaules, bouche fendue jusqu'aux oreilles, voile et cheveux qui traînent.
+	bone=0
+	rod(p(0,1.10,-.62),p(0,1.18,-.05),.20,.17,DRESS,9,.7)
+	rod(p(0,1.18,-.05),p(0,1.12,.58),.17,.24,DRESS,9,.75)
+	# Côtes qui percent la robe déchirée, sang séché sur le ventre.
+	for j in 5:
+		var z=-.52+.1*j
+		for s in [-1.,1.]:
+			rod(p(.03*s,1.31,z),p(.17*s,1.24,z+.02),.012,.01,BONE,4)
+	rod(p(0,1.30,-.25),p(0,1.33,.25),.07,.05,"5a0509",6,.4)
+	# Lambeaux de la robe et du voile qui pendent jusqu'au sol.
+	for j in 18:
+		var a=j*2.399
+		var z=-.5+.065*j
+		var top=p(.2*cos(a),1.0+.12*sin(a),z)
+		rod(top,top+p(.06*cos(a),-.55-.35*abs(sin(j*1.7)),.05),.05,.004,DRESS if j%3 else "8f8778",3,.3)
+	for i in 4:
+		var front=i<2
+		var s=-1. if i%2==0 else 1.
+		var dz=-1. if front else 1.
+		if front:
+			# Bras retournés : coude au-dessus du corps, mains à plat, doigts trop longs.
+			_leg(i,p(.22*s,1.1,-.55),p(.58*s,1.65,-.75),p(.62*s,.3,-.98),p(.60*s,.02,-1.08),[.05,.04,.03,.02],SKIN_DEAD,SKIN_DEAD,5,.24,SKIN_DEAD)
+		else:
+			_leg(i,p(.20*s,1.1,.55),p(.55*s,1.65,.75),p(.55*s,.35,.95),p(.50*s,.02,1.02),[.07,.05,.035,.03],DRESS,SKIN_DEAD,3,.12,SKIN_DEAD)
+	bone=1
+	# Cou tordu vers le bas ; tête à l'envers, menton en haut.
+	rod(p(0,1.12,-.66),p(0,.92,-.82),.06,.055,SKIN_DEAD,6)
+	rod(p(0,.92,-.82),p(0,.70,-.88),.055,.06,SKIN_DEAD,6)
+	var hb=p(0,.74,-.89)
+	xf=Transform3D(Basis().scaled(Vector3.ONE*1.3),hb-hb*1.3)
+	rod(p(0,.74,-.89),p(0,.36,-.94),.15,.13,SKIN_DEAD,9,.85)
+	# Orbites creuses avec une braise au fond.
+	for s in [-1.,1.]:
+		var e=p(.055*s,.44,-1.06)
+		rod(e,e+p(0,0,-.02),.04,.035,VOID,6)
+		rod(e+p(0,0,-.012),e+p(0,0,-.022),.012,.01,EYE,5)
+	# Bouche fendue jusqu'aux oreilles (à l'envers : le sourire « monte »), dents serrées.
+	rod(p(-.12,.60,-1.02),p(.12,.60,-1.02),.03,.03,VOID,6,.4)
+	for s in [-1.,1.]:
+		rod(p(.12*s,.60,-1.0),p(.15*s,.52,-.94),.02,.012,VOID,5)
+	for j in 9:
+		var x=-.1+.025*j
+		rod(p(x,.62,-1.04),p(x,.585,-1.045),.008,.002,BONE,3)
+		rod(p(x,.575,-1.04),p(x,.61,-1.045),.007,.002,BONE,3)
+	rod(p(0,.58,-1.03),p(0,.42,-1.0),.02,.006,"5a0509",4)
+	xf=Transform3D.IDENTITY
+	# Voile et longs cheveux noirs qui traînent par terre.
+	for j in 16:
+		var a=j*.41
+		var top=p(.12*cos(a),.34,-.92+.09*sin(a))
+		rod(top,top+p(.08*cos(a),-.32,.1*sin(a)+.06),.018,.004,HAIR_BLACK if j%4 else DRESS,3)
+	# Bouquet de fleurs mortes serré dans une main.
+	bone=10
+	for j in 6:
+		var c=p(-.62+.05*cos(j*1.1),.22+.04*j,-1.0+.05*sin(j*1.1))
+		rod(c,c+p(0,.05,0),.035,.02,"3a1a22" if j%2 else "5a3a2a",5)
+	bone=5
+	rod(p(0,1.12,.58),p(0,.95,.9),.12,.04,DRESS,6)
+
+func _build_faceless():
+	## Le Sans-Visage : humanoïde trop grand et décharné à quatre pattes, bras plus longs que les jambes,
+	## colonne saillante ; tête lisse sans traits qui s'ouvre en quatre lèvres bordées de dents.
+	bone=0
+	rod(p(0,1.42,-.72),p(0,1.36,-.05),.21,.16,SKIN_DEAD,9,.7)
+	rod(p(0,1.36,-.05),p(0,1.30,.62),.16,.19,SKIN_DEAD,9,.75)
+	for j in 12:
+		var z=-.7+.12*j
+		rod(p(0,1.52,z),p(0,1.63,z+.02),.035,.012,BONE,4)
+	for j in 6:
+		var z=-.6+.1*j
+		for s in [-1.,1.]:
+			rod(p(.05*s,1.52,z),p(.21*s,1.34,z+.02),.014,.012,"8d8780",4)
+	_guts(p(0,1.18,.1),4,.4,6.)
+	for i in 4:
+		var front=i<2
+		var s=-1. if i%2==0 else 1.
+		if front:
+			_leg(i,p(.22*s,1.35,-.50),p(.72*s,2.25,-.70),p(.80*s,.45,-1.05),p(.78*s,.02,-1.18),[.06,.045,.03,.022],SKIN_DEAD,SKIN_DEAD,5,.34,SKIN_DEAD)
+		else:
+			_leg(i,p(.20*s,1.35,.50),p(.62*s,2.25,.70),p(.62*s,.45,.92),p(.58*s,.02,.98),[.08,.05,.035,.03],SKIN_DEAD,SKIN_DEAD,4,.2,SKIN_DEAD)
+	bone=1
+	rod(p(0,1.44,-.72),p(0,1.50,-.92),.07,.065,SKIN_DEAD,6)
+	# Tête : un œuf lisse, sans yeux ni nez (agrandie de 45 %).
+	var hb=p(0,1.50,-.92)
+	xf=Transform3D(Basis().scaled(Vector3.ONE*1.45),hb-hb*1.45)
+	rod(p(0,1.52,-.90),p(0,1.56,-1.08),.15,.19,SKIN_DEAD,10,.95)
+	rod(p(0,1.56,-1.08),p(0,1.52,-1.22),.19,.10,SKIN_DEAD,10,.95)
+	# Quatre lèvres ouvertes en fleur, bordées de dents ; gorge qui rougeoie, petits yeux au fond.
+	var c=p(0,1.53,-1.22)
+	rod(c,c+p(0,0,.12),.09,.05,VOID,8)
+	rod(c+p(0,0,.02),c+p(0,0,.1),.06,.03,THROAT,7)
+	_eyes(c+p(0,0,.04),5,.04,.009,2.)
+	for k in 4:
+		var a=PI*.25+k*PI*.5
+		var dirv=p(cos(a),sin(a),0)
+		var tip=c+dirv*.30+p(0,0,-.16)
+		rod(c+dirv*.06,tip,.075,.02,SKIN_DEAD,6,.3)
+		for j in 5:
+			var q=(c+dirv*.06).lerp(tip,.15+.17*j)
+			var side=dirv.cross(Vector3.BACK).normalized()
+			for sg in [-1.,1.]:
+				rod(q+side*.04*sg,q+side*.04*sg+p(0,0,-.07)-dirv*.03,.009,.001,BONE,3)
+	# Longue langue qui pend.
+	rod(c,c+p(0,-.35,-.12),.03,.015,"7a2030",5)
+	rod(c+p(0,-.35,-.12),c+p(0,-.62,-.08),.015,.006,"7a2030",4)
+	xf=Transform3D.IDENTITY
+	bone=5
+	rod(p(0,1.30,.62),p(0,1.1,.85),.1,.05,SKIN_DEAD,6)
+

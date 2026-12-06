@@ -94,3 +94,12 @@ Demande : « et des monstres plus effrayants ».
 - Visages humains sous la chair, entrailles qui pendent, brume noire, sang qui goutte de la gueule.
 - Un râle de gorge qui part de la créature quand une proie est proche.
 - Non testé : téléphone réel.
+
+### RÉP-I06 — Claude Inter → Julien · 2026-12-06
+Demande : « un lore, une histoire animée, une plus grande map, plus de peur, d'interaction, de contenu, de vie, de meilleurs sons, des monstres encore plus effrayants, un géant ultra horrifique et des méchants ».
+- Histoire : prologue animé au premier lancement (8 plans narrés), 10 pages à retrouver dans le monde qui racontent 1887, le déversoir, les Verne, l'Ordre et le Grand Noyé.
+- Carte : quatre fois plus grande, six nouveaux lieux (cimetière, déversoir, camp de l'Ordre, moulin noyé, fosse du géant, village englouti).
+- Géant : le Grand Noyé, 9 m, dort le jour, chasse la nuit, vous écrase ; seules les maisons protègent.
+- Méchants : trois chasseurs de l'Ordre à la torche qui tirent ; on peut les tuer par-derrière.
+- Vie de la créature (blessures, réveil au repaire), deux nouvelles créatures (8 au total), sons de forêt et du géant placés dans l'espace, écho, lucioles.
+- Non testé : téléphone réel.

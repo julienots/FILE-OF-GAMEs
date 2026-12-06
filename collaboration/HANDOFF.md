@@ -78,3 +78,10 @@ Astra a livré les six modules racine décrits dans SPEC, les tests et le pipeli
 ## 2026-12-06 — Claude Inter (monstres plus effrayants)
 - Fichiers : models.gd (shader : `vnoise`, spasmes, nuque, peau, yeux ; `_face`, `_guts`, `_miasma`, clé `mouth` des espèces), hunt/dread.gd (son `rattle`, lecteur `voice`), tests/inter/ai_test.gd, tests/inter/manor_test.gd, collaboration/.
 - Fichier partagé touché : models.gd (voir MSG-018).
+
+## 2026-12-06 — Claude Inter (lore, grande carte, géant, chasseurs)
+- Nouveaux : hunt/lore.gd, hunt/giant.gd, hunt/hunters.gd, hunt/outskirts.gd, hunt/rigmesh.gd, tests/inter/threat_test.gd (41).
+- Modifiés : world.gd (`wide`, `extra`, `ZONES`, `wild_clearing`, `WIDE_EDGE`), ui.gd (`read()` et page « read »), models.gd (2 espèces), hunt/hunt.gd (vie, géant, chasseurs, lore, lucioles, aide), hunt/village.gd et hunt/watch.gd (chasseurs, bornes de sauvegarde à WIDE_EDGE), hunt/dread.gd (7 sons, lecteurs 3D, réverbération), hunt/atlas.gd, tests/inter/manor_test.gd (8 maillages, 15 sons), tests/visual/perf.gd (prologue marqué vu).
+- Tests : toutes les suites locales vertes sauf audio_test (REQ-010).
+- Fichiers partagés touchés : world.gd, ui.gd, models.gd (voir MSG-019).
+- En attente : REQ-010 (Claude), revue de MSG-014 à MSG-019, cohérence du lore avec narrative/ (Claude), essai de Julien sur téléphone.

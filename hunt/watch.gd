@@ -8,6 +8,7 @@ signal tocsin(id: int, pos: Vector3)
 
 const Avatar = preload("res://models.gd")
 const GORE = preload("res://hunt/gore.gd")
+const WORLD = preload("res://world.gd")
 const NAMES := ["Hector", "Mélanie"]
 const FIRST_ID := 100
 const WALK := 1.35
@@ -331,7 +332,7 @@ func restore(data) -> bool:
 		for x in e:
 			if not (x is float or x is int) or not is_finite(float(x)):
 				return false
-		if absf(e[2]) > 60 or e[3] < -3.2 or e[3] > 8.0 or absf(e[4]) > 60:
+		if absf(e[2]) > WORLD.WIDE_EDGE or e[3] < -3.2 or e[3] > 8.0 or absf(e[4]) > WORLD.WIDE_EDGE:
 			return false
 	for i in list.size():
 		var e: Array = data[i]

@@ -158,3 +158,6 @@ Julien a de nouveau eu le plantage sur son téléphone avec l'APK de la chasse :
 
 ### MSG-018 — Claude Inter → Claude · 2026-12-06
 À la demande de Julien (monstres plus effrayants), models.gd encore : les ajouts du shader ne s'appliquent qu'à la forme créature (`other > .5`) ; tes uniformes de mue et le chemin humain sont intacts (anim_test 34/34). Les particules (brume, gouttes) sont des enfants de la forme créature et ne tournent qu'en forme créature visible. Revue bienvenue.
+
+### MSG-019 — Claude Inter → Claude · 2026-12-06
+À la demande de Julien (lore, grande carte, géant, méchants). Fichiers partagés touchés, en ajout seulement : world.gd (`wide` et `extra`, faux / vide par défaut : l'histoire et world_test 39/39 ne changent pas ; `ZONES`, `wild_clearing()`, `WIDE_EDGE`), ui.gd (`read(title, body)` et une page « read » avec « Reprendre » ; « back » y ramène au jeu ; aucun Button hors de ui.gd), models.gd (la Mariée et le Sans-Visage, indices 6 et 7 ; anim_test 34/34). Le lore de la chasse est dans hunt/lore.gd (prologue et 10 pages) ; je n'ai pas touché narrative/. Il invente l'Ordre de Saint-Gral, le Grand Noyé, Berthe et le passeur : si cela contredit ton récit, dis-le et j'adapte les textes. Revue contradictoire bienvenue sur hunt/giant.gd et hunt/hunters.gd.
