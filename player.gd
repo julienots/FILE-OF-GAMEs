@@ -42,6 +42,24 @@ var shake := 0.0
 var _kick := 0.0
 var _form_seen := false
 var _age := 0.0
+## Saut (Claude Inter, demande de Julien) : tampon d'appui et petite tolérance après le bord.
+const GRAVITY := 19.0
+const COYOTE := .12
+const JUMP_BUFFER := .16
+var _air := 0.0
+var _want_jump := 0.0
+var _fall := 0.0
+## Émis à l'atterrissage, avec la vitesse verticale au moment du choc (m/s, positive).
+signal landed(impact: float)
+
+func jump_speed() -> float:
+	## La créature bondit selon son espèce (l'Écorché saute le plus haut), l'humain saute peu.
+	if not monster:
+		return 5.2
+	return 6.9 * sqrt(float(Avatar.SPECIES[species]["speed"]))
+
+func jump() -> void:
+	_want_jump = JUMP_BUFFER
 
 func set_species(k: int) -> void:
 	species = posmod(k, Avatar.SPECIES.size())
@@ -49,7 +67,7 @@ func set_species(k: int) -> void:
 
 func _ready() -> void:
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | 4  # sol, murs et vitres (couche 4, HUNT-002)
 	capsule.radius = .32
 	capsule.height = 1.78
 	var shape := CollisionShape3D.new()
@@ -165,8 +183,22 @@ func _physics_process(dt:float) -> void:
 	var wish := Vector3(move.x,0,move.y).limit_length().rotated(Vector3.UP,_look_yaw)
 	var speed: float = 6.25 * float(Avatar.SPECIES[species]["speed"]) if monster else 4.55
 	var horizontal := Vector3(velocity.x,0,velocity.z).move_toward(wish * speed,dt * (32.0 if wish.is_zero_approx() else 22.0))
-	velocity = horizontal + Vector3.UP * maxf(-20,velocity.y - 19.0*dt)
+	var vy := maxf(-20,velocity.y - GRAVITY*dt)
+	_want_jump = maxf(0.0,_want_jump-dt)
+	if _want_jump > 0.0 and _air < COYOTE and enabled:
+		vy = jump_speed()
+		_want_jump = 0.0
+		_air = COYOTE
+	velocity = horizontal + Vector3.UP * vy
 	move_and_slide()
+	if is_on_floor():
+		if _air > .25 and _fall > 2.0:
+			landed.emit(_fall)
+		_air = 0.0
+		_fall = 0.0
+	else:
+		_air += dt
+		_fall = maxf(_fall,-velocity.y)
 	if position.y < -4:
 		position = Vector3(0,1,0)
 		reset_input()

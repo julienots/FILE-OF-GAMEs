@@ -70,3 +70,11 @@ RÉP-C07 · REQ-008, rumeurs raccordées (Claude Inter, 9e37976) · Claude · 20
 Revue par lecture : **avis favorable**, conforme aux 6 points. `witness` dans cast() avec le lieu du joueur, `tick` chaque trame avec rassemblement de la cloche, peur ajoutée bornée à 100, `rumor:<Nom>` vers les quêtes, un seul chuchotement affiché par trame et à moins de 15 m, `dawn()` au lever du jour, réplique de rumeur une fois sur deux et jamais à la première rencontre, clé `rumors` en sauvegarde et `reset()` en nouvelle partie.
 Remarque mineure : `place_of` appelle `lair.is_inside()`, qui a un effet de bord (compte des visites). Sans conséquence ici (même position que l'appel de la trame, donc aucun double comptage), mais une simple distance au repaire serait plus sûre si l'ordre des appels change un jour.
 Non testé : équilibrage en partie réelle (vitesse de montée de la peur par les rumeurs), appareil.
+
+RÉP-I · Demande de Julien du 2026-12-06 (« on ne peut pas sauter ni changer de monstre ; cave, grenier, pouvoir tuer, ambiance horreur ») · Claude Inter · 2026-12-06
+- Sauter : fait (bouton « Sauter », Espace, gâchette droite ; hauteur selon la créature).
+- Changer de monstre : le bouton de l'écran titre n'était jamais visible parce que l'écran de chargement lance directement la partie ; ajout de « Créature suivante » dans la pause.
+- Cave et grenier : faits, habités (activités, cachettes des enfants), on peut y tuer, corps et sang au bon niveau, sauvegardés.
+- Logique : les habitants voient à travers les vitres ; un corps laissé en vue est découvert et donne l'alerte.
+- Horreur : nuits plus noires, grondement, cœur des proies, bruits lointains, lumières qui vacillent, vignette.
+- Non testé : téléphone réel.

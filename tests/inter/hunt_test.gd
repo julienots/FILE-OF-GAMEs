@@ -60,10 +60,14 @@ func run() -> void:
 	check(g.ui.controls[3][1] == "attack" and g.ui.texts["goal"] == "", "hunt controls, no guided goal")
 	check(g.player.monster and g.lair.is_inside_tree(), "starts as the creature near the lair")
 	var space = g.get_world_3d().direct_space_state
-	# Fenêtre : un rayon de l'extérieur vers l'intérieur est arrêté (vitre solide) ; porte fermée : solide.
+	# Fenêtre (HUNT-002 corrigé) : le regard la traverse, mais le corps s'y cogne (vitre sur la couche 4).
 	set_clock(g, 10.0)
 	await physics_frame
-	check(not v.line_of_sight(local(g, 0, Vector3(2.6, 1.85, 6)), local(g, 0, Vector3(2.6, 1.85, 2))), "window glass blocks passage")
+	var win_a: Vector3 = local(g, 0, Vector3(2.6, 1.85, 6))
+	var win_b: Vector3 = local(g, 0, Vector3(2.6, 1.85, 2))
+	check(v.line_of_sight(win_a, win_b), "residents see through the window glass")
+	var body_ray := PhysicsRayQueryParameters3D.create(win_a, win_b, g.player.collision_mask)
+	check(not space.intersect_ray(body_ray).is_empty(), "window glass still blocks the body")
 	check(not v.line_of_sight(local(g, 0, Vector3(0, 1.2, 6)), local(g, 0, Vector3(0, 1.2, 2))), "closed door blocks passage")
 
 	# --- Routine

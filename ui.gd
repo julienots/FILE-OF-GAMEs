@@ -258,8 +258,9 @@ func redraw():
 		mission.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 		btn("Plan","map",w-184,18,74,48)
 		btn("Pause","pause",w-102,18,78,48)
-		var slots=[[w-250,h-144,108,54],[w-134,h-144,110,54],[w-250,h-82,108,56],[w-134,h-82,110,56]]
-		for k in mini(4,controls.size()):
+		# Cinquième emplacement (Claude Inter) : « Sauter », au-dessus de la grappe, sous le pouce droit.
+		var slots=[[w-250,h-144,108,54],[w-134,h-144,110,54],[w-250,h-82,108,56],[w-134,h-82,110,56],[w-134,h-206,110,54]]
+		for k in mini(5,controls.size()):
 			var c=controls[k]
 			btn(c[0],c[1],slots[k][0],slots[k][1],slots[k][2],slots[k][3],c[2])
 		notice=label_at(last_msg,23,138,406,74,15)
@@ -296,8 +297,14 @@ func redraw():
 			btn("Plan","map",238,y+237,188,51)
 			btn("Sauvegarder","save",36,y+300,190,51)
 			btn("Réglages","options",238,y+300,188,51)
-			btn("Nouvelle partie","reset",36,y+363,390,51)
-			label_at("Pouce gauche pour marcher, droit pour regarder. Choisir change le pouvoir à invoquer.",36,y+441,389,62,16,MIST)
+			if texts.has("creature"):
+				# Chasse (Claude Inter) : changer de créature en cours de partie, sans repasser par le titre.
+				btn("Nouvelle partie","reset",36,y+363,190,51)
+				btn("Créature suivante","creature",238,y+363,188,51)
+				label_at(texts["creature"]+"\nPouce gauche pour marcher, droit pour regarder. Sauter : bouton ou Espace.",36,y+428,389,72,15,MIST)
+			else:
+				btn("Nouvelle partie","reset",36,y+363,390,51)
+				label_at("Pouce gauche pour marcher, droit pour regarder. Choisir change le pouvoir à invoquer.",36,y+441,389,62,16,MIST)
 		"options":
 			btn("Sensibilité   /   %d %%"%int(STEPS[sensitivity]*100),"sens",36,y+122,390,48)
 			btn("Vue   /   "+("subjective" if first else "extérieure"),"view",36,y+176,390,48)
@@ -336,10 +343,10 @@ func redraw():
 
 func dispatch(id):
 	match id:
-		"interact","transform","power","cycle","attack":
+		"interact","transform","power","cycle","attack","jump":
 			if page=="play": action.emit(id)
 		"creature":
-			if page=="title": action.emit(id)
+			if page in ["title","pause"]: action.emit(id)
 		"save","confirm":
 			show_page("play")
 			action.emit("save" if id=="save" else "reset")
@@ -392,10 +399,13 @@ func _input(e):
 			if not e.canceled and b.get_global_rect().has_point(e.position): id=b.get_meta("id")
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode==KEY_ESCAPE: id="back"
-		elif page=="play": id={KEY_E:"interact",KEY_F:"transform",KEY_SPACE:"power",KEY_R:"cycle",KEY_Q:"attack",KEY_M:"map"}.get(e.keycode,"")
+		elif page=="play":
+			# Espace saute quand le jeu propose le saut (la chasse) ; le pouvoir passe alors sur C.
+			var jumps=controls.any(func(c): return c[1]=="jump")
+			id={KEY_E:"interact",KEY_F:"transform",KEY_SPACE:"jump" if jumps else "power",KEY_C:"power",KEY_R:"cycle",KEY_Q:"attack",KEY_M:"map"}.get(e.keycode,"")
 	if e is InputEventJoypadButton and e.pressed:
 		if e.button_index==JOY_BUTTON_START: id="back"
-		elif page=="play": id={JOY_BUTTON_A:"interact",JOY_BUTTON_B:"transform",JOY_BUTTON_X:"power",JOY_BUTTON_Y:controls[2][1] if controls.size()>2 else "cycle"}.get(e.button_index,"")
+		elif page=="play": id={JOY_BUTTON_A:"interact",JOY_BUTTON_B:"transform",JOY_BUTTON_X:"power",JOY_BUTTON_Y:controls[2][1] if controls.size()>2 else "cycle",JOY_BUTTON_RIGHT_SHOULDER:"jump"}.get(e.button_index,"")
 		elif e.button_index==JOY_BUTTON_B: id="back"
 		elif e.button_index==JOY_BUTTON_A:
 			for b in buttons:

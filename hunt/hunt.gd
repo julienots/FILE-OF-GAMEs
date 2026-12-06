@@ -18,6 +18,8 @@ var ui = preload("res://ui.gd").new()
 var lair = preload("res://lair/lair.tscn").instantiate()
 var village = VILLAGE.new()
 var manor = MANOR.new()
+## Ambiance d'horreur (vignette, cœur des proies, bruits lointains, nuits plus noires).
+var dread = preload("res://hunt/dread.gd").new()
 var alert := 0.0
 var nights := 0
 var kills := 0
@@ -45,6 +47,7 @@ func _ready() -> void:
 	player.monster = true
 	player.position = lair_door()
 	add_child(player)
+	player.landed.connect(_on_landed)
 	air.name = "Atmosphere"
 	air.pace = PACE
 	add_child(air)
@@ -54,7 +57,7 @@ func _ready() -> void:
 	village.air = air
 	add_child(village)
 	ui.player = player
-	ui.controls = [["Porte", "interact", false], ["Muer", "transform", false], ["Effrayer", "power", false], ["Attaquer", "attack", true]]
+	ui.controls = [["Porte", "interact", false], ["Muer", "transform", false], ["Effrayer", "power", false], ["Attaquer", "attack", true], ["Sauter", "jump", false]]
 	ui.texts = {
 		"file": "DOSSIER    002     /     LA CHASSE",
 		"tagline": "Les fenêtres sont allumées.\nIls ne savent pas que tu regardes.",
@@ -62,9 +65,12 @@ func _ready() -> void:
 		"targets": "",
 		"goal": "",
 		"site": "○ Habitée ● Vide",
-		"help": "Rôde sans te faire voir. Une porte se pousse en silence ; verrouillée, elle s'enfonce, mais tout le quartier l'entend. Effrayer fige de terreur ceux qui t'entendent à travers les murs. Frappe par-derrière ou dans leur sommeil : un habitant qui te fait face a le temps de crier. Le jour, reprends visage humain ou dors au repaire. Au bout de la grand-rue, le manoir des Verne : six personnes y vivent sur deux étages, dînent ensemble à la tombée de la nuit et dorment en haut. Six créatures au choix sur l'écran titre, chacune avec sa vitesse, son bruit, sa terreur et son allonge.",
+		"help": "Rôde sans te faire voir. Une porte se pousse en silence ; verrouillée, elle s'enfonce, mais tout le quartier l'entend. Effrayer fige de terreur ceux qui t'entendent à travers les murs. Frappe par-derrière ou dans leur sommeil : un habitant qui te fait face a le temps de crier. Le jour, reprends visage humain ou dors au repaire. Au bout de la grand-rue, le manoir des Verne : six personnes y vivent sur deux étages, dînent ensemble à la tombée de la nuit et dorment en haut. Sous la maison, une cave où personne n'entend rien ; sous le toit, un grenier où les enfants se cachent. Six créatures au choix, sur l'écran titre ou dans la pause (Créature suivante), chacune avec sa vitesse, son saut, son bruit, sa terreur et son allonge. Sauter : bouton Sauter (ou Espace) ; une lourde retombée s'entend.",
 	}
 	ui.action.connect(action)
+	dread.name = "Epouvante"
+	dread.hunt = self
+	add_child(dread)
 	_creature_text()
 	add_child(ui)
 	_flash = ColorRect.new()
@@ -77,6 +83,7 @@ func _ready() -> void:
 	add_child(veil)
 	village.alarm.connect(_on_alarm)
 	village.killed.connect(_on_killed)
+	village.discovered.connect(func(id, body): ui.toast("%s découvre le corps de %s." % [village.residents[id]["name"], village.residents[body]["name"]]))
 	village.changed.connect(func(): dirty = true)
 	restore()
 	was_phase = village.phase()
@@ -91,6 +98,15 @@ func set_species(k: int) -> void:
 	player.set_species(species)
 	village.reach = SPECIES[species]["reach"]
 	_creature_text()
+
+func _on_landed(impact: float) -> void:
+	## Retomber lourdement fait trembler le plancher : les habitants proches l'entendent.
+	if impact < 6.0:
+		return
+	player.shake = maxf(player.shake, minf(0.35, impact * 0.03))
+	air.effect("wood" if village.inside(player.global_position) >= 0 else "step", player.global_position)
+	if player.monster:
+		village.noise(player.global_position, (1.5 + impact * 0.35) * float(SPECIES[species]["noise"]))
 
 func lair_door() -> Vector3:
 	return WORLD.LAIR + Basis(Vector3.UP, WORLD.LAIR_YAW) * Vector3(0, 0.2, WORLD.LAIR_CLEAR - 2.0)
@@ -147,6 +163,7 @@ func _on_alarm(id: int, _pos: Vector3) -> void:
 
 func _on_killed(_id: int) -> void:
 	kills += 1
+	dread.sting()
 	_flash.color.a = 0.55
 	if village.alive() == 0:
 		ui.ending("Le village est vide", "Plus une lampe, plus une voix. Val-des-Cendres n'est plus qu'une rangée de fenêtres noires où ton reflet attend la prochaine nuit.")
@@ -200,12 +217,21 @@ func action(id: String) -> void:
 			else:
 				player.model.pulse()
 				ui.toast(hit["name"] + (" a eu le temps de crier." if hit["screamed"] else " n'a pas eu le temps de crier."))
+		"jump":
+			player.jump()
+			return
 		"creature":
-			# Écran titre : on passe à la créature suivante, présentée par sa propre phrase.
+			# Écran titre ou pause : on passe à la créature suivante, présentée par sa propre phrase.
+			var in_game: bool = ui.page == "pause"
 			set_species(species + 1)
 			player.monster = true
 			ui.texts["tagline"] = SPECIES[species]["text"]
 			ui.redraw()
+			if in_game:
+				# La mue d'une forme à l'autre s'entend : les os craquent.
+				air.effect("transform", player.global_position)
+				village.noise(player.global_position, 2.5)
+				ui.toast("Tu deviens " + SPECIES[species]["name"] + ".")
 			dirty = true
 			return
 		"save":

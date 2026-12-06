@@ -7,6 +7,10 @@ var frame := Transform3D.IDENTITY
 var parts := {}
 var primitives := {}
 var body := StaticBody3D.new()
+## Vitres (Claude Inter, HUNT-002) : couche 4. Le joueur s'y cogne (masque 1|4), mais les regards
+## (rayons de masque 1) et la caméra passent au travers.
+const GLASS_LAYER := 4
+var glass_body := StaticBody3D.new()
 var paint := StandardMaterial3D.new()
 var amber := StandardMaterial3D.new()
 var glass := StandardMaterial3D.new()
@@ -74,6 +78,14 @@ func wall(t:Transform3D,s:Vector3):
 	col.transform=t
 	body.add_child(col)
 
+func glazing(t:Transform3D,s:Vector3):
+	var col:=CollisionShape3D.new()
+	var box:=BoxShape3D.new()
+	box.size=s
+	col.shape=box
+	col.transform=t
+	glass_body.add_child(col)
+
 func block(x:float,y:float,z:float,w:float,h:float,d:float,c:String,solid:=false):
 	p("box",Vector3(x,y,z),Vector3(w,h,d),c,Vector3.ZERO,solid)
 
@@ -96,6 +108,9 @@ func lantern_ew(x:float,z:float):
 func _ready():
 	rng.seed=37916
 	add_child(body)
+	glass_body.collision_layer=GLASS_LAYER
+	glass_body.collision_mask=0
+	add_child(glass_body)
 	paint.vertex_color_use_as_albedo=true
 	paint.roughness=0.92
 	amber.vertex_color_use_as_albedo=true
@@ -143,13 +158,43 @@ func _ready():
 	lair_path()
 	bake()
 
+## Cave du manoir (hunt/manor.gd) : le sol plein est évidé sous la maison (x, z, largeur, profondeur, monde)
+## et la trémie de l'escalier de la cave ne reçoit pas de terre peinte. Doit suivre manor.gd (vérifié par manor_test).
+const CELLAR_HOLE = Rect2(-7.95,46.8,15.9,5.2)
+const CELLAR_STAIR = Rect2(-2.5,50.5,4.05,1.3)
+
+static func around(outer:Rect2,hole:Rect2) -> Array:
+	## Quatre rectangles qui couvrent outer sauf hole (hole entièrement dedans).
+	return [Rect2(outer.position.x,outer.position.y,outer.size.x,hole.position.y-outer.position.y),
+		Rect2(outer.position.x,hole.end.y,outer.size.x,outer.end.y-hole.end.y),
+		Rect2(outer.position.x,hole.position.y,hole.position.x-outer.position.x,hole.size.y),
+		Rect2(hole.end.x,hole.position.y,outer.end.x-hole.end.x,hole.size.y)]
+
 func terrain():
-	wall(Transform3D(Basis.IDENTITY,Vector3(0,-0.55,0)),Vector3(120,1.1,120))
+	if manor_site:
+		for r in around(Rect2(-60,-60,120,120),CELLAR_HOLE):
+			var c:Vector2=r.get_center()
+			wall(Transform3D(Basis.IDENTITY,Vector3(c.x,-0.55,c.y)),Vector3(r.size.x,1.1,r.size.y))
+	else:
+		wall(Transform3D(Basis.IDENTITY,Vector3(0,-0.55,0)),Vector3(120,1.1,120))
 	for side in [-1,1]:
 		wall(Transform3D(Basis.IDENTITY,Vector3(side*56,3,0)),Vector3(2,8,120))
 		wall(Transform3D(Basis.IDENTITY,Vector3(0,3,side*56)),Vector3(120,8,2))
-	var ground:=PlaneMesh.new()
-	ground.size=Vector2(160,160)
+	var ground:Mesh
+	if manor_site:
+		var st:=SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_normal(Vector3.UP)
+		for r in around(Rect2(-80,-80,160,160),CELLAR_STAIR):
+			var a:=Vector3(r.position.x,0,r.position.y)
+			var b:=Vector3(r.end.x,0,r.position.y)
+			var c:=Vector3(r.end.x,0,r.end.y)
+			var d:=Vector3(r.position.x,0,r.end.y)
+			for v in [a,b,c,a,c,d]: st.add_vertex(v)
+		ground=st.commit()
+	else:
+		ground=PlaneMesh.new()
+		(ground as PlaneMesh).size=Vector2(160,160)
 	var sh:=Shader.new()
 	sh.code="""shader_type spatial;
 varying vec2 coord;
@@ -164,7 +209,7 @@ ALBEDO=earth+vec3(v)-.04;ROUGHNESS=.96;
 }"""
 	var mat:=ShaderMaterial.new()
 	mat.shader=sh
-	ground.material=mat
+	ground.surface_set_material(0,mat)
 	var mi:=MeshInstance3D.new()
 	mi.mesh=ground
 	add_child(mi)
@@ -191,7 +236,7 @@ func cottage(title:String,n:int):
 		block(side*((2.6+hw+hi)*.5),1.8,4,(hi-2.6-hw),3.6,.24,plaster,true)
 		block(c,wy0*.5,4,WIN_W,wy0,.24,plaster,true)
 		block(c,(wy1+3.6)*.5,4,WIN_W,3.6-wy1,.24,plaster,true)
-		wall(frame*Transform3D(Basis.IDENTITY,Vector3(c,1.85,4)),Vector3(WIN_W,WIN_H,.24))
+		glazing(frame*Transform3D(Basis.IDENTITY,Vector3(c,1.85,4)),Vector3(WIN_W,WIN_H,.24))
 		pane(c,1.85,4.0,WIN_W,WIN_H,.03)
 		for x in [1.2,3.95]:block(side*x,1.8,4.14,.17,3.6,.15,TIMBER)
 		block(side*2.6,.45,4.14,2.8,.25,.15,TIMBER)

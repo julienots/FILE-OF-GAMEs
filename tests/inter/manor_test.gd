@@ -4,6 +4,7 @@ extends SceneTree
 const HUNT = preload("res://hunt/hunt.gd")
 const MANOR = preload("res://hunt/manor.gd")
 const Avatar = preload("res://models.gd")
+const WORLD = preload("res://world.gd")
 var failures := 0
 var checks := 0
 
@@ -32,6 +33,36 @@ func simulate(v, seconds: float) -> void:
 	var n := int(seconds / 0.1)
 	for i in n:
 		v._process(0.1)
+
+func walk_to(v, r: Dictionary, spot: String, limit := 80.0) -> bool:
+	## Envoie un habitant à une activité et le fait marcher jusqu'à ce qu'il y soit.
+	var m = v.manor
+	r["wait"] = 0.0
+	m._go(r, spot, r.get("speed", MANOR.WALK))
+	var t := 0.0
+	while t < limit:
+		r["wait"] = maxf(r["wait"], 50.0) if r["path"].is_empty() and r["act"] == spot else r["wait"]
+		v._process(0.1)
+		t += 0.1
+		if r["path"].is_empty() and r["act"] == spot:
+			return true
+	return false
+
+func hold_w(g, frames: int, track_min := false) -> float:
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_W
+	key.keycode = KEY_W
+	key.pressed = true
+	Input.parse_input_event(key)
+	var best := INF if track_min else -INF
+	for i in frames:
+		await physics_frame
+		var y: float = g.player.global_position.y
+		best = minf(best, y) if track_min else maxf(best, y)
+	key.pressed = false
+	Input.parse_input_event(key)
+	await physics_frame
+	return best
 
 func run() -> void:
 	wipe()
@@ -169,6 +200,133 @@ func run() -> void:
 	v.scream(lucien)
 	check(lucien["state"] == "alert" and lucien["speed"] == MANOR.RUN and lucien["act"] == MANOR.HIDE[2][0], "seen: runs to hide (%s)" % lucien["act"])
 
+	# --- Cave et grenier (demande du 2026-12-06)
+	v.reset()
+	g.alert = 0.0
+	v.alert = 0.0
+	g.air.clock = 30.0
+	v.update_routine(true)
+	var cellar_floor = space.intersect_ray(PhysicsRayQueryParameters3D.create(MANOR.FRAME * Vector3(-5, -0.5, -5), MANOR.FRAME * Vector3(-5, -4.0, -5)))
+	check(not cellar_floor.is_empty() and absf(cellar_floor.position.y - MANOR.CELLAR) < 0.05, "cellar floor at %.1f m" % MANOR.CELLAR)
+	var attic_floor = space.intersect_ray(PhysicsRayQueryParameters3D.create(MANOR.FRAME * Vector3(4, MANOR.ATTIC + 1.5, -2), MANOR.FRAME * Vector3(4, MANOR.TOP - 0.5, -2)))
+	check(not attic_floor.is_empty() and absf(attic_floor.position.y - MANOR.ATTIC) < 0.05, "attic floor at %.1f m" % MANOR.ATTIC)
+	var roof_up = space.intersect_ray(PhysicsRayQueryParameters3D.create(MANOR.FRAME * Vector3(-3, MANOR.ATTIC + 0.1, -2), MANOR.FRAME * Vector3(-3, MANOR.ATTIC + 8.0, -2)))
+	check(not roof_up.is_empty() and roof_up.position.y - MANOR.ATTIC > 2.5, "standing room under the attic roof (%.1f m)" % (roof_up.position.y - MANOR.ATTIC if not roof_up.is_empty() else 0.0))
+	var well = space.intersect_ray(PhysicsRayQueryParameters3D.create(MANOR.FRAME * Vector3(1.4, 0.5, -7.15), MANOR.FRAME * Vector3(1.4, -3.5, -7.15)))
+	check(not well.is_empty() and well.position.y < -1.5 and well.position.y > MANOR.CELLAR, "cellar stairwell open, ramp below (%.2f)" % (well.position.y if not well.is_empty() else 9.0))
+	for c in [Vector3(-7.75, 0, -7.75), Vector3(7.75, 0, -3.0)]:
+		var wc: Vector3 = MANOR.FRAME * c
+		check(WORLD.CELLAR_HOLE.has_point(Vector2(wc.x, wc.z)), "terrain hollowed under the cellar corner %s" % c)
+	for c in [Vector3(MANOR.CELLAR_WELL[0], 0, MANOR.CELLAR_WELL[2]), Vector3(MANOR.CELLAR_WELL[1], 0, MANOR.CELLAR_WELL[3])]:
+		var wc: Vector3 = MANOR.FRAME * c
+		var r2: Rect2 = WORLD.CELLAR_STAIR
+		check(r2.grow(0.06).has_point(Vector2(wc.x, wc.z)), "painted ground stops over the cellar stairs %s" % c)
+	check("cave_hi" in m.route("salon", "cave") and "grenier_hi" in m.route("salon", "grenier"), "routes reach the cellar and the attic")
+	# La créature descend à la cave puis monte au grenier (touche W, vue vers l'est du manoir = ouest du monde).
+	g.player.capsule.radius = g.player.BEAST_RADIUS
+	g.player.position = MANOR.FRAME * Vector3(-1.8, 0.2, -7.15)
+	g.player.velocity = Vector3.ZERO
+	g.player.yaw = PI * 0.5
+	g.player._look_yaw = PI * 0.5
+	await physics_frame
+	var low: float = await hold_w(g, 160, true)
+	check(low < MANOR.CELLAR + 0.3, "the creature walks down into the cellar (%.2f m)" % low)
+	for i in 3:
+		await physics_frame
+	m._process(0.016)
+	check(m.level == "cave" and m.cellar_light.visible and not m.lights[0].visible, "only the cellar bulb is lit while the camera is down there (%s)" % m.level)
+	g.player.position = MANOR.FRAME * Vector3(-1.8, MANOR.FLOOR + 0.2, -7.15)
+	g.player.velocity = Vector3.ZERO
+	await physics_frame
+	var high: float = await hold_w(g, 170)
+	check(high > MANOR.ATTIC - 0.1, "the creature climbs into the attic (%.2f m)" % high)
+	m._process(0.016)
+	check(m.level == "grenier" and m.attic_light.visible, "attic candle lit when the camera is up there")
+	g.player.position = Vector3(-45, 0.2, -45)
+	g.player.velocity = Vector3.ZERO
+	await physics_frame
+	m._process(0.016)
+	check(m.level == "" and not m.cellar_light.visible and not m.attic_light.visible, "cellar and attic lights off from outside")
+	# Saut : la créature décolle, retombe, et l'atterrissage est signalé.
+	g.set_species(0)
+	var landings := [0]
+	g.player.landed.connect(func(_impact): landings[0] += 1)
+	for i in 10:
+		await physics_frame
+	var ground_y: float = g.player.global_position.y
+	g.action("jump")
+	var peak := ground_y
+	for i in 70:
+		await physics_frame
+		peak = maxf(peak, g.player.global_position.y)
+	check(peak - ground_y > 1.0, "jump height %.2f m" % (peak - ground_y))
+	check(landings[0] >= 1 and g.player.is_on_floor(), "landing reported")
+	g.player.monster = false
+	g.action("jump")
+	peak = g.player.global_position.y
+	for i in 60:
+		await physics_frame
+		peak = maxf(peak, g.player.global_position.y)
+	check(peak - ground_y > 0.5 and peak - ground_y < 1.0, "the human jumps lower (%.2f m)" % (peak - ground_y))
+	g.player.monster = true
+	g.ui.show_page("play")
+	var ids := []
+	for b in g.ui.buttons:
+		ids.append(b.get_meta("id"))
+	check("jump" in ids and ids.size() >= 7, "HUD has a Sauter button (%s)" % str(ids))
+	# Vivre et mourir en bas et en haut.
+	var berthe: Dictionary = fam[5]
+	var lucien2: Dictionary = fam[2]
+	var armand: Dictionary = fam[0]
+	check(walk_to(v, lucien2, "malle"), "Lucien goes up to the attic trunk")
+	check(lucien2["lp"].y > MANOR.ATTIC - 0.05 and m.doing(lucien2) == "fouille une vieille malle", "attic activity")
+	var hit2: Dictionary = v.attack(lucien2["pos"] + Vector3(0.5, 0, 0))
+	check(not hit2.is_empty() and lucien2["state"] == "dead" and absf(lucien2["pos"].y - MANOR.ATTIC) < 0.05, "kill in the attic, body on the attic floor (%.2f)" % lucien2["pos"].y)
+	check(absf(lucien2["blood"].get_child(1).position.y - MANOR.ATTIC - 0.03) < 0.01, "blood on the attic boards")
+	check(walk_to(v, berthe, "vin"), "Berthe goes down to the wine racks")
+	check(berthe["lp"].y < MANOR.CELLAR + 0.05 and m.doing(berthe) == "choisit une bouteille", "cellar activity")
+	var hit3: Dictionary = v.attack(berthe["pos"] + Vector3(0.5, 0, 0))
+	check(not hit3.is_empty() and berthe["state"] == "dead" and absf(berthe["pos"].y - MANOR.CELLAR) < 0.05, "kill in the cellar, body on the cellar floor (%.2f)" % berthe["pos"].y)
+	check(absf(berthe["blood"].get_child(1).position.y - MANOR.CELLAR - 0.03) < 0.01, "blood on the cellar floor")
+	# Logique : qui descend à la cave trouve le corps et donne l'alerte.
+	var found := [-1]
+	v.discovered.connect(func(_by, body): found[0] = body)
+	armand["state"] = "home"
+	walk_to(v, armand, "vin", 60.0)
+	for i in 10:
+		v._process(0.1)
+	check(berthe["found"] and found[0] == berthe["id"] and armand["state"] == "alert", "Armand finds Berthe's body and screams")
+	# Pause : changer de créature sans revenir au titre.
+	var before: int = g.species
+	g.ui.show_page("pause")
+	ids.clear()
+	for b in g.ui.buttons:
+		ids.append(b.get_meta("id"))
+	check("creature" in ids, "pause menu offers the next creature")
+	g.ui.dispatch("creature")
+	check(g.species == (before + 1) % 6 and g.ui.page == "pause", "creature changed from the pause menu")
+	g.ui.show_page("play")
+	# Épouvante : sons synthétisés, nuits plus sombres.
+	var dread = g.dread
+	for i in 600:
+		if not dread.bank.is_empty():
+			break
+		await process_frame
+	check(dread.bank.size() == 7, "seven horror sounds synthesized (%d)" % dread.bank.size())
+	var safe := true
+	for k in dread.bank:
+		var wav: AudioStreamWAV = dread.bank[k]
+		if wav.data.size() < 1000 or (wav.loop_mode != AudioStreamWAV.LOOP_DISABLED and wav.loop_end + 1 > wav.data.size() / 2 - 1):
+			safe = false
+	check(safe, "horror sounds padded, loop end inside the buffer (CRASH-001)")
+	g.air.clock = 70.0
+	g.air.dread = 0.0
+	g.air._illuminate()
+	var plain: float = g.air.env.ambient_light_energy
+	g.air.dread = 1.0
+	g.air._illuminate()
+	check(g.air.env.ambient_light_energy < plain * 0.6, "horror nights are darker (%.2f vs %.2f)" % [g.air.env.ambient_light_energy, plain])
+
 	# --- Les six créatures
 	var tris := {}
 	for k in Avatar.SPECIES.size():
@@ -193,7 +351,10 @@ func run() -> void:
 	for i in 3:
 		await physics_frame
 	check(g.species == 4 and g.player.model.species == 4, "creature restored from the save")
-	check(g.village.alive() == 33, "manor death restored (%d alive)" % g.village.alive())
+	check(g.village.alive() == 32, "cellar and attic deaths restored (%d alive)" % g.village.alive())
+	var low_body: Dictionary = g.village.residents[berthe["id"]]
+	var high_body: Dictionary = g.village.residents[lucien2["id"]]
+	check(low_body["state"] == "dead" and low_body["pos"].y < -2.0 and high_body["pos"].y > MANOR.ATTIC - 0.1, "bodies restored in the cellar and the attic")
 	g.ready_to_save = false
 	wipe()
 	print("manor checks %d, failures %d" % [checks, failures])

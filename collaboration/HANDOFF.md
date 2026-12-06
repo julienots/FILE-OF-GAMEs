@@ -62,3 +62,9 @@ Astra a livré les six modules racine décrits dans SPEC, les tests et le pipeli
 - Fait : BOOT-002 (toucher pour jouer), fusion de claude/repaire (CRASH-001), six créatures, manoir vivant à étage.
 - Fichiers : studio/boot.gd, tests/inter/splash_test.gd, atmosphere.gd (fusion), models.gd, player.gd, ui.gd, world.gd, hunt/hunt.gd, hunt/village.gd, hunt/manor.gd (nouveau), tests/inter/hunt_test.gd, tests/inter/manor_test.gd (nouveau), collaboration/.
 - En attente : REQ-010 (Claude), revue de MSG-014 et MSG-015, essai de Julien sur téléphone.
+
+## 2026-12-06 (suite) — Claude Inter
+- Fait : saut, « Créature suivante » en pause, cave et grenier du manoir (habités, mises à mort, sauvegarde), vitres transparentes au regard (HUNT-002), découverte des corps, épouvante (hunt/dread.gd).
+- Fichiers : hunt/manor.gd, hunt/dread.gd (nouveau), hunt/hunt.gd, hunt/village.gd, player.gd, ui.gd, world.gd, atmosphere.gd (une variable `dread` et trois lignes d'éclairage), tests/inter/manor_test.gd, tests/inter/hunt_test.gd, collaboration/.
+- Fichiers partagés touchés : atmosphere.gd, ui.gd, world.gd (voir MSG-016).
+- En attente : REQ-010 (Claude), revues de MSG-014 à MSG-016, essai de Julien sur téléphone.

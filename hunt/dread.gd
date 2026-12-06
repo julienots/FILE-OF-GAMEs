@@ -1,0 +1,203 @@
+extends Node
+## Ambiance d'horreur de la chasse (Claude Inter, demande de Julien du 2026-12-06 : « encore plus effrayant,
+## ambiance horreur vraiment »). Ce nœud ne touche à aucun système existant : il assombrit les nuits par
+## atmosphere.dread, pose un grondement sourd, fait entendre le cœur des proies quand la créature s'approche,
+## lâche des bruits lointains (coups à une porte, sanglots, glas, souffle), fait vaciller les lumières du
+## manoir et assombrit les bords de l'écran (vignette, grain, rougeur qui bat avec le cœur).
+
+const Trace = preload("res://common/trace.gd")
+const RATE := 12000
+const PAD_FRAMES := 64  # silence de fin de tampon, voir CRASH-001
+const SOUNDS := {"drone": 6.0, "heart": 0.9, "sting": 1.6, "knock": 1.3, "sob": 2.6, "bell": 4.0, "breath": 2.2}
+## Distance à laquelle on entend battre le cœur d'un habitant vivant.
+const HEART_RANGE := 7.0
+
+var hunt: Node            # hunt/hunt.gd (player, village, air, manor)
+var bank := {}
+var bed := AudioStreamPlayer.new()
+var heart := AudioStreamPlayer.new()
+var far := AudioStreamPlayer3D.new()
+var veil := ColorRect.new()
+var veil_mat := ShaderMaterial.new()
+var pulse := 0.0           # 0..1, battement en cours (rougeur de la vignette)
+var prey := 0.0            # 0..1, proximité de la proie la plus proche
+var _beat := 0.0
+var _next_sting := 22.0
+var _flicker := 0.0
+var _next_flicker := 30.0
+var _rng := RandomNumberGenerator.new()
+var _synth := Thread.new()
+
+const VEIL_CODE := """shader_type canvas_item;
+uniform float dark = 0.5;
+uniform float pulse = 0.0;
+uniform float t = 0.0;
+float grain(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void fragment(){
+	vec2 q = UV - 0.5;
+	float r = dot(q, q) * 2.2;
+	float edge = smoothstep(0.18, 1.0, r);
+	float a = edge * (0.35 + 0.55 * dark) + pulse * edge * 0.35;
+	vec3 col = mix(vec3(0.0), vec3(0.35, 0.0, 0.02), pulse * 0.8 + dark * 0.15);
+	float n = grain(floor(FRAGCOORD.xy * 0.5) + floor(t * 24.0)) - 0.5;
+	COLOR = vec4(col + n * 0.05, clamp(a + n * 0.03 * dark, 0.0, 0.92));
+}"""
+
+func _ready() -> void:
+	_rng.seed = 6661
+	for p in [bed, heart]:
+		add_child(p)
+	bed.volume_db = -60.0
+	heart.volume_db = -60.0
+	far.unit_size = 10.0
+	far.max_distance = 80.0
+	far.max_db = 0.0
+	add_child(far)
+	var layer := CanvasLayer.new()
+	layer.layer = -1  # sous l'interface, au-dessus de la scène
+	add_child(layer)
+	var sh := Shader.new()
+	sh.code = VEIL_CODE
+	veil_mat.shader = sh
+	veil.material = veil_mat
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(veil)
+	_synth.start(_synthesize)
+
+func _exit_tree() -> void:
+	if _synth.is_started():
+		_synth.wait_to_finish()
+
+func night() -> float:
+	return float(hunt.air.night) if hunt and hunt.air else 0.0
+
+func _process(dt: float) -> void:
+	if hunt == null or hunt.player == null:
+		return
+	if bank.is_empty() and _synth.is_started() and not _synth.is_alive():
+		bank = _synth.wait_to_finish()
+		bed.stream = bank["drone"]
+		bed.play()
+		heart.stream = bank["heart"]
+		Trace.once("son : ambiance d'horreur")
+	var n := night()
+	hunt.air.dread = 1.0
+	var player: Node3D = hunt.player
+	var village = hunt.village
+	# La proie la plus proche : son cœur s'entend d'autant plus fort qu'elle est près.
+	var best := INF
+	for r in village.residents:
+		if r["state"] == "dead":
+			continue
+		var d: float = (r["pos"] as Vector3).distance_to(player.global_position)
+		if d < best and absf(r["pos"].y - player.global_position.y) < 2.5:
+			best = d
+	var near := clampf(1.0 - best / HEART_RANGE, 0.0, 1.0) if player.monster else 0.0
+	prey = move_toward(prey, near, dt * 1.5)
+	var watched: float = village.watched()
+	var below: bool = hunt.manor != null and hunt.manor.level in ["cave", "grenier"]
+	# Grondement : plus présent la nuit, dans la cave et au grenier.
+	var drone := 0.04 + 0.16 * n + (0.22 if below else 0.0) + 0.1 * watched
+	bed.volume_db = lerpf(bed.volume_db, linear_to_db(maxf(0.0001, drone)), 0.05)
+	# Cœur : la proie près de soi, ou le sien quand on est observé.
+	var beat_level := maxf(prey, watched)
+	_beat -= dt
+	if beat_level > 0.05 and _beat <= 0.0 and not bank.is_empty():
+		_beat = lerpf(1.15, 0.42, beat_level)
+		heart.volume_db = linear_to_db(0.15 + 0.75 * beat_level)
+		heart.pitch_scale = 0.9 + 0.25 * beat_level
+		heart.play()
+		pulse = 0.6 + 0.4 * beat_level
+	pulse = move_toward(pulse, 0.0, dt * 1.8)
+	veil_mat.set_shader_parameter("dark", 0.25 + 0.6 * n + (0.25 if below else 0.0))
+	veil_mat.set_shader_parameter("pulse", pulse * beat_level)
+	veil_mat.set_shader_parameter("t", Time.get_ticks_msec() * 0.001)
+	# Bruits lointains, seulement quand il fait sombre.
+	_next_sting -= dt * (0.3 + n)
+	if _next_sting <= 0.0 and not bank.is_empty():
+		_next_sting = _rng.randf_range(20.0, 45.0)
+		var kind: String = ["knock", "sob", "bell", "breath", "sting"][_rng.randi() % 5]
+		var away := Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)).normalized() * _rng.randf_range(9.0, 22.0)
+		if kind == "bell":
+			away = Vector3(0, 12, -45) - player.global_position  # le clocher de Sainte-Cendre
+		elif kind == "breath":
+			away = away.normalized() * 1.6  # juste derrière soi
+		play_far(kind, player.global_position + away)
+	# Les lumières du manoir vacillent parfois la nuit.
+	_next_flicker -= dt * n
+	if _next_flicker <= 0.0:
+		_next_flicker = _rng.randf_range(18.0, 40.0)
+		_flicker = 0.9
+	if hunt.manor:
+		_flicker = maxf(0.0, _flicker - dt)
+		hunt.manor.dim = 0.12 if _flicker > 0.0 and fmod(_flicker, 0.22) < 0.12 else 1.0
+
+func play_far(kind: String, pos: Vector3) -> void:
+	if not bank.has(kind):
+		return
+	far.global_position = pos
+	far.stream = bank[kind]
+	far.pitch_scale = _rng.randf_range(0.92, 1.05)
+	far.volume_db = -4.0 if kind in ["breath", "sting"] else -1.0
+	Trace.once("son : " + kind)
+	far.play()
+
+func sting() -> void:
+	## Coup d'archet dissonant au moment d'une mise à mort.
+	play_far("sting", hunt.player.global_position + Vector3.UP * 1.5)
+	pulse = 1.0
+
+# La synthèse tourne une fois hors du fil de rendu et ne touche à aucun nœud.
+static func _synthesize() -> Dictionary:
+	var out := {}
+	var noise := RandomNumberGenerator.new()
+	noise.seed = 4013
+	for k in SOUNDS:
+		var span: float = SOUNDS[k]
+		var samples := int(RATE * span)
+		var buf := PackedByteArray()
+		buf.resize((samples + PAD_FRAMES) * 2)
+		var slow := 0.0
+		var band := 0.0
+		for i in samples:
+			var t := float(i) / RATE
+			var u := t / span
+			var w := TAU * t
+			var nz := noise.randf_range(-1, 1)
+			slow += (nz - slow) * 0.02
+			band += (nz - band) * 0.25
+			var y := 0.0
+			match k:
+				"drone":
+					# Deux graves qui se frottent (battement lent) et un souffle de cave ; boucle sans couture.
+					y = 0.26 * sin(w * 41.0) + 0.2 * sin(w * 43.5 + sin(TAU * u) * 0.8) + 0.12 * sin(w * 61.5) * (0.5 + 0.5 * sin(TAU * u * 2.0)) + slow * 1.6
+				"heart":
+					var a := exp(-pow((t - 0.06) / 0.035, 2.0)) + 0.75 * exp(-pow((t - 0.31) / 0.04, 2.0))
+					y = a * (0.7 * sin(w * 48.0) + 0.35 * sin(w * 31.0))
+				"sting":
+					y = (0.18 * sin(w * 587.0) + 0.16 * sin(w * 622.0) + 0.14 * sin(w * 880.0 + 3.0 * sin(w * 6.0)) + 0.1 * band) * exp(-1.6 * t) * minf(1.0, t * 40.0)
+				"knock":
+					for c in 3:
+						var tc: float = t - 0.12 - c * 0.33
+						if tc > 0.0:
+							y += (0.55 * sin(w * 95.0) + 0.4 * band) * exp(-38.0 * tc)
+				"sob":
+					var breath := pow(maxf(0.0, sin(TAU * u * 3.0)), 3.0)
+					y = (0.16 * sin(w * (520.0 - 90.0 * fmod(u * 3.0, 1.0)) + 2.0 * sin(w * 7.0)) + 0.12 * (band - slow)) * breath
+				"bell":
+					y = (0.3 * sin(w * 110.0) + 0.18 * sin(w * 264.0) + 0.12 * sin(w * 330.5) + 0.07 * sin(w * 557.0)) * exp(-0.9 * t)
+				"breath":
+					var env := pow(sin(PI * fmod(u * 2.0, 1.0)), 2.0)
+					y = (band - slow) * 0.9 * env + 0.05 * sin(w * 70.0) * env
+			y *= minf(1.0, t * 120.0) * minf(1.0, (span - t) * (6.0 if k == "drone" else 30.0)) if k != "drone" else 1.0
+			buf.encode_s16(i * 2, int(clampf(y, -0.9, 0.9) * 32767))
+		var s := AudioStreamWAV.new()
+		s.mix_rate = RATE
+		s.format = AudioStreamWAV.FORMAT_16_BITS
+		s.data = buf
+		if k == "drone":
+			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			s.loop_end = samples - 1
+		out[k] = s
+	return out

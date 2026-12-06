@@ -6,6 +6,7 @@ extends Node3D
 signal alarm(id: int, pos: Vector3)    # un habitant a vu la créature et crie
 signal killed(id: int)
 signal changed
+signal discovered(id: int, body: int)   # un habitant tombe sur un corps encore caché et donne l'alerte
 
 const WORLD = preload("res://world.gd")
 const Avatar = preload("res://models.gd")
@@ -289,6 +290,26 @@ func perceive(step: float) -> void:
 				scream(r)
 		else:
 			r["sus"] = maxf(0.0, r["sus"] - step * 0.3)
+			_spot_bodies(r, head)
+
+func _spot_bodies(r: Dictionary, head: Vector3) -> void:
+	## Logique (Claude Inter) : un corps laissé en vue finit par être trouvé. Le témoin hurle, la maison s'éveille.
+	if r["state"] == "alert" and r.has("manor") and not r["path"].is_empty():
+		return
+	var face := Vector3(-sin(r["yaw"]), 0, -cos(r["yaw"]))
+	for o in residents:
+		if o["state"] != "dead" or o["found"]:
+			continue
+		var spot: Vector3 = o["pos"] + Vector3.UP * 0.35
+		var d := head.distance_to(spot)
+		if d > sight_range(r) * 0.8 or absf(spot.y - head.y) > 2.6:
+			continue
+		var flat := Vector3(spot.x - head.x, 0, spot.z - head.z).normalized()
+		if (d < 1.6 or face.dot(flat) > cos(deg_to_rad(60))) and line_of_sight(head, spot):
+			o["found"] = true
+			scream(r)
+			discovered.emit(r["id"], o["id"])
+			return
 
 func sight_range(r: Dictionary) -> float:
 	if phase() == "day":
@@ -305,7 +326,7 @@ func threatening(r: Dictionary) -> bool:
 
 func line_of_sight(a: Vector3, b: Vector3) -> bool:
 	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(a, b)
+	var q := PhysicsRayQueryParameters3D.create(a, b, 1)  # les vitres (couche 4) laissent passer le regard
 	q.exclude = [player.get_rid()] if player is CollisionObject3D else []
 	return space.intersect_ray(q).is_empty()
 
@@ -486,6 +507,8 @@ func _bleed(r: Dictionary, fresh: bool) -> void:
 	var root := Node3D.new()
 	root.position = Vector3(r["pos"].x, 0.0, r["pos"].z)
 	var lift: float = r["pos"].y
+	# Sol de l'étage du corps : cave, rez-de-chaussée, étage ou grenier du manoir.
+	var ground: float = manor.level_of(lift) if manor else 0.0
 	add_child(root)
 	var pool := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
@@ -517,7 +540,7 @@ func _bleed(r: Dictionary, fresh: bool) -> void:
 		drop.material_override = _blood
 		var a := spray.randf() * TAU
 		var dist := spray.randf_range(0.9, 1.9)
-		drop.position = Vector3(cos(a) * dist, (3.4 if lift > 2.5 else 0.0) + 0.03, sin(a) * dist)
+		drop.position = Vector3(cos(a) * dist, ground + 0.03, sin(a) * dist)
 		root.add_child(drop)
 	r["blood"] = root
 
@@ -606,7 +629,7 @@ func restore_state(data) -> bool:
 		for x in e:
 			if not (x is float or x is int) or not is_finite(float(x)):
 				return false
-		if not int(e[0]) in [0, 1] or not int(e[1]) in [0, 1] or absf(e[2]) > 60 or e[3] < 0 or e[3] > 5 or absf(e[4]) > 60 or absf(e[5]) > 10:
+		if not int(e[0]) in [0, 1] or not int(e[1]) in [0, 1] or absf(e[2]) > 60 or e[3] < -3.2 or e[3] > 8.0 or absf(e[4]) > 60 or absf(e[5]) > 10:
 			return false
 	for x in ds:
 		if not (x is float or x is int) or not int(x) in [0, 1]:

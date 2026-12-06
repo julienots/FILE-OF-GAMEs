@@ -13,6 +13,8 @@ var mist := 0.0
 var storm := 0.0
 var quality := 1
 var sheltered := false
+## Épouvante (Claude Inter, chasse) : 0 = nuits d'origine, 1 = nuits très sombres, brume noire et rougeâtre.
+var dread := 0.0
 var env := Environment.new()
 var key := DirectionalLight3D.new()
 var sky_mat := ShaderMaterial.new()
@@ -182,12 +184,14 @@ func _illuminate():
 	var twilight := 1.0-smoothstep(0.02,0.43,absf(h))
 	var fog := Color("355264").lerp(Color("c0d5d3"),day).lerp(Color("e3a98a"),twilight*0.8)
 	fog = fog.lerp(Color("758895"),rainfall*0.46)
-	env.fog_density = 0.021+mist*0.047+night*0.008
+	var gloom := dread*night
+	fog = fog.lerp(Color("140f12"),0.6*gloom)
+	env.fog_density = 0.021+mist*0.047+night*0.008+0.014*gloom
 	env.fog_light_color = fog
-	env.ambient_light_color = Color("a6c4da").lerp(Color("f4edf1"),day)
-	env.ambient_light_energy = 0.48+day*0.26+flash*0.25
+	env.ambient_light_color = Color("a6c4da").lerp(Color("f4edf1"),day).lerp(Color("6a6f86"),0.5*gloom)
+	env.ambient_light_energy = (0.48+day*0.26)*(1.0-0.55*gloom)+flash*0.25
 	key.light_color = Color("b3d9f8").lerp(Color("ffe4bc"),day).lerp(Color("ffd096"),twilight*0.6)
-	key.light_energy = (0.68+0.53*day)*(1.0-rainfall*0.24)+flash
+	key.light_energy = (0.68+0.53*day)*(1.0-rainfall*0.24)*(1.0-0.5*gloom)+flash
 	key.rotation = Vector3(-0.49-absf(h)*0.61,-0.74+angle*0.65,0.0)
 	sky_mat.set_shader_parameter("moon_dir",Vector3(-0.38*cos(angle),-h*0.73+0.17,-1.0).normalized())
 	sky_mat.set_shader_parameter("drift",clock*0.002)

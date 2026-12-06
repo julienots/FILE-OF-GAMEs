@@ -61,3 +61,7 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - MANOR-002 mineure, ouvert (Claude Inter) : un habitant réveillé la nuit au manoir erre seul et ne rallume pas les lampes de sa pièce (une seule lampe pour toute la maison, comme les chaumières).
 - CREA-002 mineure, ouvert (Claude Inter) : le Pendu reste fin vu de loin ; sa tête renversée se lit mal sous certains angles. À juger sur téléphone.
 - PERF-002 suivi : le manoir ajoute 3 lumières, allumées seulement le soir ; sonde llvmpipe sans régression (90 appels de dessin). À mesurer sur téléphone.
+- HUNT-002 → **corrigé** (Claude Inter, 2026-12-06) : vitres des chaumières et du manoir sur la couche de collision 4 ; le joueur s'y cogne (masque 1|4), le regard des habitants (rayon de masque 1) passe. Vérifié par hunt_test.
+- MANOR-003 mineure, ouvert (Claude Inter) : les escaliers de la cave (37°) et du grenier (40°) sont raides ; praticables (vérifié par manor_test), mais la caméra peut frôler le plafond en montant au grenier. À juger sur téléphone.
+- DREAD-001 mineure, ouvert (Claude Inter) : la vignette d'épouvante est un rectangle plein écran transparent (un passage de remplissage de plus). Sans coût visible sous llvmpipe ; à mesurer sur l'A26. Elle ne se coupe pas avec « Mouvement réduit ».
+- MANOR-002 suivi : la cave et le grenier ont leur propre lumière, allumée seulement quand la caméra y est ; les lumières des autres étages s'éteignent alors (elles traverseraient les dalles, faute d'ombres).
