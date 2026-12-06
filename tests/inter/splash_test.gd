@@ -86,9 +86,19 @@ func run() -> void:
 	check(boot.game != null and boot.game.ready_to_save, "game built behind the loading screen")
 	check(boot.go.visible and boot.go.size.y >= 48, "play button visible and at least 48 px high")
 	check(boot.lore.text in boot.LORE, "a lore line is shown")
-	boot.go.pressed.emit()
+	# BOOT-002 : un vrai toucher (pas pressed.emit) doit atteindre le bouton malgré l'interface du jeu dessous.
+	await frames(10)
+	var c: Vector2 = root.get_final_transform() * boot.go.get_global_rect().get_center()   # coordonnées fenêtre
+	for down in [true, false]:
+		var e := InputEventScreenTouch.new()
+		e.index = 0
+		e.position = c
+		e.pressed = down
+		Input.parse_input_event(e)
+		await frames(3)
 	await frames(30)
-	check(boot.state == "done" and boot.game.ui.page == "play", "touch to play starts the game")
+	check(boot.state == "done" and boot.game.ui.page == "play", "a real touch on the play button starts the game (state %s, page %s)" % [boot.state, boot.game.ui.page])
+	check(boot.game.ui.is_processing_input(), "game input restored once playing")
 	check(not paused, "tree unpaused once playing")
 	if boot.game: boot.game.ready_to_save = false
 	print("splash checks %d, failures %d" % [checks, failures])

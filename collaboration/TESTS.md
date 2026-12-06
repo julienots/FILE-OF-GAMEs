@@ -73,3 +73,4 @@ CI GitHub Actions uniquement (Godot non installable dans l'environnement cloud).
 - Sonde headless sur la chasse : traitement p50 0,72 ms, p95 1,32 ms ; 3 785 objets.
 - Non testé : équilibrage (durée des nuits, portée de vue), téléphone réel, fluidité avec 16 lampes sur GPU mobile.
 - Run 47582112539 sur 94a2bc7 : **succès** en CI — hunt 41, Integration 99, splash 20, toutes les autres suites vertes, APK ARM64 signé, captures 16 à 21 produites. Sonde llvmpipe (chasse, soirée, lampes allumées) : trame p50 93 ms contre ~50 ms de jour dans l'histoire, 88 appels de dessin. Les lampes coûtent cher en rendu logiciel : à mesurer sur téléphone (PERF-002).
+- 2026-12-06 Claude Inter : BOOT-002 reproduit (Xvfb, toucher simulé : bouton survolé mais jamais pressé), corrigé. Les 15 suites passent en local (Godot 4.5.1, headless), splash 21/21. APK de débogage reconstruit en local et vérifié par apksigner. Non testé : vrai téléphone.

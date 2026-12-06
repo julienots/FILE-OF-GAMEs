@@ -191,16 +191,32 @@ func build_game() -> void:
 	game = scene.instantiate()
 	add_child(game)
 	move_child(game, 0)
+	# BOOT-002 : l'interface du jeu, construite derrière l'écran de chargement, avalait les touchers
+	# (clics émulés et boutons du titre cachés dessous) : « Toucher pour jouer » ne réagissait plus.
+	_game_input(false)
 	set_progress(100.0)
 	state = "ready"
 	go.visible = true
 	go.grab_focus()
 	ready_to_play.emit()
 
+func _game_input(on: bool) -> void:
+	var ui = game.get("ui") if game else null
+	if ui is Node:
+		ui.set_process_input(on)
+		ui.set_process_unhandled_input(on)
+
+func _unhandled_input(e: InputEvent) -> void:
+	# Filet de sécurité : un toucher relâché sur le bouton lance la partie même si le clic émulé se perd.
+	if state == "ready" and e is InputEventScreenTouch and not e.pressed and go.get_global_rect().has_point(e.position):
+		get_viewport().set_input_as_handled()
+		start()
+
 func start() -> void:
 	if state != "ready":
 		return
 	state = "done"
+	_game_input(true)
 	var ui = game.get("ui")
 	if ui:
 		ui.dispatch("play")
