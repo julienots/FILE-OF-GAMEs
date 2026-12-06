@@ -49,6 +49,8 @@ const JUMP_BUFFER := .16
 var _air := 0.0
 var _want_jump := 0.0
 var _fall := 0.0
+## Charge (Claude Inter) : < 1 quand la créature traîne un corps.
+var burden := 1.0
 ## Émis à l'atterrissage, avec la vitesse verticale au moment du choc (m/s, positive).
 signal landed(impact: float)
 
@@ -181,7 +183,7 @@ func _physics_process(dt:float) -> void:
 	_look_yaw = lerp_angle(_look_yaw,yaw,1.0-exp(-24.0*dt))
 	_look_pitch = lerpf(_look_pitch,pitch,1.0-exp(-24.0*dt))
 	var wish := Vector3(move.x,0,move.y).limit_length().rotated(Vector3.UP,_look_yaw)
-	var speed: float = 6.25 * float(Avatar.SPECIES[species]["speed"]) if monster else 4.55
+	var speed: float = (6.25 * float(Avatar.SPECIES[species]["speed"]) if monster else 4.55) * burden
 	var horizontal := Vector3(velocity.x,0,velocity.z).move_toward(wish * speed,dt * (32.0 if wish.is_zero_approx() else 22.0))
 	var vy := maxf(-20,velocity.y - GRAVITY*dt)
 	_want_jump = maxf(0.0,_want_jump-dt)

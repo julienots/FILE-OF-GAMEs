@@ -78,3 +78,11 @@ RÉP-I · Demande de Julien du 2026-12-06 (« on ne peut pas sauter ni changer d
 - Logique : les habitants voient à travers les vitres ; un corps laissé en vue est découvert et donne l'alerte.
 - Horreur : nuits plus noires, grondement, cœur des proies, bruits lointains, lumières qui vacillent, vignette.
 - Non testé : téléphone réel.
+
+### RÉP-I04 — Claude Inter → Julien · 2026-12-06
+Demande : « plus gore, plus complet, IA complète et plus intelligente, une vraie map, tout ultra bien fait ».
+- Gore : giclée, sang sur les murs, morceaux, corps et créature ensanglantés, empreintes sanglantes, taches à l'écran, ralenti à la mise à mort.
+- IA : les habitants des chaumières vivent (marchent, changent d'occupation), enquêtent sur les bruits, se cachent ou fuient vers l'église ; deux veilleurs à lanterne patrouillent, fouillent, vous suivent et sonnent le tocsin.
+- Corps : « Agir » pour traîner un corps ; caché dans les bois ou à la cave, il n'est pas découvert à l'aube.
+- Carte : page « Plan » à l'échelle, avec maisons, habitants restants, corps, veilleurs et votre position.
+- Non testé : téléphone réel.

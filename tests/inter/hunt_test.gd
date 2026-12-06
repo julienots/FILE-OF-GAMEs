@@ -101,7 +101,7 @@ func run() -> void:
 	g.action("attack")
 	check(a["state"] == "dead" and v.alive() == 33, "sleeper killed")
 	check(g.alert == before_alert, "silent kill raises no alarm")
-	check(a["blood"] != null and a["blood"].get_child_count() == 8, "blood pool and splatter")
+	check(a["blood"] != null and a["blood"].get_child_count() >= 15, "blood pool, splatter and gore chunks (%d)" % a["blood"].get_child_count())
 	check(g.kills == 1 and g._flash.color.a > 0.4, "kill counted, red flash")
 
 	# --- Bruit : courir près d'un dormeur le réveille

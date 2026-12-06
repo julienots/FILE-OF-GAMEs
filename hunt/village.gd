@@ -10,6 +10,18 @@ signal discovered(id: int, body: int)   # un habitant tombe sur un corps encore 
 
 const WORLD = preload("res://world.gd")
 const Avatar = preload("res://models.gd")
+const GORE = preload("res://hunt/gore.gd")
+## Vie des chaumières (Claude Inter, HUNT-001) : [position locale, cap local, activité affichée].
+const HOME_SPOTS = [[Vector3(2.5, 0, -0.75), 0.0, "range la vaisselle"], [Vector3(1.15, 0, -2.0), -PI * 0.5, "mange un morceau"],
+	[Vector3(-2.6, 0, 3.35), PI, "regarde dehors"], [Vector3(2.6, 0, 3.35), PI, "regarde dehors"],
+	[Vector3(0.2, 0, 1.2), 2.4, "fait les cent pas"], [Vector3(-1.3, 0, -0.55), PI * 0.5, "prépare son lit"],
+	[Vector3(0.0, 0, 3.0), PI, "vérifie la porte"]]
+const HUB = Vector3(0.3, 0, 0.6)
+const FOLK_WALK = 1.2
+const FOLK_RUN = 3.3
+## Refuge de Sainte-Cendre : on y court quand la créature est dans la maison ou tout près.
+const CHURCH_DOOR = Vector3(0, 0, -38.5)
+const CHURCH_SPOTS = [Vector3(-1.6, 0, -44.5), Vector3(1.6, 0, -44.5), Vector3(-1.0, 0, -46.5), Vector3(1.0, 0, -46.5), Vector3(0, 0, -45.5)]
 ## Habitants par maison (28 au total), dans l'ordre de WORLD.NAMES.
 const HOUSE_SIZES = [2, 2, 1, 2, 2, 2, 1, 2, 2, 1, 2, 2, 2, 1, 2, 2]
 const FIRST = ["Agathe", "Bastien", "Céleste", "Damien", "Edmée", "Firmin", "Gisèle", "Honoré",
@@ -41,6 +53,15 @@ var frames: Array = []
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
 var _blood: StandardMaterial3D
+## Veilleurs à lanterne (hunt/watch.gd), créés par hunt.gd ; facultatifs.
+var watch: Node3D
+## Corps que la créature traîne (dictionnaire d'habitant ou de veilleur), sinon {}.
+var carried: Dictionary = {}
+## Secondes pendant lesquelles les pattes de la créature laissent des empreintes de sang.
+var bloody_steps := 0.0
+var _marks: Array = []
+var _last_mark := Vector3.INF
+var _left := false
 
 func _ready() -> void:
 	_rng.seed = 4417
@@ -109,7 +130,8 @@ func _resident(id: int, h: int, k: int) -> Dictionary:
 	add_child(m)
 	var r := {"id": id, "name": FIRST[id] if id < FIRST.size() else "", "house": h, "slot": k, "model": m, "state": "home",
 		"fear": 0.0, "sus": 0.0, "cower": 0.0, "insomniac": false, "found": false,
-		"pos": Vector3.ZERO, "yaw": 0.0, "blood": null}
+		"pos": Vector3.ZERO, "yaw": 0.0, "blood": null, "path": [], "speed": FOLK_WALK, "wait": 0.0, "act": "",
+		"fled": false, "carried": false}
 	if is_manor(h):
 		r["manor"] = true
 		r["name"] = manor.FAMILY[k]
@@ -205,21 +227,123 @@ func _place(r: Dictionary) -> void:
 			var feet := Vector3(-2.55, 1.02, BED_Z[k] + 0.85)
 			m.transform = f * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), feet)
 		"out":
+			r["path"] = []
+			r["fled"] = false
 			_stand(r, f * OUT_SPOTS[k], f.basis.get_euler().y + PI)
+		"alert":
+			# Déjà en fuite ou à l'abri : on ne le replace pas d'un coup.
+			if r["path"].is_empty() and not r["fled"]:
+				_hide(r)
 		_:
+			r["path"] = []
+			r["fled"] = false
 			var spot: Array = WINDOW_SPOTS[k] if r["insomniac"] and phase() == "night" else SPOTS[k]
 			_stand(r, f * (spot[0] as Vector3), f.basis.get_euler().y + float(spot[1]))
+			r["act"] = ""
+			r["wait"] = _rng.randf_range(3.0, 14.0)
 	r["pos"] = m.global_position if m.is_inside_tree() else m.position
 
 func _stand(r: Dictionary, pos: Vector3, yaw: float) -> void:
 	var m: Node3D = r["model"]
 	m.transform = Transform3D(Basis(Vector3.UP, yaw), pos)
 	r["yaw"] = yaw
+	r["pos"] = pos
+
+# --- Vie des chaumières : marcher, enquêter, se cacher, fuir à l'église ---------------------
+
+func _walk(r: Dictionary, pts: Array, speed: float, end_yaw: float, act: String, wait: float) -> void:
+	r["path"] = pts
+	r["speed"] = speed
+	r["end_yaw"] = end_yaw
+	r["act"] = act
+	r["wait"] = wait
+
+func _walk_home(r: Dictionary, spot: Array, speed := FOLK_WALK, wait := -1.0) -> void:
+	## Va à un repère de sa maison en passant par le milieu de la pièce (évite lits et table).
+	var f: Transform3D = frames[r["house"]]
+	var pts := []
+	var target: Vector3 = f * (spot[0] as Vector3)
+	if (r["pos"] as Vector3).distance_to(target) > 1.2:
+		pts.append(f * HUB)
+	pts.append(target)
+	_walk(r, pts, speed, f.basis.get_euler().y + float(spot[1]), spot[2], _rng.randf_range(6.0, 16.0) if wait < 0.0 else wait)
+
+func _hide(r: Dictionary) -> void:
+	## Alerté, créature dehors : on recule au fond de la pièce, loin des fenêtres, et on tremble.
+	_walk_home(r, [Vector3(-0.6, 0, -2.9 if r["slot"] == 0 else -2.4), 0.0, "se terre au fond de la pièce"], FOLK_RUN, 9999.0)
+
+func _flee(r: Dictionary) -> void:
+	## La créature est dans la maison ou à deux pas : on sort en courant et on file à l'église.
+	var h: int = r["house"]
+	var f: Transform3D = frames[h]
+	var out: Vector3 = f * Vector3(0, 0, 6.5)
+	var lane := Vector3(0, 0, out.z) if absf(out.x) < absf(out.z) else Vector3(out.x, 0, 0)
+	var pts := [f * HUB, f * Vector3(0, 0, 3.2), out, lane]
+	if absf(lane.z) < 0.5:
+		pts.append(Vector3.ZERO)
+	pts.append(CHURCH_DOOR)
+	pts.append(CHURCH_SPOTS[r["id"] % CHURCH_SPOTS.size()])
+	doors[h]["open"] = true
+	doors[h]["locked"] = false
+	r["fled"] = true
+	_walk(r, pts, FOLK_RUN, 0.0, "fuit vers l'église", 9999.0)
+
+func _folk(r: Dictionary, dt: float) -> void:
+	## Pas d'un habitant de chaumière : suit son chemin, puis choisit une autre occupation.
+	if not r["state"] in ["home", "alert", "out"] or r["carried"]:
+		return
+	var path: Array = r["path"]
+	if path.is_empty():
+		r["wait"] -= dt
+		if r["wait"] <= 0.0:
+			if r["state"] == "home":
+				var spot: Array = HOME_SPOTS[_rng.randi() % HOME_SPOTS.size()]
+				if phase() == "night":
+					spot = HOME_SPOTS[[2, 3, 4, 6][_rng.randi() % 4]]
+				_walk_home(r, spot)
+			elif r["state"] == "out":
+				var f: Transform3D = frames[r["house"]]
+				var k := _rng.randi() % 3
+				var p: Vector3 = f * (OUT_SPOTS[k] if k < 2 else Vector3(_rng.randf_range(-2.5, 2.5), 0, 8.2))
+				_walk(r, [p], FOLK_WALK, f.basis.get_euler().y + PI, "prend l'air", _rng.randf_range(5.0, 14.0))
+		return
+	var pos: Vector3 = r["pos"]
+	var target: Vector3 = path[0]
+	var d := target - pos
+	d.y = 0.0
+	var step: float = r["speed"] * dt
+	var yaw: float = r["yaw"]
+	if d.length() <= step:
+		pos = Vector3(target.x, pos.y, target.z)
+		path.pop_front()
+		if path.is_empty():
+			yaw = r.get("end_yaw", yaw)
+	else:
+		pos += d / d.length() * step
+		yaw = lerp_angle(yaw, atan2(-d.x, -d.z), 1.0 - exp(-10.0 * dt))
+	_stand(r, pos, yaw)
+
+func investigate(r: Dictionary, at: Vector3) -> void:
+	## Un bruit : on va voir. Dans la maison, vers le bruit ; dehors, à la fenêtre la plus proche.
+	if r["state"] != "home" or r["carried"]:
+		return
+	if r.has("manor"):
+		manor.investigate(r, at)
+		return
+	var f: Transform3D = frames[r["house"]]
+	var l := f.affine_inverse() * at
+	if absf(l.x) < 3.7 and absf(l.z) < 3.7:
+		var to := Vector3(clampf(l.x, -1.0, 3.2), 0, clampf(l.z, -0.4, 3.0))
+		_walk_home(r, [to, atan2(-(l.x - to.x), -(l.z - to.z)), "cherche d'où vient le bruit"], FOLK_WALK * 1.3, 6.0)
+	else:
+		var side := -1.0 if l.x < 0.0 else 1.0
+		_walk_home(r, [Vector3(side * 2.6, 0, 3.35), PI, "guette par la fenêtre"], FOLK_WALK * 1.3, 8.0)
 
 func _lay_dead(r: Dictionary) -> void:
 	var m: Node3D = r["model"]
 	m.transform = Transform3D(Basis(Vector3.UP, r["yaw"]) * Basis(Vector3.RIGHT, -PI * 0.5), r["pos"] + Vector3.UP * 0.14)
 	m.fright = 0.0
+	m.bloody(1.0)
 	m.set_process(false)
 
 func _house_alerted(h: int) -> bool:
@@ -264,6 +388,13 @@ func _process(dt: float) -> void:
 			r["model"].fright = r["fear"] * 0.01
 		if r.has("manor"):
 			manor.tick(r, dt)
+		else:
+			_folk(r, dt)
+		if r["carried"]:
+			_carry_step(r)
+	if watch:
+		watch.tick(dt)
+	_trail(dt)
 	while _t >= STEP:
 		_t -= STEP
 		perceive(STEP)
@@ -288,6 +419,8 @@ func perceive(step: float) -> void:
 			r["sus"] += step * (1.8 if d < 4.0 else 0.85) * (1.4 if fast else 1.0) * (1.6 if r["state"] == "alert" else 1.0)
 			if r["sus"] >= 1.0:
 				scream(r)
+			elif r["state"] == "alert" and not r.has("manor") and not r["fled"] and d < 7.0:
+				_flee(r)
 		else:
 			r["sus"] = maxf(0.0, r["sus"] - step * 0.3)
 			_spot_bodies(r, head)
@@ -296,20 +429,26 @@ func _spot_bodies(r: Dictionary, head: Vector3) -> void:
 	## Logique (Claude Inter) : un corps laissé en vue finit par être trouvé. Le témoin hurle, la maison s'éveille.
 	if r["state"] == "alert" and r.has("manor") and not r["path"].is_empty():
 		return
+	var o := seen_body(r, head, sight_range(r) * 0.8)
+	if not o.is_empty():
+		o["found"] = true
+		scream(r)
+		discovered.emit(r["id"], o["id"])
+
+func seen_body(r: Dictionary, head: Vector3, sight: float) -> Dictionary:
+	## Premier corps encore caché visible depuis head (cône de 120°, ligne de vue dégagée).
 	var face := Vector3(-sin(r["yaw"]), 0, -cos(r["yaw"]))
-	for o in residents:
-		if o["state"] != "dead" or o["found"]:
+	for o in bodies():
+		if o["found"] or o["carried"] or o == r:
 			continue
 		var spot: Vector3 = o["pos"] + Vector3.UP * 0.35
 		var d := head.distance_to(spot)
-		if d > sight_range(r) * 0.8 or absf(spot.y - head.y) > 2.6:
+		if d > sight or absf(spot.y - head.y) > 2.6:
 			continue
 		var flat := Vector3(spot.x - head.x, 0, spot.z - head.z).normalized()
 		if (d < 1.6 or face.dot(flat) > cos(deg_to_rad(60))) and line_of_sight(head, spot):
-			o["found"] = true
-			scream(r)
-			discovered.emit(r["id"], o["id"])
-			return
+			return o
+	return {}
 
 func sight_range(r: Dictionary) -> float:
 	if phase() == "day":
@@ -339,8 +478,12 @@ func scream(r: Dictionary) -> void:
 	if air:
 		air.effect("scream", r["pos"])
 	alarm.emit(r["id"], r["pos"])
+	if watch:
+		watch.raise_search(r["pos"])
 	if r.has("manor"):
 		manor.place(r)
+	else:
+		_react(r)
 	# Toute la maisonnée et les voisins proches se réveillent, allument et verrouillent.
 	for o in residents:
 		if o["state"] in ["dead", "alert"] or o == r:
@@ -348,13 +491,33 @@ func scream(r: Dictionary) -> void:
 		if o["house"] == r["house"] or o["pos"].distance_to(r["pos"]) < 16.0:
 			o["state"] = "alert"
 			o["fear"] = maxf(o["fear"], 60.0)
-			_place(o)
+			if o.has("manor"):
+				_place(o)
+			else:
+				_react(o)
 	for h in frames.size():
-		if _house_alerted(h) and not doors[h]["broken"] and phase() != "day":
+		if _house_alerted(h) and not doors[h]["broken"] and phase() != "day" and not _house_fled(h):
 			doors[h]["open"] = false
 			doors[h]["locked"] = true
 	_lamps()
 	changed.emit()
+
+func _house_fled(h: int) -> bool:
+	## Quelqu'un a fui cette maison : la porte reste ouverte derrière lui.
+	for r in residents:
+		if r["house"] == h and r["fled"] and r["state"] != "dead":
+			return true
+	return false
+
+func _react(r: Dictionary) -> void:
+	## Alerté : fuir si la créature est dans la maison ou tout près, sinon se terrer.
+	if r["fled"] or r["state"] != "alert":
+		return
+	var near: bool = player != null and (inside(player.global_position) == r["house"] or player.global_position.distance_to(r["pos"]) < 6.0)
+	if near:
+		_flee(r)
+	else:
+		_hide(r)
 
 func noise(pos: Vector3, radius: float) -> int:
 	## Bruit de la créature : réveille les dormeurs à portée, attire le regard des autres.
@@ -371,9 +534,12 @@ func noise(pos: Vector3, radius: float) -> int:
 			var to: Vector3 = pos - r["pos"]
 			if r.has("manor"):
 				manor.look(r, atan2(-to.x, -to.z))
-			else:
+			elif r["path"].is_empty():
 				_stand(r, r["pos"], atan2(-to.x, -to.z))
 			r["sus"] = minf(0.9, r["sus"] + 0.25)
+			# IA : au deuxième bruit (ou à un gros bruit), on va voir ce qui se passe.
+			if r["state"] == "home" and (r["sus"] >= 0.45 or radius >= 6.0):
+				investigate(r, pos)
 	if woke:
 		_lamps()
 		changed.emit()
@@ -463,7 +629,7 @@ func attack(pos: Vector3) -> Dictionary:
 	## Mise à mort. Un habitant éveillé qui fait face à la créature a le temps de crier.
 	var id := victim_near(pos)
 	if id < 0:
-		return {}
+		return watch.attack(pos) if watch else {}
 	var r: Dictionary = residents[id]
 	var to := pos - (r["pos"] as Vector3)
 	var face := Vector3(-sin(r["yaw"]), 0, -cos(r["yaw"]))
@@ -489,6 +655,9 @@ func attack(pos: Vector3) -> Dictionary:
 	r["sus"] = 0.0
 	_lay_dead(r)
 	_bleed(r, true)
+	GORE.burst(self, r["pos"] + Vector3.UP * 0.9, r["pos"] - pos)
+	bloody_steps = 25.0
+	r["path"] = []
 	if air:
 		air.effect("strike", r["pos"])
 	# Les autres dormeurs de la maison peuvent entendre.
@@ -512,8 +681,8 @@ func _bleed(r: Dictionary, fresh: bool) -> void:
 	add_child(root)
 	var pool := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
-	disc.top_radius = 0.85
-	disc.bottom_radius = 0.85
+	disc.top_radius = 1.05
+	disc.bottom_radius = 1.05
 	disc.height = 0.012
 	disc.radial_segments = 14
 	disc.rings = 1
@@ -543,12 +712,24 @@ func _bleed(r: Dictionary, fresh: bool) -> void:
 		drop.position = Vector3(cos(a) * dist, ground + 0.03, sin(a) * dist)
 		root.add_child(drop)
 	r["blood"] = root
+	GORE.chunks(root, Vector3(r["pos"].x, ground, r["pos"].z), 1300 + r["id"])
+	# Éclaboussures sur les murs : un instant plus tard, quand les collisions du monde sont prêtes.
+	var at := Vector3(r["pos"].x, ground, r["pos"].z)
+	var salt: int = 1700 + r["id"]
+	var ref: WeakRef = weakref(root)
+	var skip: Array = [player.get_rid()] if player is CollisionObject3D else []
+	get_tree().create_timer(0.15).timeout.connect(func():
+		var node: Object = ref.get_ref()
+		if node != null and node.is_inside_tree():
+			GORE.walls(node, at, salt, skip))
 
 func dawn() -> Array:
 	## Au lever du jour, les corps encore cachés sont découverts. Renvoie leurs identifiants.
 	var found := []
 	for r in residents:
 		if r["state"] == "dead" and not r["found"]:
+			if hidden_spot(r["pos"]):
+				continue
 			r["found"] = true
 			found.append(r["id"])
 		elif r["state"] in ["alert", "cower"]:
@@ -561,6 +742,120 @@ func dawn() -> Array:
 	if not found.is_empty():
 		changed.emit()
 	return found
+
+# --- Corps : traîner, cacher, traces --------------------------------------------------------
+
+func name_of(id: int) -> String:
+	if id >= 0 and id < residents.size():
+		return residents[id]["name"]
+	if watch:
+		for w in watch.list:
+			if w["id"] == id:
+				return w["name"]
+	return "?"
+
+func bodies() -> Array:
+	var out := []
+	for r in residents:
+		if r["state"] == "dead":
+			out.append(r)
+	if watch:
+		for w in watch.list:
+			if w["state"] == "dead":
+				out.append(w)
+	return out
+
+func body_near(pos: Vector3) -> Dictionary:
+	var best := {}
+	var bd := 1.9
+	for r in bodies():
+		if r["carried"]:
+			continue
+		var p: Vector3 = r["pos"]
+		var d := Vector2(p.x - pos.x, p.z - pos.z).length()
+		if d < bd and absf(p.y - pos.y) < 1.7:
+			best = r
+			bd = d
+	return best
+
+func carry(r: Dictionary) -> void:
+	## La créature saisit le corps dans sa gueule ; il pend sous elle et goutte.
+	if r.is_empty() or r["state"] != "dead":
+		return
+	carried = r
+	r["carried"] = true
+
+func drop() -> Dictionary:
+	## Pose le corps devant la créature, sur le sol le plus proche sous elle.
+	if carried.is_empty():
+		return {}
+	var r := carried
+	carried = {}
+	r["carried"] = false
+	var fwd: Vector3 = -player.model.global_transform.basis.z
+	fwd.y = 0.0
+	var at: Vector3 = player.global_position + (fwd.normalized() * 0.7 if fwd.length() > 0.01 else Vector3.ZERO)
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.8, at + Vector3.DOWN * 4.0, 1)
+	q.exclude = [player.get_rid()] if player is CollisionObject3D else []
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	r["pos"] = Vector3(at.x, hit.position.y if not hit.is_empty() else player.global_position.y, at.z)
+	r["yaw"] = player.model.global_rotation.y + PI * 0.5
+	_lay_dead(r)
+	changed.emit()
+	return r
+
+func _carry_step(r: Dictionary) -> void:
+	var t: Transform3D = player.model.global_transform
+	var hold := t * Vector3(0, 0.55, -0.85)
+	var m: Node3D = r["model"]
+	m.global_transform = Transform3D(t.basis * Basis(Vector3.FORWARD, PI * 0.5) * Basis(Vector3.UP, PI * 0.5), hold)
+	r["pos"] = Vector3(hold.x, player.global_position.y, hold.z)
+
+static func hidden_spot(pos: Vector3) -> bool:
+	## Un corps caché (cave du manoir, ou dans les bois derrière les maisons) n'est pas découvert à l'aube.
+	if pos.y < -1.0:
+		return true
+	if absf(pos.x) < 6.0 or absf(pos.z) < 6.0:
+		return false
+	if pos.distance_to(Vector3(0, 0, -45)) < 10.0:
+		return false
+	for f in WORLD.house_frames():
+		if (f.origin as Vector3).distance_to(Vector3(pos.x, 0, pos.z)) < 9.0:
+			return false
+	return pos.distance_to(Vector3(0, 0, 44)) > 13.0
+
+func _trail(dt: float) -> void:
+	## Empreintes de sang après une mise à mort, gouttes quand on traîne un corps.
+	bloody_steps = maxf(0.0, bloody_steps - dt)
+	if player == null or (bloody_steps <= 0.0 and carried.is_empty()):
+		_last_mark = Vector3.INF
+		return
+	var at: Vector3 = player.global_position
+	if _last_mark != Vector3.INF and at.distance_to(_last_mark) < (0.75 if carried.is_empty() else 1.1):
+		return
+	if player is CharacterBody3D and not player.is_on_floor():
+		return
+	_last_mark = at
+	var mark: Node3D
+	if carried.is_empty():
+		_left = not _left
+		mark = GORE.footprint(self, at, player.model.global_rotation.y, _left, clampf(bloody_steps / 25.0, 0.2, 1.0))
+	else:
+		mark = MeshInstance3D.new()
+		var disc := CylinderMesh.new()
+		var rr := _rng.randf_range(0.08, 0.2)
+		disc.top_radius = rr
+		disc.bottom_radius = rr
+		disc.height = 0.006
+		disc.radial_segments = 8
+		disc.rings = 1
+		mark.mesh = disc
+		mark.material_override = _blood
+		add_child(mark)
+		mark.global_position = at + Vector3(_rng.randf_range(-0.2, 0.2), 0.025, _rng.randf_range(-0.2, 0.2))
+	_marks.append(mark)
+	if _marks.size() > 90:
+		_marks.pop_front().queue_free()
 
 func alive() -> int:
 	var n := 0
@@ -582,9 +877,13 @@ func watched() -> float:
 	for r in residents:
 		if r["state"] in ["home", "alert", "out"]:
 			m = maxf(m, r["sus"])
+	if watch:
+		m = maxf(m, watch.watched())
 	return m
 
 func prompt_at(pos: Vector3, monster: bool) -> String:
+	if not carried.is_empty():
+		return "Tu traînes le corps de %s · Agir pour le poser" % carried["name"]
 	var id := victim_near(pos)
 	if id >= 0 and monster:
 		var r: Dictionary = residents[id]
@@ -592,7 +891,15 @@ func prompt_at(pos: Vector3, monster: bool) -> String:
 		if r.has("manor") and r["state"] == "home":
 			how = manor.doing(r)
 		return "%s · %s · Attaquer" % [r["name"], how]
+	if watch and monster:
+		var w: Dictionary = watch.victim(pos)
+		if not w.is_empty():
+			return "%s, veilleur · %s · Attaquer" % [w["name"], watch.doing(w)]
 	var h := door_near(pos)
+	if h < 0 and monster:
+		var b := body_near(pos)
+		if not b.is_empty():
+			return "Corps de %s · Agir pour le traîner%s" % [b["name"], "" if b["found"] else " à l'abri des regards"]
 	if h >= 0:
 		var d: Dictionary = doors[h]
 		if d["broken"]:
@@ -613,7 +920,10 @@ func serialize_state() -> Dictionary:
 	var ds := []
 	for d in doors:
 		ds.append(1 if d["broken"] else 0)
-	return {"v": 1, "r": rs, "d": ds}
+	var out := {"v": 1, "r": rs, "d": ds}
+	if watch:
+		out["w"] = watch.serialize()
+	return out
 
 func restore_state(data) -> bool:
 	## Refus complet si une seule valeur est hors bornes : l'état courant est conservé.
@@ -647,11 +957,21 @@ func restore_state(data) -> bool:
 			_bleed(r, false)
 	for h in doors.size():
 		doors[h]["broken"] = int(ds[h]) == 1
+	if watch and data.has("w"):
+		watch.restore(data["w"])
 	update_routine(true)
 	changed.emit()
 	return true
 
 func reset() -> void:
+	carried = {}
+	bloody_steps = 0.0
+	for mk in _marks:
+		if is_instance_valid(mk):
+			mk.queue_free()
+	_marks.clear()
+	if watch:
+		watch.reset()
 	for r in residents:
 		if r["blood"] != null and is_instance_valid(r["blood"]):
 			r["blood"].queue_free()
@@ -664,6 +984,10 @@ func reset() -> void:
 		r["insomniac"] = false
 		r["model"].set_process(true)
 		r["model"].sitting = 0.0
+		r["model"].bloody(0.0)
+		r["path"] = []
+		r["fled"] = false
+		r["carried"] = false
 		if r.has("manor"):
 			r["lp"] = null
 	for d in doors:

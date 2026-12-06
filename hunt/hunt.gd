@@ -4,6 +4,7 @@ extends Node3D
 const WORLD = preload("res://world.gd")
 const VILLAGE = preload("res://hunt/village.gd")
 const MANOR = preload("res://hunt/manor.gd")
+const ATLAS = preload("res://hunt/atlas.gd")
 const FILE = "user://chasse"
 const SAVE_VERSION = 1
 const MAX_SAVE = 65536
@@ -20,6 +21,11 @@ var village = VILLAGE.new()
 var manor = MANOR.new()
 ## Ambiance d'horreur (vignette, cœur des proies, bruits lointains, nuits plus noires).
 var dread = preload("res://hunt/dread.gd").new()
+## Veilleurs à lanterne (rondes, fouilles, tocsin).
+var watch = preload("res://hunt/watch.gd").new()
+## Ralenti de la mise à mort (désactivé avec « Mouvement réduit »).
+const FINISHER_SCALE := 0.3
+const FINISHER_TIME := 0.5
 var alert := 0.0
 var nights := 0
 var kills := 0
@@ -55,9 +61,13 @@ func _ready() -> void:
 	village.player = player
 	village.manor = manor
 	village.air = air
+	watch.name = "Veilleurs"
+	watch.village = village
+	village.watch = watch
+	village.add_child(watch)
 	add_child(village)
 	ui.player = player
-	ui.controls = [["Porte", "interact", false], ["Muer", "transform", false], ["Effrayer", "power", false], ["Attaquer", "attack", true], ["Sauter", "jump", false]]
+	ui.controls = [["Agir", "interact", false], ["Muer", "transform", false], ["Effrayer", "power", false], ["Attaquer", "attack", true], ["Sauter", "jump", false]]
 	ui.texts = {
 		"file": "DOSSIER    002     /     LA CHASSE",
 		"tagline": "Les fenêtres sont allumées.\nIls ne savent pas que tu regardes.",
@@ -68,6 +78,8 @@ func _ready() -> void:
 		"help": "Rôde sans te faire voir. Une porte se pousse en silence ; verrouillée, elle s'enfonce, mais tout le quartier l'entend. Effrayer fige de terreur ceux qui t'entendent à travers les murs. Frappe par-derrière ou dans leur sommeil : un habitant qui te fait face a le temps de crier. Le jour, reprends visage humain ou dors au repaire. Au bout de la grand-rue, le manoir des Verne : six personnes y vivent sur deux étages, dînent ensemble à la tombée de la nuit et dorment en haut. Sous la maison, une cave où personne n'entend rien ; sous le toit, un grenier où les enfants se cachent. Six créatures au choix, sur l'écran titre ou dans la pause (Créature suivante), chacune avec sa vitesse, son saut, son bruit, sa terreur et son allonge. Sauter : bouton Sauter (ou Espace) ; une lourde retombée s'entend.",
 	}
 	ui.action.connect(action)
+	ui.atlas = func(c: Control, side: float): ATLAS.draw(c, side, self)
+	ui.texts["legend"] = ATLAS.legend()
 	dread.name = "Epouvante"
 	dread.hunt = self
 	add_child(dread)
@@ -83,7 +95,8 @@ func _ready() -> void:
 	add_child(veil)
 	village.alarm.connect(_on_alarm)
 	village.killed.connect(_on_killed)
-	village.discovered.connect(func(id, body): ui.toast("%s découvre le corps de %s." % [village.residents[id]["name"], village.residents[body]["name"]]))
+	watch.tocsin.connect(_on_tocsin)
+	village.discovered.connect(func(id, body): ui.toast("%s découvre le corps de %s." % [village.name_of(id), village.name_of(body)]))
 	village.changed.connect(func(): dirty = true)
 	restore()
 	was_phase = village.phase()
@@ -117,6 +130,9 @@ func clock_text() -> String:
 
 func _process(dt: float) -> void:
 	cooldown = maxf(0.0, cooldown - dt)
+	# Le sang sèche lentement sur la créature.
+	if player.model.gore > 0.0:
+		player.model.gore = maxf(0.0, player.model.gore - dt * 0.004)
 	_flash.color.a = move_toward(_flash.color.a, 0.0, dt * 0.9)
 	var ph: String = village.phase()
 	if ph != was_phase:
@@ -161,9 +177,22 @@ func _on_alarm(id: int, _pos: Vector3) -> void:
 	ui.toast("%s hurle. Les fenêtres s'allument." % village.residents[id]["name"])
 	dirty = true
 
+func _on_tocsin(id: int, _pos: Vector3) -> void:
+	alert = minf(100.0, alert + 25.0)
+	ui.toast("%s sonne le tocsin ! Tout le village s'éveille." % village.name_of(id))
+	dread.play_far("bell", Vector3(0, 12, -45))
+	dirty = true
+
 func _on_killed(_id: int) -> void:
 	kills += 1
 	dread.sting()
+	# Gore : la créature se couvre de sang, ralenti bref et giclée à l'écran.
+	player.model.bloody(minf(1.0, player.model.gore + 0.45))
+	player.shake = maxf(player.shake, 0.4)
+	dread.splat = 1.0
+	if not ui.calm and Engine.time_scale > FINISHER_SCALE:
+		Engine.time_scale = FINISHER_SCALE
+		get_tree().create_timer(FINISHER_TIME, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
 	_flash.color.a = 0.55
 	if village.alive() == 0:
 		ui.ending("Le village est vide", "Plus une lampe, plus une voix. Val-des-Cendres n'est plus qu'une rangée de fenêtres noires où ton reflet attend la prochaine nuit.")
@@ -178,12 +207,25 @@ func action(id: String) -> void:
 				air.clock = ceilf(air.clock / 240.0) * 240.0
 				village.update_routine(true)
 				ui.toast("Tu dors au creux des racines jusqu'au soir.")
+			elif not village.carried.is_empty():
+				var put: Dictionary = village.drop()
+				player.burden = 1.0
+				ui.toast("Tu lâches le corps de %s.%s" % [put["name"], " Personne ne le trouvera ici." if village.hidden_spot(put["pos"]) else ""])
 			else:
 				var said: String = village.use_door(player.global_position, player.monster)
+				if said == "" and player.monster:
+					var body: Dictionary = village.body_near(player.global_position)
+					if not body.is_empty():
+						village.carry(body)
+						player.burden = 0.62
+						said = "Tu traînes le corps de %s. Cache-le dans les bois ou à la cave." % body["name"]
 				if said == "":
-					said = "Rien à ouvrir ici."
+					said = "Rien à faire ici."
 				ui.toast(said)
 		"transform":
+			if not village.carried.is_empty():
+				village.drop()
+				player.burden = 1.0
 			player.monster = not player.monster
 			air.effect("transform", player.global_position)
 			# Muer sous les yeux de quelqu'un, c'est se trahir.

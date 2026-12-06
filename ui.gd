@@ -42,6 +42,8 @@ const STEPS = [0.5,0.75,1.0,1.25,1.5,2.0]
 const SCALES = [0.60,0.78,0.92,1.0]
 var emblem:Control
 ## Textes et commandes propres au mode de jeu (les valeurs par défaut sont celles de l'histoire « Les quatre voix »).
+## Carte détaillée fournie par le jeu (Claude Inter, chasse) : Callable(control, côté en px). Vide = carte simple.
+var atlas := Callable()
 var controls = [["Interagir","interact",false],["Muer","transform",false],["Choisir","cycle",false],["Invoquer","power",true]]
 var texts = {
 	"file":"DOSSIER    001     /     LES QUATRE VOIX",
@@ -312,6 +314,11 @@ func redraw():
 			btn("Limite   /   %d images par seconde"%rate,"fps",36,y+284,390,48)
 			btn("Son   /   "+("coupé" if silent else "actif"),"mute",36,y+338,390,48)
 			btn("Mouvement réduit   /   "+("oui" if calm else "non"),"calm",36,y+392,390,48)
+		"map" when atlas.is_valid():
+			var a=place(Control.new(),(w+475)*0.5,h*0.5,1,1)
+			var side=minf(w-475-24,h-24)
+			a.draw.connect(func(): atlas.call(a,side))
+			label_at(texts.get("legend",""),36,y+120,396,320,14,MIST)
 		"map":
 			var c=place(Control.new(),235,y+268,1,1)
 			c.draw.connect(chart.bind(c))

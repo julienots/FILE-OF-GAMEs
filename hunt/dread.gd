@@ -20,6 +20,7 @@ var far := AudioStreamPlayer3D.new()
 var veil := ColorRect.new()
 var veil_mat := ShaderMaterial.new()
 var pulse := 0.0           # 0..1, battement en cours (rougeur de la vignette)
+var splat := 0.0           # 0..1, giclée de sang sur l'écran à la mise à mort
 var prey := 0.0            # 0..1, proximité de la proie la plus proche
 var _beat := 0.0
 var _next_sting := 22.0
@@ -32,6 +33,7 @@ const VEIL_CODE := """shader_type canvas_item;
 uniform float dark = 0.5;
 uniform float pulse = 0.0;
 uniform float t = 0.0;
+uniform float splat = 0.0;
 float grain(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void fragment(){
 	vec2 q = UV - 0.5;
@@ -40,7 +42,20 @@ void fragment(){
 	float a = edge * (0.35 + 0.55 * dark) + pulse * edge * 0.35;
 	vec3 col = mix(vec3(0.0), vec3(0.35, 0.0, 0.02), pulse * 0.8 + dark * 0.15);
 	float n = grain(floor(FRAGCOORD.xy * 0.5) + floor(t * 24.0)) - 0.5;
-	COLOR = vec4(col + n * 0.05, clamp(a + n * 0.03 * dark, 0.0, 0.92));
+	// Giclée : taches rondes aux bords, qui coulent vers le bas en s'effaçant.
+	float blot = 0.0;
+	for (int i = 0; i < 7; i++) {
+		float fi = float(i);
+		vec2 c = vec2(fract(sin(fi * 7.31) * 91.7), fract(sin(fi * 3.17) * 47.3));
+		c = mix(vec2(0.08), vec2(0.92), c);
+		c.y += (1.0 - splat) * 0.12;
+		vec2 dq = (UV - c) * vec2(1.78, 1.0);
+		float rr = 0.05 + 0.07 * fract(fi * 0.618);
+		blot = max(blot, 1.0 - smoothstep(rr * 0.7, rr, length(dq + vec2(0.0, max(dq.y, 0.0) * -0.6))));
+	}
+	blot *= smoothstep(0.15, 0.6, r * 2.0 + 0.2) * splat;
+	col = mix(col, vec3(0.32, 0.0, 0.02), blot);
+	COLOR = vec4(col + n * 0.05, clamp(max(a + n * 0.03 * dark, blot * 0.85), 0.0, 0.92));
 }"""
 
 func _ready() -> void:
@@ -110,6 +125,8 @@ func _process(dt: float) -> void:
 		heart.play()
 		pulse = 0.6 + 0.4 * beat_level
 	pulse = move_toward(pulse, 0.0, dt * 1.8)
+	splat = move_toward(splat, 0.0, dt * 0.35)
+	veil_mat.set_shader_parameter("splat", splat)
 	veil_mat.set_shader_parameter("dark", 0.25 + 0.6 * n + (0.25 if below else 0.0))
 	veil_mat.set_shader_parameter("pulse", pulse * beat_level)
 	veil_mat.set_shader_parameter("t", Time.get_ticks_msec() * 0.001)

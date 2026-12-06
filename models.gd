@@ -9,6 +9,8 @@ var species := 0
 var sitting := 0.0
 var monster := false
 var fright := 0.0
+## Sang sur le corps (0..1), voir l'uniforme gore. bloody() l'applique aussi aux corps immobiles.
+var gore := 0.0
 var blend := 0.0
 var speed := 0.0
 var phase := 0.0
@@ -71,6 +73,8 @@ uniform vec4 rig = vec4(1.28,1.82,.55,.72);
 uniform vec4 head = vec4(1.36,-.62,.75,1.);
 // Habitants assis (manoir) : 1 = cuisses à l'horizontale, tibias verticaux.
 uniform float sit = 0.0;
+// Sang (Claude Inter) : 0 = propre, 1 = couvert. La créature se tache surtout à l'avant (gueule, pattes avant).
+uniform float gore = 0.0;
 void beast(inout vec3 p,inout vec3 n,float id,float f,float stride,float t,float pose,float panic){
 	// Quadrupède : 6-9 cuisses (avant G, avant D, arrière G, arrière D), 10-13 bas des pattes,
 	// 1 cou et crâne, 5 queue. Allure en diagonale : avant gauche avec arrière droite.
@@ -132,6 +136,15 @@ void fragment(){
 	ALBEDO=COLOR.rgb;
 	ROUGHNESS=.87;
 	EMISSION=COLOR.rgb*(UV.y*(1.45+1.8*other)+state.z*.55+.055);
+	if(gore>.001){
+		float zone=other>.5?clamp(.35-rest.z*.55,0.,1.):clamp(.25+rest.y*.35,0.,1.);
+		float m=cell(rest*7.3)*.55+cell(rest*2.1+3.)*.45;
+		float t=1.-gore*zone*.95;
+		float wet=smoothstep(t,t+.07,m);
+		ALBEDO=mix(ALBEDO,vec3(.26,.008,.018),wet);
+		ROUGHNESS=mix(ROUGHNESS,.22,wet);
+		EMISSION*=1.-.85*wet;
+	}
 	if(dissolve>.001){
 		// Cellules de 11 cm mêlées à la hauteur : la forme part en écailles, du bas (ou du haut) vers l'autre bout.
 		float h=clamp(rest.y/2.4,0.,1.);
@@ -218,6 +231,11 @@ func _add(beast:bool):
 
 func pulse():
 	accent = 1.0
+
+func bloody(amount: float) -> void:
+	gore = clampf(amount, 0.0, 1.0)
+	for f in forms:
+		(f.material_override as ShaderMaterial).set_shader_parameter("gore", gore)
 
 func _process(dt):
 	var diff = global_position - prev
@@ -343,6 +361,7 @@ func _draw_pose():
 		mat.set_shader_parameter("state",Vector3(sin(PI*accent),1.,maxf(sin(PI*blend),charge)))
 		mat.set_shader_parameter("dissolve",d)
 		mat.set_shader_parameter("sit",sitting)
+		mat.set_shader_parameter("gore",gore)
 		mat.set_shader_parameter("rise",1. if mine else 0.)
 		mat.set_shader_parameter("edge_color",Vector3(edge.r,edge.g,edge.b))
 

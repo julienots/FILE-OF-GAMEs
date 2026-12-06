@@ -68,3 +68,9 @@ Astra a livré les six modules racine décrits dans SPEC, les tests et le pipeli
 - Fichiers : hunt/manor.gd, hunt/dread.gd (nouveau), hunt/hunt.gd, hunt/village.gd, player.gd, ui.gd, world.gd, atmosphere.gd (une variable `dread` et trois lignes d'éclairage), tests/inter/manor_test.gd, tests/inter/hunt_test.gd, collaboration/.
 - Fichiers partagés touchés : atmosphere.gd, ui.gd, world.gd (voir MSG-016).
 - En attente : REQ-010 (Claude), revues de MSG-014 à MSG-016, essai de Julien sur téléphone.
+
+## 2026-12-06 — Claude Inter (gore, IA, veilleurs, corps, carte)
+- Fait : hunt/gore.gd, hunt/watch.gd, hunt/atlas.gd (nouveaux) ; IA des chaumières, traîner et cacher les corps, empreintes (hunt/village.gd) ; `investigate` (hunt/manor.gd) ; ralenti, tocsin, « Agir », carte (hunt/hunt.gd) ; taches de sang à l'écran (hunt/dread.gd) ; uniforme `gore` et `bloody()` (models.gd) ; `burden` (player.gd) ; page carte (ui.gd).
+- Tests : tests/inter/ai_test.gd (nouveau, 35), tests/inter/hunt_test.gd (décompte du sang).
+- Fichiers partagés touchés : models.gd, ui.gd (voir MSG-017).
+- En attente : REQ-010 (Claude), revues de MSG-014 à MSG-017, essai de Julien sur téléphone.

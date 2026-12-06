@@ -973,6 +973,34 @@ func _bedside(k: int) -> Vector3:
 	var b: Array = BEDS[k]
 	return Vector3(b[0].x, b[0].y, b[0].z + BEDSIDE[k]) + Basis(Vector3.UP, b[1]) * Vector3(0, 0, -0.6)
 
+func investigate(r: Dictionary, at: Vector3) -> void:
+	## Un bruit dans la maison : on va voir, par l'escalier s'il le faut, puis on reprend ce qu'on faisait.
+	var l := FRAME.affine_inverse() * at
+	if not inside_local(l) or r.get("lp") == null or r["state"] != "home":
+		return
+	var y := level_of(l.y)
+	var probe := Vector3(clampf(l.x, -7.2, 7.2), y, clampf(l.z, -7.3, 3.4))
+	var hub := _nearest(probe)
+	if hub == "":
+		return
+	var names := route(_nearest(r["lp"]), hub)
+	if names.is_empty():
+		return
+	var pts := []
+	for n in names:
+		pts.append(NODES[n])
+	pts.append(probe)
+	r["probe"] = [probe, r["ly"], "stand", hub, "cherche d'où vient le bruit"]
+	r["path"] = pts
+	r["act"] = "enquete"
+	r["speed"] = WALK * 1.4
+	r["wait"] = 0.0
+
+func _spot(r: Dictionary) -> Array:
+	if r.get("act", "") == "enquete" and r.has("probe"):
+		return r["probe"]
+	return SPOTS.get(r.get("act", ""), [Vector3.ZERO, 0.0, "stand", "", "attend"])
+
 func look(r: Dictionary, world_yaw: float) -> void:
 	## Un bruit : l'habitant se tourne et s'arrête un instant.
 	r["ly"] = world_yaw - PI
@@ -993,7 +1021,7 @@ func tick(r: Dictionary, dt: float) -> void:
 	var path: Array = r["path"]
 	var want_sit := 0.0
 	if path.is_empty():
-		var s: Array = SPOTS.get(r["act"], [Vector3.ZERO, 0.0, "stand"])
+		var s: Array = _spot(r)
 		if s[2] == "sit":
 			want_sit = 1.0
 		r["wait"] -= dt
@@ -1019,7 +1047,7 @@ func tick(r: Dictionary, dt: float) -> void:
 				r["lp"] = target
 				path.pop_front()
 				if path.is_empty():
-					var s: Array = SPOTS[r["act"]]
+					var s: Array = _spot(r)
 					r["ly"] = float(s[1])
 					var sit_spot: bool = s[2] == "sit"
 					r["wait"] = _rng.randf_range(14.0, 30.0) if sit_spot else _rng.randf_range(7.0, 18.0)
@@ -1053,4 +1081,4 @@ func doing(r: Dictionary) -> String:
 		return "dort"
 	if not r.get("path", []).is_empty():
 		return "marche"
-	return SPOTS.get(r.get("act", ""), [0, 0, 0, 0, "attend"])[4]
+	return _spot(r)[4]
