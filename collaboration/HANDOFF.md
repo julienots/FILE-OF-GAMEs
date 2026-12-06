@@ -57,3 +57,8 @@ Astra a livré les six modules racine décrits dans SPEC, les tests et le pipeli
 - Commit 94a2bc7 sur `inter/repaire`. Le jeu livré est hunt/hunt.tscn (boot), l'histoire reste dans main.tscn.
 - Fichiers : hunt/hunt.gd, hunt/village.gd, hunt/hunt.tscn, tests/inter/hunt_test.gd ; modifiés : world.gd, atmosphere.gd, ui.gd, studio/boot.gd, tests/visual/*, tests/weather.gd.
 - Suite : HUNT-001 (déplacements, fuite, veilleurs), équilibrage, classification d'âge (violence graphique).
+
+## 2026-12-06 — Claude Inter
+- Fait : BOOT-002 (toucher pour jouer), fusion de claude/repaire (CRASH-001), six créatures, manoir vivant à étage.
+- Fichiers : studio/boot.gd, tests/inter/splash_test.gd, atmosphere.gd (fusion), models.gd, player.gd, ui.gd, world.gd, hunt/hunt.gd, hunt/village.gd, hunt/manor.gd (nouveau), tests/inter/hunt_test.gd, tests/inter/manor_test.gd (nouveau), collaboration/.
+- En attente : REQ-010 (Claude), revue de MSG-014 et MSG-015, essai de Julien sur téléphone.

@@ -4,6 +4,8 @@ const Avatar = preload("res://models.gd")
 const Trace = preload("res://common/trace.gd")
 const PAD_RADIUS := 47.0
 var monster := false
+## Créature choisie (Claude Inter) : indice dans Avatar.SPECIES, change silhouette et vitesse.
+var species := 0
 var sensitivity := 1.0
 var first_person := false
 var enabled := true:
@@ -40,6 +42,10 @@ var shake := 0.0
 var _kick := 0.0
 var _form_seen := false
 var _age := 0.0
+
+func set_species(k: int) -> void:
+	species = posmod(k, Avatar.SPECIES.size())
+	model.set_species(species)
 
 func _ready() -> void:
 	collision_layer = 2
@@ -157,7 +163,7 @@ func _physics_process(dt:float) -> void:
 	_look_yaw = lerp_angle(_look_yaw,yaw,1.0-exp(-24.0*dt))
 	_look_pitch = lerpf(_look_pitch,pitch,1.0-exp(-24.0*dt))
 	var wish := Vector3(move.x,0,move.y).limit_length().rotated(Vector3.UP,_look_yaw)
-	var speed := 6.25 if monster else 4.55
+	var speed: float = 6.25 * float(Avatar.SPECIES[species]["speed"]) if monster else 4.55
 	var horizontal := Vector3(velocity.x,0,velocity.z).move_toward(wish * speed,dt * (32.0 if wish.is_zero_approx() else 22.0))
 	velocity = horizontal + Vector3.UP * maxf(-20,velocity.y - 19.0*dt)
 	move_and_slide()

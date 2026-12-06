@@ -23,11 +23,13 @@ const OUT_SPOTS = [Vector3(-1.7, 0, 6.3), Vector3(1.7, 0, 6.6)]
 const HINGE = Vector3(-0.65, 0, 4.0)
 const DOOR_OPEN = 1.7
 const EYE = 1.55
-const REACH = 1.9            # portée de l'attaque
+const REACH = 1.9            # portée de l'attaque par défaut
+var reach := REACH           # selon la créature choisie (hunt.gd)
 const COWER_TIME = 14.0
 const STEP = 0.15            # pas de la perception
 
 var player: Node3D
+var manor: Node3D            # hunt/manor.gd, maison 16 (facultatif : sans lui, 16 maisons et 28 habitants)
 var air: Node3D
 var alert := 0.0             # 0..100, tenu par hunt.gd
 var residents: Array = []    # voir _resident()
@@ -42,6 +44,11 @@ var _blood: StandardMaterial3D
 func _ready() -> void:
 	_rng.seed = 4417
 	frames = WORLD.house_frames()
+	var sizes: Array = HOUSE_SIZES.duplicate()
+	if manor:
+		manor.village = self
+		frames.append(manor.FRAME)
+		sizes.append(manor.FAMILY.size())
 	_blood = StandardMaterial3D.new()
 	_blood.albedo_color = Color("4a0505")
 	_blood.roughness = 0.25
@@ -72,6 +79,12 @@ func _ready() -> void:
 		lamp.distance_fade_length = 12
 		add_child(lamp)
 		lamps.append(lamp)
+		if manor and h == frames.size() - 1:
+			glows.append(manor.glow)
+			for k in sizes[h]:
+				residents.append(_resident(id, h, k))
+				id += 1
+			continue
 		var glow := Node3D.new()
 		for side in [-1, 1]:
 			var q := MeshInstance3D.new()
@@ -84,7 +97,7 @@ func _ready() -> void:
 			glow.add_child(q)
 		add_child(glow)
 		glows.append(glow)
-		for k in HOUSE_SIZES[h]:
+		for k in sizes[h]:
 			residents.append(_resident(id, h, k))
 			id += 1
 	update_routine(true)
@@ -93,9 +106,20 @@ func _resident(id: int, h: int, k: int) -> Dictionary:
 	var m = Avatar.new()
 	m.variant = id + 1
 	add_child(m)
-	return {"id": id, "name": FIRST[id], "house": h, "slot": k, "model": m, "state": "home",
+	var r := {"id": id, "name": FIRST[id] if id < FIRST.size() else "", "house": h, "slot": k, "model": m, "state": "home",
 		"fear": 0.0, "sus": 0.0, "cower": 0.0, "insomniac": false, "found": false,
 		"pos": Vector3.ZERO, "yaw": 0.0, "blood": null}
+	if is_manor(h):
+		r["manor"] = true
+		r["name"] = manor.FAMILY[k]
+		r["lp"] = null
+	return r
+
+func is_manor(h: int) -> bool:
+	return manor != null and h == WORLD.NAMES.size()
+
+func house_name(h: int) -> String:
+	return manor.NAME if is_manor(h) else WORLD.NAMES[h]
 
 func _door(h: int, mat: Material) -> void:
 	var pivot := Node3D.new()
@@ -151,7 +175,7 @@ func update_routine(force := false) -> void:
 		if ph == "night":
 			want = "home" if r["insomniac"] else "sleep"
 		elif ph == "day":
-			want = "out"
+			want = "home" if r.has("manor") else "out"
 		if r["state"] != want or force:
 			r["state"] = want
 			r["sus"] = 0.0
@@ -169,6 +193,9 @@ func update_routine(force := false) -> void:
 	_lamps()
 
 func _place(r: Dictionary) -> void:
+	if r.has("manor"):
+		manor.place(r)
+		return
 	var f: Transform3D = frames[r["house"]]
 	var k: int = r["slot"]
 	var m: Node3D = r["model"]
@@ -209,6 +236,8 @@ func _lamps() -> void:
 				lit = true
 		lamps[h].visible = lit and ph != "day"
 		glows[h].visible = lamps[h].visible
+	if manor:
+		manor.set_lit(lamps[frames.size() - 1].visible)
 
 # --- Boucle ------------------------------------------------------------------
 
@@ -232,6 +261,8 @@ func _process(dt: float) -> void:
 		elif r["state"] != "dead":
 			r["fear"] = maxf(0.0, r["fear"] - dt * 0.8)
 			r["model"].fright = r["fear"] * 0.01
+		if r.has("manor"):
+			manor.tick(r, dt)
 	while _t >= STEP:
 		_t -= STEP
 		perceive(STEP)
@@ -287,6 +318,8 @@ func scream(r: Dictionary) -> void:
 	if air:
 		air.effect("scream", r["pos"])
 	alarm.emit(r["id"], r["pos"])
+	if r.has("manor"):
+		manor.place(r)
 	# Toute la maisonnée et les voisins proches se réveillent, allument et verrouillent.
 	for o in residents:
 		if o["state"] in ["dead", "alert"] or o == r:
@@ -315,7 +348,10 @@ func noise(pos: Vector3, radius: float) -> int:
 			woke += 1
 		if r["state"] in ["home", "alert", "out"]:
 			var to: Vector3 = pos - r["pos"]
-			_stand(r, r["pos"], atan2(-to.x, -to.z))
+			if r.has("manor"):
+				manor.look(r, atan2(-to.x, -to.z))
+			else:
+				_stand(r, r["pos"], atan2(-to.x, -to.z))
 			r["sus"] = minf(0.9, r["sus"] + 0.25)
 	if woke:
 		_lamps()
@@ -327,7 +363,10 @@ func noise(pos: Vector3, radius: float) -> int:
 func inside(pos: Vector3) -> int:
 	for h in frames.size():
 		var l: Vector3 = frames[h].affine_inverse() * pos
-		if absf(l.x) < 3.9 and absf(l.z) < 3.95:
+		if is_manor(h):
+			if manor.inside_local(l):
+				return h
+		elif absf(l.x) < 3.9 and absf(l.z) < 3.95:
 			return h
 	return -1
 
@@ -388,7 +427,7 @@ func scare(pos: Vector3, radius := 7.0) -> Array:
 
 func victim_near(pos: Vector3) -> int:
 	var best := -1
-	var best_d := REACH
+	var best_d := reach
 	for r in residents:
 		if r["state"] == "dead":
 			continue
@@ -413,7 +452,12 @@ func attack(pos: Vector3) -> Dictionary:
 	var was: Vector3 = r["pos"]
 	var in_bed: bool = r["state"] == "sleep"
 	# Tué dans son lit : le corps reste sur le matelas, la tête sur l'oreiller ; sinon il tombe au sol.
-	if in_bed:
+	if r.has("manor"):
+		var lay: Array = manor.corpse(r, in_bed)
+		r["pos"] = lay[0]
+		r["yaw"] = lay[1] if in_bed else atan2(-to.x, -to.z) + PI + _rng.randf_range(-0.5, 0.5)
+		r["model"].sitting = 0.0
+	elif in_bed:
 		r["yaw"] = frames[r["house"]].basis.get_euler().y
 		r["pos"] = Vector3(was.x, 0.88, was.z)
 	else:
@@ -473,7 +517,7 @@ func _bleed(r: Dictionary, fresh: bool) -> void:
 		drop.material_override = _blood
 		var a := spray.randf() * TAU
 		var dist := spray.randf_range(0.9, 1.9)
-		drop.position = Vector3(cos(a) * dist, 0.03, sin(a) * dist)
+		drop.position = Vector3(cos(a) * dist, (3.4 if lift > 2.5 else 0.0) + 0.03, sin(a) * dist)
 		root.add_child(drop)
 	r["blood"] = root
 
@@ -522,15 +566,17 @@ func prompt_at(pos: Vector3, monster: bool) -> String:
 	if id >= 0 and monster:
 		var r: Dictionary = residents[id]
 		var how: String = {"sleep": "endormi", "cower": "paralysé de peur", "alert": "sur ses gardes", "home": "éveillé", "out": "éveillé"}[r["state"]]
+		if r.has("manor") and r["state"] == "home":
+			how = manor.doing(r)
 		return "%s · %s · Attaquer" % [r["name"], how]
 	var h := door_near(pos)
 	if h >= 0:
 		var d: Dictionary = doors[h]
 		if d["broken"]:
-			return WORLD.NAMES[h] + " · porte enfoncée"
+			return house_name(h) + " · porte enfoncée"
 		if d["locked"] and not d["open"]:
-			return WORLD.NAMES[h] + (" · verrouillée · Porte pour enfoncer (bruyant)" if monster else " · verrouillée")
-		return WORLD.NAMES[h] + (" · Porte pour refermer" if d["open"] else " · Porte pour ouvrir")
+			return house_name(h) + (" · verrouillée · Porte pour enfoncer (bruyant)" if monster else " · verrouillée")
+		return house_name(h) + (" · Porte pour refermer" if d["open"] else " · Porte pour ouvrir")
 	return ""
 
 # --- Sauvegarde --------------------------------------------------------------
@@ -560,7 +606,7 @@ func restore_state(data) -> bool:
 		for x in e:
 			if not (x is float or x is int) or not is_finite(float(x)):
 				return false
-		if not int(e[0]) in [0, 1] or not int(e[1]) in [0, 1] or absf(e[2]) > 60 or e[3] < 0 or e[3] > 2 or absf(e[4]) > 60 or absf(e[5]) > 10:
+		if not int(e[0]) in [0, 1] or not int(e[1]) in [0, 1] or absf(e[2]) > 60 or e[3] < 0 or e[3] > 5 or absf(e[4]) > 60 or absf(e[5]) > 10:
 			return false
 	for x in ds:
 		if not (x is float or x is int) or not int(x) in [0, 1]:
@@ -594,6 +640,9 @@ func reset() -> void:
 		r["found"] = false
 		r["insomniac"] = false
 		r["model"].set_process(true)
+		r["model"].sitting = 0.0
+		if r.has("manor"):
+			r["lp"] = null
 	for d in doors:
 		d["broken"] = false
 		d["locked"] = false

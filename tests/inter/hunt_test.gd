@@ -50,8 +50,8 @@ func run() -> void:
 	var v = g.village
 	# --- Village complet
 	check(WORLD.house_frames().size() == 16 and g.world.houses.size() == 16, "16 houses")
-	check(v.residents.size() == 28 and v.alive() == 28, "28 residents")
-	check(v.doors.size() == 16 and v.lamps.size() == 16, "a door and a lamp per house")
+	check(v.residents.size() == 34 and v.alive() == 34, "34 residents (28 in the cottages, 6 in the manor)")
+	check(v.doors.size() == 17 and v.lamps.size() == 17, "a door and a lamp per house, manor included")
 	var glass := 0
 	for c in g.world.get_children():
 		if c is MultiMeshInstance3D and c.material_override == g.world.glass:
@@ -73,7 +73,7 @@ func run() -> void:
 	var asleep := 0
 	for r in v.residents:
 		if r["state"] == "sleep": asleep += 1
-	check(v.phase() == "night" and asleep == 28, "night: everyone asleep (%d)" % asleep)
+	check(v.phase() == "night" and asleep == 34, "night: everyone asleep (%d)" % asleep)
 	check(not v.lamps[0].visible, "night: lamps out")
 	set_clock(g, 150.0)
 	check(v.phase() == "day" and v.residents[0]["state"] == "out" and v.doors[0]["open"], "day: outside, doors open")
@@ -95,7 +95,7 @@ func run() -> void:
 	check(g.village.prompt_at(g.player.global_position, true).ends_with("Attaquer"), "attack prompt next to a sleeper")
 	var before_alert: float = g.alert
 	g.action("attack")
-	check(a["state"] == "dead" and v.alive() == 27, "sleeper killed")
+	check(a["state"] == "dead" and v.alive() == 33, "sleeper killed")
 	check(g.alert == before_alert, "silent kill raises no alarm")
 	check(a["blood"] != null and a["blood"].get_child_count() == 8, "blood pool and splatter")
 	check(g.kills == 1 and g._flash.color.a > 0.4, "kill counted, red flash")
@@ -161,18 +161,18 @@ func run() -> void:
 	check(a["found"], "body marked as found")
 
 	# --- Sauvegarde
-	var dead_before: int = 28 - v.alive()
+	var dead_before: int = 34 - v.alive()
 	check(g.save_game(), "save")
 	drop(g)
 	g = await spawn()
 	v = g.village
-	check(28 - v.alive() == dead_before and v.residents[0]["state"] == "dead" and v.residents[0]["blood"] != null, "bodies restored with their blood")
+	check(34 - v.alive() == dead_before and v.residents[0]["state"] == "dead" and v.residents[0]["blood"] != null, "bodies restored with their blood")
 	check(v.doors[10]["broken"], "broken door restored")
 	check(g.kills == dead_before, "kill count restored")
 	check(not v.restore_state({"v": 1, "r": [], "d": []}), "malformed village state refused")
-	check(28 - v.alive() == dead_before, "refusal keeps the current state")
+	check(34 - v.alive() == dead_before, "refusal keeps the current state")
 	g.action("reset")
-	check(v.alive() == 28 and not v.doors[10]["broken"] and g.alert == 0.0, "new hunt resets the village")
+	check(v.alive() == 34 and not v.doors[10]["broken"] and g.alert == 0.0, "new hunt resets the village")
 	drop(g)
 	wipe()
 	print("hunt checks %d, failures %d" % [checks, failures])

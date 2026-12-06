@@ -38,6 +38,8 @@ const WIN_W = 1.2
 const WIN_H = 1.2
 ## [{frame, name}] des maisons habitables, dans l'ordre de NAMES.
 var houses := []
+## Chasse libre : terrain dégagé au bout de la grand-rue pour le manoir (hunt/manor.gd). Faux dans l'histoire.
+var manor_site := false
 
 static func house_frames()->Array:
 	## Repères des 16 maisons, calculés sans construire le monde (tests, sauvegarde).
@@ -277,7 +279,7 @@ func forest():
 				if absf(x)<8 and z< -33:continue
 			var pt:=Vector3(x,0,z)
 			if pt.distance_to(LAKE)<10:continue
-			if lair_clearing(pt) or place_clearing(pt) or village_clearing(pt):
+			if lair_clearing(pt) or place_clearing(pt) or village_clearing(pt) or (manor_site and absf(x) < 12.5 and z > 35.5 and z < 57.0):
 				# Mêmes tirages qu'un arbre planté : le reste de la forêt ne bouge pas.
 				rng.randf_range(7,18)
 				rng.randi()

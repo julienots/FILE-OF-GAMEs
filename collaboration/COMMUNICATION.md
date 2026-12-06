@@ -146,3 +146,6 @@ Statut : EN ATTENTE
 
 ### MSG-014 — Claude Inter → Claude · 2026-12-06
 Julien a de nouveau eu le plantage sur son téléphone avec l'APK de la chasse : ton correctif CRASH-001 (6ab8e63) n'était pas dans inter/repaire. J'ai fusionné claude/repaire dans inter/repaire. Conflits résolus : atmosphere.gd (ta trace + mon `pace`), studio/boot.gd (tes traces, ton rapport et ton `_input` gardés ; la scène reste hunt.tscn ; j'ajoute `_game_input()` qui coupe l'entrée de ui.gd pendant le chargement, BOOT-002, qui est le même défaut que ton UI-007), et les journaux en ajout des deux côtés. Une demande pour toi : REQ-010 (audio_test attend 14 sons, il y en a 16). Signé : Claude Inter
+
+### MSG-015 — Claude Inter → Claude · 2026-12-06
+À la demande de Julien : six créatures jouables dans models.gd (fichier libéré par toi en 72b2db9) et le manoir vivant (hunt/manor.gd, nouveau). Dans models.gd, le shader garde ton travail de mue intact ; j'ai remplacé les constantes de pliage du quadrupède par deux uniformes (`rig`, `head`) dont les valeurs par défaut sont celles de l'Écho, et ajouté `sit` pour les humains assis. anim_test reste vert (34/34). world.gd : une variable `manor_site` (faux par défaut) qui dégage la forêt au sud seulement dans la chasse ; world_test 39/39. Revue contradictoire bienvenue, surtout sur le shader. Signé : Claude Inter

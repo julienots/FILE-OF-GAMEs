@@ -10,3 +10,8 @@ Godot 4.5.1 Compatibility pour export ARM64 hors ligne. Village compact procédu
 - **Chasse libre remplace l'histoire** à l'écran : studio/boot.gd lance hunt/hunt.tscn. L'histoire « Les quatre voix » (main.tscn, game.gd et les modules de Claude) reste dans le dépôt et dans la CI tant que Julien n'a pas décidé de la retirer.
 - **Repéré = alerte du village** : cri, voisins réveillés, lampes, portes verrouillées ; pas de mort du joueur.
 - **Village de 16 maisons, 28 habitants.**
+
+## 2026-12-06 — Six créatures et manoir vivant (Julien, consigné par Claude Inter)
+- Julien : « 6 monstres différents, ultra terrifiants, pas pareils » et « une maison principale ultra complète avec étage, grande de l'intérieur, des habitants qui bougent, vivent, regardent, font leur vie ».
+- Choix de Claude Inter (à confirmer par Julien) : les six créatures sont jouables et se choisissent sur l'écran titre (bouton « Créature »). Chacune a sa silhouette, son allure (gabarit d'animation propre) et son caractère de chasse : vitesse, bruit des pas, rayon d'Effrayer, allonge. Le choix est sauvegardé.
+- Le manoir des Verne est la maison 16, au bout de la grand-rue (sud), seulement dans la chasse : le monde de l'histoire n'est pas modifié (world.gd : `manor_site` faux par défaut).

@@ -3,6 +3,10 @@ extends Node3D
 ## en bois noyé, genoux d'araignée plus hauts que le dos, crâne pâle à six yeux au bout d'un long cou, bois et queue-fouet.
 ## One surface per form. UV.x encodes an anatomical segment for vertex animation.
 var variant := 0
+## Espèce de la créature (Claude Inter) : 0 à 5, voir SPECIES.
+var species := 0
+## Habitant assis (0..1), voir l'uniforme sit du shader.
+var sitting := 0.0
 var monster := false
 var fright := 0.0
 var blend := 0.0
@@ -61,27 +65,34 @@ void bend(inout vec3 p,inout vec3 n,vec2 origin,float a){
 	mat2 r=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
 	p.yz=r*(p.yz-origin)+origin;n.yz=r*n.yz;
 }
+// Gabarit de la créature (Claude Inter, 6 espèces) : rig = (hanche y, genou y, hanche z, genou z),
+// head = (pivot y, pivot z, départ de la queue z, ampleur du pas).
+uniform vec4 rig = vec4(1.28,1.82,.55,.72);
+uniform vec4 head = vec4(1.36,-.62,.75,1.);
+// Habitants assis (manoir) : 1 = cuisses à l'horizontale, tibias verticaux.
+uniform float sit = 0.0;
 void beast(inout vec3 p,inout vec3 n,float id,float f,float stride,float t,float pose,float panic){
 	// Quadrupède : 6-9 cuisses (avant G, avant D, arrière G, arrière D), 10-13 bas des pattes,
 	// 1 cou et crâne, 5 queue. Allure en diagonale : avant gauche avec arrière droite.
 	float breath=sin(t*1.7);
+	stride*=head.w;
 	if(id>=6. && id<=13.){
 		float leg=id>=10.?id-10.:id-6.;
 		bool front=leg<2.;
 		float ph=(leg==0.||leg==3.)?0.:3.14159;
-		float hz=front?-.55:.55;
-		float kz=front?-.72:.72;
+		float hz=front?-rig.z:rig.z;
+		float kz=front?-rig.w:rig.w;
 		float fidget=.05*sin(t*(1.3+leg*.37)+leg*2.1)*(1.-stride);
-		if(id>=10.) bend(p,n,vec2(1.82,kz),.55*stride*max(cos(f+ph),0.)+fidget);
-		bend(p,n,vec2(1.28,hz),.42*stride*sin(f+ph)+fidget*.6);
+		if(id>=10.) bend(p,n,vec2(rig.y,kz),.55*stride*max(cos(f+ph),0.)+fidget);
+		bend(p,n,vec2(rig.x,hz),.42*stride*sin(f+ph)+fidget*.6);
 	}else if(id==1.){
 		// Tête : tressautements irréguliers, se relève quand un pouvoir est lancé.
 		float jerk=step(.86,sin(t*1.13)*sin(t*.71))*sin(t*31.);
-		float reach=max(-.62-p.z,0.);
+		float reach=max(head.y-p.z,0.);
 		p.x+=reach*(.10*jerk+.05*sin(t*.9));
-		bend(p,n,vec2(1.36,-.62),.035*breath+.55*pose+.30*panic-.12*stride+.08*jerk);
+		bend(p,n,head.xy,.035*breath+.55*pose+.30*panic-.12*stride+.08*jerk);
 	}else if(id==5.){
-		float tail=max(p.z-.75,0.);
+		float tail=max(p.z-head.z,0.);
 		p.x+=sin(t*2.6-tail*3.)*.22*tail;
 		p.y+=sin(t*1.9-tail*2.)*.06*tail;
 	}
@@ -102,8 +113,8 @@ void vertex(){
 	if(k>.5){
 		beast(VERTEX,NORMAL,id,f,stride,motion.z,pose,panic);
 	}else if(id>=6. && id<=9.){
-		if(id>=8.) bend(VERTEX,NORMAL,vec2(.47+.09*k,-.025),-.58*stride*max(side*cos(f),0.));
-		bend(VERTEX,NORMAL,vec2(.87+.17*k,0.),.53*w);
+		if(id>=8.) bend(VERTEX,NORMAL,vec2(.47+.09*k,-.025),-.58*stride*max(side*cos(f),0.)-1.5708*sit);
+		bend(VERTEX,NORMAL,vec2(.87+.17*k,0.),.53*w+1.5708*sit);
 	}else{
 		if(id>=2. && id<=5.){
 			if(id>=4.) bend(VERTEX,NORMAL,vec2(1.09,0.),.18+.22*stride+1.02*panic+.15*pose);
@@ -148,8 +159,44 @@ func _ready():
 		_add(true)
 	_draw_pose()
 
+## Les six créatures (choix de Julien du 2026-12-06) : silhouette, gabarit d'animation et caractère de chasse.
+## speed : vitesse ; noise : portée du bruit des pas ; scare : rayon d'Effrayer ; reach : portée d'attaque.
+const SPECIES = [
+	{"name": "L'Écho du déversoir", "rig": Vector4(1.28, 1.82, .55, .72), "head": Vector4(1.36, -.62, .75, 1.),
+		"speed": 1.0, "noise": 1.0, "scare": 7.0, "reach": 1.9,
+		"text": "Crâne de cerf noyé, six yeux, côtes ouvertes. Équilibrée en tout."},
+	{"name": "La Tisseuse", "rig": Vector4(1.45, 2.55, .30, .50), "head": Vector4(1.55, -.35, .35, .8),
+		"speed": 0.9, "noise": 0.5, "scare": 6.0, "reach": 2.5,
+		"text": "Un buste de femme cousu sur quatre pattes d'araignée. Presque muette, longue allonge."},
+	{"name": "Le Pendu", "rig": Vector4(1.0, 1.45, .70, .90), "head": Vector4(1.05, -.80, .80, .9),
+		"speed": 0.8, "noise": 0.6, "scare": 10.0, "reach": 1.9,
+		"text": "Il rampe sur ses bras, la nuque brisée, la tête qui pend sous lui. Sa terreur porte loin."},
+	{"name": "La Gorge", "rig": Vector4(.85, .50, .75, .85), "head": Vector4(1.85, -.75, .90, .6),
+		"speed": 0.75, "noise": 1.4, "scare": 8.0, "reach": 2.3,
+		"text": "Un ventre gonflé fendu d'une bouche verticale. Lente et bruyante, mais rien ne lui échappe."},
+	{"name": "L'Écorché", "rig": Vector4(1.5, 1.0, .75, .60), "head": Vector4(1.6, -.85, .80, 1.2),
+		"speed": 1.35, "noise": 1.2, "scare": 5.0, "reach": 1.9,
+		"text": "Un loup sans peau, muscles à vif, mâchoire décrochée. Le plus rapide, et on l'entend venir."},
+	{"name": "La Mère-Corbeau", "rig": Vector4(1.15, 1.75, .45, .75), "head": Vector4(2.0, -.50, .55, .9),
+		"speed": 1.1, "noise": 0.8, "scare": 9.0, "reach": 2.0,
+		"text": "Plumes en lambeaux, ailes en béquilles, bec d'os et grappe d'yeux. Furtive et effrayante."},
+]
+
+func set_species(k: int) -> void:
+	## Change de créature : la forme bestiale est reconstruite (maillage mis en cache par espèce).
+	k = posmod(k, SPECIES.size())
+	if k == species and forms.size() > 1:
+		return
+	species = k
+	if forms.size() > 1:
+		var old = forms[1]
+		forms.remove_at(1)
+		old.queue_free()
+		_add(true)
+		_draw_pose()
+
 func _add(beast:bool):
-	var key = -1 if beast else variant % 8
+	var key = -1 - species if beast else variant % 8
 	if not cache.has(key):
 		st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -162,6 +209,9 @@ func _add(beast:bool):
 	var mat = ShaderMaterial.new()
 	mat.shader = shader
 	mat.set_shader_parameter("other",float(beast))
+	if beast:
+		mat.set_shader_parameter("rig",SPECIES[species]["rig"])
+		mat.set_shader_parameter("head",SPECIES[species]["head"])
 	node.material_override = mat
 	forms.append(node)
 	add_child(node)
@@ -292,6 +342,7 @@ func _draw_pose():
 		mat.set_shader_parameter("motion",Vector4(phase,clampf(speed/3.4,0,1.2),clock,clampf(fright,0,1)))
 		mat.set_shader_parameter("state",Vector3(sin(PI*accent),1.,maxf(sin(PI*blend),charge)))
 		mat.set_shader_parameter("dissolve",d)
+		mat.set_shader_parameter("sit",sitting)
 		mat.set_shader_parameter("rise",1. if mine else 0.)
 		mat.set_shader_parameter("edge_color",Vector3(edge.r,edge.g,edge.b))
 
@@ -428,6 +479,15 @@ const VOID = "120f14"
 const EYE = "*fff1c4"
 
 func _build_beast():
+	match species:
+		1: return _build_weaver()
+		2: return _build_hanged()
+		3: return _build_maw()
+		4: return _build_flayed()
+		5: return _build_crow()
+	_build_echo()
+
+func _build_echo():
 	## Silhouette lisible de loin : masse sombre basse, genoux pointus au-dessus du dos, crâne pâle en avant.
 	bone=0
 	rod(p(0,1.36,-.80),p(0,1.33,-.32),.22,.34,BARK,9,.85)
@@ -515,3 +575,311 @@ func _build_beast():
 	for j in 4:
 		rod(tail[j],tail[j+1],.07-.015*j,.055-.015*j,BARK,6)
 		rod(tail[j]+p(0,.05,.1),tail[j]+p(0,.14,.2),.02,.001,BONE,4)
+
+# --- Les cinq autres créatures (Claude Inter, 2026-12-06) ------------------------------------
+# Mêmes os que l'Écho (0 corps, 1 tête, 5 queue, 6-9 cuisses, 10-13 bas des pattes) ; chaque
+# espèce place hanches et genoux sur son gabarit SPECIES[k]["rig"] pour que le shader plie juste.
+
+const FLESH = "b5917e"
+const VEIN = "5a2f3a"
+const RAW = "6e1a1c"
+const SINEW = "c9b7a0"
+const PALE = "d6d0c4"
+const ASH = "7d8a93"
+const RAG = "2b2d33"
+const PITCH = "15151c"
+const PLUME = "262632"
+const HAIR_BLACK = "0d0c10"
+
+func _leg(i:int,hip:Vector3,knee:Vector3,ankle:Vector3,foot:Vector3,r:Array,up:String,low:String,claws:=3,claw_len:=.22,claw_col:=BONE):
+	bone=6+i
+	rod(hip,knee,r[0],r[1],up,7)
+	bone=10+i
+	rod(knee,ankle,r[1],r[2],low,6)
+	rod(ankle,foot,r[2],r[3],low,6)
+	var s=signf(foot.x) if absf(foot.x)>.001 else 1.
+	var dz=-1. if foot.z<0 else 1.
+	for j in claws:
+		var a=(j-(claws-1)*.5)*.5
+		rod(foot,foot+p(claw_len*s*sin(a)*.8+.03*s,-.03,-claw_len*cos(a)*(1. if dz<0 else -.5)),r[3]*.8,.003,claw_col,4)
+
+func _eyes(c:Vector3,n:int,spread:float,size:float,seed_k:float,glow:=EYE):
+	## Grappe d'yeux pâles et lumineux, chacun dans une orbite noire.
+	for j in n:
+		var a=j*2.399+seed_k
+		var rr=spread*sqrt(float(j)/maxf(n,1))
+		var e=c+p(cos(a)*rr,sin(a)*rr*.7,-.01*j)
+		var sz=size*(.6+.4*absf(sin(j*1.7+seed_k)))
+		rod(e,e+p(0,0,-.02),sz*1.4,sz*1.2,VOID,6)
+		rod(e+p(0,0,-.015),e+p(0,0,-.03),sz,sz*.8,glow,6)
+
+func _build_weaver():
+	## La Tisseuse : céphalothorax bas, abdomen énorme qui oscille, buste de femme pâle dressé à l'avant.
+	bone=0
+	rod(p(0,1.45,-.40),p(0,1.48,.30),.22,.27,PITCH,9,.8)
+	for j in 6:
+		var z=-.3+.11*j
+		rod(p(0,1.70,z),p(.02*sin(j*2.),1.92,z+.05),.03,.001,BONE,4)
+	for i in 4:
+		var front=i<2
+		var s=-1. if i%2==0 else 1.
+		var dz=-1. if front else 1.
+		_leg(i,p(.16*s,1.45,.30*dz),p(.95*s,2.55,.50*dz),p(1.45*s,.95,.78*dz),p(1.55*s,.02,.86*dz),[.07,.05,.032,.012],PITCH,RAG,1,.3)
+		# Poils raides le long du tibia.
+		bone=10+i
+		for j in 4:
+			var t=.2+.2*j
+			var q=p(.95*s,2.55,.50*dz).lerp(p(1.45*s,.95,.78*dz),t)
+			rod(q,q+p(.12*s,.05,.04*dz),.012,.001,BONE,3)
+	bone=5
+	rod(p(0,1.50,.30),p(0,1.62,.85),.26,.58,PITCH,10,.9)
+	rod(p(0,1.62,.85),p(0,1.38,1.55),.58,.30,PITCH,10,.9)
+	rod(p(0,1.38,1.55),p(0,1.10,1.80),.30,.05,RAG,8)
+	# Marques pâles en forme de visage sur l'abdomen.
+	for s in [-1.,1.]:
+		rod(p(.18*s,2.16,1.0),p(.20*s,2.17,1.08),.07,.06,PALE,6)
+		rod(p(.20*s,2.15,1.04),p(.21*s,2.16,1.08),.035,.03,VOID,5)
+	rod(p(0,1.95,1.32),p(0,1.92,1.42),.12,.03,PALE,6,.4)
+	for j in 8:
+		var a=j*.8
+		rod(p(.3*cos(a),1.62+.5*abs(sin(a)),1.0+.25*sin(a*1.7)),p(.38*cos(a),1.75+.6*abs(sin(a)),1.05+.3*sin(a*1.7)),.03,.001,BONE,4)
+	bone=1
+	# Buste humain cousu : côtes, coutures noires, épaules osseuses.
+	rod(p(0,1.50,-.38),p(0,1.95,-.48),.17,.15,PALE,8,.75)
+	rod(p(0,1.95,-.48),p(0,2.32,-.55),.15,.19,PALE,8,.7)
+	for j in 4:
+		rod(p(-.16,1.8+.12*j,-.62),p(.16,1.8+.12*j,-.62),.012,.012,BONE,4)
+	rod(p(0,1.55,-.60),p(0,2.30,-.70),.01,.01,VOID,4)
+	rod(p(-.32,2.32,-.55),p(.32,2.32,-.55),.07,.07,PALE,6)
+	rod(p(0,2.34,-.56),p(0,2.48,-.62),.06,.055,PALE,6)
+	# Tête : pas d'yeux, deux coutures, bouche verticale ouverte jusqu'au menton (agrandie de 45 %).
+	var nb=p(0,2.46,-.62)
+	xf=Transform3D(Basis().scaled(Vector3.ONE*1.45),nb-nb*1.45)
+	rod(p(0,2.46,-.62),p(0,2.80,-.70),.13,.11,PALE,9,.85)
+	for s in [-1.,1.]:
+		rod(p(.03*s,2.67,-.79),p(.08*s,2.66,-.785),.008,.008,VOID,4)
+		for j in 3:
+			rod(p((.035+.02*j)*s,2.69,-.79),p((.035+.02*j)*s,2.64,-.79),.005,.005,VOID,3)
+	rod(p(0,2.62,-.80),p(0,2.44,-.76),.04,.03,VOID,6,.5)
+	for j in 5:
+		var y=2.6-.035*j
+		for s in [-1.,1.]:
+			rod(p(.035*s,y,-.81),p(.012*s,y-.01,-.81),.008,.001,BONE,3)
+	xf=Transform3D.IDENTITY
+	# Longs cheveux noirs qui pendent jusqu'aux genoux des pattes.
+	for j in 14:
+		var a=-1.4+j*.215
+		var top=p(.12*sin(a),2.78,-.70+.10*cos(a))
+		rod(top,top+p(.08*sin(a),-.75-.25*abs(sin(j*2.3)),-.12),.02,.004,HAIR_BLACK,3)
+	# Quatre bras maigres : deux qui pendent jusqu'au sol, deux levés en crochets.
+	for s in [-1.,1.]:
+		var sh=p(.32*s,2.30,-.55)
+		var el=p(.48*s,1.55,-.85)
+		var wr=p(.42*s,.80,-1.05)
+		rod(sh,el,.045,.035,PALE,5)
+		rod(el,wr,.035,.025,PALE,5)
+		for j in 4:
+			rod(wr,wr+p((.04*j-.06)*s,-.28,-.05),.01,.002,PALE,3)
+		var e2=p(.62*s,2.55,-.62)
+		var w2=p(.52*s,2.95,-.95)
+		rod(sh,e2,.035,.03,PALE,5)
+		rod(e2,w2,.03,.02,PALE,5)
+		for j in 3:
+			rod(w2,w2+p((.03*j-.03)*s,.05,-.22),.008,.001,BONE,3)
+
+func _build_hanged():
+	## Le Pendu : homme décharné qui rampe à quatre pattes, nuque brisée, tête à l'envers sous la poitrine.
+	bone=0
+	rod(p(0,1.06,-.72),p(0,1.02,.05),.30,.21,ASH,9,.62)
+	rod(p(0,1.02,.05),p(0,1.00,.70),.21,.26,RAG,9,.7)
+	for s in [-1.,1.]:
+		rod(p(.16*s,1.24,-.62),p(.12*s,1.30,-.30),.09,.02,ASH,5,.4)
+	for j in 7:
+		var z=-.65+.1*j
+		for s in [-1.,1.]:
+			rod(p(.04*s,1.24,z),p(.29*s,1.0,z+.02),.02,.018,"aab3b8",4)
+			rod(p(.29*s,1.0,z+.02),p(.10*s,.80,z+.04),.018,.006,"aab3b8",4)
+	for j in 9:
+		rod(p(0,1.22,-.7+.17*j),p(0,1.27,-.68+.17*j),.035,.012,BONE,4)
+	# Lambeaux de chemise qui pendent.
+	for j in 7:
+		var z=-.4+.17*j
+		var s=1. if j%2 else -1.
+		rod(p(.15*s,.95,z),p(.18*s,.55-.15*abs(sin(j*2.1)),z+.05),.04,.005,RAG,4,.4)
+	# Bras trop longs : épaule, coude levé au-dessus du dos, main aux doigts écartés.
+	for i in 4:
+		var front=i<2
+		var s=-1. if i%2==0 else 1.
+		var dz=-1. if front else 1.
+		if front:
+			_leg(i,p(.24*s,1.0,-.70),p(.62*s,1.45,-.90),p(.66*s,.28,-1.12),p(.62*s,.03,-1.22),[.10,.075,.05,.03],ASH,ASH,5,.26,ASH)
+		else:
+			_leg(i,p(.18*s,1.0,.70),p(.60*s,1.45,.90),p(.58*s,.32,1.18),p(.52*s,.03,1.05),[.13,.08,.05,.04],RAG,ASH,4,.18,ASH)
+	bone=1
+	# Nuque brisée : le cou plonge sous la poitrine ; tête à l'envers, bouche béante vers le haut.
+	rod(p(0,1.05,-.80),p(0,.82,-.94),.07,.06,ASH,6)
+	rod(p(0,.82,-.94),p(0,.58,-.96),.06,.06,ASH,6)
+	rod(p(0,.62,-.97),p(0,.24,-1.0),.19,.15,ASH,9,.85)
+	for s in [-1.,1.]:
+		var e=p(.06*s,.36,-1.13)
+		rod(e,e+p(0,0,-.02),.04,.035,VOID,6)
+		rod(e+p(0,0,-.01),e+p(0,0,-.03),.022,.018,"*e8eef2",6)
+	rod(p(0,.50,-1.12),p(0,.62,-1.08),.06,.04,VOID,7,.6)
+	for j in 4:
+		for s in [-1.,1.]:
+			rod(p((.015+.015*j)*s,.48,-1.13),p((.015+.015*j)*s,.53,-1.13),.006,.001,BONE,3)
+	# Cheveux qui traînent par terre.
+	for j in 12:
+		var a=j*.52
+		var top=p(.11*cos(a),.22,-1.0+.08*sin(a))
+		rod(top,top+p(.06*cos(a),-.22,.08*sin(a)-.05),.016,.004,HAIR_BLACK,3)
+	# Nœud coulant serré au cou.
+	for j in 6:
+		var a=TAU*j/6.
+		var b=TAU*(j+1)/6.
+		rod(p(.08*cos(a),.80+.08*sin(a),-.93),p(.08*cos(b),.80+.08*sin(b),-.93),.022,.022,"6b5a3e",4)
+	bone=5
+	# La corde coupée traîne derrière lui.
+	var rope=[p(0,1.08,.62),p(0,1.0,.95),p(0,.7,1.3),p(0,.35,1.65),p(0,.06,2.05),p(0,.04,2.5)]
+	for j in 5:
+		rod(rope[j],rope[j+1],.025,.025,"6b5a3e",5)
+
+func _build_maw():
+	## La Gorge : sac de chair gonflé sur pattes courtes, bouche verticale qui fend tout le ventre.
+	bone=0
+	rod(p(0,1.25,-1.0),p(0,1.55,-.15),.72,1.0,FLESH,12,.9)
+	rod(p(0,1.55,-.15),p(0,1.35,.85),1.0,.55,FLESH,12,.9)
+	rod(p(0,1.35,.85),p(0,1.15,1.15),.55,.15,VEIN,10)
+	# Veines sombres sur la peau tendue.
+	for j in 10:
+		var a=j*.62
+		var a0=p(.85*cos(a),1.5+.75*sin(a),-.5+.12*j)
+		rod(a0,a0+p(.1*cos(a+1.),.15*sin(a+1.),.35),.025,.01,VEIN,4)
+	# Plis de graisse en anneaux.
+	for j in 5:
+		var z=-.7+.35*j
+		var rr=[.86,1.0,1.02,.9,.66][j]
+		rod(p(0,1.5,z),p(0,1.5,z+.06),rr,rr,VEIN,12,.9)
+	# La bouche : fente noire de haut en bas, bordée de dents des deux côtés.
+	rod(p(0,.70,-1.03),p(0,1.82,-1.03),.30,.30,VOID,10,.12)
+	for j in 11:
+		var y=.75+.1*j
+		var wdt=.28*sin(PI*(j+.5)/11.)
+		for s in [-1.,1.]:
+			rod(p((wdt+.05)*s,y,-1.04),p(.03*s,y-.04,-1.08),.035,.002,BONE,4)
+	rod(p(0,1.25,-1.02),p(0,1.0,-1.25),.09,.02,"5a1f2a",6,.4)
+	# Grappe d'yeux sur le dessus du sac.
+	_eyes(p(0,2.30,-.55),14,.36,.026,0.,"*ff9f7a")
+	_eyes(p(.55,2.0,-.75),6,.16,.022,2.,"*ff9f7a")
+	_eyes(p(-.55,2.05,-.7),7,.18,.022,4.,"*ff9f7a")
+	for i in 4:
+		var front=i<2
+		var s=-1. if i%2==0 else 1.
+		var dz=-1. if front else 1.
+		_leg(i,p(.62*s,.85,.75*dz),p(.78*s,.50,.85*dz),p(.78*s,.16,.92*dz),p(.80*s,.03,.98*dz),[.2,.17,.13,.1],FLESH,VEIN,4,.14)
+	bone=1
+	# Petite tête aveugle au bout d'un cou mince, qui pend devant la bouche.
+	var neck=[p(0,1.85,-.75),p(0,2.25,-1.0),p(0,2.35,-1.3),p(0,2.15,-1.5)]
+	for j in 3:
+		rod(neck[j],neck[j+1],.07,.06,FLESH,6)
+	rod(p(0,2.15,-1.5),p(0,1.98,-1.62),.13,.09,PALE,8,.8)
+	rod(p(0,2.0,-1.66),p(0,1.62,-1.72),.025,.01,"5a1f2a",5)
+	for s in [-1.,1.]:
+		rod(p(.05*s,2.06,-1.71),p(.06*s,2.04,-1.72),.025,.02,VOID,5)
+	bone=5
+	# Cordons qui traînent derrière.
+	for s in [-1.,0.,1.]:
+		var a0=p(.2*s,1.15,1.1)
+		rod(a0,p(.3*s,.5,1.5),.05,.04,VEIN,5)
+		rod(p(.3*s,.5,1.5),p(.35*s,.04,2.1),.04,.02,VEIN,5)
+
+func _build_flayed():
+	## L'Écorché : loup sans peau, muscle à vif, côtes nues, mâchoire décrochée pleine d'aiguilles.
+	bone=0
+	rod(p(0,1.55,-.85),p(0,1.50,-.10),.24,.27,RAW,9,.8)
+	rod(p(0,1.50,-.10),p(0,1.48,.80),.27,.20,RAW,9,.8)
+	for j in 7:
+		var z=-.7+.13*j
+		for s in [-1.,1.]:
+			rod(p(.06*s,1.74,z),p(.30*s,1.45,z+.02),.022,.02,BONE,5)
+			rod(p(.30*s,1.45,z+.02),p(.12*s,1.22,z+.06),.02,.008,BONE,5)
+	for j in 12:
+		rod(p(0,1.76,-.85+.15*j),p(0,1.86,-.82+.15*j),.04,.01,BONE,4)
+	# Tendons pâles tendus le long du corps.
+	for s in [-1.,1.]:
+		rod(p(.22*s,1.62,-.8),p(.2*s,1.58,.75),.02,.02,SINEW,4)
+		rod(p(.2*s,1.35,-.6),p(.18*s,1.32,.6),.015,.015,SINEW,4)
+	for i in 4:
+		var front=i<2
+		var s=-1. if i%2==0 else 1.
+		if front:
+			_leg(i,p(.22*s,1.5,-.75),p(.30*s,1.0,-.60),p(.30*s,.35,-.82),p(.30*s,.03,-.95),[.12,.07,.045,.035],RAW,RAW,4,.16)
+		else:
+			_leg(i,p(.22*s,1.5,.75),p(.32*s,1.0,.60),p(.30*s,.42,.95),p(.30*s,.03,.85),[.14,.08,.05,.035],RAW,RAW,4,.16)
+		bone=6+i
+		rod(p(.22*s,1.5,-.75 if front else .75),p(.30*s,1.0,-.60 if front else .60),.03,.03,SINEW,4)
+	bone=1
+	var neck=[p(0,1.62,-.85),p(0,1.80,-1.05),p(0,1.92,-1.25)]
+	for j in 2:
+		rod(neck[j],neck[j+1],.15,.12,RAW,7)
+	# Long crâne nu, mâchoire supérieure en avant, mâchoire inférieure pendue grande ouverte.
+	rod(p(0,1.95,-1.22),p(0,1.88,-1.40),.14,.15,BONE,9,.8)
+	rod(p(0,1.88,-1.40),p(0,1.66,-1.95),.13,.05,BONE,8,.6)
+	rod(p(0,1.78,-1.35),p(0,1.15,-1.72),.07,.03,BONE,7,.55)
+	rod(p(0,1.80,-1.38),p(0,1.30,-1.72),.06,.02,VOID,6,.5)
+	for j in 7:
+		var t=float(j)/6.
+		for s in [-1.,1.]:
+			var up=p(.06*s,1.86,-1.45).lerp(p(.04*s,1.67,-1.9),t)
+			rod(up,up+p(0,-.16,-.02),.012,.001,BONE,3)
+			var lo=p(.05*s,1.72,-1.42).lerp(p(.03*s,1.20,-1.70),t)
+			rod(lo,lo+p(0,.12,-.06),.01,.001,BONE,3)
+	for s in [-1.,1.]:
+		var e=p(.1*s,1.97,-1.42)
+		rod(e,e+p(.02*s,0,-.02),.05,.04,VOID,6)
+		rod(e+p(.012*s,0,-.015),e+p(.02*s,0,-.025),.016,.012,"*ff8c6a",5)
+	bone=5
+	var tail=[p(0,1.5,.80),p(0,1.35,1.2),p(0,1.05,1.6),p(0,.7,2.0),p(0,.45,2.45)]
+	for j in 4:
+		rod(tail[j],tail[j+1],.06-.012*j,.05-.012*j,BONE,5)
+		rod(tail[j],tail[j]+p(0,.1,.06),.03,.001,BONE,4)
+
+func _build_crow():
+	## La Mère-Corbeau : masse voûtée de plumes en lambeaux, ailes repliées en béquilles, bec d'os.
+	bone=0
+	rod(p(0,1.15,.55),p(0,1.55,-.05),.32,.42,PLUME,9,.85)
+	rod(p(0,1.55,-.05),p(0,1.95,-.45),.42,.22,PLUME,9,.85)
+	# Plumes en lambeaux qui pendent partout.
+	for j in 26:
+		var a=j*2.399
+		var z=-.4+.04*j
+		var top=p(.38*cos(a),1.45+.35*sin(a),z)
+		rod(top,top+p(.12*cos(a),-.55-.25*abs(sin(j*1.3)),.08),.06,.004,PITCH if j%3 else PLUME,3,.3)
+	for i in 4:
+		var front=i<2
+		var s=-1. if i%2==0 else 1.
+		if front:
+			# Aile repliée : poignet haut, appui sur les phalanges, rémiges dressées en arrière.
+			_leg(i,p(.35*s,1.15,-.45),p(.85*s,1.75,-.75),p(.95*s,.6,-.95),p(.95*s,.03,-1.02),[.09,.06,.04,.03],PLUME,PITCH,3,.2)
+			bone=10+i
+			for j in 6:
+				var root=p(.85*s,1.75,-.75)
+				rod(root,root+p((.15+.05*j)*s,.35+.12*j,.35+.18*j),.04,.004,PITCH if j%2 else PLUME,3,.25)
+		else:
+			_leg(i,p(.25*s,1.15,.45),p(.40*s,1.75,.75),p(.35*s,.45,.85),p(.32*s,.03,.70),[.1,.05,.03,.025],PITCH,BONE,4,.2)
+	bone=1
+	rod(p(0,1.95,-.45),p(0,2.10,-.70),.15,.12,PLUME,7)
+	# Crâne de corbeau : bec d'os ouvert, grappe d'yeux humains autour des orbites.
+	rod(p(0,2.12,-.70),p(0,2.10,-.92),.15,.13,BONE,9,.85)
+	rod(p(0,2.12,-.92),p(0,1.92,-1.55),.10,.01,BONE,7,.7)
+	rod(p(0,2.0,-.9),p(0,1.75,-1.38),.07,.01,BONE,6,.6)
+	rod(p(0,2.04,-.92),p(0,1.86,-1.25),.04,.01,VOID,5)
+	_eyes(p(.11,2.16,-.93),4,.06,.024,1.)
+	_eyes(p(-.11,2.16,-.93),4,.06,.024,3.)
+	for j in 7:
+		var a=-1.2+j*.4
+		rod(p(.1*sin(a),2.22,-.75),p(.25*sin(a),2.55+.1*cos(a*2.),-.55),.035,.002,PITCH,3,.3)
+	bone=5
+	for j in 7:
+		var a=-.9+j*.3
+		rod(p(0,1.15,.55),p(.55*sin(a),.55+.2*cos(a),1.45),.07,.004,PITCH if j%2 else PLUME,3,.25)

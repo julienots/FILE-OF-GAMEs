@@ -281,7 +281,9 @@ func redraw():
 			label_at(texts["file"],36,y+84,395,29,14,MIST)
 			label_at("THE THING",33,y+118,420,70,50)
 			label_at("IN THE WOODS",33,y+180,425,62,40)
-			label_at(texts["tagline"],36,y+268,400,90,16,MIST)
+			if texts.has("creature"): label_at(texts["tagline"],36,y+250,400,68,15,MIST)
+			else: label_at(texts["tagline"],36,y+268,400,90,16,MIST)
+			if texts.has("creature"): btn(texts["creature"],"creature",36,y+322,393,50)
 			btn(texts["enter"],"play",36,y+383,246,55,true)
 			btn("Réglages","options",292,y+383,137,55)
 			label_at("ENQUÊTE SOLO     /     HORS LIGNE",36,y+469,396,29,13,COPPER)
@@ -336,6 +338,8 @@ func dispatch(id):
 	match id:
 		"interact","transform","power","cycle","attack":
 			if page=="play": action.emit(id)
+		"creature":
+			if page=="title": action.emit(id)
 		"save","confirm":
 			show_page("play")
 			action.emit("save" if id=="save" else "reset")

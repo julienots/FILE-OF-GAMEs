@@ -3,11 +3,13 @@ extends Node3D
 ## Aucun objectif guidé : 28 habitants dans 16 maisons, nuits plus longues, alerte du village.
 const WORLD = preload("res://world.gd")
 const VILLAGE = preload("res://hunt/village.gd")
+const MANOR = preload("res://hunt/manor.gd")
 const FILE = "user://chasse"
 const SAVE_VERSION = 1
 const MAX_SAVE = 65536
 const PACE = 0.3               # une nuit dure environ 6 min 40 s
 const SCARE_COOLDOWN = 4.0
+const SPECIES = preload("res://models.gd").SPECIES
 
 var world = WORLD.new()
 var player = preload("res://player.gd").new()
@@ -15,9 +17,11 @@ var air = preload("res://atmosphere.gd").new()
 var ui = preload("res://ui.gd").new()
 var lair = preload("res://lair/lair.tscn").instantiate()
 var village = VILLAGE.new()
+var manor = MANOR.new()
 var alert := 0.0
 var nights := 0
 var kills := 0
+var species := 0                # créature choisie à l'écran titre
 var generation := 0
 var ready_to_save := false
 var dirty := false
@@ -29,7 +33,10 @@ var _save_t := 0.0
 var _flash: ColorRect
 
 func _ready() -> void:
+	world.manor_site = true
 	add_child(world)
+	manor.name = "Manoir"
+	add_child(manor)
 	lair.name = "Lair"
 	lair.position = WORLD.LAIR
 	lair.rotation.y = WORLD.LAIR_YAW
@@ -43,6 +50,7 @@ func _ready() -> void:
 	add_child(air)
 	village.name = "Village"
 	village.player = player
+	village.manor = manor
 	village.air = air
 	add_child(village)
 	ui.player = player
@@ -54,9 +62,10 @@ func _ready() -> void:
 		"targets": "",
 		"goal": "",
 		"site": "○ Habitée ● Vide",
-		"help": "Rôde sans te faire voir. Une porte se pousse en silence ; verrouillée, elle s'enfonce, mais tout le quartier l'entend. Effrayer fige de terreur ceux qui t'entendent à travers les murs. Frappe par-derrière ou dans leur sommeil : un habitant qui te fait face a le temps de crier. Le jour, reprends visage humain ou dors au repaire.",
+		"help": "Rôde sans te faire voir. Une porte se pousse en silence ; verrouillée, elle s'enfonce, mais tout le quartier l'entend. Effrayer fige de terreur ceux qui t'entendent à travers les murs. Frappe par-derrière ou dans leur sommeil : un habitant qui te fait face a le temps de crier. Le jour, reprends visage humain ou dors au repaire. Au bout de la grand-rue, le manoir des Verne : six personnes y vivent sur deux étages, dînent ensemble à la tombée de la nuit et dorment en haut. Six créatures au choix sur l'écran titre, chacune avec sa vitesse, son bruit, sa terreur et son allonge.",
 	}
 	ui.action.connect(action)
+	_creature_text()
 	add_child(ui)
 	_flash = ColorRect.new()
 	_flash.color = Color(0.45, 0.0, 0.0, 0.0)
@@ -73,6 +82,15 @@ func _ready() -> void:
 	was_phase = village.phase()
 	ready_to_save = true
 	refresh()
+
+func _creature_text() -> void:
+	ui.texts["creature"] = "Créature   /   " + SPECIES[species]["name"]
+
+func set_species(k: int) -> void:
+	species = posmod(k, SPECIES.size())
+	player.set_species(species)
+	village.reach = SPECIES[species]["reach"]
+	_creature_text()
 
 func lair_door() -> Vector3:
 	return WORLD.LAIR + Basis(Vector3.UP, WORLD.LAIR_YAW) * Vector3(0, 0.2, WORLD.LAIR_CLEAR - 2.0)
@@ -161,7 +179,7 @@ func action(id: String) -> void:
 				return
 			cooldown = SCARE_COOLDOWN
 			air.effect("whisper", player.global_position)
-			var hit: Array = village.scare(player.global_position)
+			var hit: Array = village.scare(player.global_position, SPECIES[species]["scare"])
 			var frozen := 0
 			for i in hit:
 				if village.residents[i]["state"] == "cower":
@@ -182,6 +200,14 @@ func action(id: String) -> void:
 			else:
 				player.model.pulse()
 				ui.toast(hit["name"] + (" a eu le temps de crier." if hit["screamed"] else " n'a pas eu le temps de crier."))
+		"creature":
+			# Écran titre : on passe à la créature suivante, présentée par sa propre phrase.
+			set_species(species + 1)
+			player.monster = true
+			ui.texts["tagline"] = SPECIES[species]["text"]
+			ui.redraw()
+			dirty = true
+			return
 		"save":
 			if save_game():
 				ui.toast("Chasse sauvegardée.")
@@ -216,9 +242,9 @@ func refresh() -> void:
 		objective += "\n" + context
 	var journal := "Registre de chasse · nuit %d\nHabitants %d/%d · alerte %d %%\n" % [maxi(1, nights), village.alive(), village.residents.size(), roundi(alert)]
 	var houses := []
-	for h in WORLD.NAMES.size():
+	for h in village.frames.size():
 		var n: int = village.house_alive(h)
-		journal += "\n%s · %s" % [WORLD.NAMES[h], ("%d %s" % [n, "habitants" if n > 1 else "habitant"]) if n > 0 else "vide"]
+		journal += "\n%s · %s" % [village.house_name(h), ("%d %s" % [n, "habitants" if n > 1 else "habitant"]) if n > 0 else "vide"]
 		houses.append([village.frames[h].origin, n == 0])
 	ui.status(objective, stats, journal)
 	ui.track(player.global_position, [], WORLD.LAIR, houses)
@@ -228,7 +254,7 @@ func refresh() -> void:
 func save_game() -> bool:
 	dirty = false
 	var state := {"v": SAVE_VERSION, "gen": generation + 1, "clock": air.clock, "alert": alert, "nights": nights, "kills": kills,
-		"monster": player.monster, "x": player.position.x, "z": player.position.z, "village": village.serialize_state()}
+		"monster": player.monster, "species": species, "x": player.position.x, "z": player.position.z, "village": village.serialize_state()}
 	var f := FileAccess.open(FILE + str((generation + 1) % 2), FileAccess.WRITE)
 	if f == null:
 		return false
@@ -274,6 +300,9 @@ func restore() -> void:
 		player.position = Vector3(best["x"], 0.2, best["z"])
 	if best.get("monster") is bool:
 		player.monster = best["monster"]
+	var sp = best.get("species")
+	if (sp is float or sp is int) and int(sp) >= 0 and int(sp) < SPECIES.size():
+		set_species(int(sp))
 	village.alert = alert
 	village.restore_state(best.get("village"))
 	kills = village.residents.size() - village.alive()
