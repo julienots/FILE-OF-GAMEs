@@ -63,6 +63,13 @@ uniform float rise = 0.0;
 uniform vec3 edge_color = vec3(.44,.84,.76);
 varying vec3 rest;
 float cell(vec3 q){return fract(sin(dot(floor(q),vec3(12.9898,78.233,37.719)))*43758.5453);}
+// Bruit doux (interpolé) pour la peau et le sang : pas de damier.
+float vnoise(vec3 q){
+	vec3 i=floor(q);vec3 f=fract(q);f=f*f*(3.-2.*f);
+	float a=mix(cell(i),cell(i+vec3(1,0,0)),f.x),b=mix(cell(i+vec3(0,1,0)),cell(i+vec3(1,1,0)),f.x);
+	float c=mix(cell(i+vec3(0,0,1)),cell(i+vec3(1,0,1)),f.x),d=mix(cell(i+vec3(0,1,1)),cell(i+vec3(1,1,1)),f.x);
+	return mix(mix(a,b,f.y),mix(c,d,f.y),f.z);
+}
 void bend(inout vec3 p,inout vec3 n,vec2 origin,float a){
 	mat2 r=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
 	p.yz=r*(p.yz-origin)+origin;n.yz=r*n.yz;
@@ -80,6 +87,11 @@ void beast(inout vec3 p,inout vec3 n,float id,float f,float stride,float t,float
 	// 1 cou et crâne, 5 queue. Allure en diagonale : avant gauche avec arrière droite.
 	float breath=sin(t*1.7);
 	stride*=head.w;
+	// Gestes anormaux (Claude Inter) : spasme de tout le corps une fois de temps en temps,
+	// souffle qui soulève les flancs, nuque qui se tord d'un coup sur le côté puis revient.
+	float spasm=step(.94,fract(sin(floor(t*1.6)*91.7)*437.58))*(1.-stride*.6);
+	p.x+=spasm*(.018+.03*float(id>=6.))*sin(t*61.+p.y*9.+id);
+	if(id==0.) p.x*=1.+.05*max(breath,0.)*(1.-stride*.5);
 	if(id>=6. && id<=13.){
 		float leg=id>=10.?id-10.:id-6.;
 		bool front=leg<2.;
@@ -95,6 +107,12 @@ void beast(inout vec3 p,inout vec3 n,float id,float f,float stride,float t,float
 		float reach=max(head.y-p.z,0.);
 		p.x+=reach*(.10*jerk+.05*sin(t*.9));
 		bend(p,n,head.xy,.035*breath+.55*pose+.30*panic-.12*stride+.08*jerk);
+		float snap=smoothstep(.90,.975,sin(t*.61)*sin(t*.23+1.7));
+		float roll=snap*.95*sign(sin(t*.07+.4))+spasm*.25*sin(t*47.);
+		float c=cos(roll),sn=sin(roll);
+		vec2 q=vec2(p.x,p.y-head.x);
+		p.xy=vec2(c*q.x-sn*q.y,sn*q.x+c*q.y+head.x);
+		n.xy=vec2(c*n.x-sn*n.y,sn*n.x+c*n.y);
 	}else if(id==5.){
 		float tail=max(p.z-head.z,0.);
 		p.x+=sin(t*2.6-tail*3.)*.22*tail;
@@ -136,9 +154,25 @@ void fragment(){
 	ALBEDO=COLOR.rgb;
 	ROUGHNESS=.87;
 	EMISSION=COLOR.rgb*(UV.y*(1.45+1.8*other)+state.z*.55+.055);
+	if(other>.5){
+		if(UV.y<.5){
+			float n1=vnoise(rest*11.)*.45+vnoise(rest*3.3)*.55;
+			float vein=smoothstep(.93,.99,1.-abs(vnoise(rest*5.5+7.)*2.-1.));
+			ALBEDO*=mix(.58,1.1,n1);
+			ALBEDO=mix(ALBEDO,vec3(.17,.03,.05),vein*.6);
+			ROUGHNESS=mix(.5,.9,n1);
+			SPECULAR=.45;
+			float rim=pow(1.-abs(dot(NORMAL,VIEW)),3.);
+			EMISSION+=vec3(.07,.12,.11)*rim;
+		}else{
+			// Les yeux : braises qui vacillent, s'éteignent presque, se rallument.
+			float fl=.55+.6*cell(vec3(floor(TIME*7.),rest.y*40.,3.));
+			EMISSION*=fl;
+		}
+	}
 	if(gore>.001){
 		float zone=other>.5?clamp(.35-rest.z*.55,0.,1.):clamp(.25+rest.y*.35,0.,1.);
-		float m=cell(rest*7.3)*.55+cell(rest*2.1+3.)*.45;
+		float m=vnoise(rest*8.)*.6+vnoise(rest*2.4+3.)*.4;
 		float t=1.-gore*zone*.95;
 		float wet=smoothstep(t,t+.07,m);
 		ALBEDO=mix(ALBEDO,vec3(.26,.008,.018),wet);
@@ -176,22 +210,22 @@ func _ready():
 ## speed : vitesse ; noise : portée du bruit des pas ; scare : rayon d'Effrayer ; reach : portée d'attaque.
 const SPECIES = [
 	{"name": "L'Écho du déversoir", "rig": Vector4(1.28, 1.82, .55, .72), "head": Vector4(1.36, -.62, .75, 1.),
-		"speed": 1.0, "noise": 1.0, "scare": 7.0, "reach": 1.9,
+		"mouth": Vector3(0, .88, -1.61), "speed": 1.0, "noise": 1.0, "scare": 7.0, "reach": 1.9,
 		"text": "Crâne de cerf noyé, six yeux, côtes ouvertes. Équilibrée en tout."},
 	{"name": "La Tisseuse", "rig": Vector4(1.45, 2.55, .30, .50), "head": Vector4(1.55, -.35, .35, .8),
-		"speed": 0.9, "noise": 0.5, "scare": 6.0, "reach": 2.5,
+		"mouth": Vector3(0, 2.56, -.85), "speed": 0.9, "noise": 0.5, "scare": 6.0, "reach": 2.5,
 		"text": "Un buste de femme cousu sur quatre pattes d'araignée. Presque muette, longue allonge."},
 	{"name": "Le Pendu", "rig": Vector4(1.0, 1.45, .70, .90), "head": Vector4(1.05, -.80, .80, .9),
-		"speed": 0.8, "noise": 0.6, "scare": 10.0, "reach": 1.9,
+		"mouth": Vector3(0, .56, -1.12), "speed": 0.8, "noise": 0.6, "scare": 10.0, "reach": 1.9,
 		"text": "Il rampe sur ses bras, la nuque brisée, la tête qui pend sous lui. Sa terreur porte loin."},
 	{"name": "La Gorge", "rig": Vector4(.85, .50, .75, .85), "head": Vector4(1.85, -.75, .90, .6),
-		"speed": 0.75, "noise": 1.4, "scare": 8.0, "reach": 2.3,
+		"mouth": Vector3(0, 1.1, -1.08), "speed": 0.75, "noise": 1.4, "scare": 8.0, "reach": 2.3,
 		"text": "Un ventre gonflé fendu d'une bouche verticale. Lente et bruyante, mais rien ne lui échappe."},
 	{"name": "L'Écorché", "rig": Vector4(1.5, 1.0, .75, .60), "head": Vector4(1.6, -.85, .80, 1.2),
-		"speed": 1.35, "noise": 1.2, "scare": 5.0, "reach": 1.9,
+		"mouth": Vector3(0, 1.45, -1.62), "speed": 1.35, "noise": 1.2, "scare": 5.0, "reach": 1.9,
 		"text": "Un loup sans peau, muscles à vif, mâchoire décrochée. Le plus rapide, et on l'entend venir."},
 	{"name": "La Mère-Corbeau", "rig": Vector4(1.15, 1.75, .45, .75), "head": Vector4(2.0, -.50, .55, .9),
-		"speed": 1.1, "noise": 0.8, "scare": 9.0, "reach": 2.0,
+		"mouth": Vector3(0, 1.92, -1.2), "speed": 1.1, "noise": 0.8, "scare": 9.0, "reach": 2.0,
 		"text": "Plumes en lambeaux, ailes en béquilles, bec d'os et grappe d'yeux. Furtive et effrayante."},
 ]
 
@@ -228,6 +262,83 @@ func _add(beast:bool):
 	node.material_override = mat
 	forms.append(node)
 	add_child(node)
+	if beast:
+		_miasma(node)
+
+## Brume noire qui suinte de la créature et traîne derrière elle ; sang qui goutte de sa gueule
+## quand elle a tué (Claude Inter, demande de Julien : « des monstres plus effrayants »).
+var _mist: CPUParticles3D
+var _drip: CPUParticles3D
+static var _mist_mat: StandardMaterial3D
+static var _drip_mat: StandardMaterial3D
+
+func _miasma(node: Node3D) -> void:
+	if _mist_mat == null:
+		_mist_mat = StandardMaterial3D.new()
+		_mist_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mist_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mist_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		_mist_mat.vertex_color_use_as_albedo = true
+		_mist_mat.disable_receive_shadows = true
+		var soft := GradientTexture2D.new()
+		soft.fill = GradientTexture2D.FILL_RADIAL
+		soft.fill_from = Vector2(.5, .5)
+		soft.fill_to = Vector2(1., .5)
+		var fade := Gradient.new()
+		fade.set_color(0, Color(1, 1, 1, 1))
+		fade.set_color(1, Color(1, 1, 1, 0))
+		soft.gradient = fade
+		soft.width = 64
+		soft.height = 64
+		_mist_mat.albedo_texture = soft
+		_drip_mat = StandardMaterial3D.new()
+		_drip_mat.albedo_color = Color("5a0509")
+		_drip_mat.roughness = 0.15
+	var hip: float = SPECIES[species]["rig"].x
+	_mist = CPUParticles3D.new()
+	_mist.amount = 14
+	_mist.lifetime = 2.6
+	_mist.local_coords = false
+	var q := QuadMesh.new()
+	q.size = Vector2(.7, .7)
+	q.material = _mist_mat
+	_mist.mesh = q
+	_mist.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_mist.emission_box_extents = Vector3(.35, .25, .7)
+	_mist.position = Vector3(0, hip * .85, 0)
+	_mist.direction = Vector3.UP
+	_mist.spread = 40.0
+	_mist.initial_velocity_min = .05
+	_mist.initial_velocity_max = .25
+	_mist.gravity = Vector3(0, .12, 0)
+	_mist.scale_amount_min = .6
+	_mist.scale_amount_max = 1.5
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0, 0, 0, 0))
+	ramp.set_color(1, Color(0, 0, 0, 0))
+	ramp.add_point(.3, Color(.02, .015, .02, .5))
+	ramp.add_point(.7, Color(.03, .02, .03, .28))
+	_mist.color_ramp = ramp
+	_mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(_mist)
+	_drip = CPUParticles3D.new()
+	_drip.amount = 10
+	_drip.lifetime = .8
+	_drip.local_coords = false
+	var b := BoxMesh.new()
+	b.size = Vector3(.025, .05, .025)
+	b.material = _drip_mat
+	_drip.mesh = b
+	_drip.position = SPECIES[species]["mouth"]
+	_drip.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_drip.emission_sphere_radius = .08
+	_drip.direction = Vector3.DOWN
+	_drip.initial_velocity_min = 0.0
+	_drip.initial_velocity_max = .4
+	_drip.gravity = Vector3(0, -9.8, 0)
+	_drip.emitting = false
+	_drip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(_drip)
 
 func pulse():
 	accent = 1.0
@@ -364,6 +475,10 @@ func _draw_pose():
 		mat.set_shader_parameter("gore",gore)
 		mat.set_shader_parameter("rise",1. if mine else 0.)
 		mat.set_shader_parameter("edge_color",Vector3(edge.r,edge.g,edge.b))
+	if _mist and is_instance_valid(_mist):
+		var shown: bool = forms.size() > 1 and forms[1].visible and monster
+		_mist.emitting = shown
+		_drip.emitting = shown and gore > .15
 
 func p(x:float,y:float,z:float=0.) -> Vector3:
 	return Vector3(x,y,z)
@@ -495,7 +610,9 @@ func _build(k:bool):
 			band(1.732,1.825,.115,.035,coat,0.,1.)
 
 const VOID = "120f14"
-const EYE = "*fff1c4"
+const EYE = "*ff3a1a"
+## Lueur rouge au fond des gueules, visible dans le noir.
+const THROAT = "*8a120c"
 
 func _build_beast():
 	match species:
@@ -528,6 +645,10 @@ func _build_echo():
 		var z=-.74+.17*j
 		var y=1.42-.04*abs(j-4)
 		rod(p(0,y,z),p(.03*sin(j*2.7),y+.16+.10*abs(sin(j*1.9)),z+.13),.05,.002,BONE if j%3==0 else RIDGE,5,.6)
+	# Visages noyés qui poussent sous la peau des flancs ; entrailles sous les côtes ouvertes.
+	for s in [-1.,1.]:
+		_face(p(.30*s,1.28,.02),p(s,-.15,.1),1.15,"a89c8c")
+	_guts(p(0,1.02,-.25),6,.55,1.)
 	# Filaments d'algues qui pendent du ventre.
 	for j in 8:
 		var z=-.5+.15*j
@@ -566,6 +687,7 @@ func _build_echo():
 	rod(p(0,1.17,-1.24),p(0,1.07,-1.58),.15,.06,BONE,9,.65)
 	# Gueule ouverte : intérieur noir, mâchoire pendante, dents fines.
 	rod(p(0,1.06,-1.24),p(0,.96,-1.50),.08,.03,VOID,7,.7)
+	rod(p(0,1.03,-1.27),p(0,.98,-1.42),.045,.02,THROAT,6)
 	rod(p(0,1.03,-1.22),p(0,.86,-1.47),.08,.03,BONE,7,.55)
 	for j in 6:
 		var z=-1.28-.045*j
@@ -632,6 +754,35 @@ func _eyes(c:Vector3,n:int,spread:float,size:float,seed_k:float,glow:=EYE):
 		rod(e,e+p(0,0,-.02),sz*1.4,sz*1.2,VOID,6)
 		rod(e+p(0,0,-.015),e+p(0,0,-.03),sz,sz*.8,glow,6)
 
+func _face(c:Vector3,dir:Vector3,k:float,col:=PALE):
+	## Visage humain qui pousse sous la chair : ovale pâle, orbites vides, bouche ouverte sur un cri.
+	var d=dir.normalized()
+	var right=d.cross(Vector3.UP)
+	if right.length()<.1: right=Vector3.RIGHT
+	right=right.normalized()
+	var up=right.cross(d).normalized()
+	rod(c+up*.05*k,c+up*.05*k+d*.05*k,.085*k,.075*k,col,9)
+	rod(c-up*.06*k,c-up*.06*k+d*.045*k,.075*k,.055*k,col,8)
+	rod(c+d*.05*k,c+d*.075*k-up*.02*k,.022*k,.012*k,col,5)
+	for s in [-1.,1.]:
+		var e=c+right*.035*s*k+up*.045*k+d*.045*k
+		rod(e,e+d*.012*k,.024*k,.02*k,VOID,6)
+	rod(c-up*.04*k+d*.05*k,c-up*.12*k+d*.045*k,.024*k,.016*k,VOID,6)
+
+func _guts(top:Vector3,n:int,length:float,seed_k:float):
+	## Entrailles qui pendent : boyaux luisants, lambeaux, qui oscillent avec le corps.
+	for j in n:
+		var a=j*2.399+seed_k
+		var a0=top+p(.1*cos(a),0,.12*sin(a))
+		var l=length*(.55+.45*absf(sin(j*1.9+seed_k)))
+		var mid=a0+p(.06*cos(a*1.7),-l*.5,.05)
+		var end=a0+p(.03*cos(a*2.3),-l,.08)
+		var col=RAW if j%3 else VEIN
+		rod(a0,mid,.035,.03,col,5)
+		rod(mid,end,.03,.012,col,5)
+		if j%2==0:
+			rod(end,end+p(0,-.05,0),.04,.001,"3a0306",4)
+
 func _build_weaver():
 	## La Tisseuse : céphalothorax bas, abdomen énorme qui oscille, buste de femme pâle dressé à l'avant.
 	bone=0
@@ -656,9 +807,8 @@ func _build_weaver():
 	rod(p(0,1.38,1.55),p(0,1.10,1.80),.30,.05,RAG,8)
 	# Marques pâles en forme de visage sur l'abdomen.
 	for s in [-1.,1.]:
-		rod(p(.18*s,2.16,1.0),p(.20*s,2.17,1.08),.07,.06,PALE,6)
-		rod(p(.20*s,2.15,1.04),p(.21*s,2.16,1.08),.035,.03,VOID,5)
-	rod(p(0,1.95,1.32),p(0,1.92,1.42),.12,.03,PALE,6,.4)
+		_face(p(.22*s,2.10,.98),p(.35*s,.9,.25),1.5)
+	_face(p(0,1.88,1.42),p(0,.55,1.),1.7)
 	for j in 8:
 		var a=j*.8
 		rod(p(.3*cos(a),1.62+.5*abs(sin(a)),1.0+.25*sin(a*1.7)),p(.38*cos(a),1.75+.6*abs(sin(a)),1.05+.3*sin(a*1.7)),.03,.001,BONE,4)
@@ -725,6 +875,7 @@ func _build_hanged():
 		var z=-.4+.17*j
 		var s=1. if j%2 else -1.
 		rod(p(.15*s,.95,z),p(.18*s,.55-.15*abs(sin(j*2.1)),z+.05),.04,.005,RAG,4,.4)
+	_guts(p(0,.86,-.15),5,.5,2.)
 	# Bras trop longs : épaule, coude levé au-dessus du dos, main aux doigts écartés.
 	for i in 4:
 		var front=i<2
@@ -742,7 +893,7 @@ func _build_hanged():
 	for s in [-1.,1.]:
 		var e=p(.06*s,.36,-1.13)
 		rod(e,e+p(0,0,-.02),.04,.035,VOID,6)
-		rod(e+p(0,0,-.01),e+p(0,0,-.03),.022,.018,"*e8eef2",6)
+		rod(e+p(0,0,-.01),e+p(0,0,-.03),.022,.018,"*b8ffd8",6)
 	rod(p(0,.50,-1.12),p(0,.62,-1.08),.06,.04,VOID,7,.6)
 	for j in 4:
 		for s in [-1.,1.]:
@@ -781,16 +932,23 @@ func _build_maw():
 		rod(p(0,1.5,z),p(0,1.5,z+.06),rr,rr,VEIN,12,.9)
 	# La bouche : fente noire de haut en bas, bordée de dents des deux côtés.
 	rod(p(0,.70,-1.03),p(0,1.82,-1.03),.30,.30,VOID,10,.12)
+	rod(p(0,.85,-.99),p(0,1.65,-.99),.13,.13,THROAT,8,.2)
 	for j in 11:
 		var y=.75+.1*j
 		var wdt=.28*sin(PI*(j+.5)/11.)
 		for s in [-1.,1.]:
 			rod(p((wdt+.05)*s,y,-1.04),p(.03*s,y-.04,-1.08),.035,.002,BONE,4)
 	rod(p(0,1.25,-1.02),p(0,1.0,-1.25),.09,.02,"5a1f2a",6,.4)
+	# Visages de ceux qu'elle a avalés, qui tendent la peau du sac.
+	for s in [-1.,1.]:
+		_face(p(.93*s,1.42,-.30),p(s,0,-.25),1.8,"d8c0ae")
+		_face(p(.70*s,2.02,.35),p(.75*s,.65,0),1.5,"d8c0ae")
+	_face(p(0,1.38,1.22),p(0,0,1),1.4,"d8c0ae")
+	_guts(p(0,.62,-.6),5,.45,3.)
 	# Grappe d'yeux sur le dessus du sac.
-	_eyes(p(0,2.30,-.55),14,.36,.026,0.,"*ff9f7a")
-	_eyes(p(.55,2.0,-.75),6,.16,.022,2.,"*ff9f7a")
-	_eyes(p(-.55,2.05,-.7),7,.18,.022,4.,"*ff9f7a")
+	_eyes(p(0,2.30,-.55),14,.36,.026,0.,"*ffd23a")
+	_eyes(p(.55,2.0,-.75),6,.16,.022,2.,"*ffd23a")
+	_eyes(p(-.55,2.05,-.7),7,.18,.022,4.,"*ffd23a")
 	for i in 4:
 		var front=i<2
 		var s=-1. if i%2==0 else 1.
@@ -824,6 +982,7 @@ func _build_flayed():
 			rod(p(.30*s,1.45,z+.02),p(.12*s,1.22,z+.06),.02,.008,BONE,5)
 	for j in 12:
 		rod(p(0,1.76,-.85+.15*j),p(0,1.86,-.82+.15*j),.04,.01,BONE,4)
+	_guts(p(0,1.26,-.2),8,.7,4.)
 	# Tendons pâles tendus le long du corps.
 	for s in [-1.,1.]:
 		rod(p(.22*s,1.62,-.8),p(.2*s,1.58,.75),.02,.02,SINEW,4)
@@ -846,6 +1005,7 @@ func _build_flayed():
 	rod(p(0,1.88,-1.40),p(0,1.66,-1.95),.13,.05,BONE,8,.6)
 	rod(p(0,1.78,-1.35),p(0,1.15,-1.72),.07,.03,BONE,7,.55)
 	rod(p(0,1.80,-1.38),p(0,1.30,-1.72),.06,.02,VOID,6,.5)
+	rod(p(0,1.74,-1.42),p(0,1.45,-1.62),.035,.015,THROAT,5)
 	for j in 7:
 		var t=float(j)/6.
 		for s in [-1.,1.]:
@@ -856,7 +1016,7 @@ func _build_flayed():
 	for s in [-1.,1.]:
 		var e=p(.1*s,1.97,-1.42)
 		rod(e,e+p(.02*s,0,-.02),.05,.04,VOID,6)
-		rod(e+p(.012*s,0,-.015),e+p(.02*s,0,-.025),.016,.012,"*ff8c6a",5)
+		rod(e+p(.012*s,0,-.015),e+p(.02*s,0,-.025),.016,.012,"*ff2a10",5)
 	bone=5
 	var tail=[p(0,1.5,.80),p(0,1.35,1.2),p(0,1.05,1.6),p(0,.7,2.0),p(0,.45,2.45)]
 	for j in 4:
@@ -886,6 +1046,8 @@ func _build_crow():
 				rod(root,root+p((.15+.05*j)*s,.35+.12*j,.35+.18*j),.04,.004,PITCH if j%2 else PLUME,3,.25)
 		else:
 			_leg(i,p(.25*s,1.15,.45),p(.40*s,1.75,.75),p(.35*s,.45,.85),p(.32*s,.03,.70),[.1,.05,.03,.025],PITCH,BONE,4,.2)
+	bone=0
+	_face(p(0,1.55,-.5),p(0,-.15,-1),1.5,"c8beb4")
 	bone=1
 	rod(p(0,1.95,-.45),p(0,2.10,-.70),.15,.12,PLUME,7)
 	# Crâne de corbeau : bec d'os ouvert, grappe d'yeux humains autour des orbites.

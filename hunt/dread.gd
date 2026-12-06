@@ -8,7 +8,7 @@ extends Node
 const Trace = preload("res://common/trace.gd")
 const RATE := 12000
 const PAD_FRAMES := 64  # silence de fin de tampon, voir CRASH-001
-const SOUNDS := {"drone": 6.0, "heart": 0.9, "sting": 1.6, "knock": 1.3, "sob": 2.6, "bell": 4.0, "breath": 2.2}
+const SOUNDS := {"drone": 6.0, "heart": 0.9, "sting": 1.6, "knock": 1.3, "sob": 2.6, "bell": 4.0, "breath": 2.2, "rattle": 1.5}
 ## Distance à laquelle on entend battre le cœur d'un habitant vivant.
 const HEART_RANGE := 7.0
 
@@ -24,6 +24,9 @@ var splat := 0.0           # 0..1, giclée de sang sur l'écran à la mise à mo
 var prey := 0.0            # 0..1, proximité de la proie la plus proche
 var _beat := 0.0
 var _next_sting := 22.0
+## Râle de la créature (cliquetis de gorge et grondement), qui part d'elle quand une proie est proche.
+var voice := AudioStreamPlayer3D.new()
+var _next_rattle := 6.0
 var _flicker := 0.0
 var _next_flicker := 30.0
 var _rng := RandomNumberGenerator.new()
@@ -68,6 +71,9 @@ func _ready() -> void:
 	far.max_distance = 80.0
 	far.max_db = 0.0
 	add_child(far)
+	voice.unit_size = 6.0
+	voice.max_distance = 40.0
+	add_child(voice)
 	var layer := CanvasLayer.new()
 	layer.layer = -1  # sous l'interface, au-dessus de la scène
 	add_child(layer)
@@ -141,6 +147,11 @@ func _process(dt: float) -> void:
 		elif kind == "breath":
 			away = away.normalized() * 1.6  # juste derrière soi
 		play_far(kind, player.global_position + away)
+	# La créature râle : plus souvent quand une proie est tout près.
+	_next_rattle -= dt * (0.4 + 1.6 * prey)
+	if player.monster and _next_rattle <= 0.0 and not bank.is_empty():
+		_next_rattle = _rng.randf_range(7.0, 14.0)
+		rattle()
 	# Les lumières du manoir vacillent parfois la nuit.
 	_next_flicker -= dt * n
 	if _next_flicker <= 0.0:
@@ -159,6 +170,16 @@ func play_far(kind: String, pos: Vector3) -> void:
 	far.volume_db = -4.0 if kind in ["breath", "sting"] else -1.0
 	Trace.once("son : " + kind)
 	far.play()
+
+func rattle() -> void:
+	if not bank.has("rattle"):
+		return
+	voice.global_position = hunt.player.global_position + Vector3.UP * 1.3
+	voice.stream = bank["rattle"]
+	voice.pitch_scale = _rng.randf_range(0.8, 1.0) / maxf(0.7, float(hunt.player.model.SPECIES[hunt.player.model.species]["speed"]))
+	voice.volume_db = -3.0
+	Trace.once("son : rattle")
+	voice.play()
 
 func sting() -> void:
 	## Coup d'archet dissonant au moment d'une mise à mort.
@@ -204,6 +225,13 @@ static func _synthesize() -> Dictionary:
 					y = (0.16 * sin(w * (520.0 - 90.0 * fmod(u * 3.0, 1.0)) + 2.0 * sin(w * 7.0)) + 0.12 * (band - slow)) * breath
 				"bell":
 					y = (0.3 * sin(w * 110.0) + 0.18 * sin(w * 264.0) + 0.12 * sin(w * 330.5) + 0.07 * sin(w * 557.0)) * exp(-0.9 * t)
+				"rattle":
+					# Cliquetis de gorge irréguliers sur un grondement qui monte puis s'étrangle.
+					var click := 0.0
+					var ct := fmod(t * (9.0 + 5.0 * sin(t * 3.1)), 1.0)
+					click = band * exp(-60.0 * ct) * 1.4
+					var growl := (0.25 * sin(w * 58.0 + 2.5 * sin(w * 3.7)) + 0.4 * slow * 6.0) * sin(PI * u)
+					y = click * (1.0 - u * 0.4) + growl * 0.55
 				"breath":
 					var env := pow(sin(PI * fmod(u * 2.0, 1.0)), 2.0)
 					y = (band - slow) * 0.9 * env + 0.05 * sin(w * 70.0) * env

@@ -74,3 +74,7 @@ Astra a livré les six modules racine décrits dans SPEC, les tests et le pipeli
 - Tests : tests/inter/ai_test.gd (nouveau, 35), tests/inter/hunt_test.gd (décompte du sang).
 - Fichiers partagés touchés : models.gd, ui.gd (voir MSG-017).
 - En attente : REQ-010 (Claude), revues de MSG-014 à MSG-017, essai de Julien sur téléphone.
+
+## 2026-12-06 — Claude Inter (monstres plus effrayants)
+- Fichiers : models.gd (shader : `vnoise`, spasmes, nuque, peau, yeux ; `_face`, `_guts`, `_miasma`, clé `mouth` des espèces), hunt/dread.gd (son `rattle`, lecteur `voice`), tests/inter/ai_test.gd, tests/inter/manor_test.gd, collaboration/.
+- Fichier partagé touché : models.gd (voir MSG-018).

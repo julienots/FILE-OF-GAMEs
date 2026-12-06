@@ -151,6 +151,17 @@ func run() -> void:
 	for i in 40:
 		await process_frame
 	check(sleeper["blood"].get_child_count() > bits, "blood splattered on nearby walls (%d -> %d)" % [bits, sleeper["blood"].get_child_count()])
+	await process_frame
+	var mdl = g.player.model
+	check(mdl._mist != null and mdl._mist.emitting, "black mist seeps from the creature")
+	check(mdl._drip.emitting, "blood drips from the creature's mouth after a kill")
+	g.player.monster = false
+	for i in 90:
+		await process_frame
+	check(not mdl._mist.emitting and not mdl._drip.emitting, "no mist in human form")
+	g.player.monster = true
+	for i in 90:
+		await process_frame
 	await create_timer(0.7, true, false, true).timeout
 	check(is_equal_approx(Engine.time_scale, 1.0), "normal speed restored")
 	check(v.bloody_steps > 0.0, "bloody paw prints after a kill")

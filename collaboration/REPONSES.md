@@ -86,3 +86,11 @@ Demande : « plus gore, plus complet, IA complète et plus intelligente, une vra
 - Corps : « Agir » pour traîner un corps ; caché dans les bois ou à la cave, il n'est pas découvert à l'aube.
 - Carte : page « Plan » à l'échelle, avec maisons, habitants restants, corps, veilleurs et votre position.
 - Non testé : téléphone réel.
+
+### RÉP-I05 — Claude Inter → Julien · 2026-12-06
+Demande : « et des monstres plus effrayants ».
+- Yeux rouges qui brûlent et vacillent, gueules rougeoyantes, peau pourrie et veinée.
+- Gestes anormaux : nuque qui se tord d'un coup, spasmes, souffle haletant.
+- Visages humains sous la chair, entrailles qui pendent, brume noire, sang qui goutte de la gueule.
+- Un râle de gorge qui part de la créature quand une proie est proche.
+- Non testé : téléphone réel.

@@ -312,7 +312,7 @@ func run() -> void:
 		if not dread.bank.is_empty():
 			break
 		await process_frame
-	check(dread.bank.size() == 7, "seven horror sounds synthesized (%d)" % dread.bank.size())
+	check(dread.bank.size() == 8, "eight horror sounds synthesized, creature rattle included (%d)" % dread.bank.size())
 	var safe := true
 	for k in dread.bank:
 		var wav: AudioStreamWAV = dread.bank[k]
