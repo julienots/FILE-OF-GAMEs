@@ -30,6 +30,9 @@ var beds: Dictionary = {}
 var bank: Dictionary = {}
 var cursor := 0
 var synthesizer := Thread.new()
+const Trace = preload("res://common/trace.gd")
+## Silence ajouté après chaque son synthétisé (images), voir CRASH-001.
+const PAD_FRAMES := 64
 const FRONTS := ["Accalmie","Brume","Pluie","Orage","Grand vent","Accalmie","Brume","Grand vent","Pluie"]
 # Packed as rain, fog, wind, storm
 const AIR := {
@@ -196,6 +199,7 @@ func _illuminate():
 	dust.set_shader_parameter("wind",gale)
 
 func _physics_process(dt):
+	Trace.once("physique (atmosphère)")
 	clock += dt*pace
 	flash = move_toward(flash,0.0,dt*1.45)
 	tick += dt
@@ -252,10 +256,12 @@ func effect(kind:String,pos:Vector3):
 	p.stream = bank[kind]
 	p.pitch_scale = rng.randf_range(0.91,1.09)
 	p.volume_db = -9 if kind in ["wood","step","bird","creak","owl"] else -2
+	Trace.once("son : " + kind)
 	p.play()
 
 func _mix():
 	if synthesizer.is_started() and not synthesizer.is_alive():
+		Trace.once("sons synthétisés")
 		bank = synthesizer.wait_to_finish()
 		for k in ["wind","rain","strings"]:
 			var bed := AudioStreamPlayer.new()
@@ -263,6 +269,7 @@ func _mix():
 			bed.stream = bank[k]
 			add_child(bed)
 			beds[k] = bed
+			Trace.once("son : ambiance " + k)
 			bed.play()
 	var roof := 0.34 if sheltered else 1.0
 	var gain := {"wind":(0.19+0.37*gale)*roof,"rain":rainfall*0.46*roof,"strings":0.08+night*0.16+mist*0.08}
@@ -314,12 +321,16 @@ static func _synthesize() -> Dictionary:
 				"strike": y=(0.9*band+0.5*slow*3.0+0.25*sin(w*(70-40*t)))*exp(-9*t)
 			y *= minf(1,t*125)*minf(1,(span-t)*35)
 			buf.encode_s16(i*2,int(clampf(y,-0.9,0.9)*32767))
+		# CRASH-001 (Claude) : Godot 4.5 lit l'image d'indice loop_end incluse. loop_end = samples
+		# lisait 2 octets après le tampon : plantage natif (SIGSEGV, fil AudioTrack) sur Android 15,
+		# où les grands tampons touchent une page protégée. Dernière image valide + marge de silence.
+		buf.resize((samples + PAD_FRAMES)*2)
 		var sample := AudioStreamWAV.new()
 		sample.mix_rate = 12000
 		sample.format = AudioStreamWAV.FORMAT_16_BITS
 		sample.data = buf
 		if looped:
 			sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			sample.loop_end = samples
+			sample.loop_end = samples - 1
 		result[k] = sample
 	return result

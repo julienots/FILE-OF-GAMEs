@@ -6,6 +6,8 @@ signal ready_to_play
 
 const Look = preload("res://studio/look.gd")
 const Splash = preload("res://studio/splash.gd")
+const Trace = preload("res://common/trace.gd")
+const TraceWatch = preload("res://common/trace_watch.gd")
 ## Chasse libre (choix de Julien) ; l'histoire « Les quatre voix » reste dans main.tscn.
 const GAME_SCENE := "res://hunt/hunt.tscn"
 const LORE := [
@@ -32,10 +34,13 @@ var _intro_over := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var report := Trace.begin()   # CRASH-001 (Claude) : journal de démarrage
 	ResourceLoader.load_threaded_request(GAME_SCENE, "", true)
 	layer.layer = 50
 	add_child(layer)
 	build_screen()
+	if report != "":
+		show_report(report)
 	var splash := Splash.new()
 	splash.name = "Splash"
 	splash.finished.connect(func(): _intro_over = true)
@@ -176,6 +181,7 @@ func poll_load() -> void:
 	var status_progress := []
 	var status := ResourceLoader.load_threaded_get_status(GAME_SCENE, status_progress)
 	if status == ResourceLoader.THREAD_LOAD_LOADED:
+		Trace.once("scène chargée")
 		set_progress(70.0)
 		if state == "loading":
 			pct.text = "Le village sort de l'eau…"
@@ -188,9 +194,11 @@ func poll_load() -> void:
 
 func build_game() -> void:
 	var scene: PackedScene = ResourceLoader.load_threaded_get(GAME_SCENE)
+	Trace.mark("construction du village")
 	game = scene.instantiate()
 	add_child(game)
 	move_child(game, 0)
+	Trace.mark("village construit")
 	# BOOT-002 : l'interface du jeu, construite derrière l'écran de chargement, avalait les touchers
 	# (clics émulés et boutons du titre cachés dessous) : « Toucher pour jouer » ne réagissait plus.
 	_game_input(false)
@@ -200,15 +208,29 @@ func build_game() -> void:
 	go.grab_focus()
 	ready_to_play.emit()
 
+## BOOT-002 (Claude Inter) : l'interface du jeu reste sourde tant que l'écran de chargement est là,
+## pour que ni ses boutons cachés ni sa capture des clics émulés ne volent le toucher.
 func _game_input(on: bool) -> void:
 	var ui = game.get("ui") if game else null
 	if ui is Node:
 		ui.set_process_input(on)
 		ui.set_process_unhandled_input(on)
 
-func _unhandled_input(e: InputEvent) -> void:
-	# Filet de sécurité : un toucher relâché sur le bouton lance la partie même si le clic émulé se perd.
-	if state == "ready" and e is InputEventScreenTouch and not e.pressed and go.get_global_rect().has_point(e.position):
+## CRASH-001 suite (Claude) : sur téléphone, les Button de cet écran ne recevaient jamais le doigt.
+## ui.gd (dans la partie, qui reçoit l'entrée avant l'interface) consomme les clics souris émulés
+## depuis le tactile (device -1). Le relâcher du doigt est donc traité ici : n'importe où quand
+## le jeu est prêt (« Toucher pour jouer »), sur le bouton pour fermer le rapport.
+func _input(e: InputEvent) -> void:
+	if state == "done" or not (e is InputEventScreenTouch) or e.pressed or e.canceled:
+		return
+	var panel := screen.get_node_or_null("Rapport")
+	if panel:
+		var close: Control = panel.get_node("Fermer")
+		if close.get_global_rect().has_point(e.position):
+			get_viewport().set_input_as_handled()
+			panel.queue_free()
+		return
+	if state == "ready":
 		get_viewport().set_input_as_handled()
 		start()
 
@@ -216,12 +238,62 @@ func start() -> void:
 	if state != "ready":
 		return
 	state = "done"
+	Trace.mark("toucher pour jouer")
+	add_child(TraceWatch.new())
 	_game_input(true)
 	var ui = game.get("ui")
 	if ui:
 		ui.dispatch("play")
+	Trace.mark("page jeu ouverte")
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	go.disabled = true
 	var t := create_tween()
 	t.tween_property(screen, "modulate:a", 0.0, 0.3)
 	t.tween_callback(layer.queue_free)
+
+## CRASH-001 (Claude) : le lancement précédent s'est arrêté avant d'être stable. Le rapport est
+## affiché par-dessus l'écran de chargement pour être photographié, puis fermé d'un toucher.
+func show_report(report: String) -> void:
+	var panel := ColorRect.new()
+	panel.name = "Rapport"
+	panel.color = Color(Look.NUIT, 0.97)
+	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	screen.add_child(panel)
+	var head := Label.new()
+	head.text = "LE JEU S'EST ARRÊTÉ LA DERNIÈRE FOIS. FAIS UNE CAPTURE D'ÉCRAN ET ENVOIE-LA."
+	head.add_theme_font_override("font", Look.font(Look.BOLD_FONT))
+	head.add_theme_font_size_override("font_size", 15)
+	head.add_theme_color_override("font_color", Look.PAPIER)
+	head.position = Vector2(18, 10)
+	head.size = Vector2(924, 24)
+	panel.add_child(head)
+	var body := Label.new()
+	body.text = report
+	body.add_theme_font_override("font", Look.font(Look.TEXT_FONT))
+	body.add_theme_font_size_override("font_size", 10)
+	body.add_theme_color_override("font_color", Look.CIEL)
+	body.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	body.clip_text = true
+	body.set_anchors_preset(Control.PRESET_FULL_RECT)
+	body.offset_left = 18
+	body.offset_top = 40
+	body.offset_right = -18
+	body.offset_bottom = -66
+	panel.add_child(body)
+	var close := Button.new()
+	close.text = "FERMER LE RAPPORT"
+	close.add_theme_font_size_override("font_size", 15)
+	close.add_theme_stylebox_override("normal", Look.plate(Look.PAPIER))
+	close.add_theme_stylebox_override("hover", Look.plate(Look.PAPIER))
+	close.add_theme_stylebox_override("pressed", Look.plate(Look.CIEL, false))
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		close.add_theme_color_override(k, Look.PRUSSE)
+	close.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	close.offset_left = -130
+	close.offset_right = 130
+	close.offset_top = -60
+	close.offset_bottom = -8
+	close.name = "Fermer"
+	close.pressed.connect(panel.queue_free)
+	panel.add_child(close)
