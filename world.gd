@@ -48,7 +48,14 @@ var manor_site := false
 ## `extra` est appelé avant la fusion des maillages pour y ajouter les décors (hunt/outskirts.gd).
 var wide := false
 var extra := Callable()
-const WIDE_EDGE := 116.0
+const WIDE_EDGE := 236.0
+## Anneau de forêt de la v8 (58 à 116 m), conservé à l'identique ; au-delà, le monde sauvage de la v9.
+const RING := 116.0
+## Monde sauvage (Claude Inter, v9) : la ville de Saint-Gral à l'est, la rivière à l'ouest, prairies au nord.
+const TOWN_CENTER := Vector3(178, 0, 0)
+const TOWN_HALF := 46.0
+const MEADOW_Z := -135.0
+const DEEP_Z := 135.0
 ## Lieux hors du bourg : [centre, rayon dégagé, point de départ du sentier sur une allée].
 const ZONES := {
 	"Cimetière": [Vector3(-30, 0, -80), 14.0, Vector3(0, 0, -80)],
@@ -59,8 +66,20 @@ const ZONES := {
 	"Cendres-le-Bas": [Vector3(26, 0, 90), 18.0, Vector3(0, 0, 90)],
 }
 
+static func in_town(pt: Vector3, margin := 0.0) -> bool:
+	return absf(pt.x - TOWN_CENTER.x) < TOWN_HALF + margin and absf(pt.z - TOWN_CENTER.z) < TOWN_HALF + margin
+
+static func river_x(z: float) -> float:
+	## La Vive : coule du nord au sud à l'ouest du bourg, en méandres.
+	return -165.0 + 16.0 * sin(z / 37.0) + 7.0 * sin(z / 13.0 + 1.0)
+
+static func in_river(pt: Vector3, margin := 0.0) -> bool:
+	return absf(pt.x - river_x(pt.z)) < 5.0 + margin
+
 static func wild_clearing(pt: Vector3) -> bool:
 	## Lieux hors du bourg et leurs sentiers (pas d'arbre dessus).
+	if in_town(pt, 4.0) or in_river(pt, 2.5):
+		return true
 	for k in ZONES:
 		var z: Array = ZONES[k]
 		if Vector2(pt.x, pt.z).distance_to(Vector2(z[0].x, z[0].z)) < z[1]:
@@ -91,7 +110,8 @@ static func village_clearing(pt:Vector3)->bool:
 
 func p(k:String, pos:Vector3, size3:Vector3, tint:String, rot:=Vector3.ZERO, solid:=false):
 	var base := frame * Transform3D(Basis.from_euler(rot),pos)
-	var bucket := k+":"+str(floori((base.origin.x+13)/32))+":"+str(floori((base.origin.z+13)/32))
+	var cell := 48.0 if wide else 32.0
+	var bucket := k+":"+str(floori((base.origin.x+13)/cell))+":"+str(floori((base.origin.z+13)/cell))
 	if not parts.has(bucket): parts[bucket]=[]
 	parts[bucket].append([Transform3D(base.basis * Basis.from_scale(size3),base.origin),Color(tint)])
 	if solid: wall(base,size3)
@@ -182,6 +202,7 @@ func _ready():
 	forest()
 	if wide:
 		wild_forest()
+		wilderness()
 	lake()
 	lair_path()
 	if extra.is_valid():
@@ -217,7 +238,7 @@ func terrain():
 		var st:=SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		st.set_normal(Vector3.UP)
-		var g := 140.0 if wide else 80.0
+		var g := WIDE_EDGE + 24.0 if wide else 80.0
 		for r in around(Rect2(-g,-g,g*2.0,g*2.0),CELLAR_STAIR):
 			var a:=Vector3(r.position.x,0,r.position.y)
 			var b:=Vector3(r.end.x,0,r.position.y)
@@ -227,7 +248,7 @@ func terrain():
 		ground=st.commit()
 	else:
 		ground=PlaneMesh.new()
-		(ground as PlaneMesh).size=Vector2(160,160)
+		(ground as PlaneMesh).size=Vector2(WIDE_EDGE*2.0+48.0,WIDE_EDGE*2.0+48.0) if wide else Vector2(160,160)
 	var sh:=Shader.new()
 	sh.code="""shader_type spatial;
 varying vec2 coord;
@@ -238,6 +259,13 @@ float v=grain(coord*2.5)*.04+grain(coord*21.)*.055;
 float d=min(abs(coord.x),abs(coord.y));
 float path=1.-smoothstep(2.65,4.15,d+grain(coord*3.)*.55);
 vec3 earth=mix(vec3(.23,.29,.22),vec3(.46,.38,.32),path);
+// Monde sauvage (v9) : prairies dorées au nord, mousse des bois profonds au sud, pavés de la ville à l'est.
+earth=mix(earth,vec3(.36,.38,.2),smoothstep(-125.,-150.,coord.y)*(1.-path));
+earth=mix(earth,vec3(.15,.22,.14),smoothstep(125.,150.,coord.y)*(1.-path));
+vec2 tq=abs(coord-vec2(178.,0.));
+float town=step(max(tq.x,tq.y),47.);
+float cob=grain(coord*3.1)*.08;
+earth=mix(earth,vec3(.31,.30,.29)+cob,town);
 ALBEDO=earth+vec3(v)-.04;ROUGHNESS=.96;
 }"""
 	var mat:=ShaderMaterial.new()
@@ -375,7 +403,7 @@ func wild_forest():
 	var r2 := RandomNumberGenerator.new()
 	r2.seed = 8821
 	var step := 6.4
-	var n := int(WIDE_EDGE / step)
+	var n := int(RING / step)
 	for a in range(-n, n + 1):
 		for b in range(-n, n + 1):
 			var x := a * step + r2.randf_range(-2.0, 2.0)
@@ -383,7 +411,7 @@ func wild_forest():
 			var h := r2.randf_range(8, 21)
 			var c: String = ["304841","3e5849","263b38","475745","2b3a33"][r2.randi() % 5]
 			var spin := r2.randf() * TAU
-			if maxf(absf(x), absf(z)) < 58.0 or maxf(absf(x), absf(z)) > WIDE_EDGE - 1.0:
+			if maxf(absf(x), absf(z)) < 58.0 or maxf(absf(x), absf(z)) > RING - 1.0:
 				continue
 			if minf(absf(x), absf(z)) < 5.3:
 				continue
@@ -394,6 +422,101 @@ func wild_forest():
 			p("cone", pt + Vector3.UP * h * .29, Vector3(.6, h * .6, .6), TIMBER, Vector3.ZERO, true)
 			if (a + b) % 3 == 0:
 				p("stone", pt + Vector3(.5, .04, 0), Vector3(1.1, .4, .7), "545854")
+
+func wilderness():
+	## Monde sauvage au-delà de 116 m (chasse, v9) : forêt selon le biome, sous-bois, rochers, troncs couchés,
+	## fleurs des prairies, rivière et pont, collines à l'horizon. Tirage à part : rien ne bouge en deçà.
+	var r := RandomNumberGenerator.new()
+	r.seed = 99173
+	var step := 6.2
+	var n := int(WIDE_EDGE / step)
+	for a in range(-n, n + 1):
+		for b in range(-n, n + 1):
+			var x := a * step + r.randf_range(-2.4, 2.4)
+			var z := b * step + r.randf_range(-2.4, 2.4)
+			var roll := r.randf()
+			var h := r.randf_range(8, 23)
+			var kind := r.randi() % 9
+			var spin := r.randf() * TAU
+			var m := maxf(absf(x), absf(z))
+			if m < RING + 1.0 or m > WIDE_EDGE - 1.5:
+				continue
+			var pt := Vector3(x, 0, z)
+			if minf(absf(x), absf(z)) < 5.3 or wild_clearing(pt):
+				continue
+			var meadow := z < MEADOW_Z
+			var deep := z > DEEP_Z
+			var keep := 0.14 if meadow else (0.95 if deep else 0.72)
+			if roll < keep:
+				var c: String = ["304841","3e5849","263b38","475745","2b3a33","35503f"][kind % 6]
+				if deep:
+					h *= 1.15
+					c = ["1f302b","263b33","2a3a2e"][kind % 3]
+				p("spruce", pt, Vector3(h * .8, h, h * .8), c, Vector3(0, spin, 0))
+				p("cone", pt + Vector3.UP * h * .29, Vector3(.62, h * .6, .62), TIMBER, Vector3.ZERO, true)
+			# Sous-bois : buissons, fougères, rochers, troncs couchés, fleurs.
+			match kind:
+				0, 1:
+					p("stone", pt + Vector3(2.2, .25, 1.3), Vector3(1.6, .9, 1.4), ["3c5236","4a5a33","34492f"][kind], Vector3(0, spin, 0))
+				2:
+					p("cone", pt + Vector3(1.8, .3, -1.5), Vector3(.9, .6, .9), "4f6a3a")
+					p("cone", pt + Vector3(2.4, .25, -1.0), Vector3(.7, .5, .7), "5b743f")
+				3:
+					p("stone", pt + Vector3(-2.0, .35, 1.0), Vector3(2.2, 1.1, 1.7), "5d605a", Vector3(0, spin, 0), true)
+				4:
+					if not meadow:
+						p("cone", pt + Vector3(-1.5, .28, 2.0), Vector3(.55, 5.5, .55), "4a3a30", Vector3(PI * .5, spin, 0), false)
+				_:
+					if meadow:
+						for f in 4:
+							var q := pt + Vector3(r.randf_range(-3, 3), .06, r.randf_range(-3, 3))
+							p("box", q + Vector3(0, .12, 0), Vector3(.025, .26, .025), "4a6a32")
+							p("box", q + Vector3(0, .27, 0), Vector3(.1, .035, .1), ["d8cf6a","e9e3d0","b0506a","8a74c4"][(kind + f) % 4], Vector3(0, f * .7, 0))
+	# Rivière la Vive et pont de l'allée ouest.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var z0 := -WIDE_EDGE
+	while z0 < WIDE_EDGE:
+		var z1 := z0 + 4.0
+		var a0 := river_x(z0)
+		var a1 := river_x(z1)
+		for v in [Vector3(a0 - 5, .04, z0), Vector3(a1 - 5, .04, z1), Vector3(a1 + 5, .04, z1), Vector3(a0 - 5, .04, z0), Vector3(a1 + 5, .04, z1), Vector3(a0 + 5, .04, z0)]:
+			st.add_vertex(v)
+		if int(z0) % 12 == 0:
+			p("stone", Vector3(a0 - 5.6, .05, z0), Vector3(.9, .4, .6), "676660")
+			p("stone", Vector3(a0 + 5.6, .05, z0 + 2.0), Vector3(.8, .35, .7), "676660")
+		z0 = z1
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_disabled;
+varying vec2 p;
+void vertex(){p=VERTEX.xz;}
+void fragment(){
+float t=sin(p.y*1.6-TIME*2.4+sin(p.x*1.3)*1.5);
+float foam=smoothstep(.9,1.,t)*.5;
+ALBEDO=mix(vec3(.12,.24,.27),vec3(.5,.62,.6),foam);
+ROUGHNESS=.2;
+}"""
+	var wm := ShaderMaterial.new()
+	wm.shader = sh
+	var river := MeshInstance3D.new()
+	river.mesh = st.commit()
+	river.material_override = wm
+	river.name = "LaVive"
+	add_child(river)
+	var bx := river_x(0.0)
+	p("box", Vector3(bx, .35, 0), Vector3(14, .25, 4.6), "5a4334")
+	for side in [-1, 1]:
+		p("box", Vector3(bx, .95, side * 2.2), Vector3(14, .12, .12), "4a3428", Vector3.ZERO, true)
+		for k in 5:
+			p("box", Vector3(bx - 6 + k * 3, .65, side * 2.2), Vector3(.18, .7, .18), "4a3428")
+	# Collines à l'horizon, au-delà du mur.
+	for i in 44:
+		var ang := TAU * i / 44.0 + r.randf_range(-.04, .04)
+		var rad := r.randf_range(262, 300)
+		var hh := r.randf_range(30, 75)
+		p("cone", Vector3(cos(ang) * rad, hh * .5 - 4, sin(ang) * rad), Vector3(r.randf_range(70, 120), hh, r.randf_range(70, 120)), ["24342e","2b3b33","1f2d2a"][i % 3])
 
 static func lair_clearing(pt:Vector3)->bool:
 	var l:=Basis(Vector3.UP,-LAIR_YAW)*(pt-LAIR)
@@ -466,5 +589,10 @@ func bake():
 		inst.material_override=amber if k=="light" else glass if k=="glass" else paint
 		if k=="glass":inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if k=="spruce" or k=="stone":inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Grande carte (chasse) : un lot de décor au-delà de 130 m n'est pas dessiné, il est noyé dans la brume.
+		if wide and inst.multimesh.instance_count > 0:
+			var box:AABB=inst.get_aabb()
+			if box.size.length() < 400.0:
+				inst.visibility_range_end=130.0+box.size.length()*0.5
 		add_child(inst)
 	parts.clear()

@@ -103,3 +103,12 @@ Demande : « un lore, une histoire animée, une plus grande map, plus de peur, d
 - Méchants : trois chasseurs de l'Ordre à la torche qui tirent ; on peut les tuer par-derrière.
 - Vie de la créature (blessures, réveil au repaire), deux nouvelles créatures (8 au total), sons de forêt et du géant placés dans l'espace, écho, lucioles.
 - Non testé : téléphone réel.
+
+### RÉP-I07 — Claude Inter → Julien · 2026-12-07
+Demande : « pas assez réaliste, encore plus gore, un but, une histoire, une ville, une grande map, chasser, un monde nature avec des animaux, super grand ».
+- Monde : deux fois plus large (bord à 236 m), prairies, bois profonds, rivière et pont, collines à l'horizon, herbe dense qui ondule.
+- Ville : Saint-Gral, fortifiée, 16 îlots de maisons, place, gibet, cathédrale ; 18 passants et 4 gardes qui tirent.
+- Chasse : 54 animaux, faim à gérer, dévorer bêtes et corps.
+- Gore : membres arrachés, os, jets de sang, entrailles.
+- But : six chapitres et une fin, puis épilogue libre.
+- Non testé : téléphone réel. Coût d'affichage +15 % sur ma machine ; l'herbe se coupe au réglage le plus bas.

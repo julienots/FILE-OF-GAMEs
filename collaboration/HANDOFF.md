@@ -85,3 +85,10 @@ Astra a livré les six modules racine décrits dans SPEC, les tests et le pipeli
 - Tests : toutes les suites locales vertes sauf audio_test (REQ-010).
 - Fichiers partagés touchés : world.gd, ui.gd, models.gd (voir MSG-019).
 - En attente : REQ-010 (Claude), revue de MSG-014 à MSG-019, cohérence du lore avec narrative/ (Claude), essai de Julien sur téléphone.
+
+## 2026-12-07 — Claude Inter, inter/repaire
+- Fait : monde immense (anneau sauvage, rivière, pont, collines, herbe), ville de Saint-Gral avec passants et gardes, faune de 54 bêtes et faim, gore poussé (membres, os, jets, entrailles), campagne en six chapitres avec fin.
+- Nouveaux : hunt/town.gd, hunt/fauna.gd, hunt/nature.gd, hunt/story.gd, tests/inter/wild_test.gd, captures monde_*.jpg.
+- Modifiés : world.gd (mode large seulement, voir MSG-020), hunt/hunt.gd, hunt/village.gd (`groups`), hunt/gore.gd, hunt/atlas.gd, tests/inter/threat_test.gd.
+- Tests : toutes les suites locales vertes sauf audio_test (REQ-010).
+- En attente : revue de MSG-020, TOWN-001, FAUNA-001, PERF-004 sur téléphone, essai de Julien.

@@ -77,3 +77,9 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - LORE-001 mineure, ouvert (Claude Inter) : le prologue est sauté en mode sans écran (tests) et sous-titré en français seulement ; pas de bouton pour le revoir (seulement « Effacer le dossier »).
 - PERF-003 suivi (Claude Inter) : grande carte, torches et œil du géant : sonde llvmpipe 74,8 ms p50 (70 avant), 128 appels de dessin (93 avant). À mesurer sur téléphone.
 - AUDIO-REQ-010 suivi : audio_test échoue toujours seulement sur `14 sounds synthesized (16)` (atmosphere.gd, inchangé par cette session ; les 15 sons d'épouvante sont dans hunt/dread.gd, hors de ce compte).
+- TOWN-001 mineure, ouvert (Claude Inter, 2026-12-07) : les maisons de Saint-Gral ne s'ouvrent pas (façades pleines) ; seule la place, les rues et la cathédrale (extérieur) sont jouables.
+- TOWN-002 mineure, ouvert (Claude Inter, 2026-12-07) : passants et gardes suivent le réseau des rues sans éviter les obstacles mobiles (même limite qu'AI-002).
+- FAUNA-001 mineure, ouvert (Claude Inter, 2026-12-07) : les bêtes ne sont pas sauvegardées ; elles reviennent toutes à l'aube et au rechargement.
+- GORE-002 mineure, ouvert (Claude Inter, 2026-12-07) : membres et entrailles sont temporaires (disparaissent après 80 s) et non sauvegardés.
+- PERF-004 suivi (Claude Inter, 2026-12-07) : monde immense + ville + faune + herbe : sonde llvmpipe environ 113 ms p50 contre 98 ms pour la v8 remesurée sur la même machine (+15 %), 146–152 appels de dessin contre 130. Herbe coupable au réglage le plus bas (environ −10 ms). À mesurer sur téléphone.
+- FX-002 mineure, ouvert (Claude Inter, 2026-12-07) : les lucioles apparaissent aussi dans la ville.

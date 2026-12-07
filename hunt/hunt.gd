@@ -6,6 +6,10 @@ const OUTSKIRTS = preload("res://hunt/outskirts.gd")
 const VILLAGE = preload("res://hunt/village.gd")
 const MANOR = preload("res://hunt/manor.gd")
 const ATLAS = preload("res://hunt/atlas.gd")
+const TOWN = preload("res://hunt/town.gd")
+const STORY = preload("res://hunt/story.gd")
+const GORE = preload("res://hunt/gore.gd")
+const AVATAR = preload("res://models.gd")
 const FILE = "user://chasse"
 const SAVE_VERSION = 1
 const MAX_SAVE = 65536
@@ -28,6 +32,17 @@ var hunters = preload("res://hunt/hunters.gd").new()
 var giant = preload("res://hunt/giant.gd").new()
 var fireflies: CPUParticles3D
 var lore = preload("res://hunt/lore.gd").new()
+## v9 (Claude Inter) : ville de Saint-Gral, faune, herbe, campagne en chapitres, faim.
+var town = TOWN.new()
+var fauna = preload("res://hunt/fauna.gd").new()
+var grass = preload("res://hunt/nature.gd").new()
+var story = STORY.new()
+## Faim de la créature (0 à 100) : monte avec le temps, baisse quand elle dévore. Pleine, elle ronge la vie.
+const HUNGER_RATE := 0.3
+var hunger := 0.0
+var _hunger_warned := false
+var _drip_t := 0.0
+var _drips: Array = []
 ## Vie de la créature (Claude Inter) : balles des chasseurs, main du Grand Noyé. À zéro, elle s'effondre
 ## et se réveille au repaire. Se refait lentement, vite au repaire.
 const MAX_HP := 100.0
@@ -53,7 +68,7 @@ var _flash: ColorRect
 func _ready() -> void:
 	world.manor_site = true
 	world.wide = true
-	world.extra = OUTSKIRTS.build
+	world.extra = func(w): OUTSKIRTS.build(w); TOWN.build(w)
 	add_child(world)
 	manor.name = "Manoir"
 	add_child(manor)
@@ -65,6 +80,7 @@ func _ready() -> void:
 	player.monster = true
 	player.position = lair_door()
 	add_child(player)
+	player.camera.far = 135.0
 	player.landed.connect(_on_landed)
 	air.name = "Atmosphere"
 	air.pace = PACE
@@ -82,7 +98,20 @@ func _ready() -> void:
 	hunters.hunt = self
 	village.hunters = hunters
 	village.add_child(hunters)
+	town.name = "SaintGral"
+	town.village = village
+	town.hunt = self
+	village.groups.append(town)
+	village.add_child(town)
 	add_child(village)
+	fauna.name = "Faune"
+	fauna.hunt = self
+	fauna.village = village
+	add_child(fauna)
+	fauna.slain.connect(_on_beast_slain)
+	grass.follow = player
+	add_child(grass)
+	story.hunt = self
 	giant.name = "GrandNoye"
 	giant.hunt = self
 	add_child(giant)
@@ -96,7 +125,7 @@ func _ready() -> void:
 		"targets": "",
 		"goal": "",
 		"site": "○ Habitée ● Vide",
-		"help": "Rôde sans te faire voir. Une porte se pousse en silence ; verrouillée, elle s'enfonce, mais tout le quartier l'entend. Effrayer fige de terreur ceux qui t'entendent à travers les murs. Frappe par-derrière ou dans leur sommeil : un habitant qui te fait face a le temps de crier. Le jour, reprends visage humain ou dors au repaire. Au bout de la grand-rue, le manoir des Verne : six personnes y vivent sur deux étages, dînent ensemble à la tombée de la nuit et dorment en haut. Sous la maison, une cave où personne n'entend rien ; sous le toit, un grenier où les enfants se cachent. Six créatures au choix, sur l'écran titre ou dans la pause (Créature suivante), chacune avec sa vitesse, son saut, son bruit, sa terreur et son allonge. Sauter : bouton Sauter (ou Espace) ; une lourde retombée s'entend. Au-delà du bourg : le cimetière et la crypte des Verne, le déversoir, le moulin noyé, Cendres-le-Bas englouti, le camp de l'Ordre et la fosse du Grand Noyé. Dix pages racontent ce qui s'est passé en 1887 : Agir pour les lire. La nuit, le Grand Noyé marche dans les bois ; s'il te voit, fuis ou cache-toi dans une maison. Les chasseurs de l'Ordre battent la forêt à la torche et marchent sur le bourg quand l'alerte monte : leurs balles te blessent. À zéro de vie, tu te réveilles au repaire.",
+		"help": "Rôde sans te faire voir. Une porte se pousse en silence ; verrouillée, elle s'enfonce, mais tout le quartier l'entend. Effrayer fige de terreur ceux qui t'entendent à travers les murs. Frappe par-derrière ou dans leur sommeil : un habitant qui te fait face a le temps de crier. Le jour, reprends visage humain ou dors au repaire. Au bout de la grand-rue, le manoir des Verne : six personnes y vivent sur deux étages, dînent ensemble à la tombée de la nuit et dorment en haut. Sous la maison, une cave où personne n'entend rien ; sous le toit, un grenier où les enfants se cachent. Six créatures au choix, sur l'écran titre ou dans la pause (Créature suivante), chacune avec sa vitesse, son saut, son bruit, sa terreur et son allonge. Sauter : bouton Sauter (ou Espace) ; une lourde retombée s'entend. Au-delà du bourg : le cimetière et la crypte des Verne, le déversoir, le moulin noyé, Cendres-le-Bas englouti, le camp de l'Ordre et la fosse du Grand Noyé. Dix pages racontent ce qui s'est passé en 1887 : Agir pour les lire. La nuit, le Grand Noyé marche dans les bois ; s'il te voit, fuis ou cache-toi dans une maison. Les chasseurs de l'Ordre battent la forêt à la torche et marchent sur le bourg quand l'alerte monte : leurs balles te blessent. À zéro de vie, tu te réveilles au repaire. Ton but : suivre les six chapitres affichés en haut de l'écran jusqu'à la fin. La faim monte sans cesse : Attaquer un corps ou une bête abattue pour le dévorer ; affamé, tu ne guéris plus et tu finis par perdre ta vie. Le Val est immense : à l'est, la ville fortifiée de Saint-Gral, ses passants, sa cathédrale et ses gardes armés ; au nord, les hautes herbes et les cerfs ; au sud, les bois profonds, les sangliers qui chargent et les loups qui chassent la nuit ; à l'ouest, la rivière La Vive et son pont. La carte suit ta position. Au réglage Résolution 3D le plus bas, l'herbe disparaît pour les téléphones modestes.",
 	}
 	ui.action.connect(action)
 	ui.atlas = func(c: Control, side: float): ATLAS.draw(c, side, self)
@@ -166,7 +195,8 @@ func _process(dt: float) -> void:
 		player.model.gore = maxf(0.0, player.model.gore - dt * 0.004)
 	_flash.color.a = move_toward(_flash.color.a, 0.0, dt * 0.9)
 	_hurt_t += dt
-	if _hurt_t > 6.0 and hp < MAX_HP:
+	_feed_tick(dt)
+	if _hurt_t > 6.0 and hp < MAX_HP and hunger < 70.0:
 		hp = minf(MAX_HP, hp + dt * (8.0 if lair.is_inside(player.global_position) else 1.5))
 	var ph: String = village.phase()
 	if ph != was_phase:
@@ -187,6 +217,10 @@ func _process(dt: float) -> void:
 	_poll -= dt
 	if _poll <= 0.0:
 		_poll = 0.25
+		if story.update():
+			dirty = true
+		# Herbe coupée au réglage « Résolution 3D » le plus bas (téléphones modestes).
+		grass.visible = ui.quality > 0
 		refresh()
 	_save_t += dt
 	if _save_t > 20.0 or dirty:
@@ -198,6 +232,7 @@ func _phase_changed(before: String, now: String) -> void:
 		nights += 1
 		ui.note("La nuit tombe sur Val-des-Cendres.")
 	if now == "day":
+		fauna.dawn()
 		var found: Array = village.dawn()
 		if not found.is_empty():
 			alert = minf(100.0, alert + 12.0 * found.size())
@@ -252,8 +287,16 @@ func giant_seen() -> void:
 	ui.toast("Le Grand Noyé t'a vu. Fuis, ou cache-toi dans une maison.")
 	dread.pulse = 1.0
 
-func _on_killed(_id: int) -> void:
+func _on_killed(id: int) -> void:
 	kills += 1
+	# v9 : un bras arraché qui vole, un jet de sang par saccades.
+	for b in village.bodies():
+		if b["id"] == id:
+			var m = b["model"]
+			var away: Vector3 = (b["pos"] as Vector3) - player.global_position
+			GORE.dismember(village, b["pos"], away, 4000 + id, Color(AVATAR.SKINS[m.variant % 4]), Color(AVATAR.COATS[m.variant % 8]))
+			GORE.geyser(village, (b["pos"] as Vector3) + Vector3.UP * 0.35)
+			break
 	dread.sting()
 	# Gore : la créature se couvre de sang, ralenti bref et giclée à l'écran.
 	player.model.bloody(minf(1.0, player.model.gore + 0.45))
@@ -327,7 +370,14 @@ func action(id: String) -> void:
 				return
 			var hit: Dictionary = village.attack(player.global_position)
 			if hit.is_empty():
-				ui.toast("Personne à portée.")
+				hit = fauna.attack(player.global_position, village.reach)
+				if not hit.is_empty():
+					player.model.pulse()
+					ui.toast("Tu abats %s. Attaquer encore pour le dévorer." % ("le " + hit["name"].to_lower() if hit["kind"] != "biche" else "la biche"))
+					return
+			if hit.is_empty():
+				if not devour():
+					ui.toast("Personne à portée.")
 			else:
 				player.model.pulse()
 				ui.toast(hit["name"] + (" a eu le temps de crier." if hit["screamed"] else " n'a pas eu le temps de crier."))
@@ -358,6 +408,10 @@ func action(id: String) -> void:
 			nights = 0
 			kills = 0
 			hp = MAX_HP
+			hunger = 0.0
+			story = STORY.new()
+			story.hunt = self
+			fauna.reset()
 			giant.reset()
 			air.clock = 0.0
 			player.monster = true
@@ -368,12 +422,14 @@ func action(id: String) -> void:
 	dirty = true
 
 func refresh() -> void:
-	var stats := "%s · Nuit %d · %s · Vie %d" % ["Créature" if player.monster else "Humain", maxi(1, nights), clock_text(), roundi(hp)]
+	var stats := "%s · Nuit %d · %s · Vie %d · Faim %d %%" % ["Créature" if player.monster else "Humain", maxi(1, nights), clock_text(), roundi(hp), roundi(hunger)]
 	if cooldown > 0.0:
 		stats += " · %.0f s" % ceilf(cooldown)
-	var objective := "Habitants %d/%d · Alerte %d %%" % [village.alive(), village.residents.size(), roundi(alert)]
+	var objective := "%s\nAlerte %d %%" % [story.line(), roundi(alert)]
 	var watch: float = village.watched()
 	var context: String = village.prompt_at(player.global_position, player.monster)
+	if context == "" and player.monster:
+		context = _hunt_prompt()
 	if watch > 0.05:
 		context = "On te regarde… %d %%" % roundi(watch * 100.0)
 	elif context == "" and lair.is_inside(player.global_position) and village.phase() == "day":
@@ -383,13 +439,15 @@ func refresh() -> void:
 	if context == "":
 		context = lore.prompt(player.global_position)
 	if context != "":
-		objective += "\n" + context
+		objective += " · " + context
 	var journal := "Registre de chasse · nuit %d\nHabitants %d/%d · alerte %d %%\n" % [maxi(1, nights), village.alive(), village.residents.size(), roundi(alert)]
 	var houses := []
 	for h in village.frames.size():
 		var n: int = village.house_alive(h)
 		journal += "\n%s · %s" % [village.house_name(h), ("%d %s" % [n, "habitants" if n > 1 else "habitant"]) if n > 0 else "vide"]
 		houses.append([village.frames[h].origin, n == 0])
+	journal += story.journal()
+	journal += "\nSaint-Gral : %d / %d en vie · Bêtes dans la forêt : %d" % [town.alive(), town.list.size(), fauna.alive()]
 	journal += lore.journal()
 	ui.status(objective, stats, journal)
 	ui.track(player.global_position, [], WORLD.LAIR, houses)
@@ -400,7 +458,7 @@ func save_game() -> bool:
 	dirty = false
 	var state := {"v": SAVE_VERSION, "gen": generation + 1, "clock": air.clock, "alert": alert, "nights": nights, "kills": kills,
 		"monster": player.monster, "species": species, "x": player.position.x, "z": player.position.z, "village": village.serialize_state(),
-		"lore": lore.serialize()}
+		"lore": lore.serialize(), "story": story.serialize(), "hunger": hunger}
 	var f := FileAccess.open(FILE + str((generation + 1) % 2), FileAccess.WRITE)
 	if f == null:
 		return false
@@ -447,6 +505,10 @@ func restore() -> void:
 	if best.get("monster") is bool:
 		player.monster = best["monster"]
 	lore.restore(best.get("lore"))
+	story.restore(best.get("story"))
+	var hg = best.get("hunger")
+	if (hg is float or hg is int) and is_finite(float(hg)):
+		hunger = clampf(float(hg), 0.0, 100.0)
 	var sp = best.get("species")
 	if (sp is float or sp is int) and int(sp) >= 0 and int(sp) < SPECIES.size():
 		set_species(int(sp))
@@ -494,3 +556,103 @@ func _make_fireflies() -> void:
 	fireflies.position = Vector3(0, 1.0, 0)
 	fireflies.emitting = false
 	add_child(fireflies)
+
+# --- v9 : chasse, faim, festin -------------------------------------------------------------------------------
+
+func _hunt_prompt() -> String:
+	## Une bête à portée, ou un corps à dévorer.
+	var a: Dictionary = fauna.victim(player.global_position, village.reach)
+	if not a.is_empty():
+		return "%s · %s · Attaquer" % [a["name"], fauna.doing(a)]
+	if not village.carried.is_empty():
+		return ""
+	var c: Dictionary = fauna.carcass_near(player.global_position)
+	if not c.is_empty():
+		return "Carcasse de %s · Attaquer pour dévorer" % c["name"].to_lower()
+	var b: Dictionary = village.body_near(player.global_position)
+	if not b.is_empty() and not b.get("eaten", false):
+		return "Corps de %s · Attaquer pour dévorer · Agir pour traîner" % b["name"]
+	return ""
+
+func devour() -> bool:
+	## Festin : la créature plonge la gueule dans une carcasse ou un corps. Rend de la vie, apaise la faim.
+	var at: Vector3 = player.global_position
+	var food := 0.0
+	var heal := 0.0
+	var what := ""
+	var spot := Vector3.ZERO
+	var parent: Node3D = village
+	var salt := 0
+	var c: Dictionary = fauna.carcass_near(at)
+	if not c.is_empty():
+		var f: Array = fauna.food(c)
+		food = f[0]
+		heal = f[1]
+		c["eaten"] = true
+		spot = c["pos"]
+		what = ("le " + c["name"].to_lower()) if c["kind"] != "biche" else "la biche"
+		salt = c["id"] * 31
+		if c["blood"] != null and is_instance_valid(c["blood"]):
+			parent = c["blood"]
+		story.eaten_beasts += 1
+	else:
+		var b: Dictionary = village.body_near(at)
+		if b.is_empty() or b.get("eaten", false) or not village.carried.is_empty():
+			return false
+		b["eaten"] = true
+		food = 60.0
+		heal = 35.0
+		spot = b["pos"]
+		what = b["name"]
+		salt = b["id"] * 37 + 11
+		if b["blood"] != null and is_instance_valid(b["blood"]):
+			parent = b["blood"]
+		b["model"].bloody(1.0)
+		story.eaten_men += 1
+		# Un festin s'entend : les proches se réveillent.
+		village.noise(spot, 6.0)
+	hunger = maxf(0.0, hunger - food)
+	_hunger_warned = false
+	hp = minf(MAX_HP, hp + heal)
+	GORE.entrails(parent, Vector3(spot.x, maxf(0.0, spot.y - 0.1), spot.z), salt)
+	GORE.burst(village, spot + Vector3.UP * 0.4, Vector3.UP)
+	GORE.burst(village, spot + Vector3.UP * 0.3, at - spot)
+	player.model.bloody(1.0)
+	player.model.pulse()
+	player.shake = maxf(player.shake, 0.3)
+	dread.splat = 1.0
+	dread.rattle()
+	air.effect("strike", spot)
+	ui.toast("Tu dévores %s. Vie %d · Faim %d %%" % [what, roundi(hp), roundi(hunger)])
+	if story.update():
+		pass
+	dirty = true
+	refresh()
+	return true
+
+func _on_beast_slain(_id: int, _kind: String) -> void:
+	dread.sting()
+	player.model.bloody(minf(1.0, player.model.gore + 0.3))
+	player.shake = maxf(player.shake, 0.3)
+	dread.splat = maxf(dread.splat, 0.6)
+
+func _feed_tick(dt: float) -> void:
+	if not player.monster or lore.playing:
+		return
+	hunger = minf(100.0, hunger + dt * HUNGER_RATE)
+	if hunger >= 75.0 and not _hunger_warned:
+		_hunger_warned = true
+		ui.toast("La faim te tord le ventre. Chasse, ou elle te rongera.")
+	if hunger >= 100.0:
+		hp = maxf(1.0, hp - dt * 0.8)
+	# Blessée, la créature laisse une traînée de sang derrière elle.
+	_drip_t -= dt
+	if hp < 45.0 and _drip_t <= 0.0 and Vector3(player.velocity.x, 0, player.velocity.z).length() > 1.0:
+		_drip_t = 0.35
+		var mark: Node3D = GORE.footprint(village, player.global_position, player.yaw, _drips.size() % 2 == 0, 1.0)
+		mark.scale = Vector3(0.6, 1, 0.5)
+		_drips.append(mark)
+		if _drips.size() > 50:
+			var old = _drips.pop_front()
+			if is_instance_valid(old):
+				old.queue_free()

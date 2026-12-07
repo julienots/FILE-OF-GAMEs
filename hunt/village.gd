@@ -57,6 +57,9 @@ var _blood: StandardMaterial3D
 var watch: Node3D
 ## Chasseurs de l'Ordre (hunt/hunters.gd), créés par hunt.gd ; facultatifs. Même forme que les veilleurs.
 var hunters: Node3D
+## Autres groupes d'humains (v9 : citadins et gardes de Saint-Gral, hunt/town.gd). Même interface que les
+## chasseurs : list, tick, alarm, attack, victim, doing, watched, role, key, serialize, restore, reset.
+var groups: Array = []
 ## Corps que la créature traîne (dictionnaire d'habitant ou de veilleur), sinon {}.
 var carried: Dictionary = {}
 ## Secondes pendant lesquelles les pattes de la créature laissent des empreintes de sang.
@@ -398,6 +401,8 @@ func _process(dt: float) -> void:
 		watch.tick(dt)
 	if hunters:
 		hunters.tick(dt)
+	for g in groups:
+		g.tick(dt)
 	_trail(dt)
 	while _t >= STEP:
 		_t -= STEP
@@ -486,6 +491,8 @@ func scream(r: Dictionary) -> void:
 		watch.raise_search(r["pos"])
 	if hunters:
 		hunters.alarm(r["pos"])
+	for g in groups:
+		g.alarm(r["pos"])
 	if r.has("manor"):
 		manor.place(r)
 	else:
@@ -638,6 +645,9 @@ func attack(pos: Vector3) -> Dictionary:
 		var hit: Dictionary = watch.attack(pos) if watch else {}
 		if hit.is_empty() and hunters:
 			hit = hunters.attack(pos)
+		for g in groups:
+			if hit.is_empty():
+				hit = g.attack(pos)
 		return hit
 	var r: Dictionary = residents[id]
 	var to := pos - (r["pos"] as Vector3)
@@ -757,7 +767,7 @@ func dawn() -> Array:
 func name_of(id: int) -> String:
 	if id >= 0 and id < residents.size():
 		return residents[id]["name"]
-	for g in [watch, hunters]:
+	for g in [watch, hunters] + groups:
 		if g:
 			for w in g.list:
 				if w["id"] == id:
@@ -769,7 +779,7 @@ func bodies() -> Array:
 	for r in residents:
 		if r["state"] == "dead":
 			out.append(r)
-	for g in [watch, hunters]:
+	for g in [watch, hunters] + groups:
 		if g:
 			for w in g.list:
 				if w["state"] == "dead":
@@ -892,6 +902,8 @@ func watched() -> float:
 		m = maxf(m, watch.watched())
 	if hunters:
 		m = maxf(m, hunters.watched())
+	for g in groups:
+		m = maxf(m, g.watched())
 	return m
 
 func prompt_at(pos: Vector3, monster: bool) -> String:
@@ -912,11 +924,17 @@ func prompt_at(pos: Vector3, monster: bool) -> String:
 		var hh: Dictionary = hunters.victim(pos)
 		if not hh.is_empty():
 			return "%s, chasseur de l'Ordre · %s · Attaquer" % [hh["name"], hunters.doing(hh)]
+	if monster:
+		for g in groups:
+			var gw: Dictionary = g.victim(pos)
+			if not gw.is_empty():
+				return "%s, %s · %s · Attaquer" % [gw["name"], g.role(gw), g.doing(gw)]
 	var h := door_near(pos)
 	if h < 0 and monster:
 		var b := body_near(pos)
 		if not b.is_empty():
-			return "Corps de %s · Agir pour le traîner%s" % [b["name"], "" if b["found"] else " à l'abri des regards"]
+			var feast: String = "" if b.get("eaten", false) else " · Attaquer pour dévorer"
+			return "Corps de %s%s · Agir pour le traîner%s" % [b["name"], feast, "" if b["found"] else " à l'abri des regards"]
 	if h >= 0:
 		var d: Dictionary = doors[h]
 		if d["broken"]:
@@ -942,6 +960,8 @@ func serialize_state() -> Dictionary:
 		out["w"] = watch.serialize()
 	if hunters:
 		out["h"] = hunters.serialize()
+	for g in groups:
+		out[g.key] = g.serialize()
 	return out
 
 func restore_state(data) -> bool:
@@ -980,6 +1000,9 @@ func restore_state(data) -> bool:
 		watch.restore(data["w"])
 	if hunters and data.has("h"):
 		hunters.restore(data["h"])
+	for g in groups:
+		if data.has(g.key):
+			g.restore(data[g.key])
 	update_routine(true)
 	changed.emit()
 	return true
@@ -995,6 +1018,8 @@ func reset() -> void:
 		watch.reset()
 	if hunters:
 		hunters.reset()
+	for g in groups:
+		g.reset()
 	for r in residents:
 		if r["blood"] != null and is_instance_valid(r["blood"]):
 			r["blood"].queue_free()
