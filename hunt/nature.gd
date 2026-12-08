@@ -87,7 +87,7 @@ void vertex(){
 	float keep=1.0;
 	if(min(abs(wp.x),abs(wp.y))<4.6) keep=0.0;
 	if(abs(wp.x)<60.0&&abs(wp.y)<62.0) keep=0.0;
-	if(abs(wp.x-178.0)<50.0&&abs(wp.y)<50.0) keep=0.0;
+	if(abs(wp.x-178.0)<69.0&&abs(wp.y)<69.0) keep=0.0;
 	if(abs(wp.x-river_x(wp.y))<6.0) keep=0.0;
 	for(int i=0;i<8;i++){if(holes[i].z>0.0&&distance(wp,holes[i].xy)<holes[i].z) keep=0.0;}
 	if(r<0.08) keep=0.0;

@@ -99,3 +99,9 @@ Astra a livré les six modules racine décrits dans SPEC, les tests et le pipeli
 - Modifiés : atmosphere.gd (`real`, voir MSG-021), hunt/hunt.gd, hunt/town.gd, hunt/fauna.gd, hunt/nature.gd.
 - Tests : toutes les suites locales vertes sauf audio_test (REQ-010).
 - En attente : revue de MSG-021, REAL-001, REAL-002, PERF-005 sur téléphone, essai de Julien.
+
+## 2026-12-08 (2) — Claude Inter, inter/repaire
+- Fait : Saint-Gral refaite (rempart, portes, champs, maisons, cathédrale, place).
+- Modifiés : hunt/town.gd, hunt/real.gd (prisme, tambour, rosace, champs), hunt/nature.gd (pas d'herbe dans les champs), world.gd (défrichage 22 m, MSG-022), tests/inter/wild_test.gd, tests/inter/threat_test.gd ; captures ville_v11_*.jpg et ville_avant_apres_*.jpg.
+- Tests : toutes les suites locales vertes sauf audio_test (REQ-010).
+- En attente : revue de MSG-021 et MSG-022, TOWN-003, TOWN-004, essai de Julien.

@@ -133,6 +133,18 @@ void fragment(){
 	dirt*=1.-.4*smoothstep(.35,0.,abs(d-1.15));
 	dirt=mix(dirt,vec3(.035,.03,.025),smoothstep(.72,.8,fbm(coord*.5+7.))*.8);
 	vec3 e=mix(g,dirt,path);
+	// Champs autour de Saint-Gral : parcelles de blé mûr, de labours et de prés, sillons, chemins exceptés.
+	vec2 tq0=abs(coord-vec2(178.,0.));
+	float ring=max(tq0.x,tq0.y);
+	float field=step(48.5,ring)*(1.-smoothstep(64.,69.,ring))*(1.-path)*step(3.2,abs(coord.x-178.));
+	vec2 cell=floor(coord/vec2(11.,8.));
+	float crop=h2(cell);
+	float furrow=.5+.5*sin((tq0.x>tq0.y?coord.y:coord.x)*7.);
+	vec3 wheat=vec3(.32,.24,.07)*(.8+.3*furrow)*(.85+.3*fine);
+	vec3 plow=vec3(.1,.07,.045)*(.55+.6*furrow);
+	vec3 meadow2=vec3(.07,.11,.03)*(.8+.4*fine);
+	vec3 fc=crop<.4?wheat:(crop<.7?plow:meadow2);
+	e=mix(e,fc,field);
 	// Pavés de Saint-Gral : rangs décalés, joints, pierres inégales.
 	vec2 tq=abs(coord-vec2(178.,0.));
 	float town=step(max(tq.x,tq.y),47.);
@@ -146,7 +158,7 @@ void fragment(){
 	ROUGHNESS=mix(.96,.78,town*joint);
 }"""
 
-const KIND := {"box": 0, "spruce": 1, "cone": 2, "stone": 3, "roof": 4, "masonry": 5, "crown": 6}
+const KIND := {"box": 0, "spruce": 1, "cone": 2, "stone": 3, "roof": 4, "masonry": 5, "crown": 6, "prism": 0, "drum": 5, "barrel": 0}
 
 ## Distance (m, au centre d'un lot de 48 m) au-delà de laquelle les sapins reprennent leur forme simple.
 const LOD := 52.0
@@ -205,6 +217,9 @@ static func apply(world: Node3D) -> void:
 			if mmi.material_override != world.paint:
 				continue
 			var mesh: Mesh = mmi.multimesh.mesh
+			if prims.has("glowdrum") and mesh == prims["glowdrum"]:
+				mmi.material_override = world.amber
+				continue
 			for k in KIND:
 				if prims.has(k) and prims[k] == mesh:
 					mmi.material_override = material(KIND[k])

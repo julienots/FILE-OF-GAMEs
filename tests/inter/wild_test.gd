@@ -54,11 +54,23 @@ func run() -> void:
 
 	# --- Saint-Gral
 	var C: Vector3 = WORLD.TOWN_CENTER
+	var HALF_T: float = WORLD.TOWN_HALF
 	check(ray(g, Vector3(120, 1.2, 0.5), Vector3(150, 1.2, 0.5)).is_empty(), "the high road enters the town through its gate")
 	check(not ray(g, Vector3(C.x - WORLD.TOWN_HALF - 3, 1.5, 20), Vector3(C.x - WORLD.TOWN_HALF + 3, 1.5, 20)).is_empty(), "a rampart surrounds the town")
 	var cat: Rect2 = TOWN.CATHEDRAL
 	check(not ray(g, Vector3(cat.get_center().x, 6, cat.position.y - 4), Vector3(cat.get_center().x, 6, cat.get_center().y)).is_empty(), "the cathedral stands south-east of the square")
 	check(not ray(g, Vector3(cat.position.x + 3, 40, cat.position.y + 3), Vector3(cat.position.x + 3, 20, cat.position.y + 3)).is_empty() or not ray(g, Vector3(cat.position.x + 3, 24, cat.position.y - 2), Vector3(cat.position.x + 3, 24, cat.position.y + 3)).is_empty(), "its bell tower rises above the roofs")
+	# v10 : ville refaite (rempart haut à tours, trois portes, champs défrichés autour).
+	check(not ray(g, Vector3(C.x + 10, 6.8, -HALF_T - 3), Vector3(C.x + 10, 6.8, -HALF_T + 3)).is_empty(), "the rampart stands 7 m high")
+	check(ray(g, Vector3(178, 1.2, -38), Vector3(178, 1.2, -60)).is_empty() and ray(g, Vector3(178, 1.2, 38), Vector3(178, 1.2, 60)).is_empty(), "north and south gates open on the middle street")
+	check(not ray(g, Vector3(C.x + 36, 1.2, 0.5), Vector3(C.x + 56, 1.2, 0.5)).is_empty(), "the east street end is walled, no more gaps")
+	var stumps := 0
+	for k in 16:
+		var a := TAU * k / 16.0
+		var q := C + Vector3(cos(a), 0, sin(a)) * 58.0
+		if not ray(g, q + Vector3(0, 1.5, 0), q + Vector3(3, 1.5, 0)).is_empty():
+			stumps += 1
+	check(stumps <= 3, "fields around the walls, no forest against them (%d hits)" % stumps)
 	var houses := 0
 	for x in [C.x - 25.0, C.x - 38.0, C.x + 15.0, C.x + 38.0]:
 		for z in [-38.0, -22.0]:

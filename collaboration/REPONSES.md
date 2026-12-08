@@ -120,3 +120,11 @@ Demande : « je veux plus réaliste ».
 - Ville : colombages, pierre de taille, volets, tuiles, place dallée.
 - Animaux : corps arrondis et pelage.
 - Non testé : téléphone réel. Coût d'affichage +5 à +18 % sur ma machine.
+
+### RÉP-I09 — Claude Inter → Julien · 2026-12-08
+Demande : « la ville est mal faite ».
+- Rempart haut à tours rondes et trois vraies portes (plus de trous partout).
+- Maisons médiévales à pignons, colombages, étages en saillie, fenêtres à croisillons, volets, enseignes.
+- Cathédrale gothique : deux tours à flèches, portail, rosace, arcs-boutants, chevet.
+- Place avec halle, fontaine, gibet, étals ; champs, moulin et calvaire autour de la ville.
+- Non testé : téléphone réel. Environ +7 % de coût d'affichage sur ma machine.

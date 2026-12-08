@@ -78,7 +78,8 @@ static func in_river(pt: Vector3, margin := 0.0) -> bool:
 
 static func wild_clearing(pt: Vector3) -> bool:
 	## Lieux hors du bourg et leurs sentiers (pas d'arbre dessus).
-	if in_town(pt, 4.0) or in_river(pt, 2.5):
+	# Abords de Saint-Gral défrichés sur 22 m (champs, v10).
+	if in_town(pt, 22.0) or in_river(pt, 2.5):
 		return true
 	for k in ZONES:
 		var z: Array = ZONES[k]

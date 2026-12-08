@@ -50,11 +50,24 @@ var _awake := true
 static func build(w) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5150
-	# Réalisme (2026-12-08) : tuiles et maçonnerie ont leur propre matériau (hunt/real.gd).
+	# Formes propres à la ville (2026-12-08) : tuiles, maçonnerie, pignons (prisme), tours rondes (tambour).
 	for k in ["roof", "masonry"]:
 		if not w.primitives.has(k):
 			w.primitives[k] = BoxMesh.new()
+	if not w.primitives.has("prism"):
+		w.primitives["prism"] = _prism()
+	if not w.primitives.has("drum"):
+		var cyl := CylinderMesh.new()
+		cyl.radial_segments = 14
+		cyl.rings = 1
+		cyl.height = 1.0
+		cyl.top_radius = 0.5
+		cyl.bottom_radius = 0.5
+		w.primitives["drum"] = cyl
+		w.primitives["glowdrum"] = cyl.duplicate()
+		w.primitives["barrel"] = cyl.duplicate()
 	_walls(w)
+	_fields(w)
 	var xa := [WORLD.TOWN_CENTER.x - HALF + 1.5, 151.0, 181.0, 211.0]
 	var xb := [145.0, 175.0, 205.0, WORLD.TOWN_CENTER.x + HALF - 1.5]
 	var za := [-HALF + 1.5, -27.0, 3.0, 33.0]
@@ -66,33 +79,92 @@ static func build(w) -> void:
 	_cathedral(w)
 	_lamps(w)
 
+static func _prism() -> ArrayMesh:
+	## Prisme triangulaire (pignon) : triangle (-0.5,0) (0.5,0) (0,1) dans le plan xy, épaisseur z de -0.5 à 0.5.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var a := Vector3(-.5, 0, 0)
+	var b := Vector3(.5, 0, 0)
+	var c := Vector3(0, 1, 0)
+	var f := Vector3(0, 0, .5)
+	for s in [1.0, -1.0]:
+		var o: Vector3 = f * s
+		st.set_normal(Vector3(0, 0, s))
+		if s > 0:
+			for v in [a, b, c]: st.add_vertex(v + o)
+		else:
+			for v in [a, c, b]: st.add_vertex(v + o)
+	var quads := [[a, c], [c, b], [b, a]]
+	for q in quads:
+		var p0: Vector3 = q[0]
+		var p1: Vector3 = q[1]
+		var n := (p1 - p0).cross(Vector3(0, 0, 1)).normalized() * -1.0
+		st.set_normal(n)
+		for v in [p0 + f, p1 + f, p1 - f, p0 + f, p1 - f, p0 - f]:
+			st.add_vertex(v)
+	return st.commit()
+
+static func _gable(w, c: Vector3, wd: float, dp: float, hgt: float, rise: float, plaster: String, roof: String, along_z: bool) -> void:
+	## Toit à deux pans sur un pignon : `along_z` vrai = faîtage perpendiculaire à la rue (pignon sur rue).
+	var half := wd * 0.5 if along_z else dp * 0.5
+	var length := dp if along_z else wd
+	var yaw := 0.0 if along_z else PI * 0.5
+	w.p("prism", c + Vector3.UP * hgt, Vector3(wd if along_z else dp, rise, length), plaster, Vector3(0, yaw, 0))
+	var slope := sqrt(half * half + rise * rise)
+	var ang := atan2(rise, half)
+	for s in [-1.0, 1.0]:
+		var off := Vector3(s * half * 0.5, hgt + rise * 0.5 + 0.1, 0) if along_z else Vector3(0, hgt + rise * 0.5 + 0.1, s * half * 0.5)
+		var size := Vector3(slope + 0.45, .16, length + 0.5) if along_z else Vector3(length + 0.5, .16, slope + 0.45)
+		var rot := Vector3(0, 0, -s * ang) if along_z else Vector3(s * ang, 0, 0)
+		w.p("roof", c + off, size, roof, rot)
+
 static func _walls(w) -> void:
-	## Rempart de pierre avec des brèches au bout de chaque rue, porte à tours sur la grand-route.
+	## Rempart de 7,5 m : courtines crénelées, tours rondes aux angles et le long des murs, trois portes
+	## (grand-route à l'ouest, rue du milieu au nord et au sud). Plus de brèche au bout des autres rues.
 	var lo := C.x - HALF
 	var hi := C.x + HALF
 	for side in [-1.0, 1.0]:
 		var z: float = side * HALF
-		var cuts := [lo]
-		for x in V_STREETS:
-			cuts.append(x - 3.5)
-			cuts.append(x + 3.5)
-		cuts.append(hi)
-		for k in range(0, cuts.size(), 2):
-			_wall_run(w, Vector3(cuts[k], 0, z), Vector3(cuts[k + 1], 0, z))
-		var xw: float = lo if side < 0 else hi
-		var zc := [-HALF]
-		for zz in H_STREETS:
-			zc.append(zz - 3.5)
-			zc.append(zz + 3.5)
-		zc.append(HALF)
-		for k in range(0, zc.size(), 2):
-			_wall_run(w, Vector3(xw, 0, zc[k]), Vector3(xw, 0, zc[k + 1]))
-	# Porte de la ville : deux tours, un arc, la bannière rouge de l'évêché.
+		_wall_run(w, Vector3(lo, 0, z), Vector3(178.0 - 4.0, 0, z))
+		_wall_run(w, Vector3(178.0 + 4.0, 0, z), Vector3(hi, 0, z))
+		_gate(w, Vector3(178.0, 0, z), false)
+	_wall_run(w, Vector3(lo, 0, -HALF), Vector3(lo, 0, -4.0))
+	_wall_run(w, Vector3(lo, 0, 4.0), Vector3(lo, 0, HALF))
+	_wall_run(w, Vector3(hi, 0, -HALF), Vector3(hi, 0, HALF))
+	_gate(w, Vector3(lo, 0, 0), true)
+	for x in [lo, hi]:
+		for z in [-HALF, HALF]:
+			_tower(w, Vector3(x, 0, z), 3.2, 11.0)
+	for t in [-23.0, 23.0]:
+		for z in [-HALF, HALF]:
+			_tower(w, Vector3(C.x + t, 0, z), 2.6, 9.5)
+		_tower(w, Vector3(hi, 0, t), 2.6, 9.5)
+		_tower(w, Vector3(lo, 0, t), 2.6, 9.5)
+
+static func _tower(w, at: Vector3, r: float, h: float) -> void:
+	w.p("drum", at + Vector3.UP * h * 0.5, Vector3(r * 2.0, h, r * 2.0), "6a655c", Vector3.ZERO, true)
+	w.p("drum", at + Vector3.UP * (h + .25), Vector3(r * 2.2, .5, r * 2.2), "5e5950")
+	w.p("cone", at + Vector3.UP * (h + 2.6), Vector3(r * 2.4, 4.4, r * 2.4), "3e3536")
+	for k in 4:
+		var a := TAU * k / 4.0 + 0.4
+		w.p("box", at + Vector3(cos(a) * r * 1.01, h * 0.6, sin(a) * r * 1.01), Vector3(.25, .9, .25), "141214", Vector3(0, -a, 0))
+
+static func _gate(w, at: Vector3, west: bool) -> void:
+	## Porte fortifiée : deux tours rondes, passage voûté sous un corps de garde crénelé, herse levée, bannière.
+	var across := Vector3(0, 0, 1) if west else Vector3(1, 0, 0)
+	var out := Vector3(-1, 0, 0) if west else Vector3(0, 0, signf(at.z))
 	for s in [-1.0, 1.0]:
-		w.p("masonry", Vector3(lo, 4.5, s * 5.2), Vector3(4.2, 9.0, 4.2), "6e6a62", Vector3.ZERO, true)
-		w.p("cone", Vector3(lo, 10.8, s * 5.2), Vector3(4.6, 3.6, 4.6), "3a3434")
-		w.p("box", Vector3(lo - 2.15, 5.5, s * 5.2), Vector3(.1, 3.2, 1.2), "7a0c10")
-	w.p("masonry", Vector3(lo, 7.6, 0), Vector3(3.6, 2.2, 7.0), "625e57")
+		_tower(w, at + across * s * 6.2, 3.0, 12.0)
+	var span := Vector3(2.4, 4.6, 8.4) if west else Vector3(8.4, 4.6, 2.4)
+	w.p("masonry", at + Vector3.UP * 7.2, span, "6a655c", Vector3.ZERO, true)
+	for k in 5:
+		var q := at + across * (-3.2 + k * 1.6) + Vector3.UP * 9.85
+		w.p("masonry", q, Vector3(.9, .7, 2.5) if west else Vector3(2.5, .7, .9), "625e57")
+	# Arc brisé au-dessus du passage, herse de fer levée, bannière de l'évêché.
+	w.p("prism", at + Vector3.UP * 4.9 + out * 1.25, Vector3(7.0, 1.4, .2), "1c1816", Vector3(0, PI * 0.5 if west else 0.0, 0))
+	for k in 7:
+		w.p("box", at + across * (-3.0 + k * 1.0) + Vector3.UP * 5.9 + out * 0.9, Vector3(.08, 1.6, .08), "1a1a1c")
+	w.p("box", at + Vector3.UP * 7.6 + out * 1.26, Vector3(.08, 3.0, 1.4) if west else Vector3(1.4, 3.0, .08), "7a0c10")
 
 static func _wall_run(w, a: Vector3, b: Vector3) -> void:
 	var len := a.distance_to(b)
@@ -100,18 +172,50 @@ static func _wall_run(w, a: Vector3, b: Vector3) -> void:
 		return
 	var mid := (a + b) * 0.5
 	var along_x := absf(b.x - a.x) > absf(b.z - a.z)
-	var size := Vector3(len, 3.6, 1.2) if along_x else Vector3(1.2, 3.6, len)
-	w.p("masonry", mid + Vector3.UP * 1.8, size, "6a665e", Vector3.ZERO, true)
-	var crenels := int(len / 2.4)
+	var size := Vector3(len, 7.5, 1.8) if along_x else Vector3(1.8, 7.5, len)
+	w.p("masonry", mid + Vector3.UP * 3.75, size, "6a655c", Vector3.ZERO, true)
+	w.p("masonry", mid + Vector3.UP * 7.65, Vector3(len, .3, 2.1) if along_x else Vector3(2.1, .3, len), "5e5950")
+	var crenels := int(len / 1.6)
 	for k in crenels:
 		var t := (k + 0.5) / crenels
-		w.p("masonry", a.lerp(b, t) + Vector3.UP * 3.85, Vector3(.9, .5, 1.25) if along_x else Vector3(1.25, .5, .9), "625e57")
+		w.p("masonry", a.lerp(b, t) + Vector3.UP * 8.2, Vector3(.8, .8, .5) if along_x else Vector3(.5, .8, .8), "625e57")
+
+static func _fields(w) -> void:
+	## Abords de la ville : la forêt est défrichée (voir world.wild_clearing), champs labourés (sol, hunt/real.gd),
+	## meules de foin, clôtures, un moulin à vent au nord-ouest et un calvaire sur la grand-route.
+	var r := RandomNumberGenerator.new()
+	r.seed = 3907
+	for i in 26:
+		var a := r.randf() * TAU
+		var d := r.randf_range(54.0, 64.0)
+		var q := C + Vector3(cos(a) * d, 0, sin(a) * d)
+		if absf(q.z) < 5.0 or absf(q.x - 178.0) < 6.0:
+			continue
+		w.p("stone", q + Vector3.UP * .6, Vector3(1.8, 1.5, 1.8), "b09858", Vector3(0, a, 0))
+	for side in [-1.0, 1.0]:
+		var x := C.x - HALF - 4.0
+		while x > C.x - HALF - 20.0:
+			w.p("box", Vector3(x, .55, side * 4.4), Vector3(.12, 1.1, .12), "4a3a2c")
+			w.p("box", Vector3(x + 1.0, .8, side * 4.4), Vector3(2.0, .08, .06), "5a4836")
+			x -= 2.0
+	var mill := Vector3(C.x - 30.0, 0, -HALF - 14.0)
+	w.p("drum", mill + Vector3.UP * 4.5, Vector3(4.2, 9.0, 4.2), "c8bca4", Vector3.ZERO, true)
+	w.p("cone", mill + Vector3.UP * 10.4, Vector3(4.8, 3.0, 4.8), "4a3a30")
+	for k in 4:
+		var ang := PI * 0.5 * k + 0.35
+		var tip := Vector3(cos(ang), sin(ang), 0) * 3.6
+		w.p("box", mill + Vector3(0, 8.4, -2.4) + tip * 0.5, Vector3(.2, 7.2, .1), "5a4836", Vector3(0, 0, ang - PI * 0.5))
+		w.p("box", mill + Vector3(0, 8.4, -2.45) + tip * 0.62, Vector3(1.1, 4.4, .04), "d8d0bc", Vector3(0, 0, ang - PI * 0.5))
+	var cross := Vector3(C.x - HALF - 22.0, 0, 6.0)
+	w.p("masonry", cross + Vector3.UP * .5, Vector3(1.4, 1.0, 1.4), "6a655c", Vector3.ZERO, true)
+	w.p("box", cross + Vector3.UP * 2.6, Vector3(.22, 3.4, .22), "3a2a20")
+	w.p("box", cross + Vector3.UP * 3.5, Vector3(1.3, .2, .2), "3a2a20")
 
 static func _hits(rect: Rect2) -> bool:
 	return rect.grow(1.0).intersects(PLAZA) or rect.grow(1.0).intersects(CATHEDRAL)
 
 static func _block(w, rng: RandomNumberGenerator, b: Rect2) -> void:
-	## Un pâté de maisons : une rangée sur chaque rue si le pâté est profond, sinon une seule rangée.
+	## Un pâté de maisons mitoyennes : une rangée sur chaque rue si le pâté est profond, sinon une seule rangée.
 	var rows: Array = []
 	var depth: float = minf(8.5, b.size.y * 0.5 - 0.5) if b.size.y > 15.0 else b.size.y
 	# Une seule rangée (pâtés du bord, contre le rempart) : façade tournée vers la rue, pas vers le mur.
@@ -121,97 +225,149 @@ static func _block(w, rng: RandomNumberGenerator, b: Rect2) -> void:
 	for row in rows:
 		var x: float = b.position.x
 		while x < b.end.x - 4.0:
-			var wd: float = minf(rng.randf_range(6.0, 9.5), b.end.x - x)
+			var wd: float = minf(rng.randf_range(5.5, 8.5), b.end.x - x)
 			var floors := rng.randi_range(2, 4)
-			var gap := 1.2 if rng.randf() < 0.18 else 0.0
+			var gap := 1.4 if rng.randf() < 0.07 else 0.0
 			var lot := Rect2(x, row[0], wd - gap, depth)
 			if not _hits(lot):
-				_house(w, rng, lot, floors, row[1])
+				var ends := 0
+				if x - b.position.x < 0.5:
+					ends = -1
+				elif b.end.x - (x + wd) < 4.5:
+					ends = 1
+				_house(w, rng, lot, floors, row[1], ends)
 			x += wd
 
-static func _house(w, rng: RandomNumberGenerator, lot: Rect2, floors: int, face: float) -> void:
-	## Maison de ville : façade enduite, soubassement, corniche, toit à deux pans, fenêtres (un tiers allumées),
-	## porte et vitrine au rez-de-chaussée, cheminée. `face` : -1 façade au nord (-z), 1 au sud (+z).
-	var plaster: String = ["b09a82", "9c8f80", "a7836b", "8a8f88", "b5a58a", "7f7468", "9a7a66"][rng.randi() % 7]
-	var roof: String = ["3d3132", "463a36", "2f3236", "4c3d33"][rng.randi() % 4]
-	var hgt := floors * 3.2
+static func _house(w, rng: RandomNumberGenerator, lot: Rect2, floors: int, face: float, ends := 0) -> void:
+	## Maison de ville médiévale : rez-de-chaussée de pierre, étages en encorbellement (à colombages ou enduits),
+	## pignon sur rue ou toit long, fenêtres à meneaux (un tiers allumées), volets, porte, échoppe, enseigne.
+	## `face` : -1 façade au nord (-z), 1 au sud (+z). `ends` : -1/1 si la maison fait l'angle d'une rue (côté x).
+	var d := RandomNumberGenerator.new()
+	d.seed = int(lot.position.x * 131.0 + lot.position.y * 17.0) + 7
+	var plaster: String = ["d8c8a8", "cdb894", "e0d4bc", "c9a88a", "b8b0a0", "d4bc9c", "a9b4b0", "d9b9a0"][rng.randi() % 8]
+	var roof: String = ["5a3a30", "6a4434", "3e3a3c", "714a38", "4a4040"][rng.randi() % 5]
+	var timbered := d.randf() < 0.6
+	var gable_front := d.randf() < 0.55
+	var jetty := 0.45 if timbered else 0.0
+	var hgt := floors * 3.0
 	var c := Vector3(lot.get_center().x, 0, lot.get_center().y)
 	var wd := lot.size.x
 	var dp := lot.size.y
-	w.p("box", c + Vector3.UP * hgt * 0.5, Vector3(wd, hgt, dp), plaster, Vector3.ZERO, true)
-	# Décor sans toucher au tirage du plan : maison à colombages ou en pierre, volets, poutres.
-	var d := RandomNumberGenerator.new()
-	d.seed = int(lot.position.x * 131.0 + lot.position.y * 17.0) + 7
-	var timbered := d.randf() < 0.55
-	var stone_floor := 3.2 if timbered or d.randf() < 0.5 else 1.0
-	w.p("masonry", c + Vector3.UP * stone_floor * 0.5, Vector3(wd + .08, stone_floor, dp + .08), ["6a6258", "5e5850", "726a5e"][d.randi() % 3])
-	w.p("box", c + Vector3.UP * (hgt + .1), Vector3(wd + .3, .25, dp + .3), "4a423c")
-	for s in [-1.0, 1.0]:
-		w.p("roof", c + Vector3(0, hgt + dp * .2, s * dp * .25), Vector3(wd + .5, .2, dp * .6), roof, Vector3(s * -0.62, 0, 0))
-	w.p("roof", c + Vector3.UP * (hgt + dp * .14), Vector3(wd - .2, dp * .26, dp * .5), roof)
-	if rng.randf() < 0.6:
-		w.p("box", c + Vector3(wd * .3, hgt + dp * .38, 0), Vector3(.7, 1.6, .7), "6a5a50")
+	var stone: String = ["8a8274", "7e776a", "938a7a"][d.randi() % 3]
+	# Rez-de-chaussée en pierre, étages en saillie sur la rue.
+	w.p("masonry", c + Vector3.UP * 1.55, Vector3(wd, 3.1, dp), stone, Vector3.ZERO, true)
+	var up := c + Vector3(0, 0, face * jetty * 0.5)
+	if floors > 1:
+		w.p("box", up + Vector3.UP * (3.0 + (hgt - 3.0) * 0.5), Vector3(wd, hgt - 3.0, dp + jetty), plaster, Vector3.ZERO, true)
+	var rise := (wd if gable_front else dp + jetty) * d.randf_range(0.5, 0.7)
+	_gable(w, up, wd, dp + jetty, hgt, rise, plaster, roof, gable_front)
+	if d.randf() < 0.7:
+		var cx := c.x + (wd * 0.3 if d.randf() < 0.5 else -wd * 0.3)
+		w.p("masonry", Vector3(cx, hgt + rise * 0.75, c.z - face * dp * 0.2), Vector3(.7, rise * 0.9 + 1.2, .7), "6a5a50")
 	var fz := c.z + face * (dp * 0.5 + 0.04)
-	var n := maxi(1, int(wd / 2.3))
+	var fu := fz + face * jetty
+	var n := maxi(1, int(wd / 2.2))
+	var beam: String = ["2b1f18", "3a2a1e", "241a14"][d.randi() % 3]
 	if timbered:
-		# Colombages : sablières à chaque étage, poteaux entre les fenêtres, écharpes en biais aux angles.
-		var beam: String = ["2b1f18", "3a2a1e", "241a14"][d.randi() % 3]
+		# Colombages : sablières à chaque étage, poteaux entre les fenêtres, écharpes en croix de Saint-André.
 		for f in range(1, floors + 1):
-			w.p("box", Vector3(c.x, f * 3.2 - .05, fz + face * .03), Vector3(wd + .04, .22, .1), beam)
+			w.p("box", Vector3(c.x, f * 3.0, fu + face * .03), Vector3(wd + .04, .24, .1), beam)
 		for f in range(1, floors):
 			for k in n + 1:
-				var px := lot.position.x + k * wd / n
-				w.p("box", Vector3(clampf(px, lot.position.x + .1, lot.end.x - .1), f * 3.2 + 1.6, fz + face * .03), Vector3(.2, 3.2, .1), beam)
+				var px: float = clampf(lot.position.x + k * wd / n, lot.position.x + .1, lot.end.x - .1)
+				w.p("box", Vector3(px, f * 3.0 + 1.5, fu + face * .03), Vector3(.2, 3.0, .1), beam)
 			for k in [0, n - 1]:
-				var x0: float = lot.position.x + k * wd / n
-				var cx: float = x0 + wd / n * 0.5
-				var lean: float = 0.62 if k == 0 else -0.62
-				if n > 1 or k == 0:
-					w.p("box", Vector3(cx + (-.42 if k == 0 else .42), f * 3.2 + .5, fz + face * .035), Vector3(.14, 1.1, .08), beam, Vector3(0, 0, lean))
+				var cx: float = lot.position.x + (k + 0.5) * wd / n
+				for sx in [-1.0, 1.0]:
+					w.p("box", Vector3(cx, f * 3.0 + .45, fu + face * .035), Vector3(.12, 1.2, .08), beam, Vector3(0, 0, sx * 0.75))
+		# Corbeaux sous l'encorbellement.
+		for k in n + 1:
+			var px2: float = clampf(lot.position.x + k * wd / n, lot.position.x + .15, lot.end.x - .15)
+			w.p("box", Vector3(px2, 2.85, fz + face * jetty * 0.5), Vector3(.2, .3, jetty), beam)
+		if gable_front:
+			w.p("box", Vector3(c.x, hgt + rise * 0.42, fu + face * .03), Vector3(wd * 0.6, .2, .1), beam)
+			w.p("box", Vector3(c.x, hgt + rise * 0.38, fu + face * .03), Vector3(.2, rise * 0.76, .1), beam)
 	for f in range(1, floors):
 		for k in n:
 			var x := lot.position.x + (k + 0.5) * wd / n
-			var lit := rng.randf() < 0.32
-			w.p("light" if lit else "box", Vector3(x, f * 3.2 + 1.6, fz), Vector3(.95, 1.35, .08), "ffc06a" if lit else "232a31")
-			if not lit and d.randf() < 0.55:
-				# Volets de bois ouverts de part et d'autre de la fenêtre.
-				var sh: String = ["3a4a3a", "4a3226", "3a3e4e", "5a4630"][d.randi() % 4]
-				for sx in [-1.0, 1.0]:
-					w.p("box", Vector3(x + sx * .74, f * 3.2 + 1.6, fz + face * .05), Vector3(.5, 1.35, .05), sh)
-			w.p("box", Vector3(x, f * 3.2 + .86, fz + face * .08), Vector3(1.15, .12, .2), "4a423c")
-			if rng.randf() < 0.12:
-				w.p("box", Vector3(x, f * 3.2 + .7, fz + face * .45), Vector3(1.6, .1, .8), "3a3230")
-	# Rez-de-chaussée : porte et vitrine (parfois une enseigne).
+			_window(w, d, Vector3(x, f * 3.0 + 1.55, fu), face, beam)
+	if gable_front and rise > 2.2:
+		_window(w, d, Vector3(c.x, hgt + rise * 0.3, fu), face, beam, 0.7)
+	# Fenêtres sur le flanc des maisons d'angle.
+	if ends != 0:
+		var sx := lot.end.x + .04 if ends > 0 else lot.position.x - .04
+		for f in range(1, floors):
+			_window(w, d, Vector3(sx, f * 3.0 + 1.55, up.z), 0.0, beam, 1.0, ends)
+	# Rez-de-chaussée : porte sous linteau, marche, échoppe ou fenêtre basse, parfois une enseigne.
 	var dx := lot.position.x + wd * 0.25
-	w.p("box", Vector3(dx, 1.25, fz), Vector3(1.2, 2.5, .1), "3a2a22")
+	w.p("box", Vector3(dx, 1.15, fz), Vector3(1.1, 2.3, .1), ["3a2a22", "4a3020", "2e3a2e", "4a2a24"][d.randi() % 4])
+	w.p("masonry", Vector3(dx, 2.42, fz + face * .05), Vector3(1.5, .3, .16), stone)
+	w.p("masonry", Vector3(dx, .06, fz + face * .22), Vector3(1.3, .12, .4), stone)
 	var shop := rng.randf() < 0.5
-	w.p("light" if shop else "box", Vector3(lot.position.x + wd * 0.65, 1.5, fz), Vector3(wd * 0.4, 1.6, .08), "f2b860" if shop else "232a31")
+	var sxp := lot.position.x + wd * 0.68
+	w.p("light" if shop else "box", Vector3(sxp, 1.45, fz), Vector3(minf(wd * 0.36, 2.4), 1.4, .08), "f2b860" if shop else "1e2228")
+	w.p("masonry", Vector3(sxp, .45, fz + face * .08), Vector3(minf(wd * 0.36, 2.4) + .3, .9, .2), stone)
 	if shop:
-		w.p("box", Vector3(lot.position.x + wd * 0.65, 2.75, fz + face * .5), Vector3(wd * .45, .1, 1.0), ["7a0c10", "2f4a3a", "3a3a5a", "6a4a20"][rng.randi() % 4], Vector3(face * 0.25, 0, 0))
+		w.p("box", Vector3(sxp, 2.55, fz + face * .55), Vector3(minf(wd * 0.4, 2.7), .08, 1.1), ["7a0c10", "2f4a3a", "3a3a5a", "6a4a20"][rng.randi() % 4], Vector3(face * 0.3, 0, 0))
+		if d.randf() < 0.6:
+			var sg := Vector3(lot.position.x + .3 if d.randf() < 0.5 else lot.end.x - .3, 3.6, fu + face * .7)
+			w.p("box", sg + Vector3(0, .3, -face * .35), Vector3(.06, .06, .8), "1a1a1c")
+			w.p("box", sg, Vector3(.06, .55, .7), ["8a6a2a", "6a2a20", "2a4a5a", "5a5a2a"][d.randi() % 4])
+
+static func _window(w, d: RandomNumberGenerator, at: Vector3, face: float, frame: String, scale := 1.0, side := 0) -> void:
+	## Fenêtre à meneau et croisillon : vitre sombre ou éclairée, appui, volets ouverts.
+	var lit := d.randf() < 0.32
+	var normal := Vector3(0, 0, face) if side == 0 else Vector3(side, 0, 0)
+	var flat := Vector3(.95, 1.35, .08) * Vector3(scale, scale, 1.0)
+	var wide := flat if side == 0 else Vector3(flat.z, flat.y, flat.x)
+	w.p("light" if lit else "box", at, wide, "ffc06a" if lit else "1e2228")
+	var mull := Vector3(.07, 1.35 * scale, .06) if side == 0 else Vector3(.06, 1.35 * scale, .07)
+	var trans := Vector3(.95 * scale, .07, .06) if side == 0 else Vector3(.06, .07, .95 * scale)
+	w.p("box", at + normal * .05, mull, frame)
+	w.p("box", at + normal * .05 + Vector3.UP * .15 * scale, trans, frame)
+	w.p("box", at + normal * .1 + Vector3.DOWN * .74 * scale, Vector3(1.15, .1, .2) * Vector3(scale, 1, 1) if side == 0 else Vector3(.2, .1, 1.15 * scale), "6a6258")
+	if not lit and d.randf() < 0.5 and side == 0:
+		var sh: String = ["3a4a3a", "4a3226", "3a3e4e", "5a4630", "6a2e26"][d.randi() % 5]
+		for sx in [-1.0, 1.0]:
+			w.p("box", at + Vector3(sx * .74 * scale, 0, 0) + normal * .05, Vector3(.48 * scale, 1.35 * scale, .05), sh)
 
 static func _plaza(w, rng: RandomNumberGenerator) -> void:
-	## Place du marché : pavés clairs, fontaine, gibet avec son pendu, étals, tonneaux, charrette.
-	w.p("masonry", Vector3(PLAZA.get_center().x, .02, PLAZA.get_center().y), Vector3(PLAZA.size.x, .03, PLAZA.size.y), "6a655e")
+	## Place du marché : dalles, fontaine à statue, gibet sur son échafaud, halle aux grains, étals, tonneaux, charrette.
+	w.p("masonry", Vector3(PLAZA.get_center().x, .02, PLAZA.get_center().y), Vector3(PLAZA.size.x, .03, PLAZA.size.y), "8a8478")
 	var f := Vector3(178, 0, 0)
 	for i in 12:
 		var a := TAU * i / 12.0
-		w.p("box", f + Vector3(cos(a) * 2.6, .35, sin(a) * 2.6), Vector3(1.45, .7, .5), "807a70", Vector3(0, -a, 0), true)
-	w.p("box", f + Vector3(0, .5, 0), Vector3(4.2, .08, 4.2), "3c6a72")
-	w.p("cone", f + Vector3(0, 1.5, 0), Vector3(.6, 3.0, .6), "8a847a")
-	w.p("stone", f + Vector3(0, 3.2, 0), Vector3(1.0, .7, 1.0), "8a847a")
-	# Gibet : deux montants, une traverse, un pendu qui tourne au vent.
-	var g := Vector3(169, 0, -7)
-	w.p("box", g + Vector3(-1.4, 2.2, 0), Vector3(.25, 4.4, .25), "3a2a20", Vector3.ZERO, true)
-	w.p("box", g + Vector3(1.4, 2.2, 0), Vector3(.25, 4.4, .25), "3a2a20", Vector3.ZERO, true)
-	w.p("box", g + Vector3(0, 4.35, 0), Vector3(3.2, .25, .25), "3a2a20")
-	w.p("box", g + Vector3(0, 3.95, 0), Vector3(.03, .8, .03), "8a7a5a")
-	w.p("box", g + Vector3(0, 2.75, 0), Vector3(.42, 1.0, .26), "2c2a30", Vector3(0, .5, .08))
-	w.p("stone", g + Vector3(0, 3.42, 0), Vector3(.26, .3, .26), "8f7a6e")
-	w.p("box", g + Vector3(.1, 1.85, 0), Vector3(.14, .9, .14), "2c2a30", Vector3(0, 0, .1))
-	w.p("box", g + Vector3(-.1, 1.85, 0), Vector3(.14, .9, .14), "2c2a30", Vector3(0, 0, -.06))
-	w.p("box", g + Vector3(0, .6, 0), Vector3(2.2, 1.2, 2.2), "4a3a2c", Vector3.ZERO, true)
+		w.p("masonry", f + Vector3(cos(a) * 2.6, .4, sin(a) * 2.6), Vector3(1.45, .8, .5), "9a9284", Vector3(0, -a, 0), true)
+	w.p("box", f + Vector3(0, .55, 0), Vector3(4.6, .06, 4.6), "2a4a52")
+	w.p("drum", f + Vector3(0, 1.3, 0), Vector3(.9, 2.6, .9), "9a9284")
+	w.p("drum", f + Vector3(0, 2.7, 0), Vector3(1.8, .25, 1.8), "8a8478")
+	w.p("box", f + Vector3(0, 3.6, 0), Vector3(.45, 1.5, .35), "6a6a62")
+	w.p("stone", f + Vector3(0, 4.55, 0), Vector3(.32, .38, .32), "6a6a62")
+	# Gibet : échafaud de planches, deux montants, une traverse, un pendu.
+	var g := Vector3(168, 0, -7)
+	w.p("box", g + Vector3(0, .6, 0), Vector3(3.6, 1.2, 3.0), "4a3a2c", Vector3.ZERO, true)
+	for k in 3:
+		w.p("box", g + Vector3(2.1 + k * .35, .2 + k * .2, 0), Vector3(.35, .4 + k * .4, 1.2), "4a3a2c")
+	w.p("box", g + Vector3(-1.2, 3.4, 0), Vector3(.25, 4.4, .25), "3a2a20", Vector3.ZERO, true)
+	w.p("box", g + Vector3(1.2, 3.4, 0), Vector3(.25, 4.4, .25), "3a2a20", Vector3.ZERO, true)
+	w.p("box", g + Vector3(0, 5.55, 0), Vector3(2.9, .25, .25), "3a2a20")
+	w.p("box", g + Vector3(0, 5.15, 0), Vector3(.03, .8, .03), "8a7a5a")
+	w.p("box", g + Vector3(0, 3.95, 0), Vector3(.42, 1.0, .26), "2c2a30", Vector3(0, .5, .08))
+	w.p("stone", g + Vector3(0, 4.62, 0), Vector3(.26, .3, .26), "8f7a6e")
+	w.p("box", g + Vector3(.1, 3.05, 0), Vector3(.14, .9, .14), "2c2a30", Vector3(0, 0, .1))
+	w.p("box", g + Vector3(-.1, 3.05, 0), Vector3(.14, .9, .14), "2c2a30", Vector3(0, 0, -.06))
+	# Halle aux grains : poteaux de chêne, grand toit de tuiles, sacs et tonneaux à l'abri.
+	var h := Vector3(168, 0, 8.2)
+	for px in [-4.5, -1.5, 1.5, 4.5]:
+		for pz in [-1.9, 1.9]:
+			w.p("box", h + Vector3(px, 1.6, pz), Vector3(.32, 3.2, .32), "3a2a1e", Vector3.ZERO, true)
+	w.p("box", h + Vector3(0, 3.3, 0), Vector3(9.6, .3, 4.4), "3a2a1e")
+	_gable(w, h, 9.8, 4.6, 3.45, 2.2, "8a7a62", "5a3a30", false)
+	for k in 5:
+		w.p("barrel", h + Vector3(-3.6 + k * 1.1, .45, .9), Vector3(.75, .9, .75), "5a4030")
+		w.p("stone", h + Vector3(-3.4 + k * 1.3, .3, -.8), Vector3(.62, .58, .5), "b09a72")
 	# Étals du marché aux auvents de couleur.
-	var stalls := [Vector3(186, 0, -8), Vector3(190, 0, -2), Vector3(188, 0, 6), Vector3(167, 0, 6), Vector3(172, 0, 9)]
+	var stalls := [Vector3(186, 0, -8), Vector3(190, 0, -1), Vector3(186, 0, 7), Vector3(175, 0, -9), Vector3(166, 0, -3)]
 	for i in stalls.size():
 		var s: Vector3 = stalls[i]
 		w.p("box", s + Vector3(0, .5, 0), Vector3(2.4, 1.0, 1.1), "5a4334", Vector3.ZERO, true)
@@ -220,33 +376,86 @@ static func _plaza(w, rng: RandomNumberGenerator) -> void:
 			w.p("stone", s + Vector3(-0.8 + k * 0.5, 1.12, 0), Vector3(.28, .22, .28), ["c84a2a", "d8b040", "6a8a3a", "8a3a2a"][(i + k) % 4])
 		for k in 2:
 			w.p("box", s + Vector3(-1.3 + k * 2.6, 1.1, .5), Vector3(.08, 2.2, .08), "3a2a20")
+		w.p("barrel", s + Vector3(1.6, .45, -.4), Vector3(.7, .9, .7), "5a4030")
 	for i in 7:
 		w.p("stone", Vector3(rng.randf_range(164, 192), .26, rng.randf_range(-11, 11)), Vector3(.62, .6, .5), "8a7556")
-	w.p("box", Vector3(184, .7, 9), Vector3(1.8, .5, 3.2), "5a4334", Vector3(0, .3, 0), true)
+	# Charrette à bras, deux roues.
+	var cart := Vector3(184, 0, 9)
+	w.p("box", cart + Vector3(0, .8, 0), Vector3(1.8, .4, 3.0), "5a4334", Vector3(0, .3, 0), true)
+	for s in [-1.0, 1.0]:
+		w.p("barrel", cart + Vector3(s * 1.0, .55, .2), Vector3(1.1, .1, 1.1), "3a2a1e", Vector3(0, .3, PI * 0.5))
 
 static func _cathedral(w) -> void:
-	## Cathédrale de Saint-Gral : nef, contreforts, rosace allumée, portail, clocher et flèche.
+	## Cathédrale gothique de Saint-Gral : façade ouest à deux tours et flèches, portail en arc brisé, rosace,
+	## nef haute sous un grand toit, bas-côtés, arcs-boutants, chevet rond, portail nord ouvert sur la place.
 	var r := CATHEDRAL
-	var c := Vector3(r.get_center().x, 0, r.get_center().y)
-	w.p("masonry", c + Vector3(0, 7, 0), Vector3(r.size.x, 14, r.size.y), "7c776c", Vector3.ZERO, true)
+	var stone := "8a8478"
+	var x0 := r.position.x
+	var x1 := r.end.x
+	var zc := r.get_center().y
+	var nave_x := (x0 + 4.0 + x1 - 3.0) * 0.5
+	var nave_len := (x1 - 3.0) - (x0 + 4.0)
+	# Nef (z 17..23, 15 m) et grand toit.
+	w.p("masonry", Vector3(nave_x, 7.5, zc), Vector3(nave_len, 15.0, 6.0), stone, Vector3.ZERO, true)
+	_gable(w, Vector3(nave_x, 0, zc), nave_len, 6.0, 15.0, 4.6, stone, "3e3c42", false)
+	# Bas-côtés (8 m) et leurs toits en appentis.
 	for s in [-1.0, 1.0]:
-		w.p("roof", c + Vector3(0, 16.5, s * r.size.y * .25), Vector3(r.size.x + .6, .3, r.size.y * .62), "3a3a40", Vector3(s * -0.7, 0, 0))
-	for k in 5:
-		var x := r.position.x + 2.0 + k * 4.0
-		for s in [-1.0, 1.0]:
-			w.p("masonry", Vector3(x, 4.5, c.z + s * (r.size.y * .5 + .6)), Vector3(1.0, 9.0, 1.2), "6e695f")
-			w.p("light", Vector3(x + 2.0, 7.5, c.z + s * (r.size.y * .5 + .05)), Vector3(1.0, 4.0, .06), "c86a3a")
-	var front := r.position.y - 0.05
-	w.p("light", Vector3(c.x, 10.0, front), Vector3(3.2, 3.2, .08), "ff9a50", Vector3(0, 0, PI * .25))
-	w.p("light", Vector3(c.x, 10.0, front), Vector3(3.2, 3.2, .08), "ff9a50")
-	w.p("box", Vector3(c.x, 2.4, front), Vector3(3.0, 4.8, .2), "2a1e18")
-	w.p("box", Vector3(c.x, 5.2, front - .2), Vector3(4.0, .6, .5), "6e695f")
-	var t := Vector3(r.position.x + 3.0, 0, r.position.y + 3.0)
-	w.p("masonry", t + Vector3(0, 13, 0), Vector3(6, 26, 6), "746f64", Vector3.ZERO, true)
-	w.p("light", t + Vector3(0, 21, -3.05), Vector3(1.2, 2.6, .06), "ffb060")
-	w.p("cone", t + Vector3(0, 33, 0), Vector3(6.5, 14, 6.5), "2e2c30")
-	w.p("box", t + Vector3(0, 41, 0), Vector3(.2, 2.4, .2), "c29358")
-	w.p("box", t + Vector3(0, 41.4, 0), Vector3(1.2, .2, .2), "c29358")
+		var az: float = zc + s * 5.0
+		w.p("masonry", Vector3(nave_x, 4.0, az), Vector3(nave_len, 8.0, 4.0), stone, Vector3.ZERO, true)
+		w.p("roof", Vector3(nave_x, 9.25, zc + s * 4.9), Vector3(nave_len + .4, .2, 4.8), "3e3c42", Vector3(s * 0.48, 0, 0))
+		for k in 4:
+			var bx: float = x0 + 5.5 + k * 3.6
+			var outer: float = zc + s * 7.4
+			w.p("masonry", Vector3(bx, 5.0, outer), Vector3(.9, 10.0, 1.4), "7e786c", Vector3.ZERO, true)
+			w.p("cone", Vector3(bx, 11.2, outer), Vector3(.8, 2.4, .8), "5e5950")
+			w.p("masonry", Vector3(bx, 11.2, zc + s * 5.3), Vector3(.6, .5, 4.8), "7e786c", Vector3(s * 0.42, 0, 0))
+			# Lancettes des bas-côtés (vitraux allumés) et fenêtres hautes de la nef.
+			w.p("light", Vector3(bx + 1.8, 4.2, zc + s * 7.03), Vector3(1.0, 3.6, .06), "c86a3a")
+			w.p("light", Vector3(bx + 1.8, 6.2, zc + s * 7.03), Vector3(.7, .7, .06), "c86a3a", Vector3(0, 0, PI * 0.25))
+			w.p("light", Vector3(bx + 1.8, 12.4, zc + s * 3.03), Vector3(1.0, 3.0, .06), "d8884a")
+	# Chevet rond à l'est.
+	w.p("drum", Vector3(x1 - 3.6, 6.5, zc), Vector3(7.0, 13.0, 7.0), stone, Vector3.ZERO, true)
+	w.p("cone", Vector3(x1 - 3.6, 15.0, zc), Vector3(7.6, 4.2, 7.6), "3e3c42")
+	# Façade ouest : mur-pignon entre deux tours, portail, rosace.
+	w.p("masonry", Vector3(x0 + 2.0, 9.0, zc), Vector3(4.0, 18.0, 6.0), stone, Vector3.ZERO, true)
+	w.p("prism", Vector3(x0 + 2.0, 18.0, zc), Vector3(6.0, 3.6, 4.0), stone, Vector3(0, PI * 0.5, 0))
+	w.p("box", Vector3(x0 - .04, 2.5, zc), Vector3(.2, 5.0, 3.0), "2a1e18")
+	w.p("prism", Vector3(x0 - .05, 5.0, zc), Vector3(3.0, 1.8, .2), "2a1e18", Vector3(0, PI * 0.5, 0))
+	for s2 in [-1.0, 1.0]:
+		w.p("masonry", Vector3(x0 - .3, 3.3, zc + s2 * 1.85), Vector3(.6, 6.6, .6), "7e786c")
+		w.p("cone", Vector3(x0 - .3, 7.6, zc + s2 * 1.85), Vector3(.5, 2.0, .5), "7e786c")
+	w.p("prism", Vector3(x0 - .3, 6.6, zc), Vector3(4.3, 2.6, .5), "7e786c", Vector3(0, PI * 0.5, 0))
+	w.p("box", Vector3(x0 - .1, 1.3, zc), Vector3(.12, 2.6, .1), "1a1410")
+	# Bandeaux de pierre qui courent sur la façade et les tours.
+	for by in [8.6, 15.6, 21.0]:
+		w.p("masonry", Vector3(x0 - .12, by, zc), Vector3(.3, .35, 14.3), "6e695f")
+	w.p("glowdrum", Vector3(x0 - .32, 11.0, zc), Vector3(3.6, .12, 3.6), "ff9a50", Vector3(0, 0, PI * 0.5))
+	w.p("drum", Vector3(x0 - .4, 11.0, zc), Vector3(.5, .14, .5), "3a3430", Vector3(0, 0, PI * 0.5))
+	for k in 8:
+		var a := TAU * k / 8.0
+		w.p("box", Vector3(x0 - .38, 11.0 + sin(a) * .9, zc + cos(a) * .9), Vector3(.05, .1, 1.7), "3a3430", Vector3(a, 0, 0))
+	for s in [-1.0, 1.0]:
+		var t := Vector3(x0 + 2.0, 0, zc + s * 5.0)
+		w.p("masonry", t + Vector3.UP * 12.0, Vector3(4.0, 24.0, 4.0), "7e786c", Vector3.ZERO, true)
+		w.p("box", t + Vector3(-2.03, 19.5, 0), Vector3(.06, 3.4, 1.2), "141214")
+		for ly in [5.0, 12.0]:
+			w.p("box", t + Vector3(-2.03, ly, 0), Vector3(.06, 2.6, .7), "141214")
+			w.p("box", t + Vector3(-2.03, ly + 1.45, 0), Vector3(.06, .5, .5), "141214", Vector3(PI * 0.25, 0, 0))
+		w.p("box", t + Vector3(0, 19.5, s * 2.03), Vector3(1.2, 3.4, .06), "141214")
+		w.p("masonry", t + Vector3.UP * 24.3, Vector3(4.4, .6, 4.4), "6e695f")
+		w.p("cone", t + Vector3.UP * 31.5, Vector3(3.6, 14.0, 3.6), "3a3a40")
+		for px in [-1.8, 1.8]:
+			for pz in [-1.8, 1.8]:
+				w.p("cone", t + Vector3(px, 25.6, pz), Vector3(.5, 2.0, .5), "6e695f")
+		w.p("box", t + Vector3(0, 39.0, 0), Vector3(.18, 2.0, .18), "c29358")
+		w.p("box", t + Vector3(0, 39.3, 0), Vector3(1.0, .18, .18), "c29358")
+	# Portail nord, ouvert sur la place.
+	var nx := x0 + 9.0
+	var nz := r.position.y - .04
+	w.p("masonry", Vector3(nx, 4.0, nz - .25), Vector3(4.4, 8.0, .5), "7e786c")
+	w.p("box", Vector3(nx, 2.2, nz - .52), Vector3(2.4, 4.4, .1), "2a1e18")
+	w.p("prism", Vector3(nx, 4.4, nz - .53), Vector3(2.4, 1.4, .1), "2a1e18")
+	w.p("prism", Vector3(nx, 8.0, nz - .25), Vector3(4.4, 2.2, .5), "7e786c")
 
 static func _lamps(w) -> void:
 	## Réverbères le long des rues (lumière peinte ; les vraies lumières sont sur la place, voir _ready).

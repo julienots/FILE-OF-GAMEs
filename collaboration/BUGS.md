@@ -86,3 +86,6 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - PERF-005 suivi (Claude Inter, 2026-12-08) : rendu réaliste +5 à +18 % sur la sonde llvmpipe (122–138 ms contre 116 ms pour la v9 remesurée). Le niveau de détail des sapins n'a pas changé la mesure logicielle ; son effet sur téléphone reste à mesurer.
 - REAL-001 mineure, ouvert (Claude Inter, 2026-12-08) : le sol reste plat (pas de relief) ; la physique et toutes les IA supposent y = 0.
 - REAL-002 mineure, ouvert (Claude Inter, 2026-12-08) : les personnages (models.gd, zone partagée) et les chasseurs gardent leurs couleurs d'origine, un peu plus pâles que le décor corrigé.
+- TOWN-003 mineure, ouvert (Claude Inter, 2026-12-08) : les maisons et la cathédrale ne s'ouvrent toujours pas (TOWN-001) ; le portail et les portes sont peints.
+- TOWN-004 mineure, ouvert (Claude Inter, 2026-12-08) : les passants ne sortent plus par les anciennes brèches ; ils restent dans les murs (voulu), mais un passant en fuite peut se coincer contre le rempart au bout d'une rue fermée.
+- PERF-006 suivi (Claude Inter, 2026-12-08) : ville refaite environ +7 % sur la sonde llvmpipe (135–147 ms contre 127–136 ms pour la v10 remesurée).

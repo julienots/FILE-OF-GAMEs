@@ -38,8 +38,9 @@ func run() -> void:
 	check(ray(g, Vector3(40, 1, 0.5), Vector3(70, 1, 0.5)).is_empty(), "the east lane runs past the old edge (no wall at 56 m)")
 	# v9 : le bord du monde est passé à 236 m (plus de mur à 116 m).
 	check(ray(g, Vector3(100, 1, 0.5), Vector3(125, 1, 0.5)).is_empty(), "no wall at the old 116 m edge")
-	var edge := ray(g, Vector3(222, 1, 0.5), Vector3(245, 1, 0.5))
-	check(not edge.is_empty() and absf(edge.position.x - 235.0) < 1.5, "world edge near 236 m")
+	# v10 : la grand-route est fermée par le rempart est de Saint-Gral ; le bord se mesure sur l'allée sud.
+	var edge := ray(g, Vector3(0.5, 1, 222), Vector3(0.5, 1, 245))
+	check(not edge.is_empty() and absf(edge.position.z - 235.0) < 1.5, "world edge near 236 m")
 	var crypt: Vector3 = WORLD.ZONES["Cimetière"][0] + Vector3(-6, 0, -4.5)
 	check(not ray(g, crypt + Vector3(0, 1.5, 6), crypt + Vector3(0, 1.5, 0)).is_empty(), "the Verne crypt stands in the cemetery")
 	var dam: Vector3 = WORLD.ZONES["Déversoir"][0]
