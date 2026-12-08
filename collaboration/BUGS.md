@@ -16,3 +16,16 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - CIEL-008 moyenne, ouvert. Aucune mesure sur appareil : temps de trame, mémoire, chauffe, tactile réel, encoches, retour Android réel, sons écoutés par un humain.
 - CIEL-009 basse, ouvert. Les tests de partie téléportent le joueur entre les lieux d'une séquence ; seuls la chicane, le hall, les seuils et la passerelle sont parcourus à pied. Parcours complet à pied à vérifier à la main.
 - CIEL-010 basse, ouvert. Les habitants sont des corps cinématiques : ils peuvent pousser le joueur dans un passage étroit. Non observé en test, à surveiller.
+
+## Ce qui demeure · Claude · 2026-12-08
+- DEM-001 haute, corrigé. Fiche de ville vide et démesurée : Label à retour à la ligne mesurés avant mise en page. Réduction différée de la fiche, Label en largeur pleine. Contrôlé en capture.
+- DEM-002 moyenne, corrigé. Jauge d'Essence et « Souvenir de toi » superposées. Nouvelle disposition, contrôlée en capture.
+- DEM-003 moyenne, corrigé. Un monde relu divergeait au bout de quelques mois (flottants tronqués par JSON). Sauvegarde en précision complète, couvert par demeure_sim_test.
+- DEM-004 basse, corrigé. Tous les événements annuels datés « Givre ». L'année est étalée sur ses douze mois.
+- DEM-005 haute, ouvert. Aucun essai sur téléphone ni émulateur (pas de KVM dans la session) : tactile réel, pincement, retour Android, mise en arrière-plan puis reprise, temps de trame, chauffe, sons jamais écoutés.
+- DEM-006 moyenne, ouvert. L'APK embarque Woods et Ciel (export_filter all_resources) : 28 Mo. Filtrer les ressources par préréglage.
+- DEM-007 basse, ouvert. La nuit, les fenêtres et phares sont teintés par le CanvasModulate : lumières ternes.
+- DEM-008 basse, ouvert. Relief peint à 4 pixels par case : escaliers visibles au zoom maximal.
+- DEM-009 basse, ouvert. Le monde atteint le plafond de 72 villes vers l'an 80 ; ensuite seules les villes grossissent. Équilibrage à revoir avec Julien.
+- DEM-010 basse, ouvert. Pas de notification pendant l'absence (aucun module Android ajouté) ; le récapitulatif s'affiche au retour.
+- DEM-011 basse, ouvert. Avertissements de fuite ObjectDB/RID à la sortie des tests (comme CIEL-007), sans effet observé.

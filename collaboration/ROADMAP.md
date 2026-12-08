@@ -17,3 +17,11 @@ Lot 1 implémenté et exporté sur 07fa65c. Lot 2 ouvert. Lot 3 en attente de co
 4. Son : ambiances par lieu, voix sans paroles (timbres) pour les répliques, mixage sur téléphone.
 5. Chapitre 2 (proposition) : de l'autre côté de la porte, ou le lendemain avec Nora ; même règles, nouvelle règle à découvrir (les horaires des habitants).
 6. Traduction : lines_fr.gd → lines_en.gd, sélection de langue dans les options.
+
+## Ce qui demeure · feuille de route (Claude, 2026-12-08)
+1. Fait : 0.1.0 jouable, APK construit et vérifié localement, tests automatisés.
+2. Essais sur téléphone (DEM-005) en rythme Vif : un jour d'utilisation réelle, fermetures, redémarrage du téléphone, changement d'heure.
+3. Alléger l'APK (DEM-006), lumières de nuit (DEM-007), relief plus fin (DEM-008).
+4. Profondeur : personnages nommés qui vieillissent, religions, routes commerciales visibles par marchandise, catastrophes régionales, monuments du Fondateur qui vieillissent.
+5. Boutures plus riches : héritage d'un monde terminé (nouveau monde depuis une bouture), échange par QR code hors ligne.
+6. Si Julien le souhaite : petit modèle de langage local pour les légendes du Scribe, en option, avec repli sur les règles actuelles.

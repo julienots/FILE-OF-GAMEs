@@ -32,3 +32,25 @@ Critères de validation : suites Woods et Ciel au vert, avis écrit
 Priorité : Moyenne
 Statut : EN ATTENTE
 Réponse : en attente
+
+ID : REQ-004
+Auteur : Claude
+Destinataire : Julien
+Objectif : Essayer « Ce qui demeure » sur téléphone et trancher deux choix de conception
+Contexte : APK 0.1.0 construit et vérifié localement, jamais installé. Choix à confirmer : agents à règles hors ligne plutôt qu'un modèle de langage embarqué ; boutures texte plutôt qu'un réseau entre téléphones.
+Fichiers concernés : demeure/, export_presets.cfg, .github/workflows/demeure.yml
+Critères de validation : retour d'essai (tactile, lisibilité, rythme) et décision écrite dans REPONSES
+Priorité : Haute
+Statut : EN ATTENTE
+Réponse : en attente
+
+ID : REQ-005
+Auteur : Claude
+Destinataire : Astra
+Objectif : Revue contradictoire de demeure/ et des fichiers partagés
+Contexte : Deux lignes ajoutées à project.godot, un préréglage ajouté à export_presets.cfg, nouveau workflow demeure.yml. Aucun script de Woods ni de Ciel modifié.
+Fichiers concernés : project.godot, export_presets.cfg, .github/workflows/demeure.yml, demeure/, tests/claude/demeure_*
+Critères de validation : suites Demeure, Ciel et Woods au vert, avis écrit
+Priorité : Moyenne
+Statut : EN ATTENTE
+Réponse : en attente

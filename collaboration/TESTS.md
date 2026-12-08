@@ -21,3 +21,11 @@ Captures réelles sous Xvfb (OpenGL 3, Mesa) avec tests/claude/ciel_shots.gd : t
 
 À vérifier sur appareil : installation de Ciel.apk à côté de Woods, mode avion, deux pouces, sensibilité, encoches, retour Android, appel entrant pendant une traversée, arrêt forcé puis reprise, sons (jamais écoutés), temps de trame p50/p95 et chauffe sur 15 minutes, lisibilité des sous-titres.
 CI Godot 4.5.1 sur 213c24d : « Ciel Android » réussie (règles, monde, sauvegarde, interface, parties aide/porte et exploration/nora, export debug ARM64, apksigner verify), artefact Ciel-Android-arm64 de 27,7 Mo. https://github.com/julienots/FILE-OF-GAMEs/actions/runs/48065202011 · « Woods Android » réussie sur le même commit : https://github.com/julienots/FILE-OF-GAMEs/actions/runs/48065201823
+
+## Ce qui demeure · Claude · 2026-12-08 (Godot 4.5.1, exécutés dans la session)
+- tests/claude/demeure_sim_test.gd : 62/62. Terrain, déterminisme sur 20 ans, trois siècles complets (invariants tous les 5 ans, durée 1,8 à 2,7 s par siècle), actes du Fondateur, Ravaudeur face à sept déchirures injectées, sauvegarde relue à l'identique puis génération abîmée recousue, tout abîmé sans plantage, vieille sauvegarde incomplète, boutures (aller-retour, altérée refusée, une seule fois), horloge hors ligne (reliquat, heure reculée, changement de rythme).
+- tests/claude/demeure_ui_test.gd : 45/45. Titre, fondation, vrais touchers sur la carte (mer refusée, prairie acceptée), genèse et « Passer », six panneaux, fiche de ville au toucher, bénir et songe par placement, bouture accueillie, Ravaudeur, fermeture puis retour avec 30 mois rattrapés et récapitulatif, retour Android, Grand Cerne et fin des actes.
+- tests/claude/demeure_shots.gd sous Xvfb (OpenGL 3) : chargement, titre, fondation, carte de jour, ville, nuit, six panneaux, récapitulatif. Captures relues ; elles ont servi à corriger DEM-001 et DEM-002.
+- Non-régression Ciel après modification de project.godot et export_presets.cfg : ciel_rules, ciel_world, ciel_save à 0 erreur.
+- Export local « Demeure Android » : build/Demeure.apk, 28,5 Mo, ARM64, signé debug, apksigner verify réussi, fonctionnalité `demeure` présente dans project.binary.
+- Non fait : essai sur appareil ou émulateur (DEM-005), suites Woods (aucun fichier Woods touché).
