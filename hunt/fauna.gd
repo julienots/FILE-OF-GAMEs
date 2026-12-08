@@ -74,13 +74,13 @@ func _spawn(id: int, kind: String, herd: int) -> Dictionary:
 	var parts: Array = _mesh(kind)
 	var body := MeshInstance3D.new()
 	body.mesh = parts[0]
-	body.material_override = R.material()
+	body.material_override = fur()
 	root.add_child(body)
 	var legs: Array[MeshInstance3D] = []
 	for j in [1, 2]:
 		var leg := MeshInstance3D.new()
 		leg.mesh = parts[j]
-		leg.material_override = R.material()
+		leg.material_override = fur()
 		leg.position = parts[j + 2]
 		root.add_child(leg)
 		legs.append(leg)
@@ -91,73 +91,143 @@ func _spawn(id: int, kind: String, herd: int) -> Dictionary:
 
 # --- Maillages (un par espèce, partagés) ---------------------------------------------------------------------
 
+const FUR := """shader_type spatial;
+render_mode cull_disabled;
+varying vec3 lp;
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x);vec3 f=fract(x);f=f*f*(3.-2.*f);
+return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void vertex(){lp=VERTEX;}
+void fragment(){
+	// Pelage : couleurs sRGB, mèches dans le sens du corps, poils plus clairs sur les flancs.
+	vec3 c=pow(COLOR.rgb,vec3(2.2));
+	float hair=n3(lp*vec3(38.,52.,9.))*.6+n3(lp*vec3(9.,12.,4.))*.4;
+	c*=.72+.5*hair;
+	ALBEDO=c;
+	ROUGHNESS=.93;
+	SPECULAR=.25;
+}"""
+
+static var _fur: ShaderMaterial
+
+static func fur() -> ShaderMaterial:
+	## Matériau des bêtes (réalisme, 2026-12-08) : vraies couleurs et pelage.
+	if _fur == null:
+		var sh := Shader.new()
+		sh.code = FUR
+		_fur = ShaderMaterial.new()
+		_fur.shader = sh
+	return _fur
+
+static func blob(st: SurfaceTool, c: Vector3, r: Vector3, col: Color, belly: Color, segs := 12, rings := 8) -> void:
+	## Ellipsoïde lisse : dos plus sombre, ventre plus clair (contre-ombrage des animaux sauvages).
+	var pts: Array = []
+	for i in rings + 1:
+		var v := PI * float(i) / rings
+		var row: Array[Vector3] = []
+		for j in segs + 1:
+			var u := TAU * float(j) / segs
+			row.append(Vector3(sin(v) * cos(u), cos(v), sin(v) * sin(u)))
+		pts.append(row)
+	for i in rings:
+		for j in segs:
+			var quad: Array[Vector3] = [pts[i][j], pts[i + 1][j], pts[i + 1][j + 1], pts[i][j + 1]]
+			for idx in [0, 2, 1, 0, 3, 2]:
+				var n: Vector3 = quad[idx]
+				st.set_color(belly.lerp(col.darkened(0.1 * maxf(n.y, 0.0)), smoothstep(-0.75, -0.15, n.y)))
+				st.set_normal((n / r).normalized())
+				st.add_vertex(c + n * r)
+
 func _mesh(kind: String) -> Array:
 	if _meshes.has(kind):
 		return _meshes[kind]
 	var col := Color(KINDS[kind][1])
-	var dark := col.darkened(0.35)
-	var pale := col.lightened(0.35)
+	var dark := col.darkened(0.45)
+	var pale := col.lightened(0.38)
 	var b := R.begin()
 	var front := R.begin()
 	var back := R.begin()
 	var fhip := Vector3(0, 1.0, -0.42)
 	var bhip := Vector3(0, 1.0, 0.42)
+	var hoof := Color("1a1410")
 	match kind:
 		"cerf", "biche":
-			R.rod(b, Vector3(0, 1.0, 0.5), Vector3(0, 1.08, -0.5), 0.28, 0.3, col, 8)
-			R.rod(b, Vector3(0, 0.88, 0.2), Vector3(0, 0.9, -0.3), 0.2, 0.2, pale, 7)
-			R.rod(b, Vector3(0, 1.15, -0.45), Vector3(0, 1.62, -0.72), 0.13, 0.1, col, 7)
-			R.rod(b, Vector3(0, 1.66, -0.68), Vector3(0, 1.5, -1.0), 0.12, 0.05, col, 7)
-			R.rod(b, Vector3(0, 1.48, -1.0), Vector3(0, 1.47, -1.03), 0.04, 0.03, Color("101010"), 5)
+			# Cerf élaphe : poitrail profond, croupe ronde, cou fort, tête fine, miroir blanc sous la queue.
+			blob(b, Vector3(0, 1.12, 0.02), Vector3(0.22, 0.27, 0.6), col, pale)
+			blob(b, Vector3(0, 1.1, -0.36), Vector3(0.22, 0.31, 0.3), col, pale)
+			blob(b, Vector3(0, 1.16, 0.4), Vector3(0.23, 0.29, 0.28), col, pale)
+			blob(b, Vector3(0, 1.17, 0.66), Vector3(0.12, 0.14, 0.05), Color("e9e0cf"), Color("e9e0cf"), 8, 5)
+			R.rod(b, Vector3(0, 1.22, -0.5), Vector3(0, 1.66, -0.74), 0.15, 0.09, col.darkened(0.08), 10)
+			blob(b, Vector3(0, 1.72, -0.84), Vector3(0.085, 0.1, 0.16), col, pale, 10, 6)
+			blob(b, Vector3(0, 1.66, -0.99), Vector3(0.055, 0.06, 0.09), col.darkened(0.2), col, 8, 5)
+			blob(b, Vector3(0, 1.655, -1.07), Vector3(0.035, 0.03, 0.025), Color("0e0c0c"), Color("0e0c0c"), 6, 4)
 			for s in [-1.0, 1.0]:
-				R.rod(b, Vector3(s * 0.07, 1.74, -0.72), Vector3(s * 0.2, 1.85, -0.66), 0.04, 0.02, col, 4)
-				R.rod(b, Vector3(s * 0.08, 1.62, -0.88), Vector3(s * 0.085, 1.62, -0.885), 0.025, 0.025, Color("050505"), 4)
-			R.rod(b, Vector3(0, 1.12, 0.5), Vector3(0, 0.98, 0.62), 0.07, 0.03, pale, 5)
+				R.rod(b, Vector3(s * 0.06, 1.78, -0.78), Vector3(s * 0.2, 1.88, -0.72), 0.045, 0.015, col, 6, 0.45)
+				blob(b, Vector3(s * 0.07, 1.75, -0.92), Vector3(0.02, 0.02, 0.02), Color("050505"), Color("050505"), 6, 4)
 			if kind == "cerf":
+				var antler := Color("b8a07a")
 				for s in [-1.0, 1.0]:
-					var base := Vector3(s * 0.06, 1.78, -0.7)
-					var tip := base + Vector3(s * 0.32, 0.55, 0.15)
-					R.rod(b, base, tip, 0.035, 0.02, Color("cbb48a"), 5)
-					R.rod(b, base.lerp(tip, 0.4), base.lerp(tip, 0.4) + Vector3(s * 0.05, 0.25, -0.18), 0.025, 0.012, Color("cbb48a"), 4)
-					R.rod(b, base.lerp(tip, 0.75), base.lerp(tip, 0.75) + Vector3(s * 0.14, 0.18, -0.1), 0.02, 0.01, Color("cbb48a"), 4)
-					R.rod(b, tip, tip + Vector3(s * 0.12, 0.12, 0.12), 0.02, 0.01, Color("cbb48a"), 4)
+					var base := Vector3(s * 0.05, 1.8, -0.8)
+					var tip := base + Vector3(s * 0.34, 0.6, 0.18)
+					R.rod(b, base, tip, 0.03, 0.015, antler, 6)
+					R.rod(b, base.lerp(tip, 0.18), base.lerp(tip, 0.18) + Vector3(s * 0.04, 0.12, -0.2), 0.022, 0.008, antler, 5)
+					R.rod(b, base.lerp(tip, 0.45), base.lerp(tip, 0.45) + Vector3(s * 0.05, 0.22, -0.16), 0.02, 0.008, antler, 5)
+					R.rod(b, base.lerp(tip, 0.75), base.lerp(tip, 0.75) + Vector3(s * 0.14, 0.17, -0.06), 0.018, 0.007, antler, 5)
+					R.rod(b, tip, tip + Vector3(s * 0.1, 0.12, 0.1), 0.015, 0.006, antler, 5)
 			for s in [-1.0, 1.0]:
-				R.rod(front, Vector3(s * 0.15, 0, 0), Vector3(s * 0.15, -0.55, -0.02), 0.07, 0.045, col, 5)
-				R.rod(front, Vector3(s * 0.15, -0.55, -0.02), Vector3(s * 0.15, -1.0, 0.02), 0.04, 0.03, dark, 5)
-				R.rod(back, Vector3(s * 0.15, 0, 0), Vector3(s * 0.15, -0.5, 0.1), 0.09, 0.05, col, 5)
-				R.rod(back, Vector3(s * 0.15, -0.5, 0.1), Vector3(s * 0.15, -1.0, 0.0), 0.04, 0.03, dark, 5)
+				blob(front, Vector3(s * 0.14, -0.12, -0.02), Vector3(0.08, 0.2, 0.11), col, col, 8, 5)
+				R.rod(front, Vector3(s * 0.14, -0.25, -0.02), Vector3(s * 0.14, -0.58, -0.04), 0.06, 0.035, col, 8)
+				R.rod(front, Vector3(s * 0.14, -0.58, -0.04), Vector3(s * 0.14, -0.95, 0.0), 0.03, 0.025, col.darkened(0.2), 8)
+				R.rod(front, Vector3(s * 0.14, -0.94, 0.0), Vector3(s * 0.14, -1.0, -0.03), 0.032, 0.036, hoof, 6)
+				blob(back, Vector3(s * 0.15, -0.14, 0.04), Vector3(0.1, 0.24, 0.15), col, col, 8, 5)
+				R.rod(back, Vector3(s * 0.15, -0.3, 0.08), Vector3(s * 0.15, -0.55, 0.14), 0.065, 0.04, col, 8)
+				R.rod(back, Vector3(s * 0.15, -0.55, 0.14), Vector3(s * 0.15, -0.95, 0.02), 0.03, 0.025, col.darkened(0.2), 8)
+				R.rod(back, Vector3(s * 0.15, -0.94, 0.02), Vector3(s * 0.15, -1.0, -0.01), 0.032, 0.036, hoof, 6)
 		"sanglier":
-			R.rod(b, Vector3(0, 0.95, 0.55), Vector3(0, 1.05, -0.45), 0.38, 0.42, col, 8)
-			R.rod(b, Vector3(0, 1.25, 0.3), Vector3(0, 1.35, -0.4), 0.06, 0.06, dark, 5)
-			R.rod(b, Vector3(0, 1.0, -0.5), Vector3(0, 0.82, -1.05), 0.3, 0.12, col, 8)
-			R.rod(b, Vector3(0, 0.8, -1.05), Vector3(0, 0.79, -1.1), 0.1, 0.1, Color("4a3a36"), 6)
+			# Sanglier : garrot haut et massif, arrière-train étroit, tête en coin, groin, défenses, crinière.
+			blob(b, Vector3(0, 0.98, 0.1), Vector3(0.3, 0.36, 0.56), col, col.lightened(0.15))
+			blob(b, Vector3(0, 1.08, -0.3), Vector3(0.32, 0.43, 0.36), col, col.lightened(0.15))
+			blob(b, Vector3(0, 0.93, -0.72), Vector3(0.2, 0.25, 0.3), col, col.lightened(0.1), 10, 6)
+			R.rod(b, Vector3(0, 0.88, -0.9), Vector3(0, 0.8, -1.1), 0.12, 0.08, col.darkened(0.1), 10)
+			blob(b, Vector3(0, 0.8, -1.11), Vector3(0.08, 0.07, 0.02), Color("4a3a36"), Color("4a3a36"), 8, 4)
+			R.rod(b, Vector3(0, 1.48, -0.45), Vector3(0, 1.3, 0.4), 0.07, 0.03, dark, 6, 0.4)
+			R.rod(b, Vector3(0, 1.0, 0.64), Vector3(0, 0.75, 0.72), 0.025, 0.01, dark, 5)
 			for s in [-1.0, 1.0]:
-				R.rod(b, Vector3(s * 0.1, 0.78, -0.95), Vector3(s * 0.16, 0.95, -1.08), 0.025, 0.008, Color("efe6cf"), 4)
-				R.rod(b, Vector3(s * 0.12, 1.18, -0.7), Vector3(s * 0.2, 1.36, -0.62), 0.06, 0.02, dark, 4)
-				R.rod(b, Vector3(s * 0.12, 1.0, -0.88), Vector3(s * 0.125, 1.0, -0.885), 0.03, 0.03, Color("c01010"), 4)
-				R.rod(front, Vector3(s * 0.2, 0, 0), Vector3(s * 0.2, -1.0, 0), 0.09, 0.05, dark, 5)
-				R.rod(back, Vector3(s * 0.2, 0, 0), Vector3(s * 0.2, -1.0, 0.05), 0.1, 0.05, dark, 5)
+				R.rod(b, Vector3(s * 0.09, 0.8, -1.0), Vector3(s * 0.15, 0.94, -1.08), 0.022, 0.006, Color("efe6cf"), 5)
+				R.rod(b, Vector3(s * 0.1, 1.12, -0.74), Vector3(s * 0.2, 1.3, -0.66), 0.06, 0.015, dark, 5, 0.5)
+				blob(b, Vector3(s * 0.12, 1.0, -0.9), Vector3(0.018, 0.018, 0.018), Color("100606"), Color("100606"), 6, 4)
+				R.rod(front, Vector3(s * 0.19, 0, 0), Vector3(s * 0.19, -0.6, 0), 0.1, 0.06, col, 8)
+				R.rod(front, Vector3(s * 0.19, -0.6, 0), Vector3(s * 0.19, -1.0, -0.03), 0.05, 0.04, dark, 8)
+				R.rod(back, Vector3(s * 0.18, 0, 0), Vector3(s * 0.18, -0.55, 0.06), 0.11, 0.06, col, 8)
+				R.rod(back, Vector3(s * 0.18, -0.55, 0.06), Vector3(s * 0.18, -1.0, 0.0), 0.05, 0.04, dark, 8)
 		"lapin":
-			R.rod(b, Vector3(0, 0.95, 0.4), Vector3(0, 1.05, -0.3), 0.42, 0.34, col, 8)
-			R.rod(b, Vector3(0, 1.25, -0.35), Vector3(0, 1.3, -0.75), 0.25, 0.15, col, 7)
-			R.rod(b, Vector3(0, 1.0, 0.5), Vector3(0, 1.05, 0.62), 0.14, 0.05, Color("e8e2d6"), 5)
+			blob(b, Vector3(0, 1.0, 0.12), Vector3(0.36, 0.4, 0.5), col, pale)
+			blob(b, Vector3(0, 1.32, -0.44), Vector3(0.22, 0.24, 0.27), col, pale, 10, 6)
+			blob(b, Vector3(0, 1.08, 0.62), Vector3(0.12, 0.12, 0.08), Color("eee8dc"), Color("eee8dc"), 8, 5)
 			for s in [-1.0, 1.0]:
-				R.rod(b, Vector3(s * 0.1, 1.45, -0.45), Vector3(s * 0.16, 2.2, -0.3), 0.07, 0.04, col, 4, 0.5)
-				R.rod(b, Vector3(s * 0.12, 1.35, -0.62), Vector3(s * 0.125, 1.35, -0.625), 0.05, 0.05, Color("050505"), 4)
-				R.rod(front, Vector3(s * 0.15, 0, 0), Vector3(s * 0.15, -1.0, -0.1), 0.08, 0.06, col, 5)
-				R.rod(back, Vector3(s * 0.2, 0, 0), Vector3(s * 0.2, -1.0, 0.25), 0.16, 0.08, col, 5)
+				blob(b, Vector3(s * 0.1, 1.85, -0.36), Vector3(0.06, 0.38, 0.11), col, pale.lightened(0.2), 8, 6)
+				blob(b, Vector3(s * 0.13, 1.4, -0.6), Vector3(0.045, 0.045, 0.045), Color("050505"), Color("050505"), 6, 4)
+				R.rod(front, Vector3(s * 0.15, 0, 0), Vector3(s * 0.15, -1.0, -0.1), 0.08, 0.06, col, 8)
+				blob(back, Vector3(s * 0.22, -0.3, 0.1), Vector3(0.14, 0.32, 0.3), col, pale, 8, 5)
+				R.rod(back, Vector3(s * 0.22, -0.75, 0.05), Vector3(s * 0.22, -1.0, -0.25), 0.08, 0.06, col, 8)
 		"loup":
-			R.rod(b, Vector3(0, 1.0, 0.5), Vector3(0, 1.08, -0.45), 0.26, 0.32, col, 8)
-			R.rod(b, Vector3(0, 1.12, -0.45), Vector3(0, 1.38, -0.65), 0.17, 0.14, col, 7)
-			R.rod(b, Vector3(0, 1.38, -0.65), Vector3(0, 1.28, -1.05), 0.15, 0.05, col, 7)
-			R.rod(b, Vector3(0, 1.22, -0.8), Vector3(0, 1.17, -1.02), 0.07, 0.03, Color("2a0a0a"), 5)
+			# Loup gris : poitrail étroit et profond, ventre rentré, tête large, museau long, queue touffue.
+			blob(b, Vector3(0, 1.08, 0.08), Vector3(0.19, 0.24, 0.52), col, pale)
+			blob(b, Vector3(0, 1.08, -0.3), Vector3(0.21, 0.31, 0.3), col, pale)
+			R.rod(b, Vector3(0, 1.15, -0.45), Vector3(0, 1.36, -0.66), 0.18, 0.13, col, 10)
+			blob(b, Vector3(0, 1.38, -0.74), Vector3(0.14, 0.13, 0.15), col, pale, 10, 6)
+			R.rod(b, Vector3(0, 1.34, -0.84), Vector3(0, 1.27, -1.06), 0.08, 0.045, col.lightened(0.1), 10)
+			blob(b, Vector3(0, 1.27, -1.07), Vector3(0.03, 0.025, 0.02), Color("0a0808"), Color("0a0808"), 6, 4)
+			R.rod(b, Vector3(0, 1.08, 0.55), Vector3(0, 0.78, 0.98), 0.1, 0.06, col.darkened(0.15), 9)
 			for s in [-1.0, 1.0]:
-				R.rod(b, Vector3(s * 0.08, 1.48, -0.66), Vector3(s * 0.12, 1.68, -0.62), 0.06, 0.01, dark, 4)
-				R.rod(b, Vector3(s * 0.07, 1.42, -0.86), Vector3(s * 0.075, 1.42, -0.865), 0.03, 0.03, Color("ffe060"), 4)
-				R.rod(front, Vector3(s * 0.13, 0, 0), Vector3(s * 0.13, -1.0, -0.02), 0.06, 0.04, col, 5)
-				R.rod(back, Vector3(s * 0.13, 0, 0), Vector3(s * 0.13, -0.55, 0.12), 0.08, 0.05, col, 5)
-				R.rod(back, Vector3(s * 0.13, -0.55, 0.12), Vector3(s * 0.13, -1.0, 0.0), 0.045, 0.035, dark, 5)
-			R.rod(b, Vector3(0, 1.08, 0.5), Vector3(0, 0.75, 0.95), 0.1, 0.05, dark, 6)
+				R.rod(b, Vector3(s * 0.08, 1.47, -0.7), Vector3(s * 0.11, 1.66, -0.66), 0.06, 0.008, dark, 5, 0.5)
+				blob(b, Vector3(s * 0.065, 1.42, -0.86), Vector3(0.022, 0.018, 0.018), Color("e0b040"), Color("e0b040"), 6, 4)
+				R.rod(front, Vector3(s * 0.12, -0.05, 0), Vector3(s * 0.12, -0.55, -0.02), 0.065, 0.04, col, 8)
+				R.rod(front, Vector3(s * 0.12, -0.55, -0.02), Vector3(s * 0.12, -1.0, -0.04), 0.035, 0.035, col.darkened(0.15), 8)
+				blob(back, Vector3(s * 0.13, -0.12, 0.04), Vector3(0.08, 0.2, 0.13), col, col, 8, 5)
+				R.rod(back, Vector3(s * 0.13, -0.25, 0.08), Vector3(s * 0.13, -0.55, 0.14), 0.06, 0.04, col, 8)
+				R.rod(back, Vector3(s * 0.13, -0.55, 0.14), Vector3(s * 0.13, -1.0, 0.0), 0.035, 0.03, col.darkened(0.15), 8)
 		"corbeau":
 			R.rod(b, Vector3(0, 0.8, 0.5), Vector3(0, 1.0, -0.4), 0.3, 0.22, col, 7)
 			R.rod(b, Vector3(0, 1.05, -0.35), Vector3(0, 1.1, -0.7), 0.22, 0.12, col, 6)
@@ -193,7 +263,7 @@ func _revive(a: Dictionary) -> void:
 	a["state"] = "graze"
 	a["fly"] = 0.0
 	a["node"].rotation = Vector3.ZERO
-	a["body"].material_override = R.material()
+	a["body"].material_override = fur()
 	var spot := _free_spot(_home(a), _range(a))
 	_put(a, spot, _rng.randf() * TAU)
 	a["target"] = spot

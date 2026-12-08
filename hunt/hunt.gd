@@ -2,6 +2,7 @@ extends Node3D
 ## Chasse libre (Claude Inter, choix de Julien du 2026-12-05) : la créature rôde dans Val-des-Cendres.
 ## Aucun objectif guidé : 28 habitants dans 16 maisons, nuits plus longues, alerte du village.
 const WORLD = preload("res://world.gd")
+const REAL = preload("res://hunt/real.gd")
 const OUTSKIRTS = preload("res://hunt/outskirts.gd")
 const VILLAGE = preload("res://hunt/village.gd")
 const MANOR = preload("res://hunt/manor.gd")
@@ -68,8 +69,9 @@ var _flash: ColorRect
 func _ready() -> void:
 	world.manor_site = true
 	world.wide = true
-	world.extra = func(w): OUTSKIRTS.build(w); TOWN.build(w)
+	world.extra = func(w): OUTSKIRTS.build(w); TOWN.build(w); REAL.groves(w)
 	add_child(world)
+	REAL.apply(world)
 	manor.name = "Manoir"
 	add_child(manor)
 	lair.name = "Lair"
@@ -84,6 +86,7 @@ func _ready() -> void:
 	player.landed.connect(_on_landed)
 	air.name = "Atmosphere"
 	air.pace = PACE
+	air.real = true
 	add_child(air)
 	village.name = "Village"
 	village.player = player

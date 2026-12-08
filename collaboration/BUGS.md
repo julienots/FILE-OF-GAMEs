@@ -83,3 +83,6 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - GORE-002 mineure, ouvert (Claude Inter, 2026-12-07) : membres et entrailles sont temporaires (disparaissent après 80 s) et non sauvegardés.
 - PERF-004 suivi (Claude Inter, 2026-12-07) : monde immense + ville + faune + herbe : sonde llvmpipe environ 113 ms p50 contre 98 ms pour la v8 remesurée sur la même machine (+15 %), 146–152 appels de dessin contre 130. Herbe coupable au réglage le plus bas (environ −10 ms). À mesurer sur téléphone.
 - FX-002 mineure, ouvert (Claude Inter, 2026-12-07) : les lucioles apparaissent aussi dans la ville.
+- PERF-005 suivi (Claude Inter, 2026-12-08) : rendu réaliste +5 à +18 % sur la sonde llvmpipe (122–138 ms contre 116 ms pour la v9 remesurée). Le niveau de détail des sapins n'a pas changé la mesure logicielle ; son effet sur téléphone reste à mesurer.
+- REAL-001 mineure, ouvert (Claude Inter, 2026-12-08) : le sol reste plat (pas de relief) ; la physique et toutes les IA supposent y = 0.
+- REAL-002 mineure, ouvert (Claude Inter, 2026-12-08) : les personnages (models.gd, zone partagée) et les chasseurs gardent leurs couleurs d'origine, un peu plus pâles que le décor corrigé.

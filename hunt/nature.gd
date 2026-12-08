@@ -42,15 +42,15 @@ func _process(_dt: float) -> void:
 		global_position = Vector3(snappedf(p.x, SNAP), 0, snappedf(p.z, SNAP))
 
 func _tuft() -> ArrayMesh:
-	## Cinq brins fins et courbés, sombres au pied, plus clairs à la pointe (alpha = hauteur relative).
+	## Huit brins fins et courbés, sombres au pied, plus clairs à la pointe (alpha = hauteur relative).
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 5:
-		var a := TAU * k / 5.0 + 0.4
-		var root := Vector3(cos(a), 0, sin(a)) * 0.07
+	for k in 8:
+		var a := TAU * k / 8.0 + 0.4 + 0.3 * (k % 2)
+		var root := Vector3(cos(a), 0, sin(a)) * (0.05 + 0.06 * (k % 3))
 		var side := Vector3(-sin(a), 0, cos(a)) * 0.022
 		var bend := Vector3(cos(a), 0, sin(a)) * (0.08 + 0.03 * k)
-		var hgt := 0.32 + 0.05 * (k % 3)
+		var hgt := 0.22 + 0.07 * (k % 4)
 		var mid := root + bend * 0.4 + Vector3.UP * hgt * 0.55
 		var top := root + bend + Vector3.UP * hgt
 		st.set_normal(Vector3.UP)
@@ -66,7 +66,7 @@ func _tuft() -> ArrayMesh:
 		st.add_vertex(mid - side * 0.6)
 		st.add_vertex(mid - side * 0.6)
 		st.add_vertex(mid + side * 0.6)
-		st.set_color(Color(0.3, 0.37, 0.18, 1.0))
+		st.set_color(Color(0.26, 0.33, 0.14, 1.0))
 		st.add_vertex(top)
 	return st.commit()
 
@@ -90,7 +90,7 @@ void vertex(){
 	if(abs(wp.x-178.0)<50.0&&abs(wp.y)<50.0) keep=0.0;
 	if(abs(wp.x-river_x(wp.y))<6.0) keep=0.0;
 	for(int i=0;i<8;i++){if(holes[i].z>0.0&&distance(wp,holes[i].xy)<holes[i].z) keep=0.0;}
-	if(r<0.18) keep=0.0;
+	if(r<0.08) keep=0.0;
 	float meadow=smoothstep(-125.0,-150.0,wp.y);
 	float tall=(0.6+r*0.8)*(1.0+meadow*1.1)*keep;
 	vec3 v=VERTEX;
@@ -100,7 +100,9 @@ void vertex(){
 	v.xz+=jit*0.9;
 	VERTEX=v;
 	tip=COLOR.a;
-	tint=mix(COLOR.rgb,vec3(0.48,0.45,0.22),meadow*COLOR.a*0.85)*(0.8+r*0.35);
+	float dry=h21(floor(wp*0.21));
+	tint=mix(COLOR.rgb,vec3(0.34,0.3,0.12),dry*0.45*COLOR.a);
+	tint=mix(tint,vec3(0.48,0.42,0.2),meadow*COLOR.a*0.85)*(0.75+r*0.4);
 }
 void fragment(){
 	ALBEDO=tint;

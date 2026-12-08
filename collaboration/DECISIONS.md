@@ -33,3 +33,7 @@ Godot 4.5.1 Compatibility pour export ARM64 hors ligne. Village compact procédu
 - Julien : « encore plus gore, un but, une histoire, une ville, une grande map, chasser, un monde nature avec animaux, super grand ».
 - Choix de Claude Inter (à confirmer par Julien) : la campagne (hunt/story.gd) suit le lore de la chasse (Ordre, Grand Noyé) et se termine à la Fosse du Noyé, la nuit, avec les dix pages ; ensuite le jeu reste libre. La ville s'appelle Saint-Gral, comme l'Ordre. Le monde n'est agrandi qu'en mode large (`world.wide`) : l'histoire et world_test ne changent pas.
 - Performance : distances d'affichage limitées (lots de 48 m visibles jusqu'à environ 130 m, caméra à 135 m) et herbe désactivée au réglage le plus bas, pour rester près de la v8.
+
+## 2026-12-08 — Rendu réaliste (Julien, consigné par Claude Inter)
+- Julien : « je veux plus réaliste ».
+- Choix de Claude Inter (à confirmer par Julien) : réalisme visuel d'abord (couleurs, lumière, matériaux, silhouettes), sans changer les règles du jeu. Tout passe par la chasse : world.gd n'est pas modifié, atmosphere.gd reçoit un réglage `real` faux par défaut, l'histoire garde son rendu.

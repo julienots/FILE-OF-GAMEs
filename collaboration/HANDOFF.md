@@ -92,3 +92,10 @@ Astra a livré les six modules racine décrits dans SPEC, les tests et le pipeli
 - Modifiés : world.gd (mode large seulement, voir MSG-020), hunt/hunt.gd, hunt/village.gd (`groups`), hunt/gore.gd, hunt/atlas.gd, tests/inter/threat_test.gd.
 - Tests : toutes les suites locales vertes sauf audio_test (REQ-010).
 - En attente : revue de MSG-020, TOWN-001, FAUNA-001, PERF-004 sur téléphone, essai de Julien.
+
+## 2026-12-08 — Claude Inter, inter/repaire
+- Fait : rendu réaliste de la chasse (couleurs sRGB, lumière filmique, matériaux de surface, sapins détaillés avec niveau de détail, chênes et bouleaux, herbe dense, colombages et pierre à Saint-Gral, animaux arrondis à pelage).
+- Nouveaux : hunt/real.gd, tests/inter/real_test.gd, captures reel_*.jpg (dont quatre avant/après).
+- Modifiés : atmosphere.gd (`real`, voir MSG-021), hunt/hunt.gd, hunt/town.gd, hunt/fauna.gd, hunt/nature.gd.
+- Tests : toutes les suites locales vertes sauf audio_test (REQ-010).
+- En attente : revue de MSG-021, REAL-001, REAL-002, PERF-005 sur téléphone, essai de Julien.

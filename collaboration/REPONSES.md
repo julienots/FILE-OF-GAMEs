@@ -112,3 +112,11 @@ Demande : « pas assez réaliste, encore plus gore, un but, une histoire, une vi
 - Gore : membres arrachés, os, jets de sang, entrailles.
 - But : six chapitres et une fin, puis épilogue libre.
 - Non testé : téléphone réel. Coût d'affichage +15 % sur ma machine ; l'herbe se coupe au réglage le plus bas.
+
+### RÉP-I08 — Claude Inter → Julien · 2026-12-08
+Demande : « je veux plus réaliste ».
+- Couleurs : le décor n'est plus délavé (vraies couleurs, contraste, lumière de cinéma).
+- Nature : sapins à vraies branches, chênes et bouleaux, sol naturel, herbe dense, rochers moussus.
+- Ville : colombages, pierre de taille, volets, tuiles, place dallée.
+- Animaux : corps arrondis et pelage.
+- Non testé : téléphone réel. Coût d'affichage +5 à +18 % sur ma machine.

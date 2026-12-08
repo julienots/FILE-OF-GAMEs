@@ -50,6 +50,10 @@ var _awake := true
 static func build(w) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5150
+	# Réalisme (2026-12-08) : tuiles et maçonnerie ont leur propre matériau (hunt/real.gd).
+	for k in ["roof", "masonry"]:
+		if not w.primitives.has(k):
+			w.primitives[k] = BoxMesh.new()
 	_walls(w)
 	var xa := [WORLD.TOWN_CENTER.x - HALF + 1.5, 151.0, 181.0, 211.0]
 	var xb := [145.0, 175.0, 205.0, WORLD.TOWN_CENTER.x + HALF - 1.5]
@@ -85,10 +89,10 @@ static func _walls(w) -> void:
 			_wall_run(w, Vector3(xw, 0, zc[k]), Vector3(xw, 0, zc[k + 1]))
 	# Porte de la ville : deux tours, un arc, la bannière rouge de l'évêché.
 	for s in [-1.0, 1.0]:
-		w.p("box", Vector3(lo, 4.5, s * 5.2), Vector3(4.2, 9.0, 4.2), "6e6a62", Vector3.ZERO, true)
+		w.p("masonry", Vector3(lo, 4.5, s * 5.2), Vector3(4.2, 9.0, 4.2), "6e6a62", Vector3.ZERO, true)
 		w.p("cone", Vector3(lo, 10.8, s * 5.2), Vector3(4.6, 3.6, 4.6), "3a3434")
 		w.p("box", Vector3(lo - 2.15, 5.5, s * 5.2), Vector3(.1, 3.2, 1.2), "7a0c10")
-	w.p("box", Vector3(lo, 7.6, 0), Vector3(3.6, 2.2, 7.0), "625e57")
+	w.p("masonry", Vector3(lo, 7.6, 0), Vector3(3.6, 2.2, 7.0), "625e57")
 
 static func _wall_run(w, a: Vector3, b: Vector3) -> void:
 	var len := a.distance_to(b)
@@ -97,11 +101,11 @@ static func _wall_run(w, a: Vector3, b: Vector3) -> void:
 	var mid := (a + b) * 0.5
 	var along_x := absf(b.x - a.x) > absf(b.z - a.z)
 	var size := Vector3(len, 3.6, 1.2) if along_x else Vector3(1.2, 3.6, len)
-	w.p("box", mid + Vector3.UP * 1.8, size, "6a665e", Vector3.ZERO, true)
+	w.p("masonry", mid + Vector3.UP * 1.8, size, "6a665e", Vector3.ZERO, true)
 	var crenels := int(len / 2.4)
 	for k in crenels:
 		var t := (k + 0.5) / crenels
-		w.p("box", a.lerp(b, t) + Vector3.UP * 3.85, Vector3(.9, .5, 1.25) if along_x else Vector3(1.25, .5, .9), "625e57")
+		w.p("masonry", a.lerp(b, t) + Vector3.UP * 3.85, Vector3(.9, .5, 1.25) if along_x else Vector3(1.25, .5, .9), "625e57")
 
 static func _hits(rect: Rect2) -> bool:
 	return rect.grow(1.0).intersects(PLAZA) or rect.grow(1.0).intersects(CATHEDRAL)
@@ -135,20 +139,45 @@ static func _house(w, rng: RandomNumberGenerator, lot: Rect2, floors: int, face:
 	var wd := lot.size.x
 	var dp := lot.size.y
 	w.p("box", c + Vector3.UP * hgt * 0.5, Vector3(wd, hgt, dp), plaster, Vector3.ZERO, true)
-	w.p("box", c + Vector3.UP * 0.5, Vector3(wd + .08, 1.0, dp + .08), "5a524a")
+	# Décor sans toucher au tirage du plan : maison à colombages ou en pierre, volets, poutres.
+	var d := RandomNumberGenerator.new()
+	d.seed = int(lot.position.x * 131.0 + lot.position.y * 17.0) + 7
+	var timbered := d.randf() < 0.55
+	var stone_floor := 3.2 if timbered or d.randf() < 0.5 else 1.0
+	w.p("masonry", c + Vector3.UP * stone_floor * 0.5, Vector3(wd + .08, stone_floor, dp + .08), ["6a6258", "5e5850", "726a5e"][d.randi() % 3])
 	w.p("box", c + Vector3.UP * (hgt + .1), Vector3(wd + .3, .25, dp + .3), "4a423c")
 	for s in [-1.0, 1.0]:
-		w.p("box", c + Vector3(0, hgt + dp * .2, s * dp * .25), Vector3(wd + .5, .2, dp * .6), roof, Vector3(s * -0.62, 0, 0))
-	w.p("box", c + Vector3.UP * (hgt + dp * .14), Vector3(wd - .2, dp * .26, dp * .5), roof)
+		w.p("roof", c + Vector3(0, hgt + dp * .2, s * dp * .25), Vector3(wd + .5, .2, dp * .6), roof, Vector3(s * -0.62, 0, 0))
+	w.p("roof", c + Vector3.UP * (hgt + dp * .14), Vector3(wd - .2, dp * .26, dp * .5), roof)
 	if rng.randf() < 0.6:
 		w.p("box", c + Vector3(wd * .3, hgt + dp * .38, 0), Vector3(.7, 1.6, .7), "6a5a50")
 	var fz := c.z + face * (dp * 0.5 + 0.04)
 	var n := maxi(1, int(wd / 2.3))
+	if timbered:
+		# Colombages : sablières à chaque étage, poteaux entre les fenêtres, écharpes en biais aux angles.
+		var beam: String = ["2b1f18", "3a2a1e", "241a14"][d.randi() % 3]
+		for f in range(1, floors + 1):
+			w.p("box", Vector3(c.x, f * 3.2 - .05, fz + face * .03), Vector3(wd + .04, .22, .1), beam)
+		for f in range(1, floors):
+			for k in n + 1:
+				var px := lot.position.x + k * wd / n
+				w.p("box", Vector3(clampf(px, lot.position.x + .1, lot.end.x - .1), f * 3.2 + 1.6, fz + face * .03), Vector3(.2, 3.2, .1), beam)
+			for k in [0, n - 1]:
+				var x0: float = lot.position.x + k * wd / n
+				var cx: float = x0 + wd / n * 0.5
+				var lean: float = 0.62 if k == 0 else -0.62
+				if n > 1 or k == 0:
+					w.p("box", Vector3(cx + (-.42 if k == 0 else .42), f * 3.2 + .5, fz + face * .035), Vector3(.14, 1.1, .08), beam, Vector3(0, 0, lean))
 	for f in range(1, floors):
 		for k in n:
 			var x := lot.position.x + (k + 0.5) * wd / n
 			var lit := rng.randf() < 0.32
 			w.p("light" if lit else "box", Vector3(x, f * 3.2 + 1.6, fz), Vector3(.95, 1.35, .08), "ffc06a" if lit else "232a31")
+			if not lit and d.randf() < 0.55:
+				# Volets de bois ouverts de part et d'autre de la fenêtre.
+				var sh: String = ["3a4a3a", "4a3226", "3a3e4e", "5a4630"][d.randi() % 4]
+				for sx in [-1.0, 1.0]:
+					w.p("box", Vector3(x + sx * .74, f * 3.2 + 1.6, fz + face * .05), Vector3(.5, 1.35, .05), sh)
 			w.p("box", Vector3(x, f * 3.2 + .86, fz + face * .08), Vector3(1.15, .12, .2), "4a423c")
 			if rng.randf() < 0.12:
 				w.p("box", Vector3(x, f * 3.2 + .7, fz + face * .45), Vector3(1.6, .1, .8), "3a3230")
@@ -162,7 +191,7 @@ static func _house(w, rng: RandomNumberGenerator, lot: Rect2, floors: int, face:
 
 static func _plaza(w, rng: RandomNumberGenerator) -> void:
 	## Place du marché : pavés clairs, fontaine, gibet avec son pendu, étals, tonneaux, charrette.
-	w.p("box", Vector3(PLAZA.get_center().x, .02, PLAZA.get_center().y), Vector3(PLAZA.size.x, .03, PLAZA.size.y), "57534e")
+	w.p("masonry", Vector3(PLAZA.get_center().x, .02, PLAZA.get_center().y), Vector3(PLAZA.size.x, .03, PLAZA.size.y), "6a655e")
 	var f := Vector3(178, 0, 0)
 	for i in 12:
 		var a := TAU * i / 12.0
@@ -192,20 +221,20 @@ static func _plaza(w, rng: RandomNumberGenerator) -> void:
 		for k in 2:
 			w.p("box", s + Vector3(-1.3 + k * 2.6, 1.1, .5), Vector3(.08, 2.2, .08), "3a2a20")
 	for i in 7:
-		w.p("cone", Vector3(rng.randf_range(164, 192), .5, rng.randf_range(-11, 11)), Vector3(.7, 1.0, .7), "5a4030")
+		w.p("stone", Vector3(rng.randf_range(164, 192), .26, rng.randf_range(-11, 11)), Vector3(.62, .6, .5), "8a7556")
 	w.p("box", Vector3(184, .7, 9), Vector3(1.8, .5, 3.2), "5a4334", Vector3(0, .3, 0), true)
 
 static func _cathedral(w) -> void:
 	## Cathédrale de Saint-Gral : nef, contreforts, rosace allumée, portail, clocher et flèche.
 	var r := CATHEDRAL
 	var c := Vector3(r.get_center().x, 0, r.get_center().y)
-	w.p("box", c + Vector3(0, 7, 0), Vector3(r.size.x, 14, r.size.y), "7c776c", Vector3.ZERO, true)
+	w.p("masonry", c + Vector3(0, 7, 0), Vector3(r.size.x, 14, r.size.y), "7c776c", Vector3.ZERO, true)
 	for s in [-1.0, 1.0]:
-		w.p("box", c + Vector3(0, 16.5, s * r.size.y * .25), Vector3(r.size.x + .6, .3, r.size.y * .62), "2e2c30", Vector3(s * -0.7, 0, 0))
+		w.p("roof", c + Vector3(0, 16.5, s * r.size.y * .25), Vector3(r.size.x + .6, .3, r.size.y * .62), "3a3a40", Vector3(s * -0.7, 0, 0))
 	for k in 5:
 		var x := r.position.x + 2.0 + k * 4.0
 		for s in [-1.0, 1.0]:
-			w.p("box", Vector3(x, 4.5, c.z + s * (r.size.y * .5 + .6)), Vector3(1.0, 9.0, 1.2), "6e695f")
+			w.p("masonry", Vector3(x, 4.5, c.z + s * (r.size.y * .5 + .6)), Vector3(1.0, 9.0, 1.2), "6e695f")
 			w.p("light", Vector3(x + 2.0, 7.5, c.z + s * (r.size.y * .5 + .05)), Vector3(1.0, 4.0, .06), "c86a3a")
 	var front := r.position.y - 0.05
 	w.p("light", Vector3(c.x, 10.0, front), Vector3(3.2, 3.2, .08), "ff9a50", Vector3(0, 0, PI * .25))
@@ -213,7 +242,7 @@ static func _cathedral(w) -> void:
 	w.p("box", Vector3(c.x, 2.4, front), Vector3(3.0, 4.8, .2), "2a1e18")
 	w.p("box", Vector3(c.x, 5.2, front - .2), Vector3(4.0, .6, .5), "6e695f")
 	var t := Vector3(r.position.x + 3.0, 0, r.position.y + 3.0)
-	w.p("box", t + Vector3(0, 13, 0), Vector3(6, 26, 6), "746f64", Vector3.ZERO, true)
+	w.p("masonry", t + Vector3(0, 13, 0), Vector3(6, 26, 6), "746f64", Vector3.ZERO, true)
 	w.p("light", t + Vector3(0, 21, -3.05), Vector3(1.2, 2.6, .06), "ffb060")
 	w.p("cone", t + Vector3(0, 33, 0), Vector3(6.5, 14, 6.5), "2e2c30")
 	w.p("box", t + Vector3(0, 41, 0), Vector3(.2, 2.4, .2), "c29358")

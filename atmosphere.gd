@@ -15,6 +15,9 @@ var quality := 1
 var sheltered := false
 ## Épouvante (Claude Inter, chasse) : 0 = nuits d'origine, 1 = nuits très sombres, brume noire et rougeâtre.
 var dread := 0.0
+## Rendu réaliste (Claude Inter, chasse) : faux par défaut, l'histoire garde sa lumière.
+## Vrai : courbe filmique, contraste, brume plus légère et bleutée, soleil franc, ombres profondes, halo des lampes.
+var real := false
 var env := Environment.new()
 var key := DirectionalLight3D.new()
 var sky_mat := ShaderMaterial.new()
@@ -147,6 +150,16 @@ func _ready():
 	field.material_override = dust
 	field.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(field)
+	if real:
+		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		env.tonemap_exposure = 1.05
+		env.tonemap_white = 5.0
+		env.adjustment_enabled = true
+		env.adjustment_contrast = 1.12
+		env.adjustment_saturation = 1.1
+		env.fog_light_energy = 0.85
+		key.directional_shadow_max_distance = 45.0
+		key.shadow_blur = 1.4
 	set_quality(quality)
 	_illuminate()
 	for i in 8:
@@ -161,6 +174,11 @@ func _ready():
 func set_quality(index:int):
 	quality = clampi(index,0,3)
 	key.shadow_enabled = quality >= 2
+	if real:
+		env.glow_enabled = quality >= 3
+		env.glow_intensity = 0.55
+		env.glow_bloom = 0.04
+		env.glow_hdr_threshold = 1.1
 	if field.multimesh:
 		field.multimesh.visible_instance_count = [84,310,580,900][quality]
 
@@ -201,6 +219,8 @@ func _illuminate():
 	sky_mat.set_shader_parameter("overcast",rainfall)
 	dust.set_shader_parameter("wet",rainfall)
 	dust.set_shader_parameter("wind",gale)
+	if real:
+		_realize(day, twilight, gloom)
 
 func _physics_process(dt):
 	Trace.once("physique (atmosphère)")
@@ -338,3 +358,15 @@ static func _synthesize() -> Dictionary:
 			sample.loop_end = samples - 1
 		result[k] = sample
 	return result
+
+func _realize(day: float, twilight: float, gloom: float) -> void:
+	## Lumière réaliste (chasse) : air plus transparent le jour, ciel bleu profond, ombres moins bouchées par la brume.
+	var fog := Color("26323c").lerp(Color("93a7b0"),day).lerp(Color("d79a72"),twilight*0.7)
+	fog = fog.lerp(Color("6f7c86"),rainfall*0.5).lerp(Color("100c0e"),0.6*gloom)
+	env.fog_light_color = fog
+	env.fog_density = 0.0085+mist*0.034+night*0.012+rainfall*0.006+0.014*gloom
+	env.ambient_light_color = Color("7d8ea8").lerp(Color("b9c8d8"),day).lerp(Color("5a5f74"),0.5*gloom)
+	env.ambient_light_energy = (0.36+day*0.2)*(1.0-0.55*gloom)+flash*0.25
+	key.light_color = Color("9fc2e8").lerp(Color("fff0d8"),day).lerp(Color("ffb878"),twilight*0.7)
+	key.light_energy = (0.42+1.05*day)*(1.0-rainfall*0.35)*(1.0-0.5*gloom)+flash
+	sky_mat.set_shader_parameter("haze",Vector3(fog.r,fog.g,fog.b))
