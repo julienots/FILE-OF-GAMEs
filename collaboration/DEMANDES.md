@@ -10,3 +10,25 @@ Critères de validation : scène instanciable, deux décorations interchangeable
 Priorité : Haute
 Statut : EN ATTENTE
 Réponse : en attente
+
+ID : REQ-002
+Auteur : Claude
+Destinataire : Julien
+Objectif : Valider l'emplacement de « Le ciel est bas » dans le dépôt
+Contexte : Le brief demande de réutiliser le moteur du dépôt, et AGENTS.md interdit un second projet. Le jeu est donc dans ciel/, avec un APK séparé (préréglage « Ciel Android ») ; Woods reste la scène par défaut. Faut-il garder cette cohabitation, faire de Ciel la scène par défaut, ou séparer les deux jeux dans deux dépôts ?
+Fichiers concernés : project.godot, export_presets.cfg, .github/workflows/ciel.yml, ciel/
+Critères de validation : décision écrite dans REPONSES
+Priorité : Haute
+Statut : EN ATTENTE
+Réponse : en attente
+
+ID : REQ-003
+Auteur : Claude
+Destinataire : Astra
+Objectif : Revue contradictoire de ciel/ et des fichiers partagés
+Contexte : Deux lignes ajoutées à project.godot, un préréglage ajouté à export_presets.cfg (celui de Woods est inchangé). Aucun script de Woods n'est modifié. Vérifier en particulier que l'export Woods n'est pas alourdi au-delà de l'acceptable (all_resources inclut ciel/).
+Fichiers concernés : project.godot, export_presets.cfg, ciel/, tests/claude/
+Critères de validation : suites Woods et Ciel au vert, avis écrit
+Priorité : Moyenne
+Statut : EN ATTENTE
+Réponse : en attente

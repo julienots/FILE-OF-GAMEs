@@ -202,8 +202,11 @@ func layout() -> void:
 	# 48 dp minimum, convertis en pixels d'interface
 	var dpi := float(DisplayServer.screen_get_dpi())
 	var win := Vector2(DisplayServer.window_get_size())
-	var ui_scale := win.y / maxf(vs.y, 1.0)
-	min_px = 48.0 * maxf(dpi, 96.0) / 160.0 / maxf(ui_scale, 0.01)
+	# fenêtre inconnue (sans écran, ou avant la première image) : on raisonne à l'échelle 1
+	var ui_scale := win.y / maxf(vs.y, 1.0) if win.y > 1.0 else 1.0
+	min_px = 48.0 * maxf(dpi, 96.0) / 160.0 / maxf(ui_scale, 0.25)
+	# jamais plus d'un sixième de la hauteur : les commandes ne doivent pas masquer la scène
+	min_px = clampf(min_px, 28.0, vs.y / 6.0)
 	var sc: float = settings.get_value("controls_scale") if settings else 1.0
 	var big := maxf(min_px * 1.9, 96.0) * sc
 	var small := maxf(min_px * 1.15, 58.0) * sc
@@ -329,8 +332,10 @@ func _drag(e: InputEventScreenDrag) -> void:
 			player.add_look(delta * 0.22)
 		get_viewport().set_input_as_handled()
 
+## Les événements reçus par _input sont déjà dans l'espace du viewport (étirement appliqué) ;
+## l'interface vit dans un CanvasLayer sans transformation : rien à convertir.
 func _to_ui(screen: Vector2) -> Vector2:
-	return root.get_viewport().get_canvas_transform().affine_inverse() * screen
+	return screen
 
 func _push_move() -> void:
 	if player:

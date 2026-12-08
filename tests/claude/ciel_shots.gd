@@ -47,5 +47,23 @@ func _run() -> void:
 		for i in 20: await physics_frame
 		for i in 3: await process_frame
 		root.get_texture().get_image().save_png(out + "/" + v[0] + ".png")
+	# fin de chapitre : coulisses, fente, porte
+	game.memory.set_flag("malik", "helps")
+	game.memory.set_flag("elise", "waited")
+	game.story.seq = "bache"
+	game._apply_world_state()
+	game.player.place(Vector3(-3.5, 0.2, 9.0), 0.0)
+	game.player.set_view(PI, 2.0 * PI / 180.0)
+	for i in 30: await physics_frame
+	root.get_texture().get_image().save_png(out + "/11_venelle_drap.png")
+	game.enter_ceiling()
+	for i in 450: await physics_frame
+	game.player.place(Vector3(13.6, 30.3, 12.25), 0.0)
+	game.player.set_view(0.0, deg_to_rad(-80))
+	for i in 30: await physics_frame
+	root.get_texture().get_image().save_png(out + "/12_fente.png")
+	game.player.place(Vector3(20.0, 30.3, 12.6), -PI * 0.5)
+	for i in 30: await physics_frame
+	root.get_texture().get_image().save_png(out + "/13_porte.png")
 	print("SHOTS ", out)
 	quit(0)

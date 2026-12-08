@@ -12,3 +12,10 @@ Pouce gauche pour marcher, glisser à droite pour regarder. Les boutons permette
 ### Développement
 
 Ouvrir project.godot sous Godot 4.5.1 et lancer F5. Les modèles, sons et matériaux sont générés par les scripts. Voir .github/workflows/android.yml pour reproduire l’export et collaboration/TESTS.md pour les vérifications. [Réservations et réponses](https://github.com/julienots/FILE-OF-GAMEs/issues/1). Branche de travail astra/veilleurs, revue vers develop. Alpha, qualification Android en cours.
+
+---
+
+# LE CIEL EST BAS
+## Chapitre 1 · La fête des voisins
+
+Deuxième jeu du dépôt, dans ciel/ : un thriller psychologique en première personne. Le lotissement est fermé, la rue du Stade ramène au rond-point, et le ciel est un plafond. Android ARM64, paysage, hors ligne. APK : artefact Ciel-Android-arm64 de l'action « Ciel Android ». Sur PC : `godot --path . res://ciel/main.tscn`. Détails, commandes et tests : [ciel/LISEZMOI.md](ciel/LISEZMOI.md).

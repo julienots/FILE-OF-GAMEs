@@ -99,6 +99,9 @@ func talk_to(id: String, prefer: Array = []) -> bool:
 	await converse(prefer)
 	return true
 
+func log_double() -> String:
+	return game.story.spoken_line
+
 func open_door(id: String) -> void:
 	var d: Node3D = game.world.doors[id]
 	d.locked = false if not game._door_locks.get(id, false) else d.locked
@@ -260,6 +263,149 @@ func _run() -> void:
 	check(at_bakery, "le joueur ressort de la chambre froide (pos=%s)" % game.player.global_position)
 	check(game.story.checkpoint == "cp_arriere", "point de reprise : arrière-boutique")
 	await seconds(1.0)
+
+	# ---------------------------------------------------------------- 3b. le local du toit
+	print("-- séquence 3b : le local du toit")
+	await seconds(2.0)
+	await talk_to("nora")
+	check(game.nora_point == "nora_cour", "Nora part attendre sur le banc de la cour")
+	game.player.place(Vector3(8.0, 0.2, -28.5), 0.0)
+	var tc := 0.0
+	while game.residents["nora"].global_position.distance_to(game.world.points["nora_cour"]) > 1.5 and tc < 120.0:
+		await seconds(0.5)
+		tc += 0.5
+	check(tc < 120.0, "Nora est au banc de la cour (%.0f s)" % tc)
+	var pl: Node3D = game.passages["p_local"]
+	game.nora_request()
+	check(String(game._last_refusal).contains("caméra de la cour"), "la caméra fixe de la cour voit le local vélos : « %s »" % game._last_refusal)
+	# pousser le bac à cartons dans l'axe caméra → porte, près de la porte
+	var cam_p: Vector3 = game.cams["cam_cour"].global_position
+	var door_p: Vector3 = game.world.ends["velos"].global_position
+	var axis: Vector3 = door_p - cam_p
+	axis.y = 0
+	axis = axis.normalized()
+	var spot: Vector3 = door_p - axis * 3.4
+	var box: Node3D = game.world.movables["conteneur"]
+	var behind: Vector3 = box.global_position - (spot - box.global_position).normalized() * 1.6
+	await walk_to(Vector3(behind.x, 0, behind.z), 15.0)
+	var dbox: Vector3 = box.global_position - game.player.global_position
+	game.player.set_view(atan2(-dbox.x, -dbox.z), 0.0)
+	await frames(2)
+	game._on_action()
+	check(game.player.carrying == box, "le joueur pousse le bac à cartons")
+	var stand: Vector3 = spot - axis * 1.45
+	await walk_to(Vector3(stand.x, 0, stand.z), 20.0, 0.25)
+	game.player.set_view(atan2(-axis.x, -axis.z), 0.0)
+	await frames(40)
+	game._on_action()
+	check(game.player.carrying == null, "bac lâché")
+	game.player.place(game.player.global_position + Vector3(2.2, 0.1, 0), 0.0)
+	await seconds(0.6)
+	check(game.surv.who_sees(pl, "a").is_empty(), "le bac masque le local vélos à la caméra de la cour")
+	# attendre que la caméra du toit regarde ailleurs, puis appeler
+	var tl2 := 0.0
+	while pl.state != Passage.LINKED and tl2 < 60.0:
+		if pl.state == Passage.NORMAL:
+			game.nora_request()
+		await seconds(0.3)
+		tl2 += 0.3
+	check(pl.state == Passage.LINKED, "local vélos ↔ local du toit relié (%.1f s)" % tl2)
+	var front: Vector3 = door_p - game.world.ends["velos"].global_transform.basis.z * -1.6
+	game.player.place(Vector3(16.0, 0.2, -23.6), 0.0)
+	await frames(5)
+	await walk_to(Vector3(16.0, 0, -20.6), 8.0, 0.3)
+	await frames(20)
+	check(game.story.event("local_done") == true, "arrivée dans le local du toit")
+	check(game.player.global_position.y > 11.0, "le joueur est sur le toit (y=%.1f)" % game.player.global_position.y)
+	game.player.set_view(PI * 0.5, 0.0)
+	await frames(10)
+	var arm: Node3D = game.world.spots["local_armoire"]
+	await walk_to(arm.global_position + Vector3(1.0, 0, 0), 6.0, 0.3)
+	game._read_armoire()
+	check(game.story.seq == "bache", "séquence 4 : la bâche (après l'armoire)")
+	check(game.world.props["bache"].get_node("Tarp").visible, "la bâche est tendue sur la place")
+
+	# ---------------------------------------------------------------- 4. sous la bâche
+	print("-- séquence 4 : sous la bâche")
+	if route == "aide":
+		check(not game.cams["cam_venelle"].active, "compteur coupé : la caméra de la venelle est éteinte")
+		check(game.world.props["drap"].visible, "le drap d'Élise est tendu dans la venelle")
+		check(not game.story.event("bernard_guarding"), "Bernard ne garde pas la venelle")
+	else:
+		check(game.cams["cam_venelle"].active, "la caméra de la venelle tourne")
+		check(game.story.event("bernard_guarding") == true, "Bernard a mis sa table à l'entrée de la venelle")
+	game.residents["nora"].place_at(game.world.points["nora_place"], 0.0)
+	game.player.place(game.world.points["nora_place"] + Vector3(-1.4, 0.2, 0), 0.0)
+	await frames(10)
+	await talk_to("nora")
+	check(game.story.event("nora_briefed") == true, "Nora explique le plan (%s)" % game._help_summary().left(60))
+	var pc: Node3D = game.passages["p_ciel"]
+	if route == "aide":
+		game.player.place(Vector3(-3.5, 0.2, 8.0), PI)
+		await walk_path([Vector3(-3.5, 0, 17.0), Vector3(-3.6, 0, 23.5)], 30.0)
+	else:
+		# la venelle est barrée : on passe derrière la salle des fêtes
+		game.player.place(Vector3(15.5, 0.2, 31.5), PI * 0.5)
+		await walk_path([Vector3(6.5, 0, 31.5), Vector3(-1.5, 0, 31.6), Vector3(-4.2, 0, 30.4), Vector3(-3.6, 0, 26.5)], 40.0)
+	check(game.player.global_position.distance_to(Vector3(-3.6, 0, 25)) < 3.0, "le joueur est devant la porte de service")
+	var tn2 := 0.0
+	while game.residents["nora"].global_position.distance_to(game.world.points["nora_venelle"]) > 1.5 and tn2 < 120.0:
+		await seconds(0.5)
+		tn2 += 0.5
+	check(tn2 < 120.0, "Nora est au fond de la venelle (%.0f s)" % tn2)
+	if route != "aide":
+		game.nora_request()
+		check(game._last_refusal == Lines.NORA["watched"] or String(game._last_refusal).contains("venelle"), "refus : Bernard ou la caméra regardent (« %s »)" % game._last_refusal)
+		# détourner Bernard : la dispute du gâteau
+		game.player.place(Vector3(-3.5, 0.2, 8.5), PI)
+		await frames(5)
+		await talk_to("bernard", ["dispute"])
+		check(game.bernard_away > 0.0, "Bernard s'éloigne vers la place")
+		game.player.place(Vector3(-3.6, 0.2, 26.5), 0.0)
+		await frames(5)
+	var tl3 := 0.0
+	while pc.state != Passage.LINKED and tl3 < 40.0:
+		if pc.state == Passage.NORMAL:
+			game.nora_request()
+		await seconds(0.3)
+		tl3 += 0.3
+	check(pc.state == Passage.LINKED, "porte de service ↔ dessus du ciel reliée (%.1f s)" % tl3)
+	await walk_to(Vector3(-3.6, 0, 25.0), 5.0, 0.3)
+	await walk_to(Vector3(0.5, 0, 25.0), 8.0, 0.3)
+	await frames(20)
+	check(game.story.seq == "ciel", "séquence 5 : au-dessus du ciel")
+	check(game.player.global_position.y > 29.0, "le joueur est sur la passerelle (y=%.1f)" % game.player.global_position.y)
+	check(game.player.socks, "le joueur est en chaussettes")
+
+	# ---------------------------------------------------------------- 5. au-dessus du ciel
+	print("-- séquence 5 : au-dessus du ciel")
+	await seconds(7.0)
+	check(game.residents["nora"].visible and game.story.event("nora_up") == true, "Nora monte à son tour")
+	await walk_path([Vector3(11.3, 0, 25.0), Vector3(11.3, 0, 14.6)], 40.0)
+	game.player.set_view(game.player.yaw, deg_to_rad(-62))
+	await seconds(1.0)
+	check(game.story.event("slit_seen") == true, "le joueur regarde par la fente")
+	await seconds(15.0)
+	var dbl := log_double()
+	check(game.residents["double"].visible, "un double est assis à la table du gâteau")
+	if ending == "porte":
+		game.player.set_view(-PI * 0.5, 0.0)
+		await walk_path([Vector3(11.3, 0, 12.6), Vector3(24.5, 0, 12.6)], 40.0)
+		await seconds(4.0)
+		check(game.story.event("door_seen") == true, "la porte ouverte, les chaussures de l'autre côté")
+		check(game.world.spots.has("franchir"), "choix final proposé")
+		game.world.spots["franchir"].use(game.player)
+	else:
+		await seconds(1.0)
+		game.talk("nora")
+	var te := 0.0
+	while game.state != "menu" and te < 30.0:
+		await seconds(0.5)
+		te += 0.5
+	check(game.state == "menu", "générique de fin affiché")
+	check(game.story.decisions.get("fin", "") == ending, "fin « %s » enregistrée" % ending)
+	var saved: Dictionary = game.saves.load_latest()
+	check(saved.get("story", {}).get("decisions", {}).get("fin", "") == ending, "fin sauvegardée sur disque")
 	# ---------------------------------------------------------------- bilan
 	print("== play_test ", route, "/", ending, " : ", passes, " ok, ", fails, " échec(s)")
 	var f := FileAccess.open("user://ciel_play_dialogue_%s.txt" % route, FileAccess.WRITE)

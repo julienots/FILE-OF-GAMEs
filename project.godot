@@ -3,6 +3,7 @@ config_version=5
 config/name="The Thing in the Woods"
 run/main_scene="res://main.tscn"
 run/main_scene.ciel="res://ciel/main.tscn"
+config/name.ciel="Le ciel est bas"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 [display]
 window/size/viewport_width=960

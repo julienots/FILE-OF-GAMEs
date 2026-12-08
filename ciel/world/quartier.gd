@@ -217,7 +217,10 @@ func _immeuble() -> void:
 	var z1 := -6.0
 	var top := 12.0
 	# murs extérieurs (le hall est vitré à l'avant)
-	kit.box(Vector3(14, top * 0.5, z0 + 0.15), Vector3(16, top, 0.3), fac, SOLID)                 # arrière
+	# arrière, avec l'ouverture du local vélos (x 15,4..16,6, h 2,2)
+	kit.box(Vector3(10.7, top * 0.5, z0 + 0.15), Vector3(9.4, top, 0.3), fac, SOLID)
+	kit.box(Vector3(19.3, top * 0.5, z0 + 0.15), Vector3(5.4, top, 0.3), fac, SOLID)
+	kit.box(Vector3(16, (top + 2.2) * 0.5, z0 + 0.15), Vector3(1.2, top - 2.2, 0.3), fac, SOLID)
 	kit.box(Vector3(x0 + 0.15, top * 0.5, -14), Vector3(0.3, top, 16), fac, SOLID)                # ouest
 	kit.box(Vector3(x1 - 0.15, top * 0.5, -14), Vector3(0.3, top, 16), fac, SOLID)                # est
 	# façade avant : rez-de-chaussée vitré entre x=10 et 18, plein au-dessus et sur les côtés
@@ -292,9 +295,9 @@ func _immeuble() -> void:
 	kit.box(Vector3(10, top + 1.3, -20.0 + 0.15), Vector3(4, 2.6, 0.3), Color("cfc5b4"), SOLID)
 	kit.box(Vector3(10, top + 1.3, -16.0 - 0.15), Vector3(4, 2.6, 0.3), Color("cfc5b4"), SOLID)
 	kit.box(Vector3(8.15, top + 1.3, -18), Vector3(0.3, 2.6, 4), Color("cfc5b4"), SOLID)
-	kit.box(Vector3(11.85, top + 2.1, -18), Vector3(0.3, 1.0, 4), Color("cfc5b4"), SOLID)   # au-dessus de la porte
-	kit.box(Vector3(11.85, top + 0.8, -19.3), Vector3(0.3, 1.6, 1.4), Color("cfc5b4"), SOLID)
-	kit.box(Vector3(11.85, top + 0.8, -16.7), Vector3(0.3, 1.6, 1.4), Color("cfc5b4"), SOLID)
+	kit.box(Vector3(11.85, top + 2.4, -18), Vector3(0.3, 0.4, 1.2), Color("cfc5b4"), SOLID)   # au-dessus de la porte (passage 2,2 m)
+	kit.box(Vector3(11.85, top + 1.3, -19.3), Vector3(0.3, 2.6, 1.4), Color("cfc5b4"), SOLID)
+	kit.box(Vector3(11.85, top + 1.3, -16.7), Vector3(0.3, 2.6, 1.4), Color("cfc5b4"), SOLID)
 	kit.box(Vector3(10, top + 2.7, -18), Vector3(4.4, 0.2, 4.4), Color("8f877b"), SOLID)
 	kit.deco(Vector3(8.4, top + 1.4, -18.5), Vector3(0.4, 1.8, 1.2), Color("7d8a7e"))        # armoire à relais
 	kit.deco(Vector3(8.4, top + 1.7, -17.2), Vector3(0.3, 0.9, 0.7), Color("a3a99c"))
@@ -428,7 +431,12 @@ func _venelle_and_salle() -> void:
 	kit.box(Vector3(-4.25, 1.6, 32.5), Vector3(3.5, 3.2, 1.0), HEDGE, SOLID, "herbe")
 	# salle des fêtes : x -1..14, z 20..30
 	var fac := Color("e4d5b8")
-	kit.box(Vector3(6.5, 2.5, 25), Vector3(15, 5, 10), fac, SOLID)
+	# volume plein, sauf un placard technique (x -1..1,2 ; z 24,2..25,8) derrière la porte de service
+	kit.box(Vector3(7.6, 2.5, 25), Vector3(12.8, 5, 10), fac, SOLID)
+	kit.box(Vector3(0.1, 2.5, 22.1), Vector3(2.2, 5, 4.2), fac, SOLID)
+	kit.box(Vector3(0.1, 2.5, 27.9), Vector3(2.2, 5, 4.2), fac, SOLID)
+	kit.box(Vector3(0.1, 3.6, 25.0), Vector3(2.2, 2.8, 1.6), fac, SOLID)
+	kit.box(Vector3(0.1, 0.04, 25.0), Vector3(2.2, 0.08, 1.6), Color("8f877b"), W, "pierre")
 	kit.roof(Vector3(6.5, 6.0, 25), Vector3(15.8, 2.0, 10.8), Color("8e8f93"))
 	kit.deco(Vector3(6.5, 4.0, 19.95), Vector3(6, 0.7, 0.08), Color("f2e6cf"))   # « SALLE DES FÊTES »
 	kit.deco(Vector3(6.5, 1.1, 19.95), Vector3(2.4, 2.2, 0.06), Color("7a5a44"))
@@ -658,7 +666,9 @@ func _backstage_walkway() -> void:
 	_walk(Rect2(10.6, 11.9, 16.0, 1.4), y)
 	# garde-corps ; au bord de la fente, une simple plinthe : on peut se pencher et regarder
 	kit.box(Vector3(4.3, y + 0.55, 24.25), Vector3(12.6, 1.1, 0.06), METAL, W, "metal")
-	kit.box(Vector3(5.0, y + 0.55, 25.75), Vector3(14.1, 1.1, 0.06), METAL, W, "metal")
+	# côté sud : une brèche (x 9,4..11) par où Nora sort sur les dalles pour laisser passer
+	kit.box(Vector3(3.675, y + 0.55, 25.75), Vector3(11.45, 1.1, 0.06), METAL, W, "metal")
+	kit.box(Vector3(11.525, y + 0.55, 25.75), Vector3(1.05, 1.1, 0.06), METAL, W, "metal")
 	kit.box(Vector3(10.55, y + 0.55, 18.8), Vector3(0.06, 1.1, 10.9), METAL, W, "metal")
 	kit.box(Vector3(12.05, y + 0.55, 19.5), Vector3(0.06, 1.1, 12.4), METAL, W, "metal")
 	kit.box(Vector3(19.3, y + 0.55, 13.35), Vector3(14.6, 1.1, 0.06), METAL, W, "metal")
@@ -767,7 +777,7 @@ func _points() -> void:
 		"malik_comptoir": Vector3(-18.9, 0, 10.0), "malik_cour": Vector3(-16.0, 0, 20.5), "malik_tournee": Vector3(34, 0, 3.5),
 		"elise_jardin": Vector3(-12.0, 0, 27.5), "elise_arret": Vector3(-30.6, 0, 6.4), "elise_drap": Vector3(-4.0, 0, 17.0),
 		"nora_muret": Vector3(-4.8, 0, 3.4), "nora_arriere": Vector3(-11.0, 0, 14.6), "nora_cour": Vector3(21.2, 0, -32.6),
-		"nora_venelle": Vector3(-4.2, 0, 30.6), "nora_place": Vector3(20.5, 0, 16.0), "nora_dessus": Vector3(11.3, y, 14.5),
+		"nora_venelle": Vector3(-4.2, 0, 30.6), "nora_place": Vector3(20.5, 0, 16.0), "nora_dessus": Vector3(10.2, SkyBox.HEIGHT + 0.1, 26.8),
 		"double_place": Vector3(13.6, 0, 12.0),
 		# repères d'anomalies
 		"cheminee": Vector3(-26.8, 8.4, -12.0), "toit_rambarde": Vector3(14, 12.9, -21.4),

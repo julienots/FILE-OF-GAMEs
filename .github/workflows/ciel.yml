@@ -1,0 +1,53 @@
+name: Ciel Android
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  ciel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare engine and Android template
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable
+          curl -fsSL --retry 3 "${base}_linux.x86_64.zip" -o /tmp/g.zip
+          unzip /tmp/g.zip -d /tmp
+          mv /tmp/Godot_v4.5.1-stable_linux.x86_64 /tmp/godot
+          curl -fsSL --retry 3 "${base}_export_templates.tpz" -o /tmp/t.zip
+          d=$HOME/.local/share/godot/export_templates/4.5.1.stable
+          mkdir -p "$d"
+          unzip -j /tmp/t.zip 'templates/android_*' 'templates/version.txt' -d "$d"
+      - name: Test « Le ciel est bas »
+        run: |
+          /tmp/godot --headless --editor --import > /tmp/import.log 2>&1 || true
+          fail=0
+          run() { XDG_DATA_HOME=$(mktemp -d) timeout "$1" /tmp/godot --headless --fixed-fps 60 -s "${@:2}" > /tmp/t.log 2>&1; c=$?; cat /tmp/t.log; if [ $c -ne 0 ] || grep -qE 'SCRIPT ERROR' /tmp/t.log; then echo "::error::échec $2 $*"; fail=1; fi; }
+          run 120 tests/claude/ciel_rules_test.gd
+          run 120 tests/claude/ciel_world_test.gd
+          run 120 tests/claude/ciel_save_test.gd
+          run 120 tests/claude/ciel_ui_test.gd
+          run 900 tests/claude/ciel_play_test.gd -- aide porte
+          run 900 tests/claude/ciel_play_test.gd -- exploration nora
+          exit $fail
+      - name: Export APK
+        run: |
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          mkdir -p build ~/.config/godot
+          keytool -genkeypair -keystore /tmp/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname CN=Debug -keyalg RSA -validity 365
+          cat > ~/.config/godot/editor_settings-4.5.tres <<SETTINGS
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "/tmp/debug.keystore"
+          SETTINGS
+          /tmp/godot --headless --export-debug "Ciel Android" build/Ciel.apk
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify build/Ciel.apk
+          ls -l build/Ciel.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ciel-Android-arm64
+          path: build/Ciel.apk
+          if-no-files-found: error
