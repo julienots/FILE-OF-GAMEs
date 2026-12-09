@@ -89,6 +89,52 @@ export const SESSION_TEMPLATES: Record<string, SessionTemplate> = {
     ],
     source: 'HKEX : 9:30–12:00 et 13:00–16:00 HKT',
   },
+  CME_GLOBEX: {
+    key: 'CME_GLOBEX',
+    timezone: 'America/New_York',
+    days: [1, 2, 3, 4, 5, 7],
+    windows: [
+      { start: '00:00', end: '17:00', state: 'open' },
+      { start: '18:00', end: '24:00', state: 'open' },
+    ],
+    source: 'CME Globex (métaux, énergie, futures d’indices) : dimanche 18:00 → vendredi 17:00 ET, pause quotidienne 17:00–18:00 ; jours fériés non modélisés',
+  },
+  CBOT_GRAINS: {
+    key: 'CBOT_GRAINS',
+    timezone: 'America/Chicago',
+    days: [1, 2, 3, 4, 5, 7],
+    windows: [
+      { start: '00:00', end: '07:45', state: 'open' },
+      { start: '08:30', end: '13:20', state: 'open' },
+      { start: '19:00', end: '24:00', state: 'open' },
+    ],
+    source: 'CBOT céréales : 19:00–07:45 et 8:30–13:20 CT, du dimanche soir au vendredi 13:20 ; jours fériés non modélisés',
+  },
+  ICE_SOFTS: {
+    key: 'ICE_SOFTS',
+    timezone: 'America/New_York',
+    days: [1, 2, 3, 4, 5],
+    windows: [{ start: '03:30', end: '13:30', state: 'open' }],
+    source: 'ICE US « softs » (café, sucre, cacao) : environ 3:30–13:30 ET selon le contrat (fenêtre englobante approximative)',
+  },
+  SIX: { key: 'SIX', timezone: 'Europe/Zurich', days: [1, 2, 3, 4, 5], windows: [{ start: '09:00', end: '17:30', state: 'open' }], source: 'SIX Swiss Exchange : continu 9:00–17:30 heure de Zurich' },
+  BME: { key: 'BME', timezone: 'Europe/Madrid', days: [1, 2, 3, 4, 5], windows: [{ start: '09:00', end: '17:30', state: 'open' }], source: 'Bolsa de Madrid : continu 9:00–17:30 heure de Madrid' },
+  BORSA_IT: { key: 'BORSA_IT', timezone: 'Europe/Rome', days: [1, 2, 3, 4, 5], windows: [{ start: '09:00', end: '17:30', state: 'open' }], source: 'Borsa Italiana : continu 9:00–17:30 heure de Rome' },
+  SSE: {
+    key: 'SSE',
+    timezone: 'Asia/Shanghai',
+    days: [1, 2, 3, 4, 5],
+    windows: [
+      { start: '09:30', end: '11:30', state: 'open' },
+      { start: '13:00', end: '15:00', state: 'open' },
+    ],
+    source: 'Bourse de Shanghai : 9:30–11:30 et 13:00–15:00 heure de Pékin',
+  },
+  BSE_IN: { key: 'BSE_IN', timezone: 'Asia/Kolkata', days: [1, 2, 3, 4, 5], windows: [{ start: '09:15', end: '15:30', state: 'open' }], source: 'BSE / NSE : 9:15–15:30 IST' },
+  KRX: { key: 'KRX', timezone: 'Asia/Seoul', days: [1, 2, 3, 4, 5], windows: [{ start: '09:00', end: '15:30', state: 'open' }], source: 'Korea Exchange : 9:00–15:30 KST' },
+  ASX: { key: 'ASX', timezone: 'Australia/Sydney', days: [1, 2, 3, 4, 5], windows: [{ start: '10:00', end: '16:00', state: 'open' }], source: 'ASX : 10:00–16:00 heure de Sydney' },
+  TSX: { key: 'TSX', timezone: 'America/Toronto', days: [1, 2, 3, 4, 5], windows: [{ start: '09:30', end: '16:00', state: 'open' }], source: 'Bourse de Toronto : 9:30–16:00 ET' },
+  B3: { key: 'B3', timezone: 'America/Sao_Paulo', days: [1, 2, 3, 4, 5], windows: [{ start: '10:00', end: '18:00', state: 'open' }], source: 'B3 São Paulo : environ 10:00–18:00 heure de Brasília (fenêtre approximative)' },
   FX_24_5: {
     key: 'FX_24_5',
     timezone: 'America/New_York',
@@ -140,6 +186,13 @@ export function sessionState(templateKey: string, at: Date = new Date()): Sessio
     return 'open';
   }
   if (!tpl.days.includes(weekday)) return 'closed';
+  // Futures CME/CBOT : la semaine s'ouvre le dimanche soir et se ferme le vendredi à la clôture du jour.
+  if (tpl.key === 'CME_GLOBEX' || tpl.key === 'CBOT_GRAINS') {
+    const reopen = tpl.key === 'CME_GLOBEX' ? 18 * 60 : 19 * 60;
+    const fridayClose = tpl.key === 'CME_GLOBEX' ? 17 * 60 : 13 * 60 + 20;
+    if (weekday === 7) return minutes >= reopen ? 'open' : 'closed';
+    if (weekday === 5 && minutes >= fridayClose) return 'closed';
+  }
   for (const w of tpl.windows) {
     if (minutes >= toMin(w.start) && minutes < toMin(w.end)) return w.state;
   }

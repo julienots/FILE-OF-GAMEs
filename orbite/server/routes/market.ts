@@ -24,6 +24,21 @@ export const SCREENER_UNIVERSES: Record<string, { label: string; ids: (ctx: Ctx)
     period: 'variation sur 24 h glissantes (open_24h Coinbase)',
     ids: (ctx) => ['BTC', 'ETH', 'SOL', 'XRP', 'ADA', 'DOGE', 'LINK', 'DOT', 'LTC', 'AVAX'].map((b) => `coinbase:${b}-EUR`).filter((id) => ctx.catalog.get(id)),
   },
+  'matieres-premieres': {
+    label: 'Matières premières — futures continus (Yahoo, différé)',
+    period: 'variation depuis la clôture précédente',
+    ids: (ctx) => ['GC=F', 'SI=F', 'PL=F', 'PA=F', 'HG=F', 'CL=F', 'BZ=F', 'NG=F', 'RB=F', 'HO=F', 'ZW=F', 'ZC=F', 'ZS=F', 'KC=F', 'SB=F', 'CC=F'].map((s) => `yahoo:${s}`).filter((id) => ctx.catalog.get(id)),
+  },
+  'indices-monde': {
+    label: 'Indices mondiaux (Yahoo, différé)',
+    period: 'variation depuis la clôture précédente',
+    ids: (ctx) => ctx.catalog.all().filter((i) => i.provider === 'yahoo' && i.assetClass === 'index').map((i) => i.id),
+  },
+  'actions-europe-asie': {
+    label: 'Actions Europe et Asie (Yahoo, différé)',
+    period: 'variation depuis la clôture précédente (devise de cotation)',
+    ids: (ctx) => ctx.catalog.all().filter((i) => i.provider === 'yahoo' && i.assetClass === 'equity').map((i) => i.id).slice(0, 40),
+  },
   'us-demo': {
     label: 'Actions/ETF US — Twelve Data (clé démo : AAPL, QQQ)',
     period: 'variation depuis la clôture précédente',
@@ -57,15 +72,18 @@ export async function marketRoutes(r: FastifyInstance, ctx: Ctx, auth: preHandle
     const q = z.object({ q: z.string().max(60).default(''), assetClass: z.string().max(30).optional(), remote: z.coerce.boolean().optional() }).parse(req.query);
     let remoteError: string | null = null;
     if (q.remote && q.q.trim().length >= 1) {
-      const td = ctx.hub.provider('twelvedata') as TwelveDataProvider | null;
-      if (td?.search) {
+      // Recherche étendue : Yahoo (sans clé, places mondiales) puis Twelve Data.
+      const errors: string[] = [];
+      for (const pid of ['yahoo', 'twelvedata']) {
+        const p = ctx.hub.provider(pid);
+        if (!p?.search) continue;
         try {
-          const found = await td.search(q.q.trim());
-          await ctx.catalog.upsert(found);
+          await ctx.catalog.upsert(await p.search(q.q.trim()));
         } catch (e) {
-          remoteError = (e as Error).message;
+          errors.push(`${p.name} : ${(e as Error).message}`);
         }
       }
+      remoteError = errors.length ? errors.join(' ; ') : null;
     }
     const results = ctx.catalog.search(q.q, { assetClass: q.assetClass });
     // Signale les collisions de symbole : même symbole, places différentes.
@@ -152,10 +170,21 @@ export async function marketRoutes(r: FastifyInstance, ctx: Ctx, auth: preHandle
 
   r.get('/overview', async () => {
     // Vue mondiale : uniquement des instruments réellement suivis, groupés par classe et région.
-    const ids = [...SCREENER_UNIVERSES['crypto-usd'].ids(ctx).slice(0, 12), ...SCREENER_UNIVERSES['us-demo'].ids(ctx), 'twelvedata:EUR/USD'].filter((id) => ctx.catalog.get(id));
+    const yahoo = (syms: string[]) => syms.map((s) => `yahoo:${s}`);
+    const ids = [
+      ...SCREENER_UNIVERSES['crypto-usd'].ids(ctx).slice(0, 12),
+      ...SCREENER_UNIVERSES['us-demo'].ids(ctx),
+      'twelvedata:EUR/USD',
+      ...yahoo(['^GSPC', '^IXIC', '^DJI', '^GSPTSE', '^BVSP', '^FCHI', '^GDAXI', '^STOXX50E', '^FTSE', '^SSMI', '^IBEX', 'FTSEMIB.MI', '^N225', '^HSI', '000001.SS', '^KS11', '^BSESN', '^AXJO']),
+      ...yahoo(['GC=F', 'SI=F', 'HG=F', 'CL=F', 'BZ=F', 'NG=F', 'ZW=F', 'ZC=F', 'KC=F', 'CC=F']),
+      ...yahoo(['^TNX', '^FVX', '^TYX', '^VIX']),
+      ...yahoo(['GBPUSD=X', 'USDJPY=X', 'USDCHF=X']),
+    ].filter((id) => ctx.catalog.get(id));
     ctx.hub.acquire('overview', ids);
     later(() => ctx.hub.release('overview', ids), 120_000);
-    const region = (i: Instrument) => (i.venue === 'COINBASE' || i.venue === 'CRYPTO' ? 'Mondial (crypto)' : i.timezone.startsWith('America') ? 'Amériques' : i.timezone.startsWith('Europe') ? 'Europe' : i.timezone.startsWith('Asia') ? 'Asie' : 'Mondial');
+    const region = (i: Instrument) =>
+      i.assetClass === 'future' ? 'Matières premières (futures)' : i.assetClass === 'rate' || i.id === 'yahoo:^VIX' ? 'Taux et volatilité (US)' : i.assetClass === 'fx' ? 'Devises' : regionOf(i);
+    const regionOf = (i: Instrument) => (i.venue === 'COINBASE' || i.venue === 'CRYPTO' ? 'Mondial (crypto)' : i.timezone.startsWith('America') ? 'Amériques' : i.timezone.startsWith('Europe') ? 'Europe' : i.timezone.startsWith('Asia') ? 'Asie' : 'Mondial');
     return {
       asOf: new Date().toISOString(),
       tiles: ids.map((id) => {

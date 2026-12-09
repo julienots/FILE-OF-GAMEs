@@ -57,6 +57,7 @@ export function QuoteHeader({ id, compact = false, mini = false }: { id: string;
             {q && <FreshBadge q={q} />}
             <SessionBadge s={q?.session ?? inst.session} />
             {inst.meta?.tradable === false && <span className="badge warn">Consultable, non négociable</span>}
+            {inst.assetClass === 'future' && <span className="badge">Contrat continu</span>}
           </div>
         </div>
         <div className="qh-price">

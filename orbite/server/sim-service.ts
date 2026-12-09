@@ -356,12 +356,19 @@ export class SimService {
   // ------------------------------------------------------------------ portefeuille
   fxRate(from: string, to: string): string | null {
     if (from === to) return '1';
-    const direct = this.hub.view(`twelvedata:${from}/${to}`);
-    const px = direct?.indicative ?? direct?.last;
-    if (px) return px;
-    const inv = this.hub.view(`twelvedata:${to}/${from}`);
-    const ipx = inv?.indicative ?? inv?.last;
-    return ipx ? new Decimal(1).div(ipx).toString() : null;
+    for (const [a, b] of [[from, to]]) {
+      for (const id of [`twelvedata:${a}/${b}`, `yahoo:${a}${b}=X`]) {
+        const v = this.hub.view(id);
+        const px = v?.indicative ?? v?.last;
+        if (px) return px;
+      }
+      for (const id of [`twelvedata:${b}/${a}`, `yahoo:${b}${a}=X`]) {
+        const v = this.hub.view(id);
+        const px = v?.indicative ?? v?.last;
+        if (px) return new Decimal(1).div(px).toString();
+      }
+    }
+    return null;
   }
 
   async portfolio(userId: string, accountId?: string) {
@@ -382,7 +389,7 @@ export class SimService {
     const currencies = new Set([...Object.keys(l.cash), ...Object.values(l.positions).map((p) => p.currency)]);
     for (const c of currencies) {
       if (c === acc.base_currency) continue;
-      const pair = [`twelvedata:${c}/${acc.base_currency}`, `twelvedata:${acc.base_currency}/${c}`].filter((x) => this.catalog.get(x));
+      const pair = [`twelvedata:${c}/${acc.base_currency}`, `twelvedata:${acc.base_currency}/${c}`, `yahoo:${c}${acc.base_currency}=X`, `yahoo:${acc.base_currency}${c}=X`].filter((x) => this.catalog.get(x));
       this.hub.acquire(`portfolio:${acc.id}`, pair);
       fx[c] = this.fxRate(c, acc.base_currency);
     }

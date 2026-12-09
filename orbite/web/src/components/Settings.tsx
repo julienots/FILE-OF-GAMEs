@@ -67,7 +67,7 @@ export function Settings({ user }: { user: any }) {
       <div className="card">
         <h3>Limites connues</h3>
         <ul>
-          <li>Les actions hors États-Unis, indices, matières premières, dérivés et obligations ne sont pas couverts (voir Marchés › Couverture).</li>
+          <li>Matières premières (futures), indices, taux US, actions Europe/Asie : source Yahoo Finance non officielle, cotations DIFFÉRÉES. Pas de prix spot, d’options ni de prix d’obligations (voir Marchés › Couverture).</li>
           <li>Twelve Data est interrogé périodiquement : pas de bid/ask ni de carnet d’ordres.</li>
           <li>Les notifications push nécessitent les clés VAPID côté serveur et un navigateur compatible ; dans l’APK, les alertes s’affichent dans l’application tant qu’elle est ouverte.</li>
           <li>L’assistant IA est en lecture seule et ne peut passer aucun ordre.</li>

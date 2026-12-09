@@ -64,6 +64,9 @@ export function OrderTicket({ id, replaySession, onDone }: { id: string; replayS
   return (
     <section className="ticket" aria-label="Ticket d’ordre simulé">
       <SimBanner label={replaySession ? 'REPLAY — portefeuille du replay, isolé du principal' : 'SIMULATION — argent virtuel, aucun ordre réel'} />
+      {inst?.assetClass === 'future' && (
+        <p className="hint">Future simulé simplement : 1 unité = 1 × le cours ({inst.currency}), sans multiplicateur de contrat, sans marge ni levier, sans échéance (contrat continu).</p>
+      )}
       <div className="seg big" role="group" aria-label="Sens">
         <button className={side === 'buy' ? 'on buy' : ''} onClick={() => setSide('buy')}>Acheter</button>
         <button className={side === 'sell' ? 'on sell' : ''} onClick={() => setSide('sell')}>Vendre</button>

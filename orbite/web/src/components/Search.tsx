@@ -33,7 +33,7 @@ export function Search({ onOpen, onAdd }: { onOpen: (id: string) => void; onAdd:
         <input type="search" inputMode="search" placeholder="Rechercher : BTC, AAPL, EUR/USD, Airbus…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher un instrument" />
         <button className="btn" onClick={() => run(true)} disabled={busy || !q.trim()} title="Interroge Twelve Data (consomme 1 crédit)">Étendre</button>
       </div>
-      <p className="hint">Recherche locale dans le catalogue vérifié. « Étendre » interroge Twelve Data : les places hors clé démo restent marquées tant qu’aucune cotation n’a été reçue.</p>
+      <p className="hint">Recherche locale dans le catalogue vérifié. « Étendre » interroge Yahoo Finance (actions, indices, futures du monde entier, en différé) et Twelve Data.</p>
       <ErrorBox error={err} />
       {remoteErr && <p className="warn">Recherche fournisseur : {remoteErr}</p>}
       <ul className="results">

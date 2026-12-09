@@ -58,7 +58,7 @@ export class Catalog {
       await this.db.query(
         `INSERT INTO instruments (id, symbol, name, asset_class, venue, venue_name, currency, provider, provider_symbol, price_decimals, quantity_decimals, timezone, session_template, base_asset, quote_asset, meta)
          VALUES ${rows.join(',')}
-         ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, venue_name=EXCLUDED.venue_name, price_decimals=EXCLUDED.price_decimals,
+         ON CONFLICT (id) DO UPDATE SET symbol=EXCLUDED.symbol, name=EXCLUDED.name, venue_name=EXCLUDED.venue_name, price_decimals=EXCLUDED.price_decimals,
            quantity_decimals=EXCLUDED.quantity_decimals, session_template=EXCLUDED.session_template, meta=EXCLUDED.meta, active=true, updated_at=now()`,
         params,
       );

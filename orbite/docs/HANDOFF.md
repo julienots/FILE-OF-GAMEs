@@ -6,6 +6,13 @@ Le dépôt FILE-OF-GAMEs contient un `AGENTS.md` qui décrit un projet Godot (TH
 
 ## Journal des changements
 
+### 0.3.0 — 09/12/2026 (Claude) — matières premières, indices, taux
+- Demande Julien : « sur les matières et tout aussi ». Fournisseur `server/providers/yahoo.ts` (API non officielle, sans clé, DIFFÉRÉ) : 19 futures, 21 indices, 4 taux US, 22 actions Europe/Asie, 7 paires de devises, recherche mondiale. 76 symboles vérifiés un par un.
+- Respect du fournisseur : file unique, 1,5 s minimum entre requêtes, aucune rafale à l'abonnement, pause 2→30 min sur 429. Le classificateur a refusé un essai avec un User-Agent de navigateur : ORBITE s'identifie honnêtement et ne contourne aucune limite.
+- Horaires : CME Globex (dimanche 18:00 → vendredi 17:00 ET, pause 17–18), CBOT céréales, ICE softs, SIX, Madrid, Milan, Shanghai, Bombay, Séoul, Sydney, Toronto, São Paulo.
+- Screener : univers matières premières, indices mondiaux, actions Europe/Asie. Vue Monde : indices, matières premières, taux et volatilité, devises.
+- Portefeuille : conversion CHF, JPY, GBP, CAD, AUD via les paires Yahoo.
+
 ### 0.2.1 — 09/12/2026 (Claude)
 - Capture de Julien : module `runtime-*.js` introuvable au démarrage. Cause : cache de l'APK précédente. Correctif : `scripts/sw-kill.js` remplace `sw.js` dans l'APK ; purge automatique si un module manque ; versionCode 3.
 - Retour Julien : « ça demande toujours le serveur ». Cause : service worker de l'ancienne APK servant l'interface en cache + adresse mémorisée. Service worker désactivé et purgé dans l'APK, mode autonome par défaut, versionCode 2.

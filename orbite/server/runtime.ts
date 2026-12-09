@@ -6,6 +6,7 @@ import { MarketHub } from './hub';
 import { CoinbaseProvider } from './providers/coinbase';
 import { TwelveDataProvider } from './providers/twelvedata';
 import { DemoProvider } from './providers/demo';
+import { YahooProvider } from './providers/yahoo';
 import { Notifier } from './notifier';
 import { AlertEngine } from './alerts-engine';
 import { SimService } from './sim-service';
@@ -28,6 +29,7 @@ export async function createRuntime(cfg: Config, opts: RuntimeOptions = {}): Pro
   if (!opts.providers) {
     if (cfg.providers.coinbase.enabled) providers.push(new CoinbaseProvider(cfg.providers.coinbase));
     providers.push(new TwelveDataProvider(cfg.providers.twelvedata));
+    if (cfg.providers.yahoo.enabled) providers.push(new YahooProvider());
     if (cfg.providers.demo.enabled) providers.push(new DemoProvider());
   }
   if (!opts.skipCatalogSync) {

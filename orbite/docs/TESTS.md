@@ -5,7 +5,8 @@ Seuls les tests réellement exécutés figurent ici. Sorties brutes dans `docs/r
 | Suite | Commande | Résultat |
 |---|---|---|
 | TypeScript (serveur, partagé, interface, tests) | `npm run typecheck` | aucune erreur |
-| Unitaires + intégration (PostgreSQL réel) | `npm test` | **52/52** |
+| Unitaires + intégration (PostgreSQL réel) | `npm test` | **52/52** (version 0.2.0 ; PostgreSQL du conteneur indisponible ensuite) |
+| Unitaires + intégration sur PGlite, version 0.3.0 (dont 7 tests Yahoo : conversion cents, trous de données, file et pause 429, catalogue) | `TEST_DATABASE_URL=pglite:… npm test` | **59/59** |
 | Intégration sur la base embarquée PGlite (celle de l'APK) | `TEST_DATABASE_URL=pglite:/tmp/x npx vitest run tests/integration` | **14/14** |
 | Flux réels (réseau) | `npm run test:live` | **4/4** — `results/live-20261209.txt` |
 | Parcours navigateur mobile 412×892 + bureau 1440×900 | `node e2e/parcours.e2e.mjs` | **16/16** — `results/e2e-20261209.txt`, captures `results/e2e/` |

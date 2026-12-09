@@ -6,6 +6,7 @@ import { Catalog } from '../../../server/catalog';
 import { MarketHub } from '../../../server/hub';
 import { CoinbaseProvider } from '../../../server/providers/coinbase';
 import { TwelveDataProvider } from '../../../server/providers/twelvedata';
+import { YahooProvider } from '../../../server/providers/yahoo';
 import { DemoProvider } from '../../../server/providers/demo';
 import { Notifier } from '../../../server/notifier';
 import { AlertEngine } from '../../../server/alerts-engine';
@@ -54,8 +55,9 @@ async function boot() {
   const coinbase = new CoinbaseProvider(cfg.providers.coinbase);
   const twelve = new TwelveDataProvider(cfg.providers.twelvedata);
   const demo = new DemoProvider();
-  const providers = [coinbase, twelve, demo];
-  await catalog.upsert([...demo.catalogSync(), ...twelve.demoCatalog()]);
+  const yahoo = new YahooProvider();
+  const providers = [coinbase, twelve, yahoo, demo];
+  await catalog.upsert([...demo.catalogSync(), ...twelve.demoCatalog(), ...(await yahoo.catalog())]);
   // Catalogue Coinbase : attendu au plus 8 s au premier lancement (réseau mobile lent ou absent :
   // le démarrage ne doit jamais rester bloqué), puis complété en arrière-plan.
   const syncCoinbase = coinbase.catalog().then((l) => catalog.upsert(l)).catch((e) => console.warn('[orbite] catalogue Coinbase indisponible :', e.message));

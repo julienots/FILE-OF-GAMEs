@@ -16,6 +16,7 @@ export interface Config {
     coinbase: { enabled: boolean; wsUrl: string; restUrl: string };
     twelvedata: { apiKey: string | null; creditsPerMinute: number; realtimeExchanges: string[]; restUrl: string };
     demo: { enabled: boolean };
+    yahoo: { enabled: boolean };
   };
   vapid: { publicKey: string | null; privateKey: string | null; subject: string };
   anthropic: { apiKey: string | null; model: string };
@@ -46,6 +47,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         restUrl: env.TWELVEDATA_REST_URL ?? 'https://api.twelvedata.com',
       },
       demo: { enabled: bool(env.DEMO_PROVIDER, true) },
+      // Yahoo Finance : API non officielle sans clé (matières premières, indices, taux, actions hors US).
+      yahoo: { enabled: bool(env.YAHOO_ENABLED, true) },
     },
     vapid: { publicKey: env.VAPID_PUBLIC_KEY || null, privateKey: env.VAPID_PRIVATE_KEY || null, subject: env.VAPID_SUBJECT ?? 'mailto:admin@localhost' },
     anthropic: { apiKey: env.ANTHROPIC_API_KEY || null, model: env.ANTHROPIC_MODEL ?? 'claude-opus-5-5' },
