@@ -1,0 +1,44 @@
+# Déploiement Render (Blueprint). Dans Render : New > Blueprint, dépôt file-of-games,
+# branche ccr-e33e4b64-n69726, Blueprint Path = orbite/render.yaml.
+# Offre gratuite : mise en veille après 15 min sans visite (~1 min au réveil) ;
+# base PostgreSQL gratuite supprimée 30 jours après création (+14 jours de grâce) sauf passage en offre payante.
+services:
+  - type: web
+    name: orbite
+    runtime: node
+    plan: free
+    rootDir: orbite
+    buildCommand: npm ci && npm run build
+    startCommand: npm run migrate && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: orbite-db
+          property: connectionString
+      - key: ENABLE_DEV_TOOLS
+        value: "false"
+      - key: RUN_ENGINES
+        value: "true"
+      - key: SIM_DEFAULT_CASH
+        value: "100000"
+      - key: SIM_DEFAULT_CURRENCY
+        value: USD
+      # Facultatifs, à renseigner dans le tableau de bord Render (jamais dans le dépôt) :
+      - key: TWELVEDATA_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+
+databases:
+  - name: orbite-db
+    plan: free
+    databaseName: orbite
+    user: orbite
+    postgresMajorVersion: "18"

@@ -34,3 +34,12 @@ Le script compile l'interface, la copie dans le projet Android (`npx cap sync an
 
 - Pas de notification push hors application (Firebase Cloud Messaging non intégré).
 - L'application ne fonctionne pas sans serveur : elle l'explique au lancement plutôt que d'afficher des chiffres inventés.
+
+## Héberger le serveur (Render, gratuit)
+
+1. Créer un compte sur render.com et y connecter GitHub (accès au dépôt `file-of-games`).
+2. New > Blueprint, choisir le dépôt, branche `ccr-e33e4b64-n69726`, **Blueprint Path : `orbite/render.yaml`**, puis Apply.
+3. Attendre la fin du déploiement (quelques minutes), puis copier l'adresse du service, de la forme `https://orbite-xxxx.onrender.com`.
+4. Saisir cette adresse dans l'APK au premier lancement.
+
+Offre gratuite : le service s'endort après 15 min sans visite et met environ 1 min à se réveiller. La base gratuite est supprimée 30 jours après sa création, sauf passage à une offre payante.
