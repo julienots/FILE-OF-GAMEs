@@ -1,0 +1,49 @@
+{
+  "name": "orbite",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ORBITE — terminal de marchés multi-actifs mobile-first (données réelles vérifiées + simulation)",
+  "scripts": {
+    "dev:server": "tsx watch server/main.ts",
+    "dev:web": "vite --config web/vite.config.ts",
+    "start": "tsx server/main.ts",
+    "worker": "tsx server/worker.ts",
+    "migrate": "tsx server/db/migrate.ts",
+    "build": "vite build --config web/vite.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:live": "LIVE=1 vitest run tests/live",
+    "e2e": "playwright test --trace off"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/static": "^11.0.0",
+    "decimal.js": "^10.6.0",
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "web-push": "^4.0.0",
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.3.1",
+    "lightweight-charts": "^5.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-resizable-panels": "^4.27.2",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}
