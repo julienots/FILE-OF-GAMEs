@@ -1,0 +1,123 @@
+name: Woods Android
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare engine and Android template
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable
+          curl -fsSL --retry 3 "${base}_linux.x86_64.zip" -o /tmp/g.zip
+          unzip /tmp/g.zip -d /tmp
+          mv /tmp/Godot_v4.5.1-stable_linux.x86_64 /tmp/godot
+          curl -fsSL --retry 3 "${base}_export_templates.tpz" -o /tmp/t.zip
+          d=$HOME/.local/share/godot/export_templates/4.5.1.stable
+          mkdir -p "$d"
+          unzip -j /tmp/t.zip 'templates/android_*' 'templates/version.txt' -d "$d"
+      - name: Test and export
+        run: |
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          mkdir -p build ~/.config/godot
+          keytool -genkeypair -keystore /tmp/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname CN=Debug -keyalg RSA -validity 365
+          cat > ~/.config/godot/editor_settings-4.5.tres <<SETTINGS
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "/tmp/debug.keystore"
+          SETTINGS
+          /tmp/godot --headless --editor --import
+          /tmp/godot --headless --quit-after 120 2>&1 | tee /tmp/log
+          for test in tests/weather.gd tests/rig.gd tests/ui_check.gd world_test.gd test_campaign.gd tests/claude/*.gd tests/inter/*.gd; do if test -f "$test"; then XDG_DATA_HOME=$(mktemp -d) timeout 60 /tmp/godot --headless --fixed-fps 60 -s "$test" >> /tmp/log 2>&1 || { cat /tmp/log; exit 1; }; fi; done
+          grep -E 'checks|failures|ui_check' /tmp/log || true
+          ! grep -E 'SCRIPT ERROR|^ERROR:' /tmp/log || exit 1
+          /tmp/godot --headless --export-debug Android build/Woods.apk
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify build/Woods.apk
+      - name: Performance probe and visual captures (Mesa, Xvfb, informative)
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y -q xvfb mesa-utils >/dev/null 2>&1 || true
+          mkdir -p build/captures
+          XDG_DATA_HOME=$(mktemp -d) timeout 120 /tmp/godot --headless -s tests/visual/perf.gd 2>&1 | grep '^perf' || true
+          XDG_DATA_HOME=$(mktemp -d) timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" /tmp/godot --audio-driver Dummy --rendering-driver opengl3 --resolution 960x540 -s tests/visual/perf.gd 2>&1 | grep '^perf' || true
+          CAPTURE_DIR=$PWD/build/captures XDG_DATA_HOME=$(mktemp -d) timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" /tmp/godot --audio-driver Dummy --rendering-driver opengl3 --resolution 960x540 -s tests/visual/capture.gd 2>&1 | grep -vE '^\s*$' | tail -40
+          CAPTURE_DIR=$PWD/build/captures XDG_DATA_HOME=$(mktemp -d) timeout 150 xvfb-run -a -s "-screen 0 1280x720x24" /tmp/godot --audio-driver Dummy --rendering-driver opengl3 --resolution 960x540 -s tests/visual/anim_capture.gd 2>&1 | grep -vE '^\s*$' | tail -30
+          ls -la build/captures
+          for f in build/captures/*.jpg; do echo "CAPTURE-BEGIN $(basename $f)"; base64 -w 0 "$f"; echo; echo "CAPTURE-END"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Woods-captures
+          path: build/captures
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Woods-Android-arm64
+          path: build/Woods.apk
+          if-no-files-found: error
+  emulator:
+    # Diagnostic (Claude) : le jeu tourne-t-il sur un vrai système Android ? APK x86_64 lancé dans l'émulateur.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        # swangle (ANGLE/Vulkan). swiftshader_indirect écarté : GLES 3.0 plafonné à 261 vecteurs uniformes, Godot y rend un écran gris (même avec 8 lumières / 4 par objet : run 47542642070), artefact du pilote.
+        gpu: [swangle_indirect]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare engine and Android template
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable
+          curl -fsSL --retry 3 "${base}_linux.x86_64.zip" -o /tmp/g.zip
+          unzip /tmp/g.zip -d /tmp
+          mv /tmp/Godot_v4.5.1-stable_linux.x86_64 /tmp/godot
+          curl -fsSL --retry 3 "${base}_export_templates.tpz" -o /tmp/t.zip
+          d=$HOME/.local/share/godot/export_templates/4.5.1.stable
+          mkdir -p "$d"
+          unzip -j /tmp/t.zip 'templates/android_*' 'templates/version.txt' -d "$d"
+      - name: Export x86_64 debug APK
+        run: |
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          mkdir -p build ~/.config/godot
+          keytool -genkeypair -keystore /tmp/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname CN=Debug -keyalg RSA -validity 365
+          cat > ~/.config/godot/editor_settings-4.5.tres <<SETTINGS
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "/tmp/debug.keystore"
+          SETTINGS
+          sed -i 's/architectures\/x86_64=false/architectures\/x86_64=true/' export_presets.cfg
+          grep -q 'architectures/x86_64=true' export_presets.cfg || sed -i 's/architectures\/arm64-v8a=true/architectures\/arm64-v8a=true\narchitectures\/x86_64=true/' export_presets.cfg
+          sed -i 's|export_path="build/Woods.apk"|export_path="build/Woods-x86_64.apk"|' export_presets.cfg
+          /tmp/godot --headless --editor --import
+          /tmp/godot --headless --export-debug Android build/Woods-x86_64.apk
+          ls -la build
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          force-avd-creation: false
+          emulator-options: -no-snapshot -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash .github/emulator_smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Woods-emulator-${{ matrix.gpu }}
+          path: build/emulator
+          if-no-files-found: warn
