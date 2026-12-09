@@ -94,5 +94,5 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - DB-003 moyenne, ouvert (Claude). Le Registre ne réutilise pas les pages libérées (DELETE, DROP) : le fichier ne rétrécit jamais. Prévoir une liste libre et VACUUM avant d'y mettre des sauvegardes longues.
 - DB-004 moyenne, ouvert (Claude). Durabilité Android non prouvée sur appareil : FileAccess.flush() n'est pas un fsync garanti. Reprise testée sur coupure simulée et sur fichiers réels (CI), pas sur téléphone débranché.
 - DB-005 basse, ouvert (Claude). Pas de jointure ni de sous-requête (v1) ; ligne limitée à 1200 octets.
-- DB-006 basse, ouvert (Claude). DISTINCT/GROUP BY : quand 7 et 7.0 sont doublons, SQLite ne garantit pas lequel est renvoyé ; les épreuves acceptent l'un ou l'autre.
+- DB-006 basse, ouvert (Claude). DISTINCT/GROUP BY/min()/max() (CI run 48420959343, graine 100) : quand 7 et 7.0 sont doublons, SQLite ne garantit pas lequel est renvoyé ; les épreuves acceptent l'un ou l'autre.
 - REQ-010 corrigé (Claude, 2026-12-09). tests/claude/audio_test.gd vérifie au moins 14 sons (16 depuis la chasse libre).

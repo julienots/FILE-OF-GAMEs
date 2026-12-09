@@ -26,8 +26,8 @@ static func untag(v):
 		"r": return float(v[1])
 	return v[1]
 
-## lenient : 7 et 7.0 sont acceptés comme équivalents. Sert pour DISTINCT et GROUP BY, où SQLite
-## ne garantit pas lequel de deux doublons numériquement égaux est renvoyé.
+## lenient : 7 et 7.0 sont acceptés comme équivalents. Sert pour DISTINCT, GROUP BY et min()/max(),
+## où le doublon renvoyé dépend de l'ordre de parcours (index ou table), que SQLite ne fixe pas.
 static func same_value(a, b, lenient := false) -> bool:
 	if typeof(a) != typeof(b):
 		var na := typeof(a) == TYPE_INT or typeof(a) == TYPE_FLOAT
@@ -107,7 +107,7 @@ static func run_case(c: Dictionary, reopen := 40) -> Dictionary:
 					u.append(untag(v))
 				rows.append(u)
 			var sql_up := (st.sql as String).to_upper()
-			ok = r.ok and same_rows(rows, r.rows, st.ordered, sql_up.contains("DISTINCT") or sql_up.contains("GROUP BY"))
+			ok = r.ok and same_rows(rows, r.rows, st.ordered, sql_up.contains("DISTINCT") or sql_up.contains("GROUP BY") or sql_up.contains("MIN(") or sql_up.contains("MAX("))
 			want = show(rows)
 			got = show(r.rows) if r.ok else "erreur (%s)" % r.error
 		else:

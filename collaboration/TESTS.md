@@ -106,3 +106,4 @@ Godot 4.5.1 Linux headless dans le conteneur de Claude (téléchargé), Python 3
 - Suite complète comme en CI (26 fichiers) : 0 échec après correction de REQ-010.
 - Captures Xvfb/Mesa de la console 960×540, 844×390, 640×360 et de l'écran de chargement avec le bouton REGISTRE ; épreuves complètes dans la console en 4,3 s sur le conteneur.
 - **Non testé** : téléphone réel (toucher, clavier virtuel dans l'éditeur SQL, durée des épreuves sur entrée de gamme), export web.
+- CI run 48420959343 (e3f4eb1, SQLite 3.46.1 sur le runner, graine 100) : **échec** 4246/4247 — min() sur 0 et 0.0 dépend de l'ordre de parcours (DB-006), pas un défaut du moteur. Tolérance étendue à min()/max() ; graines 100, 101, 102 vertes en local. Émulateur : succès.
