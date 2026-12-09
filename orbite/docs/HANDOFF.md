@@ -6,6 +6,9 @@ Le dépôt FILE-OF-GAMEs contient un `AGENTS.md` qui décrit un projet Godot (TH
 
 ## Journal des changements
 
+### 0.2.1 — 09/12/2026 (Claude)
+- Retour Julien : « ça demande toujours le serveur ». Cause : service worker de l'ancienne APK servant l'interface en cache + adresse mémorisée. Service worker désactivé et purgé dans l'APK, mode autonome par défaut, versionCode 2.
+
 ### 0.2.0 — 09/12/2026 (Claude) — APK sans serveur
 - Mode autonome : le code serveur tourne dans l'application (`web/src/local/` : routeur compatible Fastify, flux local, requêtes natives, équivalents navigateur des modules Node). Base PGlite (`server/db/pglite-pool.ts`) derrière l'interface `Db` ; migrations partagées (`server/db/migrate-core.ts`).
 - Catalogue écrit par lots de 200 (démarrage 11 s → 3,5 s) ; démarrage jamais bloqué plus de 8 s par le réseau.

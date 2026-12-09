@@ -3,7 +3,8 @@
 ## Installer
 
 1. Copier `orbite-debug.apk` sur le téléphone et l'ouvrir (autoriser l'installation depuis cette source).
-2. Lancer ORBITE : **aucun serveur ni compte n'est nécessaire**. Le terminal s'ouvre directement en **mode autonome**.
+2. Si une ancienne version (1.0) est installée et affiche encore l'écran serveur : la désinstaller puis installer celle-ci (la version 0.2.0+ purge aussi l'ancien cache d'elle-même au lancement).
+3. Lancer ORBITE : **aucun serveur ni compte n'est nécessaire**. Le terminal s'ouvre directement en **mode autonome**.
 
 APK de **débogage** (signé avec le certificat de débogage Android) : il convient au test, pas à Google Play.
 

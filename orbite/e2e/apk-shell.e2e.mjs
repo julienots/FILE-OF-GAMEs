@@ -97,6 +97,24 @@ try {
     check('Bascule vers un serveur hébergé (compte + flux SSE)', !(await p.evaluate(() => document.body.innerText.includes('Mode autonome'))));
   }
   check('Aucune erreur JavaScript', errs.length === 0, errs.join(' | '));
+
+  // Mise à jour par-dessus l'ancienne APK : service worker déjà installé + adresse de serveur
+  // mémorisée sans choix de mode → l'application doit purger le cache et démarrer en autonome.
+  const up = await b.newContext({ viewport: { width: 412, height: 892 }, locale: 'fr-FR' });
+  const u = await up.newPage();
+  await u.goto('http://localhost:4173/');
+  await u.evaluate(async () => { await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready; localStorage.setItem('orbite.server', 'http://192.168.1.20:8787'); });
+  const swBefore = await u.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
+  await up.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android' }; });
+  await u.reload();
+  await u.getByRole('navigation', { name: 'Navigation principale' }).waitFor({ timeout: 60000 }).catch(async () => {
+    await u.getByRole('button', { name: 'Ouvrir le terminal' }).click({ timeout: 30000 });
+  });
+  await u.getByRole('navigation', { name: 'Navigation principale' }).waitFor({ timeout: 30000 });
+  const swAfter = await u.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
+  const askedServer = await u.evaluate(() => /Connexion|Adresse du serveur/.test(document.body.innerText) && !document.querySelector('nav'));
+  check('Mise à jour depuis l’ancienne APK : cache purgé, mode autonome sans écran serveur', swBefore === 1 && swAfter === 0 && !askedServer, `service worker ${swBefore} → ${swAfter}`);
+  await up.close();
 } catch (e) {
   check('Parcours APK sans exception', false, e.message.split('\n')[0]);
   await b.contexts()[0]?.pages()[0]?.screenshot({ path: `${OUT}/apk-echec.png` }).catch(() => {});

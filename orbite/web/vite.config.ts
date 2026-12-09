@@ -30,6 +30,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Enregistrement manuel (main.tsx) : jamais dans l'APK, où l'interface est déjà locale.
+      injectRegister: null,
       includeAssets: ['icons/*.png', 'push-sw.js'],
       manifest: {
         name: 'ORBITE — terminal de marchés',

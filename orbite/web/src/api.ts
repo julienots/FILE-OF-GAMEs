@@ -49,7 +49,9 @@ export const isLocalMode = () => {
   const m = safeGet(LS_MODE);
   if (m === 'local') return true;
   if (m === 'remote') return false;
-  return isNativeShell() && !serverUrl();
+  // APK : autonome tant que l'utilisateur n'a pas choisi explicitement un serveur (une adresse
+  // saisie dans l'ancienne version, sans choix de mode, ne doit plus imposer l'écran de connexion).
+  return isNativeShell();
 };
 export const setMode = (m: 'local' | 'remote') => safeSet(LS_MODE, m);
 
