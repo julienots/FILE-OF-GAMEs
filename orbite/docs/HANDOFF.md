@@ -6,6 +6,12 @@ Le dépôt FILE-OF-GAMEs contient un `AGENTS.md` qui décrit un projet Godot (TH
 
 ## Journal des changements
 
+### 0.2.0 — 09/12/2026 (Claude) — APK sans serveur
+- Mode autonome : le code serveur tourne dans l'application (`web/src/local/` : routeur compatible Fastify, flux local, requêtes natives, équivalents navigateur des modules Node). Base PGlite (`server/db/pglite-pool.ts`) derrière l'interface `Db` ; migrations partagées (`server/db/migrate-core.ts`).
+- Catalogue écrit par lots de 200 (démarrage 11 s → 3,5 s) ; démarrage jamais bloqué plus de 8 s par le réseau.
+- Réponses et événements locaux sérialisés en JSON comme en HTTP (dates en ISO).
+- Réglages : mode affiché, bascule serveur ↔ autonome.
+
 ### 0.1.0 — 09/12/2026 (Claude)
 - Serveur : Fastify, PostgreSQL (2 migrations), authentification, contrôle d'accès, limitation de débit, audit, SSE avec instantané, reprise et resynchronisation.
 - Fournisseurs : Coinbase Exchange (WebSocket + REST), Twelve Data (REST), générateur SIMULATION ; actualités BCE et Fed.
@@ -19,8 +25,8 @@ Tout est sous `orbite/` : `server/`, `shared/`, `web/`, `tests/`, `e2e/`, `andro
 
 ## Feuille de route proposée
 
-1. Test sur Galaxy A26 5G (docs/APK.md) et hébergement HTTPS du serveur.
-2. Firebase Cloud Messaging pour les alertes hors application.
+1. Test sur Galaxy A26 5G (docs/APK.md), mode autonome en priorité.
+2. Notifications locales (@capacitor/local-notifications) en mode autonome ; Firebase Cloud Messaging en mode serveur.
 3. Clé Twelve Data personnelle, puis vérification Euronext, Xetra, LSE.
 4. Calendrier des jours fériés par place.
 5. Fournisseur pour les matières premières et les taux.

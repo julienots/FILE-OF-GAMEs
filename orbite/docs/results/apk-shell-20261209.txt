@@ -1,5 +1,9 @@
-OK   Premier lancement : adresse du serveur demandée
-OK   Connexion CORS au serveur distant + flux temps réel — Flux connecté
+OK   Premier lancement sans serveur ni compte : terminal ouvert — 3.8 s (création de la base locale incluse)
+OK   Cours réels reçus directement du fournisseur (BTC-USD Coinbase) — Flux connecté · resynchronisé 10:03:26
+OK   Ordre simulé exécuté hors ligne serveur
+OK   Position persistée dans l’appareil après redémarrage
+OK   Instrument simulé étiqueté SIMULATION (jamais DIRECT) — SIM-ALPHA Simulation ORBITE · USD 100,07 — SIMULATION ×
+OK   Bascule vers un serveur hébergé (compte + flux SSE)
 OK   Aucune erreur JavaScript
 
-3/3 vérifications réussies
+7/7 vérifications réussies

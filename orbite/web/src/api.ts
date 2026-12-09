@@ -19,7 +19,10 @@ const safeSet = (k: string, v: string | null) => {
 };
 
 // Application Android (Capacitor) : l'interface est servie localement, le serveur ORBITE est distant.
-const isNativeShell = () => !!(window as any).Capacitor?.isNativePlatform?.() || location.protocol === 'capacitor:';
+// Détection figée au démarrage : le chargement ultérieur de @capacitor/core (moteur embarqué)
+// remplace window.Capacitor, ce qui ne doit pas faire basculer le mode en cours de route.
+const NATIVE = !!(window as any).Capacitor?.isNativePlatform?.() || location.protocol === 'capacitor:';
+const isNativeShell = () => NATIVE;
 
 export function serverUrl(): string {
   const v = safeGet(LS_SERVER);
@@ -28,9 +31,29 @@ export function serverUrl(): string {
   return '';
 }
 export const setServerUrl = (u: string) => safeSet(LS_SERVER, u.trim() || null);
-export const needsServerConfig = () => isNativeShell() && !serverUrl();
+export const needsServerConfig = () => false; // l'APK fonctionne sans serveur (mode local)
+export const isNative = () => isNativeShell();
 
-export const token = () => safeGet(LS_TOKEN);
+/**
+ * Mode « local » : le moteur ORBITE tourne dans l'application (aucun serveur à héberger).
+ * Par défaut dans l'APK tant qu'aucun serveur n'est configuré ; forçable avec ?mode=local|remote.
+ */
+const LS_MODE = 'orbite.mode';
+try {
+  const m = new URLSearchParams(location.search).get('mode');
+  if (m === 'local' || m === 'remote') localStorage.setItem(LS_MODE, m);
+} catch {
+  /* ignore */
+}
+export const isLocalMode = () => {
+  const m = safeGet(LS_MODE);
+  if (m === 'local') return true;
+  if (m === 'remote') return false;
+  return isNativeShell() && !serverUrl();
+};
+export const setMode = (m: 'local' | 'remote') => safeSet(LS_MODE, m);
+
+export const token = () => (isLocalMode() ? 'local' : safeGet(LS_TOKEN));
 export const setToken = (t: string | null) => safeSet(LS_TOKEN, t);
 
 export class ApiError extends Error {
@@ -39,7 +62,32 @@ export class ApiError extends Error {
   }
 }
 
+async function localApi<T>(path: string, opts: { method?: string; body?: unknown; text?: boolean }): Promise<T> {
+  const { localRuntime } = await import('./local/runtime');
+  let rt;
+  try {
+    rt = await localRuntime();
+  } catch (e) {
+    throw new ApiError(0, `Le moteur embarqué n’a pas pu démarrer : ${(e as Error).message}`);
+  }
+  const r = await rt.handle(opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'), path, opts.body);
+  if (r.status >= 400) {
+    const b = (r.body ?? {}) as any;
+    throw new ApiError(r.status, b.error ?? `Erreur ${r.status}`, b.details);
+  }
+  return (opts.text ? String(r.body ?? '') : r.body) as T;
+}
+
+/** Réponse texte (export CSV), dans les deux modes. */
+export async function apiText(path: string): Promise<string> {
+  if (isLocalMode()) return localApi<string>(path, { text: true });
+  const r = await fetch(serverUrl() + path, { headers: token() ? { Authorization: `Bearer ${token()}` } : {} });
+  if (!r.ok) throw new ApiError(r.status, `Erreur ${r.status}`);
+  return r.text();
+}
+
 export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; signal?: AbortSignal; raw?: boolean } = {}): Promise<T> {
+  if (isLocalMode()) return localApi<T>(path, opts);
   let r: Response;
   try {
     r = await fetch(serverUrl() + path, {

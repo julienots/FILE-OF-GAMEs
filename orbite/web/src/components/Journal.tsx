@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, serverUrl, token } from '../api';
+import { api, apiText } from '../api';
 import { fmtNum, fmtPrice, fmtTime } from '../format';
 import { usePrefs } from '../prefs';
 import { useStore } from '../store';
@@ -27,8 +27,7 @@ export function Journal() {
   }, [tag, s.orderVersion]);
 
   const exportCsv = async () => {
-    const r = await fetch(`${serverUrl()}/api/journal/export.csv`, { headers: { Authorization: `Bearer ${token()}` } });
-    const blob = await r.blob();
+    const blob = new Blob([await apiText('/api/journal/export.csv')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'orbite-journal.csv';

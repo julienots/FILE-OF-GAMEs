@@ -4,6 +4,7 @@ ORBITE est un terminal de marchés pensé d'abord pour le mobile, avec une inter
 
 - Serveur : Node 22, TypeScript, Fastify, PostgreSQL, flux SSE, worker optionnel.
 - Interface : React 19, lightweight-charts, application web installable (PWA), APK Android (Capacitor).
+- **APK autonome** : sans serveur, le moteur ORBITE et sa base (PGlite) tournent dans le téléphone ; un serveur hébergé reste possible (voir `docs/APK.md`).
 - Fournisseurs vérifiés : Coinbase Exchange (crypto, WebSocket public) et Twelve Data (actions/ETF US, devises ; clé démo limitée). Actualités : RSS officiels de la BCE et de la Fed.
 
 ## Démarrage local

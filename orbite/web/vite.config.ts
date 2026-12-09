@@ -4,11 +4,28 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
+const shim = (f: string) => fileURLToPath(new URL(`./src/local/shims/${f}`, import.meta.url));
 
 export default defineConfig({
   root,
   build: { outDir: fileURLToPath(new URL('../dist', import.meta.url)), emptyOutDir: true, chunkSizeWarningLimit: 900 },
-  server: { port: 5173, proxy: { '/api': { target: 'http://localhost:8787', changeOrigin: false } } },
+  // Mode autonome : le code serveur partagé est empaqueté dans l'application ; les modules
+  // Node sont remplacés par des équivalents navigateur (aucune clé ni secret n'y figure).
+  resolve: {
+    alias: {
+      'node:crypto': shim('node-crypto.ts'),
+      'node:util': shim('node-util.ts'),
+      'node:process': shim('node-process.ts'),
+      'node:events': 'events',
+      ws: shim('ws.ts'),
+      pg: shim('empty.ts'),
+      'web-push': shim('empty.ts'),
+      '@anthropic-ai/sdk': shim('empty.ts'),
+    },
+  },
+  optimizeDeps: { exclude: ['@electric-sql/pglite'] },
+  worker: { format: 'es' },
+  server: { fs: { allow: ['..'] }, port: 5173, proxy: { '/api': { target: 'http://localhost:8787', changeOrigin: false } } },
   plugins: [
     react(),
     VitePWA({
@@ -32,6 +49,8 @@ export default defineConfig({
       workbox: {
         // Coquille hors ligne uniquement : les données de marché ne sont JAMAIS servies depuis un cache.
         globPatterns: ['**/*.{js,css,html,png,svg}'],
+        globIgnores: ['**/pglite*', '**/runtime-*', '**/*.wasm', '**/*.data'],
+        maximumFileSizeToCacheInBytes: 4_000_000,
         navigateFallbackDenylist: [/^\/api\//],
         importScripts: ['push-sw.js'],
         runtimeCaching: [],

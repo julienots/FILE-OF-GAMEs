@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, ApiError, needsServerConfig, serverUrl, setServerUrl, setToken } from '../api';
+import { api, ApiError, isNative, needsServerConfig, serverUrl, setMode as setAppMode, setServerUrl, setToken } from '../api';
 
 export function Auth({ onAuth }: { onAuth: (user: any) => void }) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -47,6 +47,11 @@ export function Auth({ onAuth }: { onAuth: (user: any) => void }) {
         {err && <p className="err" role="alert">{err}</p>}
         <button className="btn primary big" disabled={busy}>{busy ? 'Patientez…' : mode === 'login' ? 'Se connecter' : 'Créer le compte'}</button>
       </form>
+      {isNative() && (
+        <button type="button" className="btn big" onClick={() => { setServerUrl(''); setAppMode('local'); location.reload(); }}>
+          Utiliser sans serveur (mode autonome)
+        </button>
+      )}
     </main>
   );
 }

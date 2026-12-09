@@ -1,3 +1,4 @@
+import { later } from '../../shared/timers';
 import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
 import { z } from 'zod';
 import type { Ctx } from '../app';
@@ -128,7 +129,7 @@ export async function marketRoutes(r: FastifyInstance, ctx: Ctx, auth: preHandle
     const ids = u.ids(ctx);
     // Abonnement temporaire de l'univers (libéré après 2 min sans consultation).
     ctx.hub.acquire(`screener:${q.universe}`, ids);
-    setTimeout(() => ctx.hub.release(`screener:${q.universe}`, ids), 120_000).unref();
+    later(() => ctx.hub.release(`screener:${q.universe}`, ids), 120_000);
     let rows = ids.map((id) => {
       const i = ctx.catalog.get(id)!;
       const v = ctx.hub.view(id)!;
@@ -153,7 +154,7 @@ export async function marketRoutes(r: FastifyInstance, ctx: Ctx, auth: preHandle
     // Vue mondiale : uniquement des instruments réellement suivis, groupés par classe et région.
     const ids = [...SCREENER_UNIVERSES['crypto-usd'].ids(ctx).slice(0, 12), ...SCREENER_UNIVERSES['us-demo'].ids(ctx), 'twelvedata:EUR/USD'].filter((id) => ctx.catalog.get(id));
     ctx.hub.acquire('overview', ids);
-    setTimeout(() => ctx.hub.release('overview', ids), 120_000).unref();
+    later(() => ctx.hub.release('overview', ids), 120_000);
     const region = (i: Instrument) => (i.venue === 'COINBASE' || i.venue === 'CRYPTO' ? 'Mondial (crypto)' : i.timezone.startsWith('America') ? 'Amériques' : i.timezone.startsWith('Europe') ? 'Europe' : i.timezone.startsWith('Asia') ? 'Asie' : 'Mondial');
     return {
       asOf: new Date().toISOString(),

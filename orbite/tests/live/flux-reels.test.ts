@@ -4,7 +4,7 @@
  * interrompu », reconnexion → resynchronisation par instantané REST ; cotation Twelve Data AAPL.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import pg from 'pg';
+import type { Db } from '../../server/db/pool';
 import { Catalog } from '../../server/catalog';
 import { MarketHub } from '../../server/hub';
 import { CoinbaseProvider } from '../../server/providers/coinbase';
@@ -23,7 +23,7 @@ const until = async (fn: () => boolean, ms: number) => {
   return false;
 };
 
-let db: pg.Pool, catalog: Catalog, hub: MarketHub, cb: CoinbaseProvider, td: TwelveDataProvider;
+let db: Db, catalog: Catalog, hub: MarketHub, cb: CoinbaseProvider, td: TwelveDataProvider;
 const BTC = 'coinbase:BTC-USD';
 const log: string[] = [];
 

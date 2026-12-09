@@ -1,7 +1,8 @@
+import { later } from '../shared/timers';
 import Decimal from 'decimal.js';
-import type pg from 'pg';
+
 import { createHash } from 'node:crypto';
-import type { Db } from './db/pool';
+import type { Db, DbClient } from './db/pool';
 import { tx } from './db/pool';
 import type { MarketHub, QuoteView } from './hub';
 import type { Catalog } from './catalog';
@@ -81,7 +82,7 @@ export class SimService {
   }
 
   // ------------------------------------------------------------------ comptes
-  async ensureMainAccount(userId: string, c?: pg.PoolClient): Promise<string> {
+  async ensureMainAccount(userId: string, c?: DbClient): Promise<string> {
     const q = c ?? this.db;
     const ex = await q.query(`SELECT id FROM sim_accounts WHERE user_id = $1 AND kind = 'main'`, [userId]);
     if (ex.rowCount) return ex.rows[0].id;
@@ -94,7 +95,7 @@ export class SimService {
     return a.rows[0].id;
   }
 
-  async createReplayAccount(c: pg.PoolClient, userId: string, sessionId: string, currency: string, cash: string) {
+  async createReplayAccount(c: DbClient, userId: string, sessionId: string, currency: string, cash: string) {
     const a = await c.query(`INSERT INTO sim_accounts (user_id, kind, name, base_currency, initial_cash, replay_session_id) VALUES ($1,'replay','Portefeuille du replay',$2,$3,$4) RETURNING id`, [userId, currency, cash, sessionId]);
     await c.query('INSERT INTO sim_cash (account_id, currency, amount) VALUES ($1,$2,$3)', [a.rows[0].id, currency, cash]);
     return a.rows[0].id as string;
@@ -123,7 +124,7 @@ export class SimService {
     for (const [oid, o] of this.open) if (o.accountId === id) this.open.delete(oid);
   }
 
-  async ledger(q: Db | pg.PoolClient, accountId: string): Promise<Ledger> {
+  async ledger(q: Db | DbClient, accountId: string): Promise<Ledger> {
     const cash = (await q.query('SELECT currency, amount FROM sim_cash WHERE account_id = $1', [accountId])).rows;
     const pos = (await q.query('SELECT * FROM sim_positions WHERE account_id = $1', [accountId])).rows;
     return {
@@ -266,9 +267,9 @@ export class SimService {
   }
 
   /** Applique un résultat d'évaluation (tick ou bougie) de façon atomique. */
-  async applyResult(o: { order: SimOrder; accountId: string; userId: string; instrumentId: string }, res: EvalResult, quoteTime: string, dataStatus: string, c0?: pg.PoolClient) {
+  async applyResult(o: { order: SimOrder; accountId: string; userId: string; instrumentId: string }, res: EvalResult, quoteTime: string, dataStatus: string, c0?: DbClient) {
     const inst = this.catalog.get(o.instrumentId)!;
-    const run = async (c: pg.PoolClient) => {
+    const run = async (c: DbClient) => {
       await c.query('SELECT id FROM sim_accounts WHERE id = $1 FOR UPDATE', [o.accountId]);
       const cur = (await c.query('SELECT * FROM sim_orders WHERE id = $1 FOR UPDATE', [o.order.id])).rows[0];
       if (!cur || !['pending', 'partially_filled'].includes(cur.status)) return null; // annulé entre-temps
@@ -321,7 +322,7 @@ export class SimService {
     return row;
   }
 
-  private async writeLedger(c: pg.PoolClient, accountId: string, l: Ledger, touched: string) {
+  private async writeLedger(c: DbClient, accountId: string, l: Ledger, touched: string) {
     for (const [cur, amt] of Object.entries(l.cash))
       await c.query('INSERT INTO sim_cash (account_id, currency, amount) VALUES ($1,$2,$3) ON CONFLICT (account_id, currency) DO UPDATE SET amount = $3', [accountId, cur, amt]);
     const p = l.positions[touched];
@@ -333,7 +334,7 @@ export class SimService {
       );
   }
 
-  private async journalFill(c: pg.PoolClient, userId: string, accountId: string, orderId: string, inst: any, side: string, f: Fill, fill: { id: number; at: string }) {
+  private async journalFill(c: DbClient, userId: string, accountId: string, orderId: string, inst: any, side: string, f: Fill, fill: { id: number; at: string }) {
     const hash = createHash('sha256').update(`fill:${fill.id}`).digest('hex').slice(0, 32);
     await c.query(
       `INSERT INTO journal_entries (user_id, account_id, order_id, instrument_label, side, qty, price, currency, fee, executed_at, source, dedupe_hash)
@@ -370,7 +371,7 @@ export class SimService {
     const views: Record<string, QuoteView | null> = {};
     const ids = Object.keys(l.positions);
     this.hub.acquire(`portfolio:${acc.id}`, ids);
-    setTimeout(() => this.hub.release(`portfolio:${acc.id}`, ids), 60_000).unref();
+    later(() => this.hub.release(`portfolio:${acc.id}`, ids), 60_000);
     for (const id of ids) {
       const v = acc.kind === 'replay' ? null : this.hub.view(id);
       views[id] = v;

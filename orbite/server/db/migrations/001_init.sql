@@ -1,5 +1,5 @@
 -- ORBITE : schéma initial. Montants en NUMERIC (décimales exactes), horodatages en timestamptz (UTC).
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- gen_random_uuid() est natif depuis PostgreSQL 13 : aucune extension requise (compatible PGlite).
 
 CREATE TABLE users (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

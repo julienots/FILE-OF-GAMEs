@@ -42,15 +42,27 @@ export class Catalog {
   }
 
   async upsert(list: Instrument[]) {
-    for (const i of list) {
+    // Écriture par lots (un aller-retour pour 200 instruments) : indispensable pour la base embarquée
+    // de l'APK, où 800+ paires Coinbase insérées une à une retardaient le premier démarrage.
+    const uniq = [...new Map(list.map((i) => [i.id, i])).values()];
+    for (let k = 0; k < uniq.length; k += 200) {
+      const chunk = uniq.slice(k, k + 200);
+      const params: unknown[] = [];
+      const rows = chunk.map((i) => {
+        const b = params.length;
+        params.push(i.id, i.symbol, i.name, i.assetClass, i.venue, i.venueName, i.currency, i.provider, i.providerSymbol, i.priceDecimals, i.quantityDecimals, i.timezone, i.sessionTemplate, i.baseAsset ?? null, i.quoteAsset ?? null, JSON.stringify(i.meta ?? {}));
+        const ph = Array.from({ length: 16 }, (_, j) => `$${b + j + 1}`);
+        ph[15] += '::jsonb';
+        return `(${ph.join(',')})`;
+      });
       await this.db.query(
         `INSERT INTO instruments (id, symbol, name, asset_class, venue, venue_name, currency, provider, provider_symbol, price_decimals, quantity_decimals, timezone, session_template, base_asset, quote_asset, meta)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+         VALUES ${rows.join(',')}
          ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, venue_name=EXCLUDED.venue_name, price_decimals=EXCLUDED.price_decimals,
            quantity_decimals=EXCLUDED.quantity_decimals, session_template=EXCLUDED.session_template, meta=EXCLUDED.meta, active=true, updated_at=now()`,
-        [i.id, i.symbol, i.name, i.assetClass, i.venue, i.venueName, i.currency, i.provider, i.providerSymbol, i.priceDecimals, i.quantityDecimals, i.timezone, i.sessionTemplate, i.baseAsset ?? null, i.quoteAsset ?? null, i.meta ?? {}],
+        params,
       );
-      this.byId.set(i.id, i);
+      for (const i of chunk) this.byId.set(i.id, i);
     }
   }
 

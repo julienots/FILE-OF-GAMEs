@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import type { Instrument } from '../../shared/types';
 import { MarketStream, type StreamState } from './stream';
+import { isLocalMode } from './api';
+import { LocalStream } from './local/stream';
 
 export interface QuoteView {
   instrumentId: string;
@@ -35,13 +37,13 @@ class QuoteStore {
   private listeners = new Set<Listener>();
   private scheduled = false;
   private version = 0;
-  private stream: MarketStream | null = null;
+  private stream: MarketStream | LocalStream | null = null;
   private wanted = new Map<string, number>();
   instruments = new Map<string, Instrument>();
 
   start(throttle: number) {
     if (this.stream) return;
-    this.stream = new MarketStream(
+    this.stream = new (isLocalMode() ? LocalStream : MarketStream)(
       {
         onState: (s, info) => {
           this.state = s;

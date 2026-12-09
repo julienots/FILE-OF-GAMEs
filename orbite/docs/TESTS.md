@@ -6,9 +6,10 @@ Seuls les tests réellement exécutés figurent ici. Sorties brutes dans `docs/r
 |---|---|---|
 | TypeScript (serveur, partagé, interface, tests) | `npm run typecheck` | aucune erreur |
 | Unitaires + intégration (PostgreSQL réel) | `npm test` | **52/52** |
+| Intégration sur la base embarquée PGlite (celle de l'APK) | `TEST_DATABASE_URL=pglite:/tmp/x npx vitest run tests/integration` | **14/14** |
 | Flux réels (réseau) | `npm run test:live` | **4/4** — `results/live-20261209.txt` |
 | Parcours navigateur mobile 412×892 + bureau 1440×900 | `node e2e/parcours.e2e.mjs` | **16/16** — `results/e2e-20261209.txt`, captures `results/e2e/` |
-| Coquille APK (origine distincte, marqueur natif, CORS) | `node e2e/apk-shell.e2e.mjs` | **3/3** — `results/apk-shell-20261209.txt` |
+| APK en mode autonome (marqueur natif, sans serveur : moteur embarqué, cours réels directs, ordre, persistance IndexedDB après redémarrage, étiquette SIMULATION, bascule vers un serveur) | `node e2e/apk-shell.e2e.mjs` | **7/7** — `results/apk-shell-20261209.txt` |
 | Écrans 360×640, 390×844, 412×915 × 12 écrans | `node e2e/ecrans.e2e.mjs` | **39/39** sans débordement, cible < 40 px ni erreur console — `results/ecrans-20261209.txt` |
 | Construction de l'APK | `npm run apk` | APK de débogage signé (certificat de débogage Android) |
 
@@ -27,6 +28,6 @@ Seuls les tests réellement exécutés figurent ici. Sorties brutes dans `docs/r
 
 ## Non testé ici
 
-- L'APK n'a pas été lancé sur un appareil ni un émulateur (pas d'accélération matérielle dans l'environnement). Le parcours de la coquille a été vérifié dans Chromium avec le marqueur natif simulé.
+- L'APK n'a pas été lancé sur un appareil ni un émulateur (pas d'accélération matérielle dans l'environnement). Le mode autonome a été vérifié dans Chromium avec le marqueur natif simulé et sans politique CORS (pour imiter CapacitorHttp) ; la couche CapacitorHttp elle-même n'a pas été exécutée.
 - Notifications push réelles (clés VAPID non configurées), assistant IA avec clé, courtier Alpaca (pas de clé), Twelve Data avec une clé personnelle.
 - Performances mesurées sur un téléphone d'entrée de gamme.
