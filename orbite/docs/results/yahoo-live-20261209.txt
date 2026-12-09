@@ -1,0 +1,4 @@
+Or 3863.4 USD (2026-12-09T21:51:03.000Z) · CAC 40 8375.78 · 30 bougies
+ ✓ tests/live/yahoo-reel.test.ts > Yahoo — flux réel > or (future COMEX), CAC 40 et bougies journalières 3131ms
+ Test Files  1 passed (1)
+      Tests  1 passed (1)

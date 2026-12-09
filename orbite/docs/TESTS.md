@@ -8,6 +8,7 @@ Seuls les tests réellement exécutés figurent ici. Sorties brutes dans `docs/r
 | Unitaires + intégration (PostgreSQL réel) | `npm test` | **52/52** (version 0.2.0 ; PostgreSQL du conteneur indisponible ensuite) |
 | Unitaires + intégration sur PGlite, version 0.3.0 (dont 7 tests Yahoo : conversion cents, trous de données, file et pause 429, catalogue) | `TEST_DATABASE_URL=pglite:… npm test` | **59/59** |
 | Intégration sur la base embarquée PGlite (celle de l'APK) | `TEST_DATABASE_URL=pglite:/tmp/x npx vitest run tests/integration` | **14/14** |
+| Yahoo en réel (or COMEX 3 863,4 USD, CAC 40 8 375,78, 30 bougies journalières), via le fournisseur ORBITE | `LIVE=1 npx vitest run tests/live/yahoo-reel.test.ts` | **1/1** — `results/yahoo-live-20261209.txt` |
 | Flux réels (réseau) | `npm run test:live` | **4/4** — `results/live-20261209.txt` |
 | Parcours navigateur mobile 412×892 + bureau 1440×900 | `node e2e/parcours.e2e.mjs` | **16/16** — `results/e2e-20261209.txt`, captures `results/e2e/` |
 | APK en mode autonome (marqueur natif, sans serveur : moteur embarqué, cours réels directs, ordre, persistance IndexedDB après redémarrage, étiquette SIMULATION, bascule vers un serveur, mise à jour par-dessus l'ancienne APK) | `node e2e/apk-shell.e2e.mjs` | **8/8** — `results/apk-shell-20261209.txt` |
