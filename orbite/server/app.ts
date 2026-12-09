@@ -46,7 +46,9 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean } = {}): Promi
       if (!origin || ctx.cfg.corsOrigins.includes(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) cb(null, true);
       else cb(null, false);
     },
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Authorization', 'Content-Type', 'Last-Event-ID'],
+    maxAge: 600,
   });
   await app.register(rateLimit, { global: true, max: 600, timeWindow: '1 minute' });
 
@@ -78,10 +80,18 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean } = {}): Promi
   // Interface web compilée (PWA), servie par le même serveur.
   const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
   if (existsSync(dist)) {
-    await app.register(fstatic, { root: dist, wildcard: false });
+    await app.register(fstatic, {
+      root: dist,
+      // wildcard : un nouveau build est servi sans redémarrage ; index.html jamais mis en cache.
+      wildcard: true,
+      setHeaders: (res: any, path: string) => {
+        if (/[\\/]assets[\\/]/.test(path)) res.header('Cache-Control', 'public, max-age=31536000, immutable');
+        else res.header('Cache-Control', 'no-cache');
+      },
+    });
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/')) return reply.code(404).send({ error: 'Route inconnue' });
-      return reply.sendFile('index.html');
+      return reply.header('Cache-Control', 'no-cache').sendFile('index.html');
     });
   }
   return app;

@@ -1,0 +1,5 @@
+OK   Premier lancement : adresse du serveur demandée
+OK   Connexion CORS au serveur distant + flux temps réel — Flux connecté
+OK   Aucune erreur JavaScript
+
+3/3 vérifications réussies

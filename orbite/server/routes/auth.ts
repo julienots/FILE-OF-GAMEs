@@ -6,7 +6,7 @@ import { audit, bearer, createSession, hashPassword, hashToken, resolveUser, ver
 const Creds = z.object({ email: z.string().trim().toLowerCase().email().max(200), password: z.string().min(8).max(200) });
 
 export async function authRoutes(r: FastifyInstance, ctx: Ctx) {
-  const strict = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
+  const strict = { config: { rateLimit: { max: ctx.cfg.authRateLimitPerMin, timeWindow: '1 minute' } } };
 
   r.post('/register', strict, async (req, reply) => {
     const { email, password } = Creds.parse(req.body);

@@ -14,10 +14,13 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:live": "LIVE=1 vitest run tests/live",
-    "e2e": "playwright test --trace off"
+    "e2e": "node e2e/parcours.e2e.mjs && node e2e/apk-shell.e2e.mjs",
+    "apk": "bash scripts/build-apk.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
     "@fastify/cors": "^11.4.3",
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
@@ -31,6 +34,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.1.1",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",

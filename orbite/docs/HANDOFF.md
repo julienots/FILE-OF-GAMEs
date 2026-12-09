@@ -1,0 +1,30 @@
+# Passation — ORBITE
+
+## Contexte
+
+Le dépôt FILE-OF-GAMEs contient un `AGENTS.md` qui décrit un projet Godot (THE THING IN THE WOODS) et demande de ne pas initialiser d'autre projet. ORBITE a été demandé explicitement par Julien ; il est isolé dans `orbite/` et ne touche à rien hors de ce dossier. Aucun dossier `collaboration/` n'existait au moment de la session : ce fichier en tient lieu. **Décision à prendre par Julien : garder ORBITE ici ou le déplacer dans un dépôt dédié.**
+
+## Journal des changements
+
+### 0.1.0 — 09/12/2026 (Claude)
+- Serveur : Fastify, PostgreSQL (2 migrations), authentification, contrôle d'accès, limitation de débit, audit, SSE avec instantané, reprise et resynchronisation.
+- Fournisseurs : Coinbase Exchange (WebSocket + REST), Twelve Data (REST), générateur SIMULATION ; actualités BCE et Fed.
+- Alertes côté serveur dédupliquées ; simulation d'ordres et portefeuille multidevise ; journal avec CSV ; replay ; backtest ; assistant IA en lecture seule ; courtier Alpaca papier optionnel.
+- Interface React mobile (5 onglets) et bureau (panneaux redimensionnables), PWA, APK Capacitor.
+- Tests : 52 unitaires/intégration, 4 sur flux réels, parcours navigateur, contrôle multi-écrans.
+
+## Fichiers
+
+Tout est sous `orbite/` : `server/`, `shared/`, `web/`, `tests/`, `e2e/`, `android/`, `scripts/`, `docs/`.
+
+## Feuille de route proposée
+
+1. Test sur Galaxy A26 5G (docs/APK.md) et hébergement HTTPS du serveur.
+2. Firebase Cloud Messaging pour les alertes hors application.
+3. Clé Twelve Data personnelle, puis vérification Euronext, Xetra, LSE.
+4. Calendrier des jours fériés par place.
+5. Fournisseur pour les matières premières et les taux.
+
+## Revue demandée
+
+Revue contradictoire souhaitée sur `shared/sim.ts` (exécution), `server/alerts-engine.ts` (déduplication) et `server/routes/replay.ts` (absence de fuite).

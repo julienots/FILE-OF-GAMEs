@@ -1,3 +1,4 @@
+import './env';
 /**
  * Worker d'ingestion et d'alertes, sans API HTTP. À lancer quand l'API tourne avec RUN_ENGINES=false.
  * Les déclenchements sont dédupliqués en base (UNIQUE alert_id, event_key) : faire tourner l'évaluation

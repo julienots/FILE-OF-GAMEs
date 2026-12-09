@@ -1,0 +1,19 @@
+OK   Écran de chargement : bouton ≥ 48 px — 52 px
+OK   5 onglets mobiles — Marchés|Graphiques|Alertes|Portefeuille|Journal
+OK   Cotation réelle avec source et heure — Source : Coinbase Exchange (flux public) · Coinbase Exchange · cotation 10:24:14 (il y a 1 s)
+OK   Statut de données affiché — DIRECT
+OK   Graphique affiché
+OK   Ordre simulé exécuté — Ordre Exécuté à 99,97
+OK   Rechargement : terminal rouvert directement
+OK   Position persistée après rechargement
+OK   Journal alimenté par l’exécution
+OK   Panne simulée déclenchée (outil de dev) — 200
+OK   État « flux interrompu / obsolète » affiché
+OK   Retour à l’état frais après reprise
+OK   Hors ligne signalé — Hors ligne
+· resynchronisé 10:24:27
+OK   Disposition bureau en panneaux redimensionnables
+OK   Même compte sur bureau : position visible
+OK   Aucune erreur JavaScript
+
+16/16 vérifications réussies

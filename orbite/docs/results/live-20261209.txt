@@ -1,0 +1,21 @@
+
+ RUN  v5.1.2 /home/user/FILE-OF-GAMEs/orbite
+
+ ✓ tests/live/flux-reels.test.ts > flux réel Coinbase > met à jour une cotation et une bougie, détecte une coupure provoquée et resynchronise 1919ms
+ ✓ tests/live/flux-reels.test.ts > flux réel Coinbase > historique de bougies Coinbase (1 h) cohérent 121ms
+ ✓ tests/live/flux-reels.test.ts > flux réel Twelve Data > cotation AAPL (Nasdaq) avec statut, place, devise et horodatage 203ms
+stdout | tests/live/flux-reels.test.ts
+[live] BTC-USD last=48310.97 bid=48310.97 ask=48310.98 quoteTime=2026-12-09T09:23:22.037293Z receivedAt=2026-12-09T09:23:22.028Z latence mesurée=-9 ms
+[live] bougie 1 min en cours : {"t":1796808180,"o":48310.97,"h":48310.97,"l":48310.97,"c":48310.97,"v":1.1e-7}
+[live] après coupure : freshness=interrupted, erreur fournisseur="Coupure provoquée (outil de vérification)"
+[live] reconnecté (reconnexions=1), resynchronisé, freshness=fresh
+[live] AAPL last=354.049988 status=DIRECT quoteTime=2026-12-08T20:59:00.000Z venue=Nasdaq devise=USD
+[live] EUR/USD indicatif=1.08651 status=DIRECT quoteTime=2026-12-09T09:23:00.000Z
+
+ ✓ tests/live/flux-reels.test.ts > flux réel Twelve Data > EUR/USD : prix indicatif, pas de dernier prix négocié 124ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  09:23:20
+   Duration  2.89s (tests 88%, import 9%, transform 3%)
+

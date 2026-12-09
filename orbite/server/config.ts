@@ -8,6 +8,7 @@ export interface Config {
   host: string;
   databaseUrl: string;
   sessionTtlHours: number;
+  authRateLimitPerMin: number;
   corsOrigins: string[];
   enableDevTools: boolean;
   engines: boolean;
@@ -28,6 +29,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     host: env.HOST ?? '0.0.0.0',
     databaseUrl: env.DATABASE_URL ?? 'postgres://postgres@127.0.0.1:5432/orbite',
     sessionTtlHours: num(env.SESSION_TTL_HOURS, 24 * 30),
+    authRateLimitPerMin: num(env.AUTH_RATE_LIMIT_PER_MIN, 10),
     corsOrigins: (env.CORS_ORIGINS ?? 'capacitor://localhost,http://localhost,https://localhost').split(',').map((s) => s.trim()).filter(Boolean),
     enableDevTools: bool(env.ENABLE_DEV_TOOLS),
     engines: bool(env.RUN_ENGINES, true),

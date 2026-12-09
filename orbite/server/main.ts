@@ -1,3 +1,4 @@
+import './env';
 import { loadConfig } from './config';
 import { createRuntime } from './runtime';
 import { buildApp } from './app';

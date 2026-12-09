@@ -130,6 +130,19 @@ export class DemoProvider implements MarketProvider {
       out.push({ t: end - k * step, o: +o.toFixed(2), h: +h.toFixed(2), l: +l.toFixed(2), c: +c.toFixed(2), v: Math.round(1000 + rnd() * 9000) });
       p = c;
     }
+    // Raccord avec le cours simulé courant : l'historique se termine au dernier prix diffusé,
+    // sinon le cours simulé repart de la dernière clôture générée (pas de saut artificiel).
+    const live = this.prices.get(i.id);
+    const last = out[out.length - 1]?.c;
+    if (live != null && last) {
+      const f = live / last;
+      for (const k of out) {
+        k.o = +(k.o * f).toFixed(2);
+        k.h = +(k.h * f).toFixed(2);
+        k.l = +(k.l * f).toFixed(2);
+        k.c = +(k.c * f).toFixed(2);
+      }
+    } else if (last) this.prices.set(i.id, last);
     return { instrumentId: i.id, timeframe: tf, candles: out, adjusted: 'not_applicable', provider: this.id, status: 'SIMULATION', note: 'Historique généré : SIMULATION.' };
   }
 }

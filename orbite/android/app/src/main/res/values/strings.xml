@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ORBITE</string>
+    <string name="title_activity_main">ORBITE</string>
+    <string name="package_name">app.orbite.terminal</string>
+    <string name="custom_url_scheme">app.orbite.terminal</string>
+</resources>

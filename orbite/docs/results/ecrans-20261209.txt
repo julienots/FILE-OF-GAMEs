@@ -1,0 +1,39 @@
+OK         360x640 Marchés
+OK         360x640 Marchés › Screener
+OK         360x640 Marchés › Monde
+OK         360x640 Marchés › Actus
+OK         360x640 Marchés › Couverture
+OK         360x640 Graphiques
+OK         360x640 Alertes
+OK         360x640 Portefeuille
+OK         360x640 Portefeuille › Replay
+OK         360x640 Journal
+OK         360x640 Journal › Backtest
+OK         360x640 Journal › Assistant
+OK         360x640 console
+OK         390x844 Marchés
+OK         390x844 Marchés › Screener
+OK         390x844 Marchés › Monde
+OK         390x844 Marchés › Actus
+OK         390x844 Marchés › Couverture
+OK         390x844 Graphiques
+OK         390x844 Alertes
+OK         390x844 Portefeuille
+OK         390x844 Portefeuille › Replay
+OK         390x844 Journal
+OK         390x844 Journal › Backtest
+OK         390x844 Journal › Assistant
+OK         390x844 console
+OK         412x915 Marchés
+OK         412x915 Marchés › Screener
+OK         412x915 Marchés › Monde
+OK         412x915 Marchés › Actus
+OK         412x915 Marchés › Couverture
+OK         412x915 Graphiques
+OK         412x915 Alertes
+OK         412x915 Portefeuille
+OK         412x915 Portefeuille › Replay
+OK         412x915 Journal
+OK         412x915 Journal › Backtest
+OK         412x915 Journal › Assistant
+OK         412x915 console

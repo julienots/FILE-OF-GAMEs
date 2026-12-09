@@ -164,7 +164,9 @@ export class MarketHub extends EventEmitter {
     const px = Number(q.last ?? q.indicative);
     if (!isFinite(px)) return;
     const t = Math.floor(Date.parse(q.quoteTime) / 60000) * 60;
-    const size = q.tradeSize != null ? Number(q.tradeSize) : null;
+    // Coinbase : volume = somme des tailles des transactions reçues par WebSocket (un instantané REST
+    // n'ajoute rien). Simulation : pas de volume.
+    const size = q.tradeSize != null ? Number(q.tradeSize) : q.provider === 'coinbase' ? 0 : null;
     let c = this.live1m.get(q.instrumentId);
     if (!c || c.t !== t) {
       if (c && c.t > t) return;

@@ -17,6 +17,10 @@ export async function userRoutes(r: FastifyInstance, ctx: Ctx, auth: preHandlerH
     if (!lists.length) {
       const w = await db.query(`INSERT INTO watchlists (user_id, name) VALUES ($1, 'Ma liste') RETURNING id, name, position`, [uid]);
       lists = w.rows;
+      // Liste de départ : uniquement des instruments du catalogue vérifié (réels + un actif SIMULATION étiqueté).
+      const seed = ['coinbase:BTC-USD', 'coinbase:ETH-USD', 'twelvedata:AAPL:XNGS', 'twelvedata:EUR/USD', 'simulation:SIM-ALPHA'].filter((id) => ctx.catalog.get(id));
+      for (const [k, id] of seed.entries())
+        await db.query('INSERT INTO watchlist_items (watchlist_id, instrument_id, position) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [w.rows[0].id, id, k]);
     }
     const items = (
       await db.query(
