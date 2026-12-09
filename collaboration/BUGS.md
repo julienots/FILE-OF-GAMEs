@@ -89,3 +89,10 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - TOWN-003 mineure, ouvert (Claude Inter, 2026-12-08) : les maisons et la cathédrale ne s'ouvrent toujours pas (TOWN-001) ; le portail et les portes sont peints.
 - TOWN-004 mineure, ouvert (Claude Inter, 2026-12-08) : les passants ne sortent plus par les anciennes brèches ; ils restent dans les murs (voulu), mais un passant en fuite peut se coincer contre le rempart au bout d'une rue fermée.
 - PERF-006 suivi (Claude Inter, 2026-12-08) : ville refaite environ +7 % sur la sonde llvmpipe (135–147 ms contre 127–136 ms pour la v10 remesurée).
+- DB-001 haute, corrigé (Claude, 2026-12-09). Comparaison entier/réel faite en double : 9223372036854775800 = 9.223372036854776e18, ordre non transitif, B-tree « clés non triées ». Trouvé par les épreuves contre SQLite (graine 4). Comparaison exacte comme sqlite3IntFloatCompare.
+- DB-002 moyenne, corrigé (Claude, 2026-12-09). Écarts avec SQLite trouvés par les épreuves : upper/lower/LIKE limités à l'ASCII, abs() d'un texte renvoie un réel, replace() avec motif vide, ORDER BY/GROUP BY -(n) = numéro de colonne, colonnes « nues » d'un GROUP BY (première ligne ou ligne du min/max), % avec opérande entier exact.
+- DB-003 moyenne, ouvert (Claude). Le Registre ne réutilise pas les pages libérées (DELETE, DROP) : le fichier ne rétrécit jamais. Prévoir une liste libre et VACUUM avant d'y mettre des sauvegardes longues.
+- DB-004 moyenne, ouvert (Claude). Durabilité Android non prouvée sur appareil : FileAccess.flush() n'est pas un fsync garanti. Reprise testée sur coupure simulée et sur fichiers réels (CI), pas sur téléphone débranché.
+- DB-005 basse, ouvert (Claude). Pas de jointure ni de sous-requête (v1) ; ligne limitée à 1200 octets.
+- DB-006 basse, ouvert (Claude). DISTINCT/GROUP BY : quand 7 et 7.0 sont doublons, SQLite ne garantit pas lequel est renvoyé ; les épreuves acceptent l'un ou l'autre.
+- REQ-010 corrigé (Claude, 2026-12-09). tests/claude/audio_test.gd vérifie au moins 14 sons (16 depuis la chasse libre).

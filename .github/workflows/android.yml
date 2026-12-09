@@ -32,6 +32,9 @@ jobs:
           SETTINGS
           /tmp/godot --headless --editor --import
           /tmp/godot --headless --quit-after 120 2>&1 | tee /tmp/log
+          # Le Registre (Claude) : nouvelles épreuves contre SQLite à chaque exécution (graine = numéro du run)
+          python3 registre/oracle/generer.py --graine ${{ github.run_number }} --scenarios 20 --pas 200 --sortie /tmp/registre_cas.json
+          export REGISTRE_CASES=/tmp/registre_cas.json
           for test in tests/weather.gd tests/rig.gd tests/ui_check.gd world_test.gd test_campaign.gd tests/claude/*.gd tests/inter/*.gd; do if test -f "$test"; then XDG_DATA_HOME=$(mktemp -d) timeout 60 /tmp/godot --headless --fixed-fps 60 -s "$test" >> /tmp/log 2>&1 || { cat /tmp/log; exit 1; }; fi; done
           grep -E 'checks|failures|ui_check' /tmp/log || true
           ! grep -E 'SCRIPT ERROR|^ERROR:' /tmp/log || exit 1
@@ -46,6 +49,7 @@ jobs:
           XDG_DATA_HOME=$(mktemp -d) timeout 120 /tmp/godot --headless -s tests/visual/perf.gd 2>&1 | grep '^perf' || true
           XDG_DATA_HOME=$(mktemp -d) timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" /tmp/godot --audio-driver Dummy --rendering-driver opengl3 --resolution 960x540 -s tests/visual/perf.gd 2>&1 | grep '^perf' || true
           CAPTURE_DIR=$PWD/build/captures XDG_DATA_HOME=$(mktemp -d) timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" /tmp/godot --audio-driver Dummy --rendering-driver opengl3 --resolution 960x540 -s tests/visual/capture.gd 2>&1 | grep -vE '^\s*$' | tail -40
+          CAPTURE_DIR=$PWD/build/captures XDG_DATA_HOME=$(mktemp -d) timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" /tmp/godot --audio-driver Dummy --rendering-driver opengl3 --resolution 960x540 -s tests/claude/registre_capture.gd 2>&1 | grep -E '^capture|registre' || true
           CAPTURE_DIR=$PWD/build/captures XDG_DATA_HOME=$(mktemp -d) timeout 150 xvfb-run -a -s "-screen 0 1280x720x24" /tmp/godot --audio-driver Dummy --rendering-driver opengl3 --resolution 960x540 -s tests/visual/anim_capture.gd 2>&1 | grep -vE '^\s*$' | tail -30
           ls -la build/captures
           for f in build/captures/*.jpg; do echo "CAPTURE-BEGIN $(basename $f)"; base64 -w 0 "$f"; echo; echo "CAPTURE-END"; done

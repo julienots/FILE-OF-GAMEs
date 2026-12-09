@@ -8,6 +8,7 @@ const Look = preload("res://studio/look.gd")
 const Splash = preload("res://studio/splash.gd")
 const Trace = preload("res://common/trace.gd")
 const TraceWatch = preload("res://common/trace_watch.gd")
+const RegistreConsole = preload("res://registre/console.gd")   # Le Registre (Claude)
 ## Chasse libre (choix de Julien) ; l'histoire « Les quatre voix » reste dans main.tscn.
 const GAME_SCENE := "res://hunt/hunt.tscn"
 const LORE := [
@@ -31,6 +32,8 @@ var go: Button
 var _lore_t := 0.0
 var _lore_i := 0
 var _intro_over := false
+var registre_btn: Button    # Le Registre (Claude) : console SQL et épreuves
+var registre: Node
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -121,6 +124,23 @@ func build_screen() -> void:
 	lore.offset_top = -78
 	lore.offset_bottom = -34
 	lore.modulate.a = 0.8
+	# Le Registre (Claude) : accès à la console de la base de données, coin haut droit.
+	registre_btn = Button.new()
+	registre_btn.name = "Registre"
+	registre_btn.text = "REGISTRE"
+	registre_btn.focus_mode = Control.FOCUS_NONE
+	registre_btn.add_theme_font_size_override("font_size", 14)
+	registre_btn.add_theme_stylebox_override("normal", Look.plate(Color(Look.NUIT, 0.85)))
+	registre_btn.add_theme_stylebox_override("hover", Look.plate(Color(Look.NUIT, 0.85)))
+	registre_btn.add_theme_stylebox_override("pressed", Look.plate(Look.CIEL, false))
+	registre_btn.add_theme_color_override("font_color", Look.PAPIER)
+	registre_btn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	registre_btn.offset_left = -170
+	registre_btn.offset_right = -24
+	registre_btn.offset_top = 18
+	registre_btn.offset_bottom = 72
+	registre_btn.pressed.connect(open_registre)
+	screen.add_child(registre_btn)
 
 func text(s: String, path: String, size: int, color: Color) -> Label:
 	var l := Label.new()
@@ -223,6 +243,12 @@ func _game_input(on: bool) -> void:
 func _input(e: InputEvent) -> void:
 	if state == "done" or not (e is InputEventScreenTouch) or e.pressed or e.canceled:
 		return
+	if is_instance_valid(registre):
+		return   # la console du Registre gère ses propres touchers
+	if registre_btn and registre_btn.get_global_rect().has_point(e.position):
+		get_viewport().set_input_as_handled()
+		open_registre()
+		return
 	var panel := screen.get_node_or_null("Rapport")
 	if panel:
 		var close: Control = panel.get_node("Fermer")
@@ -234,8 +260,17 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		start()
 
+## Le Registre (Claude) : ouvre la console par-dessus l'écran de chargement.
+func open_registre() -> void:
+	if is_instance_valid(registre) or state == "done":
+		return
+	Trace.mark("registre ouvert")
+	registre = RegistreConsole.new()
+	registre.name = "RegistreConsole"
+	add_child(registre)
+
 func start() -> void:
-	if state != "ready":
+	if state != "ready" or is_instance_valid(registre):
 		return
 	state = "done"
 	Trace.mark("toucher pour jouer")

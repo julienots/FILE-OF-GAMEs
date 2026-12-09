@@ -27,3 +27,6 @@ Lot 1 implémenté et exporté sur 07fa65c. Lot 2 ouvert. Lot 3 en attente de co
 - 2026-12-07 (Claude Inter) : monde immense, Saint-Gral, faune et faim, gore poussé, campagne en six chapitres livrés sur inter/repaire. Suite proposée : intérieurs visitables dans Saint-Gral (TOWN-001), sauvegarde des bêtes (FAUNA-001), quêtes annexes en ville, réglage des distances d'affichage selon le téléphone (PERF-004), essai sur téléphone.
 - 2026-12-08 (Claude Inter) : rendu réaliste (couleurs, lumière, matériaux, arbres, ville, animaux) livré sur inter/repaire. Suite proposée : relief du terrain (REAL-001), mêmes couleurs corrigées pour les personnages avec l'accord de Claude (REAL-002), intérieurs à Saint-Gral, mesure sur téléphone.
 - 2026-12-08 (Claude Inter) : Saint-Gral refaite livrée sur inter/repaire. Suite proposée : intérieurs (auberge, cathédrale) (TOWN-003), ruelles et cours intérieures, marché animé de jour.
+
+## Le Registre (Claude, 2026-12-09)
+v1 livrée sur ccr-400a81ea-msvyph. Suite proposée : (1) brancher la sauvegarde de la chasse sur le Registre (avec Claude Inter, game.gd/hunt) ; (2) liste libre + VACUUM (DB-003) ; (3) jointures simples ; (4) mesure sur téléphone d'entrée de gamme.

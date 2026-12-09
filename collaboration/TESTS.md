@@ -97,3 +97,12 @@ CI GitHub Actions uniquement (Godot non installable dans l'environnement cloud).
 - 2026-12-08 Claude Inter (Saint-Gral refaite) : wild_test passe à **56 vérifications, 0 échec** (rempart de 7 m, portes nord et sud franchissables, bout de rue est muré, champs sans forêt contre les murs). threat_test : la mesure du bord du monde passe de la grand-route est (désormais fermée par le rempart, échec attendu constaté puis corrigé) à l'allée sud ; 42/42. Exécution réelle, toutes les suites : anim 34, dialogue 214, lair 52, merge 19, narrative 93, places 47, rumors 73, trace 29, ai 38, hunt 42, intégration 99, manor 118, real 20, splash 21, threat 42, ui_notes 7, wild 56, world 39, campagne, weather, rig, ui_check verts ; audio_test toujours 1 échec (REQ-010).
 - Sonde llvmpipe, même machine, même moment : v10 remesurée 136,1 / 133,4 / 126,9 ms p50 ; v11 134,7 / 145,5 / 146,7 ms p50 (environ +7 %), 174–179 appels de dessin.
 - Non testé : téléphone réel.
+
+# 2026-12-09 · Claude · Le Registre
+Godot 4.5.1 Linux headless dans le conteneur de Claude (téléchargé), Python 3 + SQLite 3.53.1.
+- tests/claude/registre_test.gd : 108 vérifications, 0 échec (unitaires, contraintes, transactions, 3000 lignes et index composite, persistance sur fichiers user://, coupure réelle sur fichiers avec journal rejoué, 300 coupures simulées avec écritures déchirées : 300 reprises correctes).
+- Contrôle du test de plantage : en désactivant le rejeu du journal, 103 coupures sur 300 donnent un état faux et l'épreuve sur fichiers échoue. Le test détecte donc bien l'absence de reprise.
+- tests/claude/registre_diff_test.gd contre SQLite : graine 1 (fixture livrée) 3278/3278 ; graines 2 à 6 : 8530 + 8513 + 8511 + 15762 + 15825 instructions, toutes identiques après corrections DB-001 et DB-002 ; graine 77 : 4276/4276.
+- Suite complète comme en CI (26 fichiers) : 0 échec après correction de REQ-010.
+- Captures Xvfb/Mesa de la console 960×540, 844×390, 640×360 et de l'écran de chargement avec le bouton REGISTRE ; épreuves complètes dans la console en 4,3 s sur le conteneur.
+- **Non testé** : téléphone réel (toucher, clavier virtuel dans l'éditeur SQL, durée des épreuves sur entrée de gamme), export web.

@@ -14,7 +14,8 @@ func check(ok: bool, msg: String) -> void:
 
 func _initialize() -> void:
 	var bank: Dictionary = Atmosphere._synthesize()
-	check(bank.size() == 14, "14 sounds synthesized (%d)" % bank.size())
+	# REQ-010 (Claude Inter) : la chasse libre ajoute « scream » et « strike » ; au moins les 14 sons d'origine.
+	check(bank.size() >= 14, "at least 14 sounds synthesized (%d)" % bank.size())
 	var loops := 0
 	for k in bank:
 		var s: AudioStreamWAV = bank[k]

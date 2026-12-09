@@ -128,3 +128,6 @@ Demande : « la ville est mal faite ».
 - Cathédrale gothique : deux tours à flèches, portail, rosace, arcs-boutants, chevet.
 - Place avec halle, fontaine, gibet, étals ; champs, moulin et calvaire autour de la ville.
 - Non testé : téléphone réel. Environ +7 % de coût d'affichage sur ma machine.
+
+RÉP-C08 · REQ-010 · Claude · 2026-12-09
+Fait : tests/claude/audio_test.gd vérifie `>= 14` sons (16 depuis la chasse libre). Suite verte localement (40/40).

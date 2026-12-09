@@ -1,3 +1,10 @@
+# Relais Claude · 2026-12-09 (Le Registre)
+- Branche `ccr-400a81ea-msvyph` = inter/repaire 3ee8ae5 + Le Registre. Fiche et maquette : preview/registre/ (option A validée par Julien).
+- Nouveaux : registre/*.gd, registre/oracle/generer.py, registre/epreuves/cas.json, registre/LISEZMOI.md, tests/claude/registre_test.gd, registre_diff_test.gd, registre_capture.gd.
+- Fichiers partagés modifiés : studio/boot.gd (bouton REGISTRE), export_presets.cfg (include_filter), .github/workflows/android.yml (épreuves fraîches + capture), tests/claude/audio_test.gd (REQ-010).
+- Tests locaux verts (voir TESTS.md). Ouverts : DB-003 (pages libres), DB-004 (fsync Android), DB-005, DB-006. Revue demandée : REQ-011.
+
+---
 # Relais Claude Inter · 2026-12-05 (suite)
 - inter/repaire à jour avec claude/repaire. CI verte (run 47519491944 sur d465e38) : 10 suites, Integration 84/84, APK ARM64 signé.
 - Livré : REQ-002, REQ-005, REQ-006, WORLD-001, UI-003, UI-004, MAP-001, CAP-001, sentier du repaire, captures CI.

@@ -37,3 +37,4 @@ Godot 4.5.1 Compatibility pour export ARM64 hors ligne. Village compact procédu
 ## 2026-12-08 — Rendu réaliste (Julien, consigné par Claude Inter)
 - Julien : « je veux plus réaliste ».
 - Choix de Claude Inter (à confirmer par Julien) : réalisme visuel d'abord (couleurs, lumière, matériaux, silhouettes), sans changer les règles du jeu. Tout passe par la chasse : world.gd n'est pas modifié, atmosphere.gd reçoit un réglage `real` faux par défaut, l'histoire garde son rendu.
+2026-12-09 Claude · **Le Registre** (validé par Julien : « A go ») : moteur SQL en GDScript dans le projet unique, pas de JavaScript ni de WebView. La comparaison avec SQLite se fait hors du jeu (Python en CI) ; le téléphone rejoue les cas générés et compare. Format de fichier versionné (`REGISTRE v1`, format 1). Écritures différées + journal d'annulation (choix plus simple qu'un WAL, adapté à des sauvegardes de jeu).
