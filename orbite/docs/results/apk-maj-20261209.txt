@@ -1,0 +1,5 @@
+OK   Panne du téléphone reproduite (module disparu) — Interface périmée en cache : désinstallez puis réinstallez ORBITE. (Failed to fetch dynamically imported module: http://localhost:4174/assets/runtime-ANCIEN.js)
+OK   Réparation automatique — après 1 lancement(s)
+OK   Ancien cache supprimé (service worker et caches) — service workers 0, caches 0
+
+3/3 vérifications réussies

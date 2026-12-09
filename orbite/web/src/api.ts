@@ -65,7 +65,20 @@ export class ApiError extends Error {
 }
 
 async function localApi<T>(path: string, opts: { method?: string; body?: unknown; text?: boolean }): Promise<T> {
-  const { localRuntime } = await import('./local/runtime');
+  let localRuntime: typeof import('./local/runtime').localRuntime;
+  try {
+    ({ localRuntime } = await import('./local/runtime'));
+  } catch (e) {
+    // Module introuvable : interface périmée servie par un ancien cache. Purge puis rechargement (une fois).
+    if (!sessionStorage.getItem('orbite.purged')) {
+      sessionStorage.setItem('orbite.purged', '1');
+      for (const r of (await navigator.serviceWorker?.getRegistrations()) ?? []) await r.unregister();
+      if ('caches' in window) for (const k of await caches.keys()) await caches.delete(k);
+      location.reload();
+      await new Promise(() => {});
+    }
+    throw new ApiError(0, `Interface périmée en cache : désinstallez puis réinstallez ORBITE. (${(e as Error).message})`);
+  }
   let rt;
   try {
     rt = await localRuntime();

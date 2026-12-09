@@ -10,6 +10,7 @@ Seuls les tests réellement exécutés figurent ici. Sorties brutes dans `docs/r
 | Flux réels (réseau) | `npm run test:live` | **4/4** — `results/live-20261209.txt` |
 | Parcours navigateur mobile 412×892 + bureau 1440×900 | `node e2e/parcours.e2e.mjs` | **16/16** — `results/e2e-20261209.txt`, captures `results/e2e/` |
 | APK en mode autonome (marqueur natif, sans serveur : moteur embarqué, cours réels directs, ordre, persistance IndexedDB après redémarrage, étiquette SIMULATION, bascule vers un serveur, mise à jour par-dessus l'ancienne APK) | `node e2e/apk-shell.e2e.mjs` | **8/8** — `results/apk-shell-20261209.txt` |
+| Mise à jour par-dessus une APK dont le cache sert une interface périmée (panne observée sur téléphone : module disparu) | `node e2e/apk-maj.e2e.mjs` | **3/3** — panne reproduite, réparation automatique au lancement suivant, caches vidés — `results/apk-maj-20261209.txt` |
 | Écrans 360×640, 390×844, 412×915 × 12 écrans | `node e2e/ecrans.e2e.mjs` | **39/39** sans débordement, cible < 40 px ni erreur console — `results/ecrans-20261209.txt` |
 | Construction de l'APK | `npm run apk` | APK de débogage signé (certificat de débogage Android) |
 

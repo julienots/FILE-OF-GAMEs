@@ -7,6 +7,7 @@ Le dépôt FILE-OF-GAMEs contient un `AGENTS.md` qui décrit un projet Godot (TH
 ## Journal des changements
 
 ### 0.2.1 — 09/12/2026 (Claude)
+- Capture de Julien : module `runtime-*.js` introuvable au démarrage. Cause : cache de l'APK précédente. Correctif : `scripts/sw-kill.js` remplace `sw.js` dans l'APK ; purge automatique si un module manque ; versionCode 3.
 - Retour Julien : « ça demande toujours le serveur ». Cause : service worker de l'ancienne APK servant l'interface en cache + adresse mémorisée. Service worker désactivé et purgé dans l'APK, mode autonome par défaut, versionCode 2.
 
 ### 0.2.0 — 09/12/2026 (Claude) — APK sans serveur

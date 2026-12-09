@@ -6,6 +6,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${ANDROID_HOME:?Définir ANDROID_HOME (chemin du SDK Android)}"
 npm run build
+# Pas de cache PWA dans l'APK : sw.js devient un service worker d'effacement (voir sw-kill.js).
+cp scripts/sw-kill.js dist/sw.js
+rm -f dist/registerSW.js
 npx cap sync android
 echo "sdk.dir=${ANDROID_HOME}" > android/local.properties
 (cd android && ./gradlew assembleDebug --no-daemon -q)

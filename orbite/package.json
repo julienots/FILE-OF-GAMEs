@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:live": "LIVE=1 vitest run tests/live",
-    "e2e": "node e2e/parcours.e2e.mjs && node e2e/apk-shell.e2e.mjs",
+    "e2e": "node e2e/parcours.e2e.mjs && node e2e/apk-shell.e2e.mjs && node e2e/apk-maj.e2e.mjs",
     "apk": "bash scripts/build-apk.sh"
   },
   "dependencies": {
