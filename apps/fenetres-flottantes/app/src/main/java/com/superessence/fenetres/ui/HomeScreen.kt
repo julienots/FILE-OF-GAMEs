@@ -61,7 +61,7 @@ import com.superessence.fenetres.overlay.FloatingService
 import com.superessence.fenetres.overlay.WindowKind
 
 @Composable
-fun HomeScreen(prefs: Prefs) {
+fun HomeScreen(prefs: Prefs, pickVideo: Int = 0) {
     val ctx = LocalContext.current
     val view = LocalView.current
     var granted by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
@@ -70,6 +70,18 @@ fun HomeScreen(prefs: Prefs) {
     val open by FloatingService.openWindows.collectAsState()
 
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            prefs.videoUri = uri.toString()
+            FloatingService.open(ctx, WindowKind.VIDEO, uri)
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(pickVideo) {
+        if (pickVideo > 0) runCatching { videoPicker.launch(arrayOf("video/*")) }
+    }
 
     fun askOverlay() {
         val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
@@ -86,6 +98,10 @@ fun HomeScreen(prefs: Prefs) {
         ) {
             prefs.notifAsked = true
             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (kind == WindowKind.VIDEO && prefs.videoUri.isEmpty()) {
+            runCatching { videoPicker.launch(arrayOf("video/*")) }
+            return
         }
         FloatingService.open(ctx, kind)
     }
@@ -128,12 +144,22 @@ fun HomeScreen(prefs: Prefs) {
                 R.drawable.ic_calc, C.Corail, C.CorailSombre, WindowKind.CALC in open,
             ) { launch(WindowKind.CALC) }
 
-            BasicText("Bientôt", style = titre(18.sp, C.Papier.copy(alpha = 0.7f)))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Soon("Lecteur vidéo", R.drawable.ic_video, Modifier.weight(1f))
-                Soon("Convertisseur", R.drawable.ic_convert, Modifier.weight(1f))
-                Soon("Minuteur", R.drawable.ic_timer, Modifier.weight(1f))
-            }
+            ToolTile(
+                "Minuteur", "Compte à rebours avec alarme, et chronomètre avec tours.",
+                R.drawable.ic_timer, C.PapierSombre, C.Ardoise, WindowKind.TIMER in open, tint = true,
+            ) { launch(WindowKind.TIMER) }
+            ToolTile(
+                "Convertisseur", "Longueur, masse, température, volume, vitesse, surface, données, durée.",
+                R.drawable.ic_convert, C.Menthe, C.MentheSombre, WindowKind.CONVERT in open, tint = true,
+            ) { launch(WindowKind.CONVERT) }
+            ToolTile(
+                "Lecteur vidéo", "Une vidéo de ton téléphone dans une petite fenêtre, pendant que tu fais autre chose.",
+                R.drawable.ic_video, C.Ardoise, C.ArdoiseSombre, WindowKind.VIDEO in open, tint = true, light = true,
+            ) { launch(WindowKind.VIDEO) }
+            ToolTile(
+                "Applis", "Lance n'importe quelle appli depuis une fenêtre flottante, en fenêtre si ton téléphone le permet.",
+                R.drawable.ic_apps, C.Corail, C.CorailSombre, WindowKind.APPS in open, tint = true,
+            ) { launch(WindowKind.APPS) }
 
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp)
@@ -177,8 +203,10 @@ private fun PermissionCard(onAllow: () -> Unit) {
 
 @Composable
 private fun ToolTile(
-    name: String, desc: String, icon: Int, face: Color, shade: Color, isOpen: Boolean, onOpen: () -> Unit,
+    name: String, desc: String, icon: Int, face: Color, shade: Color, isOpen: Boolean,
+    tint: Boolean = false, light: Boolean = false, onOpen: () -> Unit,
 ) {
+    val ink = if (light) C.Papier else C.Encre
     val view = LocalView.current
     Box(
         Modifier.fillMaxWidth().heightIn(min = 112.dp)
@@ -193,34 +221,22 @@ private fun ToolTile(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(64.dp).background(C.Encre, CircleShape), contentAlignment = Alignment.Center) {
-                Image(painterResource(icon), null, Modifier.size(34.dp))
+                Image(painterResource(icon), null, Modifier.size(34.dp), colorFilter = if (tint) ColorFilter.tint(C.Papier) else null)
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(name, style = titre(21.sp, C.Encre))
+                    BasicText(name, style = titre(21.sp, ink))
                     if (isOpen) {
                         Spacer(Modifier.width(8.dp))
-                        BasicText("OUVERTE", style = corps(11.sp, C.Papier, FontWeight.Bold),
-                            modifier = Modifier.background(C.Encre, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                        BasicText("OUVERTE", style = corps(11.sp, if (light) C.Encre else C.Papier, FontWeight.Bold),
+                            modifier = Modifier.background(ink, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                BasicText(desc, style = corps(14.sp, C.Encre.copy(alpha = 0.85f)))
+                BasicText(desc, style = corps(14.sp, ink.copy(alpha = 0.85f)))
             }
         }
-    }
-}
-
-@Composable
-private fun Soon(label: String, icon: Int, modifier: Modifier) {
-    Column(
-        modifier.border(2.dp, C.Ardoise, RoundedCornerShape(16.dp)).padding(vertical = 12.dp, horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Image(painterResource(icon), null, Modifier.size(26.dp), colorFilter = ColorFilter.tint(C.Papier.copy(alpha = 0.45f)))
-        Spacer(Modifier.height(6.dp))
-        BasicText(label, style = corps(12.sp, C.Papier.copy(alpha = 0.55f)), maxLines = 1)
     }
 }
 

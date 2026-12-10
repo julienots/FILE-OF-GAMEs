@@ -35,6 +35,17 @@ class Prefs(context: Context) {
 
     fun saveNoteNow(value: String) { sp.edit().putString("note_texte", value).commit() }
 
+    fun str(key: String, def: String = ""): String = sp.getString(key, def) ?: def
+    fun putStr(key: String, value: String) { sp.edit().putString(key, value).apply() }
+    fun long(key: String): Long = sp.getLong(key, 0L)
+    fun putLong(key: String, value: Long) { sp.edit().putLong(key, value).apply() }
+    fun bool(key: String, def: Boolean = false): Boolean = sp.getBoolean(key, def)
+    fun putBool(key: String, value: Boolean) { sp.edit().putBoolean(key, value).apply() }
+
+    var videoUri: String
+        get() = str("video_uri")
+        set(value) { putStr("video_uri", value); putLong("video_pos", 0L) }
+
     fun loadRect(kind: String): WinRect? {
         if (!sp.contains("$kind.w")) return null
         return WinRect(sp.getInt("$kind.x", 0), sp.getInt("$kind.y", 0), sp.getInt("$kind.w", 0), sp.getInt("$kind.h", 0))

@@ -1,6 +1,8 @@
 # Fenêtres Flottantes
 
-Des mini-outils qui restent par-dessus toutes les applis Android. Version 0.1.0 : **bloc-notes** et **calculatrice** flottants.
+Des mini-outils qui restent par-dessus toutes les applis Android.
+- 0.1.0 : **bloc-notes** et **calculatrice** flottants.
+- 0.2.0 : **minuteur / chrono**, **convertisseur**, **lecteur vidéo** et **lanceur d'applis** flottants.
 Appli Android native (Kotlin, Compose pour l'accueil, vues système pour les fenêtres). Projet séparé du jeu Godot : le dossier contient un `.gdignore`.
 
 ## Compiler
@@ -16,6 +18,11 @@ APK : `app/build/outputs/apk/release/app-release.apk`. Pour l'instant elle est s
 - La fenêtre reste non focalisable par défaut, donc l'appli du dessous garde le clavier et les touchers. Quand on touche le bloc-notes, elle devient focalisable. Un toucher en dehors ou la touche retour rend le clavier.
 - Le bloc-notes s'enregistre tout seul (400 ms après la frappe et à la fermeture). « Effacer » demande une confirmation.
 - La calculatrice affiche le résultat pendant la saisie et gère les priorités, les parenthèses, le moins unaire et la division par zéro. Toucher l'écran copie le résultat.
+- **Minuteur** : ajout rapide (+30 s à +1 h), pause/reprise, alarme sonore et vibration à la fin (la fenêtre revient au premier plan ; toucher l'écran l'arrête). Mode **chrono** avec tours. Le décompte continue quand on change d'appli, mais s'arrête si on ferme la fenêtre ou si le système tue le service.
+- **Convertisseur** : 8 catégories (longueur, masse, température, volume, vitesse, surface, données, durée), bouton « Inverser », dernier réglage mémorisé, toucher le résultat pour copier.
+- **Lecteur vidéo** : vidéo choisie dans le téléphone (sélecteur système, accès conservé), lecture/pause, ±10 s, barre de progression. La position est reprise à la réouverture. La vidéo se met en pause quand la fenêtre est en bulle.
+- **Applis** : liste de toutes les applis installées, avec recherche (sans accents). Si le téléphone gère les fenêtres libres (« freeform »), l'appli s'ouvre dans une fenêtre, sinon en plein écran et les outils flottants restent par-dessus. Android ne permet pas à une appli normale d'afficher une autre appli à l'intérieur de sa propre fenêtre : le mode fenêtre dépend du système (tablettes, Samsung DeX, option développeur « Forcer les activités à être redimensionnables » / « fenêtres de forme libre »).
+- Toucher la barre de titre d'une fenêtre la fait passer devant les autres.
 - La notification permanente propose « Tout fermer ».
 - Au démarrage : écran système noir, puis l'intro Super Essence Studio (logo officiel repris de `studio/` sans retouche, environ 2,4 s), l'écran de chargement du projet et l'accueil.
 
@@ -50,7 +57,7 @@ APK : `app/build/outputs/apk/release/app-release.apk`. Pour l'instant elle est s
 | 9. Identité | OK | Intro Super Essence (logo officiel), palette et emblème propres au projet, pas d'emoji. |
 | 10. Publication | Non fait | Pas de clé de publication, ni de captures, ni de politique de confidentialité. Google Play exige un `targetSdk` récent : vérifier la règle actuelle et passer à l'API 36 si nécessaire. L'autorisation de superposition doit être justifiée auprès de Play. |
 
-Lint Android : 0 erreur, 13 avertissements mineurs (versions de dépendances plus récentes, couleurs XML inutilisées, ressource interne `status_bar_height` utilisée seulement sous Android 10 et versions antérieures).
+Version 0.2.0 : 46 tests unitaires (dont convertisseur, minuteur, chrono), 0 échec. Lint Android : 0 erreur, 26 avertissements mineurs (textes non externalisés en ressources, l'appli n'est qu'en français), dont, déjà en 0.1.0 : (versions de dépendances plus récentes, couleurs XML inutilisées, ressource interne `status_bar_height` utilisée seulement sous Android 10 et versions antérieures).
 
 ## À tester sur téléphone (gestes exacts)
 1. Installer l'APK, lancer l'appli : écran noir, intro avec le point qui tombe, « STUDIO », chargement, bouton « Toucher pour commencer ».
@@ -66,3 +73,7 @@ Lint Android : 0 erreur, 13 avertissements mineurs (versions de dépendances plu
 11. Forcer l'arrêt de l'appli pendant la frappe, puis rouvrir le bloc-notes : le texte doit être là (moins les 400 dernières ms au pire).
 12. Retirer l'autorisation de superposition fenêtres ouvertes : pas de plantage attendu.
 13. Tester sur un Samsung ou un Xiaomi si possible (économie d'énergie agressive).
+14. Minuteur : +30 s, Démarrer, aller dans une autre appli, attendre : alarme + vibration, la fenêtre revient devant. Toucher l'écran du minuteur arrête l'alarme.
+15. Convertisseur : 100 °C → °F = 212. Toucher le champ ouvre le clavier numérique.
+16. Lecteur vidéo : choisir une vidéo, lecture, réduire en bulle, rouvrir : elle reprend au même endroit. Toucher la barre de titre pendant la lecture ne doit pas la relancer depuis le début.
+17. Applis : chercher « chrome », l'ouvrir. Noter si elle s'ouvre en fenêtre ou en plein écran (dépend du téléphone).

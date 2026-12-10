@@ -27,7 +27,7 @@ import com.superessence.fenetres.Prefs
 import com.superessence.fenetres.R
 import kotlin.math.abs
 
-enum class WindowKind { NOTES, CALC }
+enum class WindowKind { NOTES, CALC, TIMER, CONVERT, VIDEO, APPS }
 
 /**
  * Fenêtre flottante générique : barre de titre (déplacer), réduire en bulle, fermer,
@@ -49,6 +49,10 @@ abstract class FloatingWindow(
     protected abstract val minWdp: Int
     protected abstract val minHdp: Int
     protected abstract fun createContent(): View
+    /** Couleur du texte et des icônes de la barre de titre. */
+    protected open val barText: Int = Pal.ENCRE
+    /** Teinter l'icône de titre (icônes monochromes). */
+    protected open val tintIcon: Boolean = false
     protected open fun onDetached() {}
 
     protected val prefs = Prefs(ctx)
@@ -83,9 +87,10 @@ abstract class FloatingWindow(
     fun attach(): Boolean {
         build()
         val (aw, ah) = area()
+        val i = kind.ordinal
         val def = WinRect(
-            x = (aw - ctx.dp(defaultWdp)) / 2 + if (kind == WindowKind.NOTES) -ctx.dp(18) else ctx.dp(18),
-            y = ctx.dp(70) + if (kind == WindowKind.NOTES) 0 else ctx.dp(40),
+            x = (aw - ctx.dp(defaultWdp)) / 2 + ctx.dp(18) * (i % 3 - 1),
+            y = ctx.dp(56) + ctx.dp(30) * i,
             w = ctx.dp(defaultWdp), h = ctx.dp(defaultHdp),
         )
         expanded = clampExpanded(prefs.loadRect(kind.name) ?: def)
@@ -93,6 +98,7 @@ abstract class FloatingWindow(
         return try {
             wm.addView(root, lp)
             attached = true
+            top = this
             true
         } catch (e: RuntimeException) {
             false
@@ -103,13 +109,15 @@ abstract class FloatingWindow(
         onDetached()
         if (!attached) return
         attached = false
+        if (top === this) top = null
         try { wm.removeViewImmediate(root) } catch (_: RuntimeException) {}
     }
 
     /** Remet la fenêtre au premier plan (et la rouvre si elle était en bulle). */
     fun bringToFront() {
         if (minimized) setMinimized(false)
-        if (!attached) return
+        if (!attached || top === this) return
+        top = this
         try {
             wm.removeViewImmediate(root)
             wm.addView(root, lp)
@@ -150,10 +158,10 @@ abstract class FloatingWindow(
             setBackgroundColor(accent)
             setPadding(ctx.dp(12), 0, 0, 0)
         }
-        bar.addView(ImageView(ctx).apply { setImageResource(iconRes) }, LinearLayout.LayoutParams(ctx.dp(22), ctx.dp(22)))
+        bar.addView(ImageView(ctx).apply { setImageResource(iconRes); if (tintIcon) setColorFilter(barText) }, LinearLayout.LayoutParams(ctx.dp(22), ctx.dp(22)))
         bar.addView(TextView(ctx).apply {
             text = title
-            setTextColor(Pal.ENCRE)
+            setTextColor(barText)
             textSize = 16f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             maxLines = 1
@@ -162,7 +170,7 @@ abstract class FloatingWindow(
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(barButton(R.drawable.ic_minimize, "Réduire en bulle") { setMinimized(true) }, LinearLayout.LayoutParams(ctx.dp(48), ctx.dp(48)))
         bar.addView(barButton(R.drawable.ic_close, "Fermer") { close() }, LinearLayout.LayoutParams(ctx.dp(48), ctx.dp(48)))
-        makeDraggable(bar, onTap = null)
+        makeDraggable(bar, onTap = { bringToFront() })
         panel.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ctx.dp(48)))
         // trait de séparation à deux tons
         panel.addView(View(ctx).apply { setBackgroundColor(accentDark) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ctx.dp(3)))
@@ -191,7 +199,7 @@ abstract class FloatingWindow(
         // Bulle (état réduit)
         bubble.background = reliefBackground(ctx, accent, accentDark, 32)
         bubble.contentDescription = "Rouvrir : $title"
-        bubble.addView(ImageView(ctx).apply { setImageResource(iconRes) }, FrameLayout.LayoutParams(ctx.dp(28), ctx.dp(28), Gravity.CENTER).apply { bottomMargin = ctx.dp(3) })
+        bubble.addView(ImageView(ctx).apply { setImageResource(iconRes); if (tintIcon) setColorFilter(barText) }, FrameLayout.LayoutParams(ctx.dp(28), ctx.dp(28), Gravity.CENTER).apply { bottomMargin = ctx.dp(3) })
         bubble.visibility = View.GONE
         root.addView(bubble, FrameLayout.LayoutParams(bubbleSize() - shadowX, bubbleSize() - shadowY))
         makeDraggable(bubble) { Feedback.click(bubble); setMinimized(false) }
@@ -199,7 +207,7 @@ abstract class FloatingWindow(
 
     private fun barButton(icon: Int, desc: String, action: () -> Unit) = ImageView(ctx).apply {
         setImageResource(icon)
-        setColorFilter(Pal.ENCRE)
+        setColorFilter(barText)
         scaleType = ImageView.ScaleType.CENTER
         contentDescription = desc
         isClickable = true
@@ -260,7 +268,7 @@ abstract class FloatingWindow(
     }
 
     /** Touche en dehors ou retour : on rend le clavier aux autres applis. */
-    private fun releaseKeyboard() {
+    protected fun releaseKeyboard() {
         if (!focusable) return
         focusable = false
         val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -312,7 +320,7 @@ abstract class FloatingWindow(
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     sx = e.rawX; sy = e.rawY; ox = lp.x; oy = lp.y; dragging = false
-                    if (onTap != null) handle.isPressed = true
+                    if (onTap != null && handle === bubble) handle.isPressed = true
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -360,6 +368,11 @@ abstract class FloatingWindow(
                 else -> false
             }
         }
+    }
+
+    companion object {
+        /** Fenêtre actuellement au premier plan (évite de recréer la surface vidéo pour rien). */
+        private var top: FloatingWindow? = null
     }
 
     /** Racine qui signale les touchers extérieurs et la touche retour. */

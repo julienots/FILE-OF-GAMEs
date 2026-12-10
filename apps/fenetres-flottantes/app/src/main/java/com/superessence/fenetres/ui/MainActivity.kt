@@ -20,6 +20,17 @@ import com.superessence.fenetres.Prefs
 enum class Stage { INTRO, CHARGEMENT, ACCUEIL }
 
 class MainActivity : ComponentActivity() {
+    companion object { const val EXTRA_PICK_VIDEO = "choisir_video" }
+
+    /** Incrémenté quand la fenêtre vidéo demande à choisir un fichier. */
+    private val pickVideo = androidx.compose.runtime.mutableIntStateOf(0)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_PICK_VIDEO, false)) pickVideo.intValue++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -27,21 +38,25 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
-        setContent { AppRoot() }
+        val direct = intent.getBooleanExtra(EXTRA_PICK_VIDEO, false)
+        if (direct && savedInstanceState == null) pickVideo.intValue++
+        setContent { AppRoot(pickVideo.intValue, direct) }
     }
 }
 
 @Composable
-fun AppRoot() {
+fun AppRoot(pickVideo: Int, direct: Boolean) {
     val ctx = LocalContext.current
     val prefs = remember { Prefs(ctx) }
     // rememberSaveable : une rotation ne rejoue pas l'intro.
-    var stage by rememberSaveable { mutableStateOfStage(Stage.INTRO) }
+    var stage by rememberSaveable { mutableStateOfStage(if (direct) Stage.ACCUEIL else Stage.INTRO) }
+    // une demande de choix de vidéo saute l'intro
+    androidx.compose.runtime.LaunchedEffect(pickVideo) { if (pickVideo > 0) stage = Stage.ACCUEIL }
     Crossfade(stage, animationSpec = tween(300), label = "etapes") { s ->
         when (s) {
             Stage.INTRO -> StudioIntro(prefs) { stage = Stage.CHARGEMENT }
             Stage.CHARGEMENT -> LoadingScreen(prefs) { stage = Stage.ACCUEIL }
-            Stage.ACCUEIL -> HomeScreen(prefs)
+            Stage.ACCUEIL -> HomeScreen(prefs, pickVideo)
         }
     }
 }

@@ -29,14 +29,16 @@ class FloatingService : Service() {
         private const val ACTION_OPEN = "ouvrir"
         private const val ACTION_CLOSE_ALL = "tout_fermer"
         private const val EXTRA_KIND = "type"
+        private const val EXTRA_URI = "uri"
         private const val CHANNEL = "fenetres"
         private const val NOTIF_ID = 7
 
         private val _open = MutableStateFlow<Set<WindowKind>>(emptySet())
         val openWindows: StateFlow<Set<WindowKind>> = _open
 
-        fun open(ctx: Context, kind: WindowKind) {
+        fun open(ctx: Context, kind: WindowKind, data: android.net.Uri? = null) {
             val i = Intent(ctx, FloatingService::class.java).setAction(ACTION_OPEN).putExtra(EXTRA_KIND, kind.name)
+            if (data != null) i.putExtra(EXTRA_URI, data.toString())
             ContextCompat.startForegroundService(ctx, i)
         }
 
@@ -63,7 +65,8 @@ class FloatingService : Service() {
         when (intent?.action) {
             ACTION_OPEN -> {
                 val kind = intent.getStringExtra(EXTRA_KIND)?.let { runCatching { WindowKind.valueOf(it) }.getOrNull() }
-                if (kind != null) show(kind)
+                val uri = intent.getStringExtra(EXTRA_URI)?.let { android.net.Uri.parse(it) }
+                if (kind != null) show(kind, uri)
             }
             ACTION_CLOSE_ALL -> closeEverything()
         }
@@ -71,8 +74,12 @@ class FloatingService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun show(kind: WindowKind) {
-        windows[kind]?.let { it.bringToFront(); return }
+    private fun show(kind: WindowKind, uri: android.net.Uri?) {
+        windows[kind]?.let {
+            it.bringToFront()
+            if (uri != null) (it as? VideoWindow)?.load(uri)
+            return
+        }
         if (!Settings.canDrawOverlays(this)) {
             Toast.makeText(this, "Autorisation d'affichage par-dessus les applis manquante", Toast.LENGTH_LONG).show()
             return
@@ -80,8 +87,13 @@ class FloatingService : Service() {
         val w = when (kind) {
             WindowKind.NOTES -> NotepadWindow(this, wm, ::onWindowClosed)
             WindowKind.CALC -> CalculatorWindow(this, wm, ::onWindowClosed)
+            WindowKind.TIMER -> TimerWindow(this, wm, ::onWindowClosed)
+            WindowKind.CONVERT -> ConverterWindow(this, wm, ::onWindowClosed)
+            WindowKind.VIDEO -> VideoWindow(this, wm, ::onWindowClosed)
+            WindowKind.APPS -> AppsWindow(this, wm, ::onWindowClosed)
         }
         if (w.attach()) {
+            if (uri != null) (w as? VideoWindow)?.load(uri)
             windows[kind] = w
             publish()
         } else {
