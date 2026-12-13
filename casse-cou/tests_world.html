@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CASSE-COU · banc d'essai du monde (dev)</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}
+#info{position:fixed;left:8px;top:8px;color:#fff;font:12px monospace;text-shadow:0 1px 2px #000;pointer-events:none;white-space:pre}</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<div id="info">chargement…</div>
+<script type="module">
+// Banc d'essai du module world.js (outil de développement, non livré).
+// Paramètres : ?q=low|medium|high  &manual=1 (pas de boucle rAF, pilotage par window.__w)
+import * as THREE from 'three';
+import RAPIER from './vendor/rapier/rapier.mjs';
+import { createWorld } from './src/world.js';
+import { GR_PROP } from './src/groups.js';
+
+const params = new URLSearchParams(location.search);
+const quality = params.get('q') || 'high';
+const manual = params.has('manual');
+await RAPIER.init();
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(1);
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 4000);
+const physics = new RAPIER.World({ x: 0, y: -9.81 * 1.6, z: 0 });
+
+const t0 = performance.now();
+const world = await createWorld({ scene, renderer, camera, RAPIER, physics, quality });
+const createMs = performance.now() - t0;
+
+// balles de test
+const balls = [];
+const ballMat = new THREE.MeshStandardMaterial({ color: 0xff3fa0, roughness: 0.4 });
+function dropBall(x, z, y) {
+  const r = 0.5;
+  const b = physics.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y ?? world.heightAt(x, z) + 15, z).setCcdEnabled(true));
+  physics.createCollider(RAPIER.ColliderDesc.ball(r).setRestitution(0.2).setCollisionGroups(GR_PROP), b);
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 12), ballMat); m.castShadow = true; scene.add(m);
+  balls.push({ b, m, r });
+}
+const pg = world.playground;
+for (const [dx, dz] of [[25, -20], [-30, 25], [40, 40], [-60, -10], [5, 30], [60, -60]]) dropBall(pg.x + dx, pg.z + dz);
+dropBall(pg.x + 10, pg.z + 8, pg.y + 8); // sur les quilles
+
+let t = 0, frames = 0;
+const focus = new THREE.Vector3().copy(pg);
+const view = { mode: 'orbit', ang: 0 };
+function setCam(pos, look) { camera.position.copy(pos); camera.lookAt(look); camera.updateMatrixWorld(); }
+function orbit() {
+  view.ang += 0.0025;
+  const r = 90, c = pg;
+  setCam(new THREE.Vector3(c.x + Math.cos(view.ang) * r, c.y + 38, c.z + Math.sin(view.ang) * r), c);
+  focus.copy(pg);
+}
+function step(dt = 1 / 60, render = true) {
+  physics.step();
+  t += dt;
+  for (const o of balls) { const p = o.b.translation(); o.m.position.set(p.x, p.y, p.z); }
+  if (view.mode === 'orbit') orbit();
+  world.update(dt, t, focus);
+  if (render) renderer.render(scene, camera);
+  frames++;
+}
+const info = document.getElementById('info');
+function loop() {
+  step();
+  if (frames % 30 === 0) info.textContent = `q=${quality} calls=${renderer.info.render.calls} tris=${renderer.info.render.triangles}`;
+  requestAnimationFrame(loop);
+}
+
+const VIEWS = {
+  overview: () => [new THREE.Vector3(pg.x + 150, pg.y + 120, pg.z + 210), new THREE.Vector3(pg.x - 10, pg.y + 20, pg.z - 60), pg],
+  spawn: () => { const s = world.spawn; return [new THREE.Vector3(s.x, s.y + 2.2, s.z + 5), world.cliffTop.clone().setY(world.cliffTop.y - 25), s]; },
+  playground: () => [new THREE.Vector3(pg.x + 14, pg.y + 6, pg.z + 26), new THREE.Vector3(pg.x - 2, pg.y + 3, pg.z - 2), pg],
+  lake: () => [new THREE.Vector3(-45, world.heightAt(-45, 25) + 3.0, 25), new THREE.Vector3(-110, 4, 45), new THREE.Vector3(-50, world.heightAt(-50, 28), 28)],
+  forest: () => { const p = new THREE.Vector3(120, 0, 90); p.y = world.heightAt(p.x, p.z) + 4; return [p, new THREE.Vector3(170, p.y + 3, 140), p]; },
+  cliff: () => { const c = world.cliffTop; return [new THREE.Vector3(c.x, c.y + 2.5, c.z), new THREE.Vector3(pg.x, pg.y, pg.z), c]; },
+  sunward: () => [new THREE.Vector3(pg.x + 30, pg.y + 12, pg.z + 10), new THREE.Vector3(pg.x - 120, pg.y + 15, pg.z + 40), pg],
+  grass: () => { const s = world.spawn; return [new THREE.Vector3(s.x + 3, s.y + 1.4, s.z - 6), new THREE.Vector3(s.x + 10, s.y - 1, s.z - 25), new THREE.Vector3(s.x + 6, s.y, s.z - 14)]; },
+};
+
+window.__w = {
+  world, physics, RAPIER, renderer, scene, camera, createMs, balls,
+  ready: true,
+  step(n = 1, render = true) { for (let i = 0; i < n; i++) step(1 / 60, render || i === n - 1); return frames; },
+  timeRender(n = 5) { const a = performance.now(); for (let i = 0; i < n; i++) renderer.render(scene, camera); return (performance.now() - a) / n; },
+  setView(name) {
+    const [pos, look, f] = VIEWS[name]();
+    view.mode = name; setCam(pos, look); focus.copy(f);
+    world.update(0, t, focus);
+  },
+  worldStats() { // appels de rendu du monde seul (balles de test masquées)
+    balls.forEach((o) => (o.m.visible = false)); renderer.render(scene, camera);
+    const r = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+    balls.forEach((o) => (o.m.visible = true)); return r;
+  },
+  stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length }; },
+  ballReport() { return balls.map((o) => { const p = o.b.translation(); return { x: p.x, y: p.y, z: p.z, ground: world.heightAt(p.x, p.z), gap: p.y - o.r - world.heightAt(p.x, p.z), sleeping: o.b.isSleeping() }; }); },
+  heightCheck(n = 50, seed = 7) {
+    let s = seed; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const res = []; const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+    const terrainOnly = (c) => world.colliderInfo.get(c.handle)?.kind === 'terrain';
+    for (let i = 0; i < n; i++) {
+      const x = (rnd() * 2 - 1) * (i < n * 0.8 ? world.bounds : 900), z = (rnd() * 2 - 1) * (i < n * 0.8 ? world.bounds : 900);
+      ray.origin = { x, y: 2000, z };
+      const hit = physics.castRay(ray, 4000, true, undefined, undefined, undefined, undefined, terrainOnly);
+      const hy = hit ? 2000 - hit.timeOfImpact : NaN;
+      res.push({ x, z, heightAt: world.heightAt(x, z), physics: hy, err: Math.abs(hy - world.heightAt(x, z)) });
+    }
+    return { max: Math.max(...res.map((r) => r.err)), res };
+  },
+};
+if (!manual) loop(); else { info.textContent = ''; step(); }
+</script>
+</body>
+</html>

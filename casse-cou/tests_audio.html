@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CASSE-COU · banc audio</title>
+<style>
+  body { font: 14px system-ui, sans-serif; background: #1b1f24; color: #e8e6e1; margin: 16px; }
+  h1 { font-size: 18px; } h2 { font-size: 14px; margin: 14px 0 6px; color: #f3b562; }
+  button { background: #2e3640; color: #fff; border: 1px solid #47525e; border-radius: 6px; padding: 8px 10px; margin: 3px; }
+  button:active { background: #f3b562; color: #111; }
+  label { display: inline-block; margin: 4px 10px 4px 0; }
+  #log { white-space: pre; font: 12px monospace; background: #111; padding: 8px; max-height: 240px; overflow: auto; }
+</style>
+</head>
+<body>
+<h1>CASSE-COU · banc d'essai audio</h1>
+<p>Le premier geste déverrouille l'audio. <button id="unlock">Déverrouiller</button> <span id="state">verrouillé</span></p>
+
+<h2>Réglages</h2>
+<label>Ralenti <input id="ts" type="range" min="0.15" max="1" step="0.01" value="1"> <span id="tsv">1.00</span></label>
+<label>Force <input id="str" type="range" min="0" max="1" step="0.01" value="0.7"> <span id="strv">0.70</span></label>
+<label>Voix <input id="voi" type="range" min="0" max="1" step="0.01" value="0"> <span id="voiv">0.00</span></label>
+<label>Vitesse (m/s) <input id="spd" type="range" min="0" max="100" step="1" value="0"> <span id="spdv">0</span></label>
+<label>Altitude <input id="alt" type="range" min="0" max="200" step="1" value="5"> <span id="altv">5</span></label>
+<label><input id="fly" type="checkbox"> en vol</label>
+<label><input id="wat" type="checkbox"> dans l'eau</label>
+<label>Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+<label><input id="mute" type="checkbox"> muet</label>
+
+<h2>Impacts</h2>
+<div id="impacts"></div>
+<h2>Héros</h2>
+<div id="hero"></div>
+<h2>Pas</h2>
+<div id="steps"></div>
+<h2>Pouvoirs</h2>
+<div id="powers"></div>
+<h2>Interface, ralenti, musique</h2>
+<div id="misc"></div>
+<pre id="log"></pre>
+
+<script type="module">
+import { createAudio } from './src/audio.js';
+
+const $ = (id) => document.getElementById(id);
+const audio = createAudio();
+window.audio = audio;
+const val = (id) => +$(id).value;
+const log = (s) => { $('log').textContent = s + '\n' + $('log').textContent; };
+
+function btn(parent, label, fn) {
+  const b = document.createElement('button'); b.textContent = label;
+  b.addEventListener('click', () => { audio.unlock(); fn(); });
+  $(parent).appendChild(b);
+}
+for (const m of ['ground', 'rock', 'wood', 'water', 'body', 'metal']) btn('impacts', 'impact ' + m, () => audio.impact(val('str'), m));
+btn('impacts', 'rafale x40', () => { for (let i = 0; i < 40; i++) audio.impact(Math.random(), ['ground', 'rock', 'wood', 'body'][i % 4]); });
+btn('hero', 'ouch', () => audio.ouch(val('voi'), val('str')));
+btn('hero', 'whoosh', () => audio.whoosh(val('str')));
+btn('hero', 'boom', () => audio.boom());
+btn('hero', 'jump', () => audio.jump());
+btn('hero', 'land', () => audio.land(val('str')));
+btn('hero', 'punch (raté)', () => audio.punch(false));
+btn('hero', 'punch (touché)', () => audio.punch(true));
+btn('hero', 'splash', () => audio.splash(val('str')));
+for (const s of ['grass', 'dirt', 'rock', 'wood', 'sand', 'water']) btn('steps', s, () => audio.footstep(s));
+btn('powers', 'shockwave', () => audio.shockwave());
+btn('powers', 'beamStart', () => audio.beamStart());
+btn('powers', 'beamStop', () => audio.beamStop());
+btn('powers', 'grab', () => audio.grab());
+btn('powers', 'throw', () => audio.throwSfx());
+btn('powers', 'explosion', () => audio.explosion());
+btn('misc', 'uiClick', () => audio.uiClick());
+btn('misc', 'slowmoIn', () => { audio.slowmoIn(); $('ts').value = 0.2; applyTs(); });
+btn('misc', 'slowmoOut', () => { audio.slowmoOut(); $('ts').value = 1; applyTs(); });
+btn('misc', 'startMusic', () => audio.startMusic());
+btn('misc', 'stopMusic', () => audio.stopMusic());
+btn('misc', 'stats', () => log(JSON.stringify(audio.stats())));
+
+function applyTs() { $('tsv').textContent = val('ts').toFixed(2); audio.setTimeScale(val('ts')); }
+$('ts').addEventListener('input', applyTs);
+for (const id of ['str', 'voi', 'spd', 'alt']) $(id).addEventListener('input', () => { $(id + 'v').textContent = $(id).value; });
+$('vol').addEventListener('input', () => audio.setVolume(val('vol')));
+$('mute').addEventListener('change', () => audio.setMuted($('mute').checked));
+$('unlock').addEventListener('click', () => audio.unlock());
+
+let last = performance.now();
+function frame(t) {
+  const dt = Math.min(0.1, (t - last) / 1000); last = t;
+  audio.update(dt, { speed: val('spd'), flying: $('fly').checked, altitude: val('alt'), grounded: !$('fly').checked, inWater: $('wat').checked });
+  $('state').textContent = audio.stats().state;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ───────────── Outils de test hors ligne (Playwright) ─────────────
+const CASES = {
+  impact_ground_03: (a) => a.impact(0.3, 'ground'),
+  impact_ground_1: (a) => a.impact(1, 'ground'),
+  impact_rock_1: (a) => a.impact(1, 'rock'),
+  impact_rock_02: (a) => a.impact(0.2, 'rock'),
+  impact_wood_05: (a) => a.impact(0.5, 'wood'),
+  impact_wood_1: (a) => a.impact(1, 'wood'),
+  impact_water_1: (a) => a.impact(1, 'water'),
+  impact_body_07: (a) => a.impact(0.7, 'body'),
+  impact_metal_1: (a) => a.impact(1, 'metal'),
+  impact_flood_40: (a) => { for (let i = 0; i < 40; i++) a.impact(Math.random(), ['ground', 'rock', 'wood', 'body', 'metal'][i % 5]); },
+  impact_rock_slowmo: (a) => { a.setTimeScale(0.2); a.impact(1, 'rock'); },
+  ouch_hero_strong: (a) => a.ouch(0, 0.9),
+  ouch_hero_weak: (a) => a.ouch(0.05, 0.2),
+  ouch_dummy: (a) => a.ouch(0.7, 0.5),
+  ouch_dummy_high: (a) => a.ouch(1, 0.8),
+  whoosh: (a) => a.whoosh(0.8),
+  boom: (a) => a.boom(),
+  jump: (a) => a.jump(),
+  land_05: (a) => a.land(0.5),
+  land_1: (a) => a.land(1),
+  step_grass: (a) => a.footstep('grass'),
+  step_dirt: (a) => a.footstep('dirt'),
+  step_rock: (a) => a.footstep('rock'),
+  step_wood: (a) => a.footstep('wood'),
+  step_sand: (a) => a.footstep('sand'),
+  step_water: (a) => a.footstep('water'),
+  punch_miss: (a) => a.punch(false),
+  punch_hit: (a) => a.punch(true),
+  shockwave: (a) => a.shockwave(),
+  beam: (a, off, t0) => { a.beamStart(); a.beamStart(); off.suspend(t0 + 1.0).then(() => { a.beamStop(); a.beamStop(); off.resume(); }); },
+  grab: (a) => a.grab(),
+  throw: (a) => a.throwSfx(),
+  explosion: (a) => a.explosion(),
+  splash_1: (a) => a.splash(1),
+  uiClick: (a) => a.uiClick(),
+  slowmoIn: (a) => a.slowmoIn(),
+  slowmoOut: (a) => a.slowmoOut(),
+  wind_fast: (a) => a.update(0.1, { speed: 75, flying: true, altitude: 60, grounded: false, inWater: false }),
+  wind_idle: (a) => a.update(0.1, { speed: 0, flying: false, altitude: 2, grounded: true, inWater: false }),
+  birds: (a) => { for (let i = 0; i < 12; i++) a.update(0.25, { speed: 0, flying: false, altitude: 2, grounded: true, inWater: false }); },
+  music: (a) => a.startMusic(),
+};
+
+function measure(buf) {
+  const chans = []; for (let c = 0; c < buf.numberOfChannels; c++) chans.push(buf.getChannelData(c));
+  const n = buf.length, sr = buf.sampleRate;
+  let peak = 0, sum = 0, clip = 0, nan = 0, lastLoud = 0, firstLoud = -1;
+  for (let i = 0; i < n; i++) {
+    let m = 0;
+    for (const d of chans) { const x = d[i]; if (x !== x) nan++; const a = Math.abs(x); if (a > m) m = a; sum += x * x; if (a >= 0.999) clip++; }
+    if (m > peak) peak = m;
+    if (m > 0.003) { lastLoud = i; if (firstLoud < 0) firstLoud = i; }
+  }
+  const rms = Math.sqrt(sum / (n * chans.length));
+  // RMS de la partie active
+  let s2 = 0, cnt = 0;
+  if (firstLoud >= 0) for (let i = firstLoud; i <= lastLoud; i++) for (const d of chans) { s2 += d[i] * d[i]; cnt++; }
+  return {
+    peak: +peak.toFixed(4), rms: +rms.toFixed(4), activeRms: cnt ? +Math.sqrt(s2 / cnt).toFixed(4) : 0,
+    activeDur: firstLoud < 0 ? 0 : +((lastLoud - firstLoud) / sr).toFixed(3), clip, nan,
+  };
+}
+
+function wavBase64(buf) {
+  const nc = buf.numberOfChannels, n = buf.length, sr = buf.sampleRate;
+  const ab = new ArrayBuffer(44 + n * nc * 2), dv = new DataView(ab);
+  const ws = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  ws(0, 'RIFF'); dv.setUint32(4, 36 + n * nc * 2, true); ws(8, 'WAVE'); ws(12, 'fmt ');
+  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, nc, true); dv.setUint32(24, sr, true);
+  dv.setUint32(28, sr * nc * 2, true); dv.setUint16(32, nc * 2, true); dv.setUint16(34, 16, true); ws(36, 'data'); dv.setUint32(40, n * nc * 2, true);
+  const chans = []; for (let c = 0; c < nc; c++) chans.push(buf.getChannelData(c));
+  let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < nc; c++) { const x = Math.max(-1, Math.min(1, chans[c][i])); dv.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2; }
+  const bytes = new Uint8Array(ab); let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+// Le compresseur de Chrome démarre « fermé » pendant ~0,2 s : on joue chaque cas après 0,5 s de pré-roulage
+// et on ne mesure / n'exporte que la suite.
+const PRE = 0.5;
+async function render(name, seconds, wantWav) {
+  const sr = 44100;
+  const off = new OfflineAudioContext(2, Math.floor(sr * (seconds + PRE)), sr);
+  const a = createAudio({ context: off });
+  a.unlock();
+  let voicesAtStart = -1;
+  off.suspend(PRE).then(() => { CASES[name](a, off, PRE); voicesAtStart = a.stats().voices; off.resume(); });
+  const full = await off.startRendering();
+  const skip = Math.floor(PRE * sr), n = full.length - skip;
+  const buf = new AudioBuffer({ numberOfChannels: 2, length: n, sampleRate: sr });
+  for (let c = 0; c < 2; c++) buf.copyToChannel(full.getChannelData(c).subarray(skip), c);
+  const res = { name, seconds, voicesAtStart, ...measure(buf) };
+  // Laisse les onended se déclencher pour vérifier le nettoyage.
+  await new Promise((r) => setTimeout(r, 50));
+  res.voicesAfter = a.stats().voices;
+  if (wantWav) res.wav = wavBase64(buf);
+  return res;
+}
+window.AudioTest = { CASES: Object.keys(CASES), render };
+window.__ready = true;
+</script>
+</body>
+</html>
