@@ -96,7 +96,116 @@ function part(geo, segIndex, { pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 
   return geo;
 }
 
+// ---- Monstre : peau minérale gris-violet, fissures incandescentes (aEmit), silhouette voûtée ----
+// Même squelette/gabarit physique que les autres personnages (les colliders du ragdoll sont fixes) :
+// la masse et la menace viennent du volume, du dos voûté, des épaules et des avant-bras griffus.
+const M_GLOW = new THREE.Color(0xff5a1e);
+let M_SEED = 0;
+// tour à profil lissé (Catmull-Rom) et finement subdivisé pour porter le relief et les fissures par sommet
+function latheM(profile, segs = 20, n = 16) {
+  const pts = new THREE.SplineCurve(profile.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0001), y))).getPoints(n);
+  return new THREE.LatheGeometry(pts, segs);
+}
+// relief rocheux + marbrure + réseau de fissures émissives, calculés en repère local de la pièce
+function rockPaint(geo, color, { crack = 1, relief = 0.01, emit = 0 } = {}) {
+  const seed = (M_SEED++) * 1.37;
+  if (!geo.attributes.normal) geo.computeVertexNormals();
+  const p = geo.attributes.position, nrm = geo.attributes.normal, n = p.count;
+  const col = new Float32Array(n * 3), em = new Float32Array(n);
+  const base = new THREE.Color(color), c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const mottle = 0.5 + 0.25 * Math.sin(x * 23 + seed + Math.sin(z * 17)) * Math.sin(y * 19 + 2.1) + 0.25 * Math.sin((x + z) * 41 + y * 13 + seed);
+    const v = Math.sin(x * 18 + 2.1 * Math.sin(y * 23 + seed)) * Math.sin(z * 16 + y * 11 + 1.7 * Math.sin(x * 21 + seed));
+    const mask = smoothstep(0.3, 0.75, 0.5 + 0.5 * Math.sin(x * 5 + y * 3.3 - z * 4 + seed * 2.3));
+    const k = crack * mask * (1 - smoothstep(0, 0.16, Math.abs(v)));       // cœur de fissure
+    const rim = crack * mask * (1 - smoothstep(0.1, 0.4, Math.abs(v)));     // bord assombri
+    const d = relief * (mottle - 0.5 - k * 0.9);
+    p.setXYZ(i, x + nrm.getX(i) * d, y + nrm.getY(i) * d, z + nrm.getZ(i) * d);
+    c.copy(base).multiplyScalar(0.78 + 0.42 * mottle - 0.35 * rim).lerp(M_GLOW, Math.min(1, k * 1.2));
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    em[i] = emit + k * 2.6;
+  }
+  geo.computeVertexNormals();
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('aEmit', new THREE.BufferAttribute(em, 1));
+  if (geo.index) geo = geo.toNonIndexed();
+  if (geo.attributes.uv) geo.deleteAttribute('uv');
+  return geo;
+}
+
+function buildMonsterGeometry() {
+  const skin = 0x3b3543, plate = 0x29242f, horn = 0x1c1716, bone = 0xa89c86, eye = 0xff8a2a, maw = 0xff4a14;
+  const parts = [];
+  const add = (g, color, seg, opt, emit = 0) => parts.push(part(paint(g, color, emit), seg, opt));
+  const rock = (g, color, seg, opt, ro) => parts.push(part(rockPaint(g, color, ro), seg, opt));
+  // cône orienté : base en `base`, pointe le long de la rotation (rx, rz) appliquée à +Y
+  const spike = (r, h, color, seg, base, rx, rz = 0, emit = 0) => {
+    const dir = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(rx, 0, rz, 'XYZ'));
+    const pos = [base[0] + dir.x * h / 2, base[1] + dir.y * h / 2, base[2] + dir.z * h / 2];
+    add(new THREE.ConeGeometry(r, h, 7), color, seg, { rot: [rx, 0, rz], pos, axisDown: seg !== HEAD && seg !== CHEST && seg !== PELVIS }, emit);
+  };
+
+  // Bassin massif
+  rock(latheM([[0.15, 0.13], [0.2, 0.06], [0.225, -0.02], [0.19, -0.1], [0.08, -0.145]]), skin, PELVIS, { scale: [1, 1, 0.8], axisDown: false });
+  for (const sx of [1, -1]) rock(new THREE.IcosahedronGeometry(0.09, 1), plate, PELVIS, { pos: [0.17 * sx, 0.0, -0.03], scale: [0.7, 1.1, 1.2], axisDown: false }, { crack: 0.6, relief: 0.018 });
+  // Torse : taille étroite, dorsaux et cage thoracique énormes
+  rock(latheM([[0.15, 0], [0.17, 0.1], [0.22, 0.22], [0.27, 0.33], [0.25, 0.42], [0.12, 0.5]]), skin, CHEST, { scale: [1.08, 1, 0.8], pos: [0, 0, -0.015], axisDown: false });
+  // bosse des trapèzes : la tête s'enfonce entre les épaules (dos voûté)
+  rock(new THREE.SphereGeometry(0.2, 18, 12), skin, CHEST, { pos: [0, 0.42, -0.085], scale: [1.5, 0.78, 1.05], axisDown: false }, { relief: 0.012 });
+  for (const sx of [1, -1]) {
+    rock(new THREE.SphereGeometry(0.13, 14, 10), skin, CHEST, { pos: [0.11 * sx, 0.3, 0.1], scale: [1.1, 0.8, 0.6], axisDown: false }, { crack: 0.8 }); // pectoraux
+    rock(new THREE.SphereGeometry(0.155, 14, 10), skin, CHEST, { pos: [0.27 * sx, 0.385, -0.005], scale: [1.1, 0.95, 1], axisDown: false }, { relief: 0.014 }); // épaules
+    rock(new THREE.IcosahedronGeometry(0.115, 1), plate, CHEST, { pos: [0.3 * sx, 0.48, -0.03], scale: [1.25, 0.6, 1.05], axisDown: false }, { crack: 0.5, relief: 0.02 }); // plaques d'épaule
+  }
+  rock(new THREE.SphereGeometry(0.16, 14, 10), skin, CHEST, { pos: [0, 0.08, 0.06], scale: [1.1, 1, 0.7], axisDown: false }, { crack: 0.7 }); // ventre
+  // cœur de lave : fissure centrale
+  add(new THREE.OctahedronGeometry(0.05, 0), maw, CHEST, { pos: [0, 0.25, 0.16], scale: [0.45, 1.7, 0.3], axisDown: false }, 3.2);
+  // crête d'épines le long de la colonne
+  for (let i = 0; i < 5; i++) {
+    const y = 0.16 + i * 0.085, z = -0.19 - Math.sin(i / 4 * Math.PI) * 0.04;
+    spike(0.03 + i * 0.004, 0.11 + i * 0.012, horn, CHEST, [0, y, z], -1.15);
+    if (i > 0 && i < 4) for (const sx of [1, -1]) spike(0.022, 0.08, horn, CHEST, [0.085 * sx, y + 0.02, z + 0.02], -1.2, -0.35 * sx);
+  }
+  // Tête : cou épais, crâne allongé enfoncé vers l'avant, arcade lourde, mâchoire, cornes
+  rock(new THREE.CylinderGeometry(0.1, 0.13, 0.13, 16, 4), skin, HEAD, { pos: [0, 0.02, 0.03], rot: [0.35, 0, 0], axisDown: false }, { crack: 0.5 });
+  rock(new THREE.SphereGeometry(0.12, 22, 16), skin, HEAD, { pos: [0, 0.13, 0.07], scale: [1, 0.85, 1.15], axisDown: false }, { crack: 0.6, relief: 0.008 });
+  rock(new THREE.CapsuleGeometry(0.036, 0.13, 4, 10), plate, HEAD, { rot: [0, 0, Math.PI / 2], pos: [0, 0.158, 0.168], scale: [1, 1, 0.8], axisDown: false }, { crack: 0.3, relief: 0.006 });
+  rock(new THREE.SphereGeometry(0.1, 18, 12), skin, HEAD, { pos: [0, 0.05, 0.13], scale: [1.15, 0.55, 1.1], axisDown: false }, { crack: 0.4, relief: 0.006 });
+  for (const sx of [1, -1]) {
+    add(new THREE.SphereGeometry(0.03, 10, 8), 0x0d0a0e, HEAD, { pos: [0.046 * sx, 0.132, 0.178], axisDown: false }); // orbites
+    add(new THREE.SphereGeometry(0.018, 10, 8), eye, HEAD, { pos: [0.046 * sx, 0.133, 0.193], scale: [1.2, 0.75, 1], axisDown: false }, 4.5); // yeux
+    spike(0.012, 0.05, bone, HEAD, [0.04 * sx, 0.07, 0.2], 0.15); // crocs
+    spike(0.036, 0.25, horn, HEAD, [0.08 * sx, 0.2, 0.04], -0.8, -0.55 * sx); // cornes
+  }
+  add(new THREE.CapsuleGeometry(0.009, 0.08, 2, 8), maw, HEAD, { rot: [0, 0, Math.PI / 2], pos: [0, 0.078, 0.212], axisDown: false }, 2.8); // gueule incandescente
+  // Bras : biceps lourds, avant-bras longs et épais, mains griffues
+  for (const [ua, la, sx] of [[UAL, LAL, 1], [UAR, LAR, -1]]) {
+    rock(latheM([[0.1, 0.03], [0.118, -0.05], [0.108, -0.16], [0.082, -0.3]], 16, 11), skin, ua, { blendTop: 0.06 });
+    rock(new THREE.IcosahedronGeometry(0.07, 1), plate, ua, { pos: [0.075 * sx, -0.12, -0.02], scale: [0.6, 1.4, 1] }, { crack: 0.5, relief: 0.012 });
+    rock(latheM([[0.085, 0.03], [0.102, -0.08], [0.094, -0.22], [0.072, -0.35]], 16, 11), skin, la, { blendTop: 0.05 });
+    rock(new THREE.IcosahedronGeometry(0.065, 1), plate, la, { pos: [0.045 * sx, -0.13, -0.06], scale: [0.7, 1.6, 0.8] }, { crack: 0.6, relief: 0.012 });
+    spike(0.022, 0.09, horn, la, [0.03 * sx, -0.06, -0.08], -2.1, 0.3 * sx); // éperon de coude
+    rock(new THREE.SphereGeometry(0.085, 16, 12), skin, la, { pos: [0, -0.4, 0.012], scale: [0.95, 1.1, 0.95] }, { crack: 0.4, relief: 0.006 });
+    for (const dx of [-0.045, -0.015, 0.015, 0.045]) spike(0.016, 0.14, horn, la, [dx, -0.465, 0.035], Math.PI - 0.45);
+    spike(0.015, 0.1, horn, la, [-0.065 * sx, -0.42, 0.05], Math.PI - 0.9, 0.5 * sx); // pouce
+  }
+  // Jambes : cuisses massives, genouillères rocheuses, pieds larges à griffes
+  for (const [th, sh] of [[THL, SHL], [THR, SHR]]) {
+    rock(latheM([[0.13, 0.03], [0.148, -0.08], [0.122, -0.3], [0.092, -0.45]], 16, 12), skin, th, { blendTop: 0.08 });
+    rock(latheM([[0.096, 0.02], [0.106, -0.1], [0.082, -0.3], [0.078, -0.4]], 16, 11), skin, sh, { blendTop: 0.06 });
+    rock(new THREE.IcosahedronGeometry(0.075, 1), plate, sh, { pos: [0, -0.02, 0.07], scale: [1, 1.1, 0.6] }, { crack: 0.5, relief: 0.012 });
+    rock(new THREE.CapsuleGeometry(0.07, 0.16, 4, 12), skin, sh, { rot: [Math.PI / 2, 0, 0], pos: [0, -0.47, 0.06], scale: [1.3, 0.72, 1] }, { crack: 0.4, relief: 0.006 });
+    for (const dx of [-0.055, 0, 0.055]) spike(0.02, 0.1, horn, sh, [dx, -0.49, 0.18], Math.PI / 2 + 0.3);
+    spike(0.02, 0.07, horn, sh, [0, -0.47, -0.06], -Math.PI / 2 - 0.2); // ergot
+  }
+  const g = mergeGeometries(parts, false);
+  g.computeBoundingSphere();
+  return g;
+}
+
 function buildBodyGeometry(style) {
+  if (style === 'monster') return buildMonsterGeometry();
   const hero = style === 'hero';
   BULK = hero ? 1.24 : 1.12; // carrure : le héros est massif, le mannequin plus sec
   const suit = hero ? 0x1b2847 : 0xd8b55a;      // costume / plastique mannequin
@@ -164,8 +273,8 @@ function makeBodyMaterial(style) {
   const hero = style === 'hero';
   const m = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: hero ? 0.42 : 0.55,
-    metalness: hero ? 0.25 : 0.05,
+    roughness: hero ? 0.42 : style === 'monster' ? 0.86 : 0.55,
+    metalness: hero ? 0.25 : style === 'monster' ? 0.06 : 0.05,
   });
   m.userData.uGlow = { value: 1 };
   m.onBeforeCompile = (sh) => {
@@ -180,9 +289,26 @@ function makeBodyMaterial(style) {
   return m;
 }
 
+// Os de pied (visuels, hors ragdoll) : indices N et N+1, cheville à 8 cm du sol
+export const FOOTL = N, FOOTR = N + 1, ANKLE_Y = 0.085;
+// Transfère la peau sous la cheville vers l'os de pied, avec fondu de 5 cm
+function reskinFeet(geo) {
+  const p = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
+  for (let i = 0; i < p.count; i++) {
+    const s0 = si.getX(i);
+    if (s0 !== SHL && s0 !== SHR) continue;
+    const y = p.getY(i), wf = clamp((ANKLE_Y + 0.05 - y) / 0.05, 0, 1);
+    if (wf <= 0) continue;
+    const foot = s0 === SHL ? FOOTL : FOOTR, w0 = sw.getX(i);
+    si.setXY(i, foot, s0); sw.setXY(i, w0 * wf, w0 * (1 - wf) + sw.getY(i));
+  }
+  si.needsUpdate = sw.needsUpdate = true;
+  return geo;
+}
+
 const GEO = {}, MAT = {};
 function shared(style) {
-  if (!GEO[style]) { GEO[style] = buildBodyGeometry(style); MAT[style] = makeBodyMaterial(style); }
+  if (!GEO[style]) { GEO[style] = reskinFeet(buildBodyGeometry(style)); MAT[style] = makeBodyMaterial(style); }
   return { geo: GEO[style], mat: MAT[style] };
 }
 
@@ -397,6 +523,13 @@ export class Character {
       if (s.p < 0) b.position.fromArray(s.piv);
       else { b.position.set(s.piv[0] - SEG[s.p].piv[0], s.piv[1] - SEG[s.p].piv[1], s.piv[2] - SEG[s.p].piv[2]); this.bones[s.p].add(b); }
     });
+    // os de pied : enfants des tibias, pivot à la cheville
+    this.footBones = [SHL, SHR].map((sh, k) => {
+      const b = new THREE.Bone(); b.name = k ? 'footR' : 'footL';
+      b.position.set(0, ANKLE_Y - SEG[sh].piv[1], 0); this.bones[sh].add(b); this.bones.push(b); return b;
+    });
+    this.footQ = [new THREE.Quaternion(), new THREE.Quaternion()];
+    this.footPlant = [0, 0];
     this.restLocal = this.bones.map((b) => b.position.clone());
     this.mesh.add(this.bones[0]);
     this.bones[0].updateMatrixWorld(true);
@@ -537,14 +670,25 @@ export class Character {
       const s = Math.sin(this.phase), c = Math.cos(this.phase);
       const br = Math.sin(t * 1.7) * 0.025;
       const aLeg = lerp(0.42, 0.95, run) + sprint * 0.25, aArm = lerp(0.3, 0.85, run) + sprint * 0.4;
-      const lean = 0.03 + 0.16 * run + 0.22 * sprint;
-      S(T, PELVIS, 0.04 * run * moving, s * 0.12 * moving, -c * 0.04 * moving);
-      S(T, CHEST, lerp(0.02 + br, lean, moving), -s * (0.18 + 0.12 * run) * moving, c * 0.03 * moving);
-      S(T, HEAD, lerp(-0.02 - br * 0.5, -lean * 0.7, moving), clamp(this.lookYaw, -0.9, 0.9) * 0.6 + s * 0.08 * moving, 0);
-      S(T, UAL, lerp(0.05, s * aArm, moving), 0, lerp(0.12 + br * 0.5, 0.12 + 0.08 * run, moving));
-      S(T, UAR, lerp(0.05, -s * aArm, moving), 0, lerp(-0.12 - br * 0.5, -0.12 - 0.08 * run, moving));
-      S(T, LAL, -lerp(0.25, 0.35 + 1.25 * run + sprint * 0.3, moving));
-      S(T, LAR, -lerp(0.25, 0.35 + 1.25 * run + sprint * 0.3, moving));
+      // pente dans l'axe de la marche : on se penche en montée, on retient en descente
+      let slope = 0;
+      if (this.world && this.world.normalAt && hv > 0.5) {
+        this.world.normalAt(this.pos.x, this.pos.z, _v3).normalize();
+        slope = -clamp((_v3.x * this.vel.x + _v3.z * this.vel.z) / hv, -0.6, 0.6);
+      }
+      this.slopeLean = lerp(this.slopeLean || 0, slope, smooth(4, dt));
+      const lean = 0.03 + 0.16 * run + 0.22 * sprint + this.slopeLean * 0.45 * moving;
+      // valeurs biomécaniques : bassin ±4-5° en lacet et en bascule, buste en contre-rotation,
+      // tête stabilisée, mains en retard de phase (overlap), légère asymétrie gauche/droite
+      const chestYaw = -s * (0.18 + 0.12 * run) * moving;
+      S(T, PELVIS, 0.04 * run * moving, s * 0.075 * moving, -c * (0.075 - 0.03 * run) * moving);
+      S(T, CHEST, lerp(0.02 + br, lean, moving), chestYaw, c * 0.03 * moving);
+      S(T, HEAD, lerp(-0.02 - br * 0.5, -lean * 0.7, moving), clamp(this.lookYaw, -0.9, 0.9) * 0.6 - chestYaw * 0.8 - s * 0.075 * moving * 0.6, -c * 0.02 * moving);
+      const sl = Math.sin(this.phase - 0.35);
+      S(T, UAL, lerp(0.05, s * aArm * 1.04, moving), 0, lerp(0.12 + br * 0.5, 0.12 + 0.08 * run, moving));
+      S(T, UAR, lerp(0.05, -s * aArm * 0.97, moving), 0, lerp(-0.12 - br * 0.5, -0.12 - 0.08 * run, moving));
+      S(T, LAL, -lerp(0.25, 0.35 + 1.25 * run + sprint * 0.3 + 0.3 * Math.max(0, -sl) * (1 - run * 0.5), moving));
+      S(T, LAR, -lerp(0.25, 0.35 + 1.25 * run + sprint * 0.3 + 0.3 * Math.max(0, sl) * (1 - run * 0.5), moving));
       const kA = lerp(0.65, 1.65, run) + sprint * 0.35;
       S(T, THL, lerp(-0.04, -s * aLeg - 0.08 * run, moving), 0, 0.04);
       S(T, THR, lerp(-0.04, s * aLeg - 0.08 * run, moving), 0, -0.04);
@@ -724,35 +868,76 @@ export class Character {
     this.recordPivots(dt);
   }
 
-  // Pieds adaptés au terrain : le bassin descend pour le pied le plus bas,
-  // l'autre jambe se plie (IK analytique à deux os, cuisse 0,45 m / tibia 0,46 m).
-  footIK(dt) {
-    const want = this.loco === 'ground' && this.grounded && this.world && this.landT <= 0 ? 1 : 0;
-    this.ikW = lerp(this.ikW || 0, want, smooth(10, dt || 1 / 60));
-    if (this.ikW < 0.02) { this.ikPelvis = 0; return; }
-    const b = this.bones, feet = [SHL, SHR], off = [0, 0];
-    for (let k = 0; k < 2; k++) {
-      _v.set(0, -0.48, 0.03).applyMatrix4(b[feet[k]].matrixWorld);
-      off[k] = clamp(this.world.heightAt(_v.x, _v.z) + 0.015 - (_v.y - 0.035), -0.45, 0.45);
+  // Sol sous un point : rayon physique (terrain, rochers, caisses, structures), repli sur la hauteur du terrain
+  probeGround(x, y, z, outN) {
+    const R = this.RAPIER;
+    if (this.physics && R) {
+      const ray = new R.Ray({ x, y: y + 0.7, z }, { x: 0, y: -1, z: 0 });
+      const hit = this.physics.castRayAndGetNormal(ray, 1.6, true, R.QueryFilterFlags.EXCLUDE_SENSORS, (G_WORLD | G_PROP) << 16 | (G_WORLD | G_PROP));
+      if (hit) { outN.set(hit.normal.x, hit.normal.y, hit.normal.z); if (outN.y < 0.35) outN.set(0, 1, 0); return y + 0.7 - hit.timeOfImpact; }
     }
-    // le personnage tient sur sa capsule : on ne compense que l'écart avec le sol réel
-    const low = Math.min(off[0], off[1]);
-    const pelvisTarget = clamp(low, -0.32, 0.05) * this.ikW;
-    this.ikPelvis = lerp(this.ikPelvis || 0, pelvisTarget, smooth(14, dt || 1 / 60));
-    b[0].position.y += this.ikPelvis;
-    const L1 = 0.45, L2 = 0.46;
+    this.world.normalAt ? this.world.normalAt(x, z, outN).normalize() : outN.set(0, 1, 0);
+    return this.world.heightAt(x, z);
+  }
+
+  // Pieds adaptés au sol (rig « reverse foot » simplifié) :
+  // 1. sonde physique sous chaque cheville ; 2. le bassin descend pour le pied le plus bas ;
+  // 3. IK analytique cuisse/tibia (0,45/0,46 m) pour poser l'autre pied sur la marche ou le rocher ;
+  // 4. la semelle s'aligne sur la normale du support quand le pied porte, suit l'animation en l'air.
+  footIK(dt) {
+    dt = dt || 1 / 60;
+    const b = this.bones, feet = [SHL, SHR], off = [0, 0], nrm = [_fn0, _fn1];
+    const want = this.loco === 'ground' && this.grounded && this.world && this.landT <= 0 ? 1 : 0;
+    this.ikW = lerp(this.ikW || 0, want, smooth(10, dt));
+    const hv = Math.hypot(this.vel.x, this.vel.z);
     for (let k = 0; k < 2; k++) {
-      const lift = clamp((off[k] - this.ikPelvis) * this.ikW, 0, 0.4);
-      if (lift < 0.003) continue;
-      const th = k ? THR : THL, sh = feet[k];
-      const knee = b[sh].quaternion; _e.setFromQuaternion(knee, 'YXZ');
-      const kneeA = Math.max(0, _e.x);
-      const len = Math.sqrt(L1 * L1 + L2 * L2 + 2 * L1 * L2 * Math.cos(kneeA));
-      const target = Math.max(0.35, len - lift);
-      const kneeB = Math.acos(clamp((target * target - L1 * L1 - L2 * L2) / (2 * L1 * L2), -1, 1));
-      const dk = Math.max(0, kneeB - kneeA);
-      _q.setFromAxisAngle(_ax.set(1, 0, 0), dk); b[sh].quaternion.premultiply(_q);
-      _q.setFromAxisAngle(_ax.set(1, 0, 0), -dk * 0.5); b[th].quaternion.multiply(_q);
+      const ank = _v.setFromMatrixPosition(this.footBones[k].matrixWorld);
+      const gy = this.world ? this.probeGround(ank.x, ank.y, ank.z, nrm[k]) : ank.y - ANKLE_Y;
+      off[k] = clamp(gy - (ank.y - ANKLE_Y), -0.45, 0.45);
+      // pied porteur : proche du sol et pas en phase de lever
+      const gap = -off[k];
+      this.footPlant[k] = lerp(this.footPlant[k], this.ikW * clamp(1 - (gap - 0.02) / 0.09, 0, 1), smooth(hv > 3 ? 22 : 12, dt));
+    }
+    if (this.ikW >= 0.02) {
+      const low = Math.min(off[0], off[1]);
+      const pelvisTarget = clamp(low, -0.32, 0.05) * this.ikW;
+      this.ikPelvis = lerp(this.ikPelvis || 0, pelvisTarget, smooth(14, dt));
+      b[0].position.y += this.ikPelvis;
+      const L1 = 0.45, L2 = 0.46;
+      for (let k = 0; k < 2; k++) {
+        const lift = clamp((off[k] - this.ikPelvis) * this.ikW, 0, 0.4);
+        if (lift < 0.003) continue;
+        const th = k ? THR : THL, sh = feet[k];
+        _e.setFromQuaternion(b[sh].quaternion, 'YXZ');
+        const kneeA = Math.max(0, _e.x);
+        const len = Math.sqrt(L1 * L1 + L2 * L2 + 2 * L1 * L2 * Math.cos(kneeA));
+        const target = Math.max(0.35, len - lift);
+        const kneeB = Math.acos(clamp((target * target - L1 * L1 - L2 * L2) / (2 * L1 * L2), -1, 1));
+        const dk = Math.max(0, kneeB - kneeA);
+        _q.setFromAxisAngle(_ax.set(1, 0, 0), dk); b[sh].quaternion.premultiply(_q);
+        _q.setFromAxisAngle(_ax.set(1, 0, 0), -dk * 0.5); b[th].quaternion.multiply(_q);
+      }
+    } else this.ikPelvis = 0;
+    this.mesh.updateMatrixWorld(true);
+    // chevilles : semelle sur la normale du support quand le pied porte ; en l'air, le pied
+    // compense 60 % de l'angle du tibia (pas de pointe qui pique) et se tend un peu (toe-off)
+    _qY.setFromAxisAngle(UP, this.yaw);
+    for (let k = 0; k < 2; k++) {
+      const fb = this.footBones[k], sh = b[feet[k]];
+      sh.getWorldQuaternion(_qS); _qSi.copy(_qS).invert();
+      // orientation monde voulue en appui : lacet du corps incliné sur la normale
+      _qN.setFromUnitVectors(UP, nrm[k]);
+      _qW.copy(_qN).multiply(_qY);
+      _qPlant.copy(_qSi).multiply(_qW); // locale (dans le repère du tibia)
+      // en l'air : compenser une partie de l'inclinaison du tibia + légère extension
+      _qFree.copy(_qSi).multiply(_qY).slerp(_qId, 0.4);
+      _qT2.setFromAxisAngle(_ax.set(1, 0, 0), 0.25 * clamp(hv / 6, 0, 1) * (1 - this.footPlant[k]));
+      _qFree.multiply(_qT2);
+      const w = this.mode === 'anim' ? this.footPlant[k] : 0;
+      _qT2.copy(_qFree).slerp(_qPlant, w);
+      if (this.mode !== 'anim') _qT2.identity();
+      this.footQ[k].slerp(_qT2, smooth(this.mode === 'anim' ? 26 : 8, dt));
+      fb.quaternion.copy(this.footQ[k]);
     }
     this.mesh.updateMatrixWorld(true);
   }
@@ -770,6 +955,8 @@ export class Character {
   // ---------------------------------------------------------------------
   // vel : vitesse héritée ; opts : { strength, impulse (Vector3), at (index segment), spin }
   goRagdoll(vel, opts = {}) {
+    // pieds : retour à l'axe du tibia (la cheville du ragdoll est rigide)
+    if (this.footBones) for (let k = 0; k < 2; k++) { this.footQ[k].identity(); this.footBones[k].quaternion.identity(); this.footPlant[k] = 0; }
     if (this.mode === 'ragdoll') {
       if (opts.impulse) this.applyRagImpulse(opts.impulse, opts.at ?? CHEST);
       return;
@@ -1126,6 +1313,9 @@ export class Character {
 const _qInv = new THREE.Quaternion(), _qRel = new THREE.Quaternion(), _qT = new THREE.Quaternion();
 const _qA = new THREE.Quaternion(), _qB = new THREE.Quaternion();
 const _ax = new THREE.Vector3();
+const _fn0 = new THREE.Vector3(0, 1, 0), _fn1 = new THREE.Vector3(0, 1, 0);
+const _qY = new THREE.Quaternion(), _qS = new THREE.Quaternion(), _qSi = new THREE.Quaternion(), _qN = new THREE.Quaternion();
+const _qW = new THREE.Quaternion(), _qPlant = new THREE.Quaternion(), _qFree = new THREE.Quaternion(), _qT2 = new THREE.Quaternion(), _qId = new THREE.Quaternion();
 // Pose de repos debout (fin du relevé)
 const IDLE = new Float32Array(N * 3);
 S(IDLE, UAL, 0.05, 0, 0.12); S(IDLE, LAL, -0.25); S(IDLE, UAR, 0.05, 0, -0.12); S(IDLE, LAR, -0.25);

@@ -18,7 +18,7 @@
 <style>
   :root { --amber:#ffb36b; --slate:#2b3a55; --cyan:#5ff0ff; --coral:#ff5a4e; --cream:#f4ead8; --night:#0d1424; --glass:rgba(13,20,36,.42); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin:0; height:100%; overflow:hidden; background:var(--night); color:var(--cream);
+  html, body { margin:0; height:100%; width:100%; position:fixed; inset:0; overflow:hidden; background:var(--night); color:var(--cream);
     font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; overscroll-behavior:none; }
   canvas#game { position:fixed; inset:0; width:100%; height:100%; display:block; }
   .hidden { display:none !important; }
@@ -34,6 +34,8 @@
     font-size:clamp(46px, 11vw, 120px); color:var(--cream); transform:rotate(-4deg) skewX(-6deg);
     text-shadow: 0 2px 0 #c9452f, 0 4px 0 #a8341f, 0 6px 0 #7e2414, 0 12px 26px rgba(0,0,0,.55); }
   .logo span { color:var(--amber); }
+  .story p { max-width:560px; line-height:1.55; opacity:.9; margin:0 0 12px; font-size:15px; }
+  .story h2 { margin-bottom:14px; }
   .tagline { margin-top:14px; font-size:clamp(13px,2.2vw,18px); letter-spacing:.32em; text-transform:uppercase; opacity:.85; transform:rotate(-2deg); }
 
   /* ---------- menus ---------- */
@@ -160,11 +162,12 @@
 <div id="title" class="screen hidden">
   <div>
     <div class="logo">CASSE<span>-</span>COU</div>
-    <div class="tagline">Vole. Percute. Relève-toi.</div>
+    <div class="tagline">Encaisse. Relève-toi. Frappe.</div>
     <div class="menu">
       <button class="btn primary" id="bPlay">Jouer</button>
       <button class="btn" id="bChal">Défis</button>
       <button class="btn" id="bSet">Réglages</button>
+      <button class="btn" id="bStory">Histoire</button>
       <button class="btn" id="bHelp">Commandes</button>
     </div>
   </div>
@@ -195,6 +198,13 @@
   <div class="actions"><button class="btn primary" id="sClose">Fermer</button></div>
 </div></div>
 
+<div id="story" class="panel hidden"><div class="card story">
+  <h2>Vallombre, trois hivers après l'impact</h2>
+  <p>Un éclat de météore s'est logé contre le sternum de Noé Arden, guide de haute montagne, quand l'avalanche l'a enseveli. Il en est ressorti vivant, sans une fracture.</p>
+  <p>L'Éclat ne lui donne pas la force : il <b>absorbe les chocs et les rend</b>. Chaque chute recharge le cristal. Noé encaisse ce qui tuerait n'importe qui, il se relève et il frappe plus fort.</p>
+  <p>Le même impact a ouvert la <b>Brèche</b> sous la falaise. Les <b>Fendus</b>, des colosses de roche fissurée de lave, en remontent et marchent vers l'Éclat. Personne d'autre ne peut les arrêter.</p>
+  <div class="actions"><button class="btn primary" id="stGo">Y aller</button></div>
+</div></div>
 <div id="help" class="panel hidden"><div class="card">
   <h2>Commandes</h2>
   <div class="keys">
@@ -202,13 +212,13 @@
     <b>Glisser / souris</b><span>Tourner la caméra et viser</span>
     <b>Saut / Espace</b><span>Sauter, garder pour un super-saut, 2e appui en l'air pour voler, garder en vol pour monter</span>
     <b>Descendre / C</b><span>Descendre en vol, atterrir près du sol</span>
-    <b>Turbo / Maj</b><span>Super-vitesse au sol, turbo en vol</span>
-    <b>Coup / clic gauche</b><span>Combo de poings (en vol : coup volant)</span>
-    <b>Onde / F</b><span>Onde de choc ; depuis les airs : piqué dévastateur</span>
-    <b>Télékinésie / E / clic droit</b><span>Attraper ce qui est visé, puis le lancer</span>
-    <b>Rayon / R</b><span>Rayon d'énergie (garder)</span>
+    <b>Mach / Maj</b><span>Super-vitesse au sol, turbo en vol</span>
+    <b>Frappe / clic gauche</b><span>Combo de frappes d'impact (en vol : coup volant)</span>
+    <b>Séisme / F</b><span>Frappe au sol, renverse tout à 10 m ; depuis les airs : piqué dévastateur</span>
+    <b>Emprise / E / clic droit</b><span>Attraper ce qui est visé, puis le lancer</span>
+    <b>Lance / R</b><span>Lance thermique (garder)</span>
     <b>Ralenti / T</b><span>Ralenti manuel</span>
-    <b>Lâcher / G</b><span>Se laisser tomber comme un pantin. Pendant une chute : Saut pour reprendre le vol</span>
+    <b>Lâcher / G</b><span>Se laisser tomber comme un pantin. Chaque crash recharge l'énergie (Retour de force). Pendant une chute : Saut pour reprendre le vol</span>
     <b>Échap</b><span>Pause</span>
   </div>
   <div class="actions"><button class="btn primary" id="hClose">Compris</button></div>
@@ -244,11 +254,11 @@
 <div id="stick"><div id="knob"></div></div>
 <div id="actions" class="hidden">
   <button class="act big" data-btn="jump" id="aJump"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6 11l6-6 6 6"/></svg><span id="aJumpL">SAUT</span></button>
-  <button class="act m" data-btn="punch" style="right:118px;bottom:4px"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 9c0-1.7 1.3-3 3-3h5.5c1.9 0 3.5 1.6 3.5 3.5V14c0 2.8-2.2 5-5 5h-2.5C8.7 19 7 17.3 7 15.2V9z"/><path d="M7 11H5.5C4.7 11 4 10.3 4 9.5S4.7 8 5.5 8H7" opacity=".7"/></svg><span>COUP</span></button>
-  <button class="act m" data-btn="turbo" style="right:110px;bottom:92px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l7 5-7 5M12 7l7 5-7 5"/></svg><span>TURBO</span></button>
-  <button class="act m" data-btn="shock" style="right:36px;bottom:126px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 3a9 9 0 0 1 9 9M3 12a9 9 0 0 1 9-9M12 21a9 9 0 0 1-9-9M21 12a9 9 0 0 1-9 9" opacity=".75"/></svg><span>ONDE</span></button>
-  <button class="act s" data-btn="beam" style="right:198px;bottom:56px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12h11M14 8l7 4-7 4z"/></svg><span>RAYON</span></button>
-  <button class="act s" data-btn="tk" id="aTk" style="right:190px;bottom:140px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12M11 11V5a1.5 1.5 0 0 1 3 0v6M14 11V6.5a1.5 1.5 0 0 1 3 0V14c0 3.3-2.7 6-6 6s-5-2-6-4l-1.5-3a1.5 1.5 0 0 1 2.6-1.5L8 13"/></svg><span id="aTkL">SAISIR</span></button>
+  <button class="act m" data-btn="punch" style="right:118px;bottom:4px"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 9c0-1.7 1.3-3 3-3h5.5c1.9 0 3.5 1.6 3.5 3.5V14c0 2.8-2.2 5-5 5h-2.5C8.7 19 7 17.3 7 15.2V9z"/><path d="M7 11H5.5C4.7 11 4 10.3 4 9.5S4.7 8 5.5 8H7" opacity=".7"/></svg><span>FRAPPE</span></button>
+  <button class="act m" data-btn="turbo" style="right:110px;bottom:92px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l7 5-7 5M12 7l7 5-7 5"/></svg><span>MACH</span></button>
+  <button class="act m" data-btn="shock" style="right:36px;bottom:126px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 3a9 9 0 0 1 9 9M3 12a9 9 0 0 1 9-9M12 21a9 9 0 0 1-9-9M21 12a9 9 0 0 1-9 9" opacity=".75"/></svg><span>SÉISME</span></button>
+  <button class="act s" data-btn="beam" style="right:198px;bottom:56px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12h11M14 8l7 4-7 4z"/></svg><span>LANCE</span></button>
+  <button class="act s" data-btn="tk" id="aTk" style="right:190px;bottom:140px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12M11 11V5a1.5 1.5 0 0 1 3 0v6M14 11V6.5a1.5 1.5 0 0 1 3 0V14c0 3.3-2.7 6-6 6s-5-2-6-4l-1.5-3a1.5 1.5 0 0 1 2.6-1.5L8 13"/></svg><span id="aTkL">EMPRISE</span></button>
   <button class="act s hidden" data-btn="down" id="aDown" style="right:20px;bottom:206px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v13M6 13l6 6 6-6"/></svg><span>DESCENDRE</span></button>
 </div>
 

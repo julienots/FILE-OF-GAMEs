@@ -41,6 +41,9 @@ async function run(label, ctxOpts) {
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${outDir}/${label}_01_title.png` });
   await page.click('#bPlay');
+  // première partie : écran d'histoire
+  await page.waitForTimeout(300);
+  if (await page.isVisible('#story')) { await page.screenshot({ path: `${outDir}/${label}_01b_story.png` }); await page.click('#stGo'); }
   await page.waitForTimeout(1200);
   await page.screenshot({ path: `${outDir}/${label}_02_start.png` });
 
@@ -137,6 +140,23 @@ async function run(label, ctxOpts) {
   check(`${label}: positions finies`, finite);
   const calls = await page.evaluate(() => window.__cassecou.renderer.info.render.calls);
   check(`${label}: appels de rendu < 140`, calls < 140, `${calls}`);
+  // Fendus : apparition, coup de poing réel, mort et dissolution
+  await page.waitForFunction(() => window.__cassecou.game.monsters.aliveCount > 0, null, { timeout: 30000 }).catch(() => {});
+  st = await page.evaluate(() => window.__cassecou.game.monsters.aliveCount);
+  check(`${label}: monstres apparus`, st > 0, `${st} vivant(s)`);
+  st = await page.evaluate(() => {
+    const g = window.__cassecou.game, h = g.hero, m = g.monsters.list.find((x) => !x.mai.dead && x.mode === 'anim') || g.monsters.list[0];
+    if (!m) return { ok: false };
+    const p = m.pos.clone(); p.x += 1.4; p.y = g.world.heightAt(p.x, p.z) + 0.95; h.teleport(p); h.yaw = Math.atan2(m.pos.x - p.x, m.pos.z - p.z);
+    const hp0 = m.mai.hp; g.doPunch(3); return { ok: true, hp0, hp1: m.mai.hp, mode: m.mode };
+  });
+  check(`${label}: un coup blesse un monstre`, st.ok && st.hp1 !== null && st.hp1 < st.hp0, JSON.stringify(st));
+  await page.screenshot({ path: `${outDir}/${label}_12b_monster.png` });
+  st = await page.evaluate(() => { const g = window.__cassecou.game, k0 = g.monsters.kills, m = g.monsters.list[0]; if (m) g.monsters.damage(m, 999, m.pos.clone().set(0, 0, 1), 'test'); return k0; });
+  await page.waitForTimeout(3000);
+  const k1 = await page.evaluate(() => window.__cassecou.game.monsters.kills);
+  check(`${label}: monstre abattu`, k1 > st, `kills ${st} -> ${k1}`);
+
   // pause / reprise
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   const paused = await page.evaluate(() => !document.getElementById('pause').classList.contains('hidden'));

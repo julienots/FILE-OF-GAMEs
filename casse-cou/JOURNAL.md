@@ -43,3 +43,22 @@ Jeu bac à sable mobile inspiré d'un reel Instagram (prototype « Mostly Ouch �
 
 - Essai sur un vrai téléphone (ouvrir `casse-cou/index.html` via un petit serveur local ou l'hébergement de son choix).
 - Validation avant une PR vers `develop` (aucune PR créée).
+
+## Session 2 (version 1.1)
+
+Demande : supprimer la bande noire, lore, pouvoirs plus « badass » et réalistes, rig et animations poussés, pieds adaptés à toute surface, monstres à combattre.
+
+- Bande noire : fenêtre Android vraiment plein écran (sous l'encoche et les barres), redimensionnement sur `visualViewport`. **Non vérifié sur téléphone.**
+- Lore : `narrative/casse-cou/LORE.md` (Noé Arden, l'Éclat, la Brèche, les Fendus), écran Histoire au premier lancement, pouvoirs renommés (Frappe, Mach, Séisme, Lance, Emprise), Retour de force (chaque crash recharge l'énergie).
+- Pouvoirs : Frappe d'impact chargée (garder puis relâcher), Séisme en deux temps (bond, puis écrasement à deux mains, l'onde part à l'impact), arrêt sur impact (hitstop) réellement appliqué.
+- Rig : 2 os de pied visuels hors ragdoll (peau sous la cheville transférée), IK par rayon physique sur terrain, rochers, caisses et structures, semelle alignée sur la normale en appui, compensation de cheville en l'air, bassin et genou compensés. Cycle de marche recalé sur des valeurs biomécaniques (bassin ±4-5°, contre-rotation du buste, tête stabilisée, retard des avant-bras, asymétrie), penché en pente et dans les virages.
+- Monstres (agent dédié) : `src/monsters.js`, style `monster` dans `character.js`. Vagues de 3 à 4, IA avec télégraphe, coups lourds, renversement, mort et dissolution.
+
+| # | Gravité | Description | État |
+|---|---|---|---|
+| 9 | Majeure | Identifiant `sClose` en double (Histoire et Réglages) | Corrigé (`stGo`) |
+| 10 | Mineure | `hitstop` défini mais jamais appliqué | Corrigé |
+| 11 | À surveiller | Image vide ponctuelle dans les captures SwiftShader juste après une téléportation, valeurs toutes finies, image suivante correcte | Ouvert, probablement propre au rendu logiciel |
+| 12 | Limite | Monstres au gabarit 1,9 m (pas d'échelle globale possible sans refaire les colliders du ragdoll) | Ouvert |
+
+Tests : `tests/claude/casse_cou_smoke.mjs` **36/36** (ajouts : écran Histoire, apparition des monstres, coup qui blesse, monstre abattu).

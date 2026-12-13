@@ -80,7 +80,7 @@ class UI {
     if (d.alt !== L.alt) { L.alt = d.alt; $('alt').textContent = d.alt; }
     const flying = d.fly && d.mode === 'anim';
     if (flying !== L.fly) { L.fly = flying; $('aDown').classList.toggle('hidden', !flying); $('aJumpL').textContent = flying ? 'MONTER' : 'SAUT'; }
-    if (d.held !== L.held) { L.held = d.held; $('aTkL').textContent = d.held ? 'LANCER' : 'SAISIR'; }
+    if (d.held !== L.held) { L.held = d.held; $('aTkL').textContent = d.held ? 'LANCER' : 'EMPRISE'; }
     if (d.aim !== L.aim) { L.aim = d.aim; $('cross').classList.toggle('hot', d.aim); }
     const rag = d.mode !== 'anim';
     if (rag !== L.rag) { L.rag = rag; for (const id of ['aTk']) $(id).classList.toggle('dim', rag); $('aJumpL').textContent = rag ? 'REPRENDRE' : (flying ? 'MONTER' : 'SAUT'); }
@@ -179,6 +179,9 @@ async function boot() {
     fx.setViewport(game.viewH, camera.fov);
   }
   addEventListener('resize', resize);
+  // WebView Android : la taille change quand les barres système se cachent
+  if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+  addEventListener('orientationchange', () => setTimeout(resize, 120));
   buildComposer();
   resize();
 
@@ -231,7 +234,16 @@ async function boot() {
     $('qualNote').textContent = '';
     show('settings', true);
   }
-  $('bPlay').onclick = startPlay;
+  // première partie : l'histoire d'abord
+  $('bPlay').onclick = () => {
+    let seen = false; try { seen = !!localStorage.getItem('cassecou.seenStory'); } catch { /* stockage indisponible */ }
+    if (seen) return startPlay();
+    try { localStorage.setItem('cassecou.seenStory', '1'); } catch { /* idem */ }
+    audio.unlock(); audio.uiClick(); show('title', false); show('story', true); storyThenPlay = true;
+  };
+  let storyThenPlay = false;
+  $('bStory').onclick = () => { audio.unlock(); audio.uiClick(); show('story', true); };
+  $('stGo').onclick = () => { show('story', false); if (storyThenPlay) { storyThenPlay = false; startPlay(); } else audio.uiClick(); };
   $('bSet').onclick = () => { audio.unlock(); audio.uiClick(); openSettings(); };
   $('bHelp').onclick = () => { audio.unlock(); audio.uiClick(); show('help', true); };
   $('bChal').onclick = () => { audio.unlock(); audio.uiClick(); openChallenges(); };

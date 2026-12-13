@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Character, GRAVITY, PELVIS, CHEST, HEAD, LAR, LAL, SHL, SHR } from './character.js';
 import { G_WORLD, G_PROP, G_RAGDOLL } from './groups.js';
 import { clamp, lerp, smooth, noise1, angleLerp } from './util.js';
+import { Monsters } from './monsters.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
@@ -65,7 +66,7 @@ export class Game {
     // état du héros
     this.energy = 100; this.energyDelay = 0;
     this.airT = 0; this.jumpBoost = 0; this.jumpCount = 0; this.punchSide = 0; this.punchT = 0;
-    this.prevVy = 0; this.lastFlyT = 0; this.boomCd = 0; this.slamming = false;
+    this.prevVy = 0; this.lastFlyT = 0; this.boomCd = 0; this.slamming = false; this.hitstop = 0; this.frozen = false;
     this.held = null; // { kind: 'prop'|'npc', prop?, ch? }
     this.beamOn = false;
     this.crashStart = null;
@@ -88,6 +89,8 @@ export class Game {
       const info = world.colliderInfo.get(col.handle);
       return !(info && info.kind === 'prop' || (info && info.prop));
     };
+    // les Fendus (monstres) : vagues, IA, dégâts
+    this.monsters = new Monsters(this);
   }
 
   // -------------------------------------------------------------------------
@@ -97,7 +100,7 @@ export class Game {
     const inp = this.input;
     inp.poll();
     this.updateTimeScale(realDt);
-    const dt = realDt * this.timeScale;
+    const dt = realDt * this.timeScale * (this.frozen ? 0.04 : 1);
     this.simT += dt;
 
     // physique à pas fixe, en temps simulé
@@ -116,6 +119,7 @@ export class Game {
 
     this.updateHero(dt, realDt);
     for (const c of this.npcs) this.updateNpc(c, dt);
+    this.monsters.update(dt);
     this.updateHeld(dt);
     this.checkProximityHits();
 
@@ -169,6 +173,9 @@ export class Game {
     this.timeScale = lerp(this.timeScale, target, smooth(k, realDt));
     if (Math.abs(this.timeScale - target) < 0.005) this.timeScale = target;
     this.audio.setTimeScale(this.timeScale);
+    // arrêt sur impact (hitstop) : quelques centièmes de seconde quasi figés, sans toucher au ralenti lissé
+    this.frozen = false;
+    if (this.hitstop > 0) { this.hitstop -= realDt; this.frozen = true; }
   }
 
   // -------------------------------------------------------------------------
@@ -233,8 +240,10 @@ export class Game {
       const hv = Math.hypot(h.vel.x, h.vel.z);
       // pendant un coup encaissé, le recul ne doit pas faire pivoter le héros
       if (hv > 0.3 && (h.flinchT > 0.45 || mag > 0.3)) h.yaw = angleLerp(h.yaw, Math.atan2(h.vel.x, h.vel.z), smooth(turbo ? 8 : 11, dt));
-      // inclinaison dans les virages
-      h.bodyRoll = lerp(h.bodyRoll, 0, smooth(6, dt)); h.bodyPitch = lerp(h.bodyPitch, 0, smooth(8, dt));
+      // inclinaison dans les virages : on se penche vers l'intérieur, proportionnel à vitesse × virage
+      const yr = (h.yaw - (this.prevGroundYaw ?? h.yaw)); this.prevGroundYaw = h.yaw;
+      const turn = Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(dt, 1e-4);
+      h.bodyRoll = lerp(h.bodyRoll, clamp(-turn * hv * 0.012, -0.32, 0.32), smooth(6, dt)); h.bodyPitch = lerp(h.bodyPitch, 0, smooth(8, dt));
       h.turbo = turbo ? 1 : 0;
       if (P.jump) {
         h.vel.y = 9.5; h.loco = 'air'; this.airT = 0; this.jumpBoost = 0; this.jumpCount = 1;
@@ -243,6 +252,7 @@ export class Game {
       }
     } else if (h.loco === 'air') {
       this.airT += dt;
+      if (this.slamming && this.slamDelay > 0) { this.slamDelay -= dt; if (this.slamDelay <= 0) { h.vel.y = -38; this.audio.whoosh(1); } }
       // saut puissant si on garde le bouton
       if (H.jump && this.airT < 0.42 && this.jumpCount === 1) { h.vel.y = Math.min(h.vel.y + 62 * dt, 30); this.jumpBoost += dt; }
       const ac = 12;
@@ -388,6 +398,8 @@ export class Game {
     this.crashStart = { kmh, kind, t: 0, bounces: 0, lastBounce: -1 };
     if (kmh > this.stats.maxImpact) { this.stats.maxImpact = Math.round(kmh); }
     this.stats.totalOuch++; this.sessionOuch++;
+    // Retour de force : l'Éclat absorbe le choc et recharge l'énergie
+    if (kind !== 'drop') this.energy = Math.min(100, this.energy + clamp(kmh * 0.18, 4, 45));
   }
 
   updateCrash(dt) {
@@ -418,15 +430,35 @@ export class Game {
       this.pendingPunch = 0.07;
       this.audio.punch(false);
     }
+    // Frappe d'impact chargée : garder le bouton, relâcher après 0,45 s
+    if (H.punch) {
+      this.punchHold = (this.punchHold || 0) + dt;
+      if (this.punchHold > 0.45) {
+        if (!this.charging) { this.charging = true; this.audio.whoosh(0.5); h.startAction('punchR', 1); h.action.hold = true; h.action.t = 0; }
+        if (Math.random() < dt * 30) this.fx.sparks(_v.copy(h.pivW[5] || h.pos).add(_v2.set(0, 0, 0)), 2, [1, 0.6, 0.25], 2.5);
+        this.cam.shake = Math.max(this.cam.shake, Math.min(0.15, (this.punchHold - 0.45) * 0.2));
+      }
+    } else {
+      if (this.charging) {
+        const k = clamp((this.punchHold - 0.45) / 0.8, 0, 1);
+        this.charging = false;
+        h.action = null; h.startAction('punchR', 0.42);
+        this.pendingPunch = 0.06; this.punchMul = 2 + k * 2.5; this.punchT = 0.45;
+        if (h.loco !== 'fly') { const f = _v.set(Math.sin(h.yaw), 0, Math.cos(h.yaw)); h.vel.addScaledVector(f, 5 + k * 6); }
+        this.audio.whoosh(1);
+      }
+      this.punchHold = 0;
+    }
     if (this.pendingPunch !== undefined && this.pendingPunch !== null) {
       this.pendingPunch -= dt;
-      if (this.pendingPunch <= 0) { this.pendingPunch = null; this.doPunch(); }
+      if (this.pendingPunch <= 0) { this.pendingPunch = null; this.doPunch(this.punchMul || 1); this.punchMul = 1; }
     }
     // onde de choc
     if (P.shock && this.energy >= 25) {
       this.useEnergy(25);
-      if (h.loco === 'ground') { h.startAction('slam', 0.4); h.landT = 0.5; h.landHeavy = 1; this.shockwave(_v.set(h.pos.x, h.feetY(), h.pos.z), 1); }
-      else { this.slamming = true; h.loco = 'air'; h.vel.set(h.vel.x * 0.2, -55, h.vel.z * 0.2); h.startAction('slam', 0.5); h.action.hold = true; this.audio.whoosh(1); }
+      // Séisme : petit bond bras levés, puis on s'écrase au sol à deux mains (l'onde part à l'impact)
+      if (h.loco === 'ground') { this.slamming = true; this.slamDelay = 0.26; this.slamPower = 1.2; h.loco = 'air'; this.airT = 0.5; h.vel.set(h.vel.x * 0.3, 7.5, h.vel.z * 0.3); h.startAction('slam', 0.6); h.action.hold = true; this.audio.whoosh(0.6); }
+      else { this.slamming = true; this.slamDelay = 0; this.slamPower = 1.7; h.loco = 'air'; h.vel.set(h.vel.x * 0.2, -55, h.vel.z * 0.2); h.startAction('slam', 0.5); h.action.hold = true; this.audio.whoosh(1); }
     }
     // télékinésie
     if (P.tk) { if (this.held) this.throwHeld(); else this.grab(); }
@@ -456,7 +488,8 @@ export class Game {
     this.fx.setBeam(true, from, to, this.simT);
     if (!res) return;
     const push = _v4.copy(dir);
-    if (res.ch) {
+    if (res.ch && res.ch.monster) this.monsters.onBeam(res.ch, push, dt, res.seg);
+    else if (res.ch) {
       const c = res.ch;
       if (c.mode !== 'ragdoll') { c.goRagdoll(_v.copy(push).multiplyScalar(8).add(c.vel), { strength: 0.4 }); this.onNpcLaunched(c, 10); }
       else c.applyRagImpulse(push.multiplyScalar(74 * 45 * dt), res.seg ?? CHEST);
@@ -471,15 +504,15 @@ export class Game {
     if (Math.random() < dt * 30) this.fx.smoke.emit(to.x, to.y, to.z, 0, 1.5, 0, 1.2, 0.3, 1.6, 0.35, 0.33, 0.32, 0.5, -0.5, 1);
   }
 
-  doPunch() {
+  doPunch(mul = 1) {
     const h = this.hero;
     const fwd = _v.set(Math.sin(h.yaw), 0, Math.cos(h.yaw));
     if (h.loco === 'fly') fwd.copy(this.aimDir);
     const speed = h.vel.length();
-    const reach = 1.9 + speed * 0.05;
+    const reach = (1.9 + speed * 0.05) * (mul > 1 ? 1.5 : 1);
     const center = _v2.copy(h.pos).addScaledVector(fwd, reach * 0.6).add(_v3.set(0, h.loco === 'fly' ? 0 : 0.35, 0));
     let hitAny = false;
-    const power = 13 + speed * 0.8;
+    const power = (13 + speed * 0.8) * mul;
     for (const c of this.npcs) {
       const p = c.mode === 'ragdoll' ? c.pivW[CHEST] : c.pos;
       if (p.distanceTo(center) > reach) continue;
@@ -492,6 +525,7 @@ export class Game {
       hitAny = true;
       this.fx.sparks(_v4.copy(p).setY(p.y + 0.4), 14, [1, 0.9, 0.6], 6);
     }
+    if (this.monsters.onPunch(center, reach, fwd, power)) hitAny = true;
     for (const pr of this.world.props) {
       const t = pr.body.translation();
       if (_v4.set(t.x, t.y, t.z).distanceTo(center) > reach + pr.radius) continue;
@@ -502,6 +536,15 @@ export class Game {
       pr.body.applyImpulse({ x: dir.x * pr.mass * s, y: dir.y * pr.mass * s, z: dir.z * pr.mass * s }, true);
       if (pr.kind === 'explosive') this.explode(pr);
       hitAny = true;
+    }
+    if (mul > 1) {
+      // frappe chargée : onde conique devant le poing, même dans le vide
+      const fp = _v4.copy(h.pos).addScaledVector(fwd, 1.2).add(_v3.set(0, 0.4, 0));
+      this.fx.ring(fp, 0.3, 3 + mul, 0.35, 0.8, 0xffc890, false, fwd);
+      this.fx.energyBurst(fp, 30);
+      this.fx.flashAt(fp, 3, 0xffb070);
+      this.radialPush(_v4.copy(h.pos).addScaledVector(fwd, 4), 5 + mul, 6 * mul, 0.6);
+      this.audio.boom(); this.cam.shake = Math.max(this.cam.shake, 0.6); this.hitstop = 0.09; this.triggerSlowmo(0.45);
     }
     if (hitAny) {
       this.audio.punch(true);
@@ -525,12 +568,15 @@ export class Game {
     this.slamming = false;
     if (h.action && h.action.name === 'slam') h.action = null;
     this.land(h, true, 30);
-    this.shockwave(_v.set(h.pos.x, h.feetY(), h.pos.z), 1.7);
-    this.triggerSlowmo(0.6);
+    const pw = this.slamPower || 1.7;
+    this.shockwave(_v.set(h.pos.x, h.feetY(), h.pos.z), pw);
+    this.hitstop = 0.07;
+    this.triggerSlowmo(pw > 1.5 ? 0.6 : 0.35);
   }
 
   // souffle radial sur mannequins et objets
   radialPush(p, radius, strength, upward) {
+    this.monsters.onRadial(p, radius, strength, upward);
     for (const c of this.npcs) {
       const q = c.mode === 'ragdoll' ? c.pivW[PELVIS] : c.pos;
       const d = q.distanceTo(p);
@@ -684,6 +730,8 @@ export class Game {
       if (c.capsule.handle === handle || c.ball.handle === handle) { out.ch = c; return out; }
       if (c.bodies && c.colliderToSeg.has(handle)) { out.ch = c; out.seg = c.colliderToSeg.get(handle); return out; }
     }
+    const mh = this.monsters.rayHit(handle);
+    if (mh) { out.ch = mh.m; out.seg = mh.seg; return out; }
     const info = this.world.colliderInfo.get(handle);
     if (info && info.prop) out.prop = info.prop;
     void solidOnly;
@@ -710,7 +758,8 @@ export class Game {
           const info = this.world.colliderInfo.get(other);
           const mat = info ? (info.kind === 'rock' ? 'rock' : info.kind === 'tree' || info.kind === 'structure' || info.kind === 'prop' ? 'wood' : 'ground') : 'body';
           this.audio.impact(s, mat);
-          if (s > 0.3) this.audio.ouch(c.isHero ? 0.15 : c.ai.voice, s);
+          if (c.monster) this.monsters.onRagdollImpact(c, s);
+          else if (s > 0.3) this.audio.ouch(c.isHero ? 0.15 : c.ai.voice, s);
           if (c.isHero && this.crashStart && s > 0.3) {
             if (now - this.crashStart.lastBounce > 0.35) { this.crashStart.bounces++; this.crashStart.lastBounce = now; if (this.crashStart.bounces >= 2) this.ui.bounce(this.crashStart.bounces); }
             this.cam.shake = Math.max(this.cam.shake, s * 0.5);
@@ -866,6 +915,7 @@ export class Game {
   }
 
   onNpcLaunched(c, speed) {
+    if (c.monster) return;
     c.ai.state = 'down';
     if (!c.launched) { c.launched = true; }
     if (speed > 6) { this.stats.dummiesLaunched++; this.stats.totalOuch++; this.sessionOuch++; }
