@@ -231,7 +231,8 @@ export class Game {
       h.vel.y -= GRAVITY * dt;
       if (turbo && Math.hypot(h.vel.x, h.vel.z) > 6) this.useEnergy(10 * dt);
       const hv = Math.hypot(h.vel.x, h.vel.z);
-      if (hv > 0.3) h.yaw = angleLerp(h.yaw, Math.atan2(h.vel.x, h.vel.z), smooth(turbo ? 8 : 11, dt));
+      // pendant un coup encaissé, le recul ne doit pas faire pivoter le héros
+      if (hv > 0.3 && (h.flinchT > 0.45 || mag > 0.3)) h.yaw = angleLerp(h.yaw, Math.atan2(h.vel.x, h.vel.z), smooth(turbo ? 8 : 11, dt));
       // inclinaison dans les virages
       h.bodyRoll = lerp(h.bodyRoll, 0, smooth(6, dt)); h.bodyPitch = lerp(h.bodyPitch, 0, smooth(8, dt));
       h.turbo = turbo ? 1 : 0;
@@ -294,6 +295,9 @@ export class Game {
     // crash en vol
     if (hit && h.loco === 'fly' && hit.speed > 17) { this.crash(hit, preVel); return; }
     if (hit && h.loco === 'air' && hit.speed > 24 && hit.normal.y < 0.6) { this.crash(hit, preVel); return; }
+    // choc moyen contre un obstacle : on encaisse sans tomber
+    if (hit && hit.normal.y < 0.6 && hit.speed > 6.5 && h.loco !== 'fly') this.heroFlinch(hit.normal, (hit.speed - 6.5) / 12, hit.speed);
+    else if (hit && hit.normal.y < 0.6 && hit.speed > 9 && h.loco === 'fly') this.heroFlinch(hit.normal, (hit.speed - 9) / 9, hit.speed);
 
     // réception
     if (h.loco !== 'ground' && h.grounded && !(h.loco === 'fly' && spd > 6)) {
@@ -573,6 +577,7 @@ export class Game {
       this.audio.ouch(0.15, 0.9);
       this.ui.ouch(Math.round(20 * (1 - d / 7) * KMH), 'boom');
     }
+    else if (d < 14 && this.hero.mode === 'anim') this.heroFlinch(_v.copy(hd).sub(pos), 1 - (d - 7) / 7, 12);
     this.fx.crater(_v2.set(pos.x, this.world.heightAt(pos.x, pos.z), pos.z), this.world.normalAt(pos.x, pos.z, new THREE.Vector3()), 5);
     this.triggerSlowmo(clamp(1 - d / 40, 0.3, 0.8));
   }
@@ -731,8 +736,40 @@ export class Game {
   }
 
   // impacts par proximité (corps qui volent, objets lancés, héros en vol)
+  // le héros encaisse un coup debout : pose de réaction, petit recul, son et secousse
+  heroFlinch(dir, amp, speed) {
+    const h = this.hero;
+    if (h.mode !== 'anim' || amp <= 0.05) return;
+    amp = clamp(amp, 0, 1);
+    if (h.flinchT < 0.3 && amp <= h.flinchAmp) return;
+    h.flinch(dir, amp);
+    const l = Math.hypot(dir.x, dir.z) || 1;
+    h.vel.x += dir.x / l * 3.5 * amp; h.vel.z += dir.z / l * 3.5 * amp;
+    this.audio.impact(clamp(speed / 30, 0.2, 0.8), 'body');
+    if (amp > 0.35) this.audio.ouch(0.15, 0.25 + amp * 0.3);
+    this.cam.shake = Math.max(this.cam.shake, 0.15 + amp * 0.35);
+  }
+
   checkProximityHits() {
     const h = this.hero;
+    // objets rapides qui frappent le héros debout
+    if (h.mode === 'anim' && !this.held) {
+      for (const pr of this.world.props) {
+        if (!pr.alive || (pr.heroHitT && this.simT - pr.heroHitT < 0.6)) continue;
+        const lv = pr.body.linvel(), sp = Math.hypot(lv.x, lv.y, lv.z);
+        if (sp < 8) continue;
+        const t = pr.body.translation();
+        if (_v.set(t.x, t.y, t.z).distanceTo(h.pos) > pr.radius + 0.7) continue;
+        pr.heroHitT = this.simT;
+        const e = sp * Math.min(1, pr.mass / 80);
+        if (e > 14 && h.loco !== 'fly') {
+          h.goRagdoll(_v2.set(lv.x, lv.y + 2, lv.z).multiplyScalar(Math.min(0.8, pr.mass / 120)).add(h.vel), { strength: 0.3 });
+          this.beginCrash(e * KMH, 'crash'); this.audio.ouch(0.15, 0.8); this.ui.ouch(Math.round(e * KMH), 'crash');
+          return;
+        }
+        this.heroFlinch(_v2.set(lv.x, 0, lv.z), e / 14, sp);
+      }
+    }
     const heroFast = h.mode === 'anim' && h.vel.length() > 9;
     const heroRag = h.mode === 'ragdoll' && h.ragSpeed > 6;
     for (const c of this.npcs) {
@@ -927,7 +964,13 @@ export class Game {
     // collision caméra / décor
     const ray = new this.RAPIER.Ray({ x: cam.target.x, y: cam.target.y, z: cam.target.z }, { x: -fwd.x, y: -fwd.y, z: -fwd.z });
     const hit = this.physics.castRay(ray, cam.dist, true, this.RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | this.RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC, ((G_WORLD) << 16) | G_WORLD);
-    if (hit) desired.copy(cam.target).addScaledVector(fwd, -Math.max(0.6, hit.timeOfImpact - 0.25));
+    let lim = hit ? Math.max(0.6, hit.timeOfImpact - 0.25) : cam.dist;
+    // objets physiques (caisses, barils, rochers) : on ne traverse pas, mais on lisse pour éviter les à-coups
+    const hitP = this.physics.castRay(ray, lim, true, this.RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC, ((G_PROP) << 16) | G_PROP);
+    const pLim = hitP ? Math.max(0.7, hitP.timeOfImpact - 0.3) : lim;
+    cam.propLim = Math.min(pLim, lerp(cam.propLim ?? pLim, pLim, smooth(4, realDt)));
+    lim = Math.min(lim, cam.propLim);
+    if (lim < cam.dist) desired.copy(cam.target).addScaledVector(fwd, -lim);
     const gy = this.world.heightAt(desired.x, desired.z) + 0.45;
     if (desired.y < gy) desired.y = gy;
     if (this.world.waterAt(desired.x, desired.z) && desired.y < this.world.waterLevel + 0.4) desired.y = this.world.waterLevel + 0.4;

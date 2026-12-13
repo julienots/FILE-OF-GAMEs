@@ -44,6 +44,7 @@ Une vallée sauvage d'environ 600 × 600 m :
 - Impact en vol ou en chute au-dessus d'un seuil (sol, rocher, arbre, structure).
 - Coup ou objet reçu, onde de choc proche, explosion de tonneau.
 - Bouton « Lâcher » : le héros se laisse tomber volontairement.
+- **Sous le seuil**, le héros encaisse debout : buste qui part en arrière ou sur le côté, bras qui moulinent, genoux qui plient, petit recul et « aïe » léger. C'est la partie « active » du ragdoll actif.
 - Le **ralenti automatique** se déclenche selon la violence du choc (0,2× pendant environ 0,8 s, puis retour progressif). Un bouton permet aussi un ralenti manuel.
 
 ## 6. Pouvoirs

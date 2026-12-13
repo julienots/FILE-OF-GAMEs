@@ -84,7 +84,8 @@ class UI {
     if (d.aim !== L.aim) { L.aim = d.aim; $('cross').classList.toggle('hot', d.aim); }
     const rag = d.mode !== 'anim';
     if (rag !== L.rag) { L.rag = rag; for (const id of ['aTk']) $(id).classList.toggle('dim', rag); $('aJumpL').textContent = rag ? 'REPRENDRE' : (flying ? 'MONTER' : 'SAUT'); }
-    if (this.hintT > 0) { this.hintT -= 1 / 60; if (this.hintT <= 0) $('hint').classList.remove('on'); }
+    // horloge réelle : l'interface n'est pas forcément rafraîchie à chaque image
+    if (this.hintT > 0 && performance.now() > this.hintT) { this.hintT = 0; $('hint').classList.remove('on'); }
   }
   ouch(kmh, kind) {
     let words = OUCH_WORDS[0][1];
@@ -98,7 +99,7 @@ class UI {
     const el = document.createElement('div'); el.className = 'toast'; el.textContent = text;
     $('toasts').appendChild(el); setTimeout(() => el.remove(), 3700);
   }
-  hint(text) { $('hint').textContent = text; $('hint').classList.add('on'); this.hintT = 2.6; }
+  hint(text) { $('hint').textContent = text; $('hint').classList.add('on'); this.hintT = performance.now() + Math.max(2600, text.length * 55); }
   slowmo(on) { $('slowfx').classList.toggle('on', on); $('slowtag').classList.toggle('on', on); document.querySelector('[data-btn=slowmo]').classList.toggle('on', on); }
 }
 

@@ -414,6 +414,7 @@ export class Character {
     this.flyBlend = 0; this.turbo = 0;
     this.action = null; this.actionT = 0; // { name, dur }
     this.landT = 0; this.landHeavy = 0;
+    this.flinchT = 9; this.flinchAmp = 0; this.flinchX = 0; this.flinchZ = 0; // réaction aux coups moyens
     this.pelvisY = 0; this.pelvisYT = 0;
     this.cur = new Float32Array(N * 3); this.tgt = new Float32Array(N * 3);
     this.rate = new Float32Array(N).fill(12);
@@ -661,12 +662,41 @@ export class Character {
       }
     }
 
+    // réaction à un coup moyen (le personnage encaisse sans tomber) : additive sur la pose
+    if (this.flinchT < 0.9) {
+      this.flinchT += dt;
+      const a = this.flinchT, k = this.flinchAmp * (a < 0.07 ? a / 0.07 : Math.exp(-(a - 0.07) * 4.2));
+      const fx = this.flinchX * k, fz = this.flinchZ * k;
+      T[PELVIS * 3] += fz * 0.25; T[PELVIS * 3 + 2] -= fx * 0.2;
+      T[CHEST * 3] += fz * 0.75; T[CHEST * 3 + 2] -= fx * 0.55; T[CHEST * 3 + 1] += fx * 0.25;
+      T[HEAD * 3] += fz * 0.45 - k * 0.1; T[HEAD * 3 + 2] -= fx * 0.35;
+      // bras qui moulinent pour garder l'équilibre
+      const w = Math.sin(a * 19) * k;
+      T[UAR * 3] -= 0.7 * k + w * 0.5; T[UAR * 3 + 2] -= 0.9 * k; T[LAR * 3] -= 0.6 * k;
+      T[UAL * 3] -= 0.7 * k - w * 0.5; T[UAL * 3 + 2] += 0.9 * k; T[LAL * 3] -= 0.6 * k;
+      // genoux qui fléchissent sous le choc
+      T[THL * 3] -= 0.3 * k; T[SHL * 3] += 0.5 * k; T[THR * 3] -= 0.3 * k; T[SHR * 3] += 0.5 * k;
+      pelvisY -= 0.12 * k;
+      if (a < 0.25) for (const i of [PELVIS, CHEST, HEAD, UAL, LAL, UAR, LAR]) this.rate[i] = Math.max(this.rate[i], 30);
+    }
+
     // intégration lissée vers la cible
     for (let i = 0; i < N; i++) {
       const k = smooth(this.rate[i], dt);
       for (let j = 0; j < 3; j++) this.cur[i * 3 + j] += (T[i * 3 + j] - this.cur[i * 3 + j]) * k;
     }
     this.pelvisY = lerp(this.pelvisY, pelvisY, smooth(this.landT > 0 ? 25 : 12, dt));
+  }
+
+  // Coup encaissé debout : dir = sens de la poussée (monde), amp 0..1
+  flinch(dir, amp) {
+    const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), l = Math.hypot(dir.x, dir.z) || 1;
+    const nx = dir.x / l, nz = dir.z / l;
+    // repère local : +Z devant, +X à gauche
+    const lz = nx * sy + nz * cy, lx = nx * cy - nz * sy;
+    const a = clamp(amp, 0, 1);
+    if (this.flinchT < 0.25 && a < this.flinchAmp) return;
+    this.flinchX = lx; this.flinchZ = lz; this.flinchAmp = a; this.flinchT = 0;
   }
 
   // Applique la pose courante au squelette (mode animé)
