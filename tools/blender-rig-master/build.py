@@ -24,8 +24,9 @@ ADDON_FILES = sorted(f for f in os.listdir(ADDON) if f.endswith((".py", ".toml")
 FIXED = (2026, 1, 1, 0, 0, 0)  # fixed timestamps: identical inputs give identical zips
 
 DESCRIPTION = (
-    "Expert Blender control rigs and realistic character/NPC animation: IK/FK, reverse foot, "
-    "Rigify, correctives, walk/run biomechanics, terrain-adaptive feet that react to slope, "
+    "Expert Blender control rigs and realistic character/NPC animation of every kind: IK/FK, "
+    "reverse foot, Rigify, correctives, walk, run, jumps, landings, climbing, calisthenics, combat, "
+    "NPC idles, terrain-adaptive feet and ballistic jumps that react to slope, "
     "surface, texture masks and mesh attributes (sink, slip, roughness), rig audit and "
     "glTF/Godot export. Use for any rigging, character animation or locomotion task in Blender."
 )
@@ -95,6 +96,7 @@ STARTERS = [
     "Mes pieds glissent et flottent sur un terrain en pente : comment corriger ?",
     "Fais réagir les pas à la boue, la neige et les flaques peintes dans ma texture",
     "Écris un cycle de marche réaliste pour un PNJ fatigué, valeurs chiffrées",
+    "Anime un saut sur un rebord plus haut avec une réception lourde dans la boue",
 ]
 
 

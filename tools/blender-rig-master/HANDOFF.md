@@ -17,6 +17,7 @@ Un agent téléchargeable pour Claude et ChatGPT, expert en control rig Blender 
 | `tests/test_terrain_rig.py` | PASS (0 échec) |
 | `tests/test_rig_audit.py` | PASS |
 | `tests/test_regressions.py` | PASS |
+| `tests/test_jump.py` (saut sur rebord 80 cm, boue) | PASS |
 | Installation de `dist/terrain_adaptive_rig.zip` comme extension | OK, panneau enregistré |
 
 Pas de test sur Blender 4.2 à 4.3 (non installé). La compatibilité des actions à slots passe par `getattr`, mais elle n'a pas été vérifiée.
@@ -28,12 +29,18 @@ Un agent séparé a fait une revue contradictoire. Il a confirmé 10 défauts, t
 - l'angle Euler faisait un tour complet aux bords d'un bake partiel ;
 - le bake était accepté sans os de corps, ce qui cassait la garantie de portée.
 
+## Ajout 2 · toutes les animations
+Demande de Julien : « même les animations de saut et toutes animations ».
+- Phases aériennes (sauts, vol de course, chutes) : rampe balistique entre le sol de l'appel et celui de la réception, plafond de marche étendu par la levée du pied, enfoncement d'impact à la réception, événements `takeoff` / `land`.
+- Référence `knowledge/06-all-animations.md` : sauts et physique, réceptions et roulades, accroupi, rampé, escalade, calisthenics, combat, actions de PNJ, nage, transitions, et tableau des contacts par type d'animation.
+
 ## Défauts et limites connus
 | Gravité | État | Sujet |
 |---|---|---|
 | Faible | Ouvert | Les orteils ne se plient pas séparément : tout le pied épouse le plan du sol. |
 | Faible | Ouvert | Le torse n'est pas penché en pente : la correction se fait à la main ou avec un calque. |
 | Faible | Ouvert | Les contraintes Child Of sur les contrôles de pied doivent être désactivées pendant le bake. |
+| Moyen | Ouvert | Les mains en appui (escalade, rampé, pompes, handstand) ne sont pas adaptées au sol par le bake : seuls les pieds le sont. Il faut les caler à la main. |
 | Info | Ouvert | Il manque l'équivalent runtime Godot (`SkeletonModifier3D`). Il est documenté dans `knowledge/03`, mais pas codé. |
 
 ## Suite possible

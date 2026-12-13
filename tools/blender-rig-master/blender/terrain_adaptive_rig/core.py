@@ -48,6 +48,8 @@ DEFAULTS = {
     "swing_smooth": 3.0,        # frames (gaussian sigma) for ground under a swinging foot
     "leg_reach": 0.985,         # max fraction of leg length the IK chain may stretch to
     "max_step": 0.6,            # m a foot may climb between frames; higher surfaces are ignored
+    "impact_sink": 0.6,         # extra sink fraction after a hard landing (>= 4 m/s down)
+    "air_threshold": 0.05,      # all feet under this contact weight = airborne (jump, run flight)
     "action_suffix": "_terrain",
     "events_path": "",          # optional JSON file for footstep events
 }
@@ -215,10 +217,11 @@ def bake(scene, armature, feet, body, ground, **opts):
 
     fwd_local = axis_vector(o["forward_axis"])
 
-    # ---- pass 2: compute per foot
+    # ---- pass 2a: contact weights of every foot, then airborne phases
+    # (jumps, run flight, falls): frames where no foot touches the ground
+    weights, rests = {}, {}
     for t in tracks:
         locs = [m.translation for m in t.mat]
-        rots = [m.to_quaternion() for m in t.mat]
         rest = min(l.z - z0 for l in locs)
         speeds = []
         for i in range(n):
@@ -231,7 +234,27 @@ def bake(scene, armature, feet, body, ground, **opts):
             wh = 1.0 - smoothstep(o["contact_height"], o["release_height"], h)
             wv = 1.0 - smoothstep(o["contact_speed"], o["release_speed"], speeds[i])
             w.append(wh * wv)
-        w = [min(max(x, 0.0), 1.0) for x in gaussian(w, 1.0)]
+        weights[t.name] = [min(max(x, 0.0), 1.0) for x in gaussian(w, 1.0)]
+        rests[t.name] = rest
+    airborne = [all(weights[t.name][i] < o["air_threshold"] for t in tracks) for i in range(n)]
+    flights = []  # (last contact index, next contact index) around each airborne run
+    i = 0
+    while i < n:
+        if airborne[i]:
+            j = i
+            while j + 1 < n and airborne[j + 1]:
+                j += 1
+            flights.append((i - 1 if i > 0 else None, j + 1 if j + 1 < n else None))
+            i = j + 1
+        else:
+            i += 1
+
+    # ---- pass 2b: compute per foot
+    for t in tracks:
+        locs = [m.translation for m in t.mat]
+        rots = [m.to_quaternion() for m in t.mat]
+        rest = rests[t.name]
+        w = weights[t.name]
 
         # ground plane per frame from four probes
         planes = []
@@ -239,7 +262,10 @@ def bake(scene, armature, feet, body, ground, **opts):
         last_ground = None
         for i in range(n):
             p = locs[i]
-            top = (last_ground if last_ground is not None else p.z) + o["max_step"]
+            # a foot reaches surfaces up to a step above the last ground, plus
+            # however high the clip lifts it (jumps onto ledges)
+            lift = max(p.z - z0 - rest, 0.0)
+            top = (last_ground if last_ground is not None else p.z) + o["max_step"] + lift
             fwd = (rots[i] @ fwd_local)
             fwd.z = 0.0
             fwd = fwd.normalized() if fwd.length > 1e-6 else Vector((0.0, 1.0, 0.0))
@@ -281,6 +307,19 @@ def bake(scene, armature, feet, body, ground, **opts):
 
         zc = [pl[0] for pl in planes]
         zc_s = gaussian(zc, o["swing_smooth"])
+        # In flight the body follows a parabola that ignores the ground under it:
+        # the ground reference becomes a straight ramp from take-off to landing.
+        # Parabola + linear ramp is still a parabola, so the jump stays ballistic.
+        for a, b in flights:
+            ga = zc_s[a] if a is not None else (zc_s[b] if b is not None else None)
+            gb = zc_s[b] if b is not None else ga
+            if ga is None:
+                continue
+            ia = a if a is not None else 0
+            ib = b if b is not None else n - 1
+            for k in range(max(ia, 0), ib + 1):
+                u = (k - ia) / max(ib - ia, 1)
+                zc_s[k] = ga + (gb - ga) * u
 
         # contact segments, for slip resets and per-footprint roughness
         segment = [-1] * n
@@ -298,6 +337,15 @@ def bake(scene, armature, feet, body, ground, **opts):
             s = segment[i]
             if s >= 0 and (s not in anchors or w[i] > w[anchors[s]] + 1e-6):
                 anchors[s] = i
+        # landing impact: a foot that comes down fast (jump, drop) packs soft
+        # ground deeper for the whole contact that follows
+        impact = {}
+        for i in range(n):
+            s = segment[i]
+            if s >= 0 and s not in impact:
+                j = max(i - 3, 0)
+                vz = (locs[j].z - locs[i].z) / max((i - j) * dt, dt)
+                impact[s] = 1.0 + o["impact_sink"] * min(max((vz - 1.0) / 3.0, 0.0), 1.0)
 
         sink = 0.0
         slip, slip_v, last_seg = 0.0, 0.0, -1
@@ -314,7 +362,7 @@ def bake(scene, armature, feet, body, ground, **opts):
                 axis = Vector((math.cos(theta), math.sin(theta), 0.0))
                 n_t = Quaternion(axis, ang) @ n_t
 
-            target_sink = prof["sink"] * o["sink_scale"] * wi
+            target_sink = prof["sink"] * o["sink_scale"] * wi * (impact[s] if s >= 0 else 1.0)
             tau = max(prof["settle"], 1e-3)
             sink += (target_sink - sink) * (1.0 - math.exp(-dt / tau))
 
@@ -470,6 +518,15 @@ def bake(scene, armature, feet, body, ground, **opts):
                 events.append({"frame": f, "time": round((f - f0) * dt, 4), "foot": t.name,
                                "type": "lift", "surface": t.surface[i]})
             prev_w = wi
+    for a, b in flights:
+        if a is not None:
+            events.append({"frame": frames[a], "time": round((frames[a] - f0) * dt, 4), "foot": "*",
+                           "type": "takeoff", "surface": tracks[0].surface[a]})
+        if b is not None:
+            air = (b - (a if a is not None else 0)) * dt
+            events.append({"frame": frames[b], "time": round((frames[b] - f0) * dt, 4), "foot": "*",
+                           "type": "land", "airtime": round(air, 4),
+                           "surface": min(tracks, key=lambda t: t.out[b].translation.z).surface[b]})
     events.sort(key=lambda e: (e["frame"], e["foot"]))
     payload = {"action": dst.name, "fps": fps, "frame_start": f0, "events": events}
     txt = bpy.data.texts.get("TAR_footsteps.json") or bpy.data.texts.new("TAR_footsteps.json")
@@ -482,4 +539,5 @@ def bake(scene, armature, feet, body, ground, **opts):
     return {
         "source": src, "action": dst, "frames": frames, "body_offset": dz,
         "tracks": tracks, "events": events, "reference_z": z0, "chains": chains,
+        "flights": [(frames[a] if a is not None else None, frames[b] if b is not None else None) for a, b in flights],
     }

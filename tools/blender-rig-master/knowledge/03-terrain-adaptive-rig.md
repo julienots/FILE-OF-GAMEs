@@ -20,8 +20,10 @@ Blender 4.2+: Edit > Preferences > Get Extensions > drop-down > Install from Dis
 - Roughness: a deterministic micro-tilt per footprint (same stone, same tilt).
 - Swing foot follows the smoothed ground under it, never clipping bumps.
 - Ignores surfaces more than *max_step* (0.6 m) above the last ground height, so branches, bridges or roofs in the ground set do not catch feet.
+- Jumps and every airborne phase (run flight, drops): when no foot touches the ground, the ground reference becomes a straight ramp from the take-off ground to the landing ground. Parabola + ramp is still a parabola, so the jump stays ballistic (tested: gravity measured 9.82 m/s^2 after the bake), the feet do not follow rocks passing under them, and a flat jump clip lands on a ledge 80 cm higher. The foot's own lift extends the step ceiling, so ledges above `max_step` are reached.
+- Landing impact: a foot coming down faster than 1 m/s packs soft ground deeper for the whole contact (`impact_sink`, up to +60 percent at 4 m/s).
 - Body offset: the lowest foot offset, smoothed without lag; a leg-reach guarantee lowers the body only by the correction needed, a few frames ahead, never past 98.5 percent of leg length.
-- Footstep events: `TAR_footsteps.json` text block (and optional file) with frame, time, foot, plant/lift, surface, intensity, position.
+- Events: `TAR_footsteps.json` text block (and optional file): `plant` / `lift` per foot (surface, intensity, position) and `takeoff` / `land` per jump (surface, airtime) for footstep, jump and impact sounds.
 
 ## Surface profiles
 | preset | sink | friction | roughness | settle |
@@ -50,6 +52,7 @@ Resolution order for the surface under a foot:
 - Max leg stretch 0.985, mean extra crouch 9 mm, body second difference 4 mm.
 - Rock 0.3 mm sink, puddle from texture 30 mm, mud 42 mm, wet mud (attribute) 65 mm.
 - Two bakes are bit-identical.
+- Jump onto a mud ledge 80 cm higher (tests/test_jump.py): contact 0.0 mm at take-off and landing, no penetration on the rock or the ledge edge, body acceleration error 0.4 mm/frame^2, extra landing sink 81 mm against 60 mm walking.
 
 ## Python
 ```python
