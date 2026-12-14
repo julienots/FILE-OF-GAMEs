@@ -12,7 +12,7 @@ Appli Android native (Kotlin), hors ligne, sans pub ni compte. Détails dans `CA
 - Suggestion d'heure de coucher alignée sur les cycles de 90 min.
 
 ## Installer sur ton téléphone
-1. Récupère `app-debug.apk` (compilé avec `./gradlew :app:assembleDebug`, sortie dans `app/build/outputs/apk/debug/`).
+1. Récupère `release/aube-1.0.apk` (ou recompile avec `./gradlew :app:assembleDebug`).
 2. Sur le téléphone : autoriser l'installation depuis cette source, ouvrir l'APK.
 3. Au premier lancement : accepter les notifications (indispensable pour l'écran plein écran verrouillé).
 4. Si une bannière rouge apparaît, la toucher : elle ouvre le bon réglage.
@@ -21,7 +21,7 @@ Appli Android native (Kotlin), hors ligne, sans pub ni compte. Détails dans `CA
 
 ## Compiler et tester
 ```
-./gradlew :app:testDebugUnitTest   # 31 tests : horaires, timeline, synthé, planification, captures
+./gradlew :app:testDebugUnitTest   # 34 tests : horaires, timeline, synthé, planification, captures
 ./gradlew :app:assembleDebug
 ```
 Les captures d'écran rendues sont dans `app/build/shots/`, et un extrait audio accéléré de 3 min
@@ -31,3 +31,10 @@ dans `app/build/aube-reveil-accelere.wav`.
 - Testé en JVM et Robolectric uniquement : **pas encore essayé sur un vrai téléphone** (pas d'émulateur dans l'environnement de build).
 - APK signé avec la clé de debug : pour le Play Store il faudra une vraie clé.
 - Un seul réveil (avec jours de la semaine), pas de liste de réveils multiples.
+
+## Fiabilité (après revue contradictoire)
+- Replanifié même après un redémarrage nocturne **avant déverrouillage** (direct boot).
+- Si l'audio du téléphone refuse le synthé : sonnerie d'alarme système à la place, jamais le silence.
+- Si le système refuse le service : notification d'alarme qui sonne seule.
+- Pas de double sonnerie si l'horloge réseau recule, ni si tu te lèves à la dernière seconde de l'aube.
+- Volume alarme restauré même si l'appli est tuée en pleine sonnerie.

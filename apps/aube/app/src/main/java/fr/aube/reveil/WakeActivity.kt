@@ -19,6 +19,8 @@ import kotlin.math.sin
 
 class WakeActivity : Activity() {
 
+    companion object { @Volatile var visible = false }
+
     private lateinit var sky: SkyView
     private lateinit var time: TextView
     private lateinit var date: TextView
@@ -70,10 +72,13 @@ class WakeActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        visible = true
+        runCatching { getSystemService(android.app.NotificationManager::class.java).cancel(9) }
         Choreographer.getInstance().postFrameCallback(frame)
     }
 
     override fun onPause() {
+        visible = false
         Choreographer.getInstance().removeFrameCallback(frame)
         super.onPause()
     }

@@ -42,10 +42,10 @@ object AlarmScheduler {
         val am = am(ctx)
         am.cancel(receiverPi(ctx, RC_RING, AlarmReceiver.ACTION_RING, 0))
         am.cancel(receiverPi(ctx, RC_PREWAKE, AlarmReceiver.ACTION_PREWAKE, 0))
-        if (!p.enabled) { p.nextWakeAt = 0L; return }
+        if (!p.enabled) { p.nextWakeAt = 0L; cancelSnooze(ctx); return }
 
         val zone = ZoneId.systemDefault()
-        val after = Instant.ofEpochMilli(maxOf(afterMs, p.skipUntil)).atZone(zone)
+        val after = Instant.ofEpochMilli(maxOf(afterMs, p.skipUntil, p.lastRingWakeAt + 1_000L)).atZone(zone)
         val next = AlarmMath.nextTrigger(after, p.hour, p.minute, p.days)
         val wakeAt = next.toInstant().toEpochMilli()
         p.nextWakeAt = wakeAt

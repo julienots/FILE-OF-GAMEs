@@ -28,7 +28,7 @@ class SchedulerTest {
     private val p = Prefs(app)
 
     @Before fun setUp() {
-        p.enabled = true; p.hour = 7; p.minute = 0; p.days = 0b1111111; p.prewakeMin = 10; p.skipUntil = 0
+        p.enabled = true; p.hour = 7; p.minute = 0; p.days = 0b1111111; p.prewakeMin = 10; p.skipUntil = 0; p.lastRingWakeAt = 0
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
     }
 
@@ -104,4 +104,31 @@ class SchedulerTest {
 
     private fun assertEquals(expected: Long, actual: Long, tolerance: Double) =
         assertTrue("attendu ~$expected, obtenu $actual", kotlin.math.abs(expected - actual) <= tolerance)
+
+    @Test fun ringIgnoredWhenAlreadyUpDuringDawn() {
+        AlarmScheduler.reschedule(app)
+        val wakeAt = p.nextWakeAt
+        p.skipUntil = wakeAt + 1_000L
+        AlarmReceiver().onReceive(app, Intent(app, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_RING)
+            .putExtra(WakeService.EXTRA_WAKE_AT, wakeAt))
+        assertTrue("aucun service ne doit démarrer", shadowOf(app).peekNextStartedService() == null)
+    }
+
+    @Test fun clockStepBackAfterRingDoesNotRingTwice() {
+        AlarmScheduler.reschedule(app)
+        val wakeAt = p.nextWakeAt
+        AlarmReceiver().onReceive(app, Intent(app, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_RING)
+            .putExtra(WakeService.EXTRA_WAKE_AT, wakeAt))
+        // TIME_SET : l'horloge recule juste avant 7:00 → BootReceiver replanifie depuis "maintenant"
+        AlarmScheduler.reschedule(app, wakeAt - 5_000L)
+        assertTrue("7:00 ne doit pas être reprogrammé le même jour", p.nextWakeAt > wakeAt)
+    }
+
+    @Test fun disablingCancelsPendingSnooze() {
+        AlarmScheduler.scheduleSnooze(app, 5)
+        assertEquals(1, alarms().count { shadowOf(it.operation).savedIntent.getBooleanExtra(WakeService.EXTRA_SNOOZED, false) })
+        p.enabled = false
+        AlarmScheduler.reschedule(app)
+        assertTrue(alarms().isEmpty())
+    }
 }

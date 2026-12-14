@@ -4,8 +4,24 @@ import android.content.Context
 import android.content.SharedPreferences
 
 class Prefs(ctx: Context) {
-    private val sp: SharedPreferences =
-        ctx.applicationContext.getSharedPreferences("aube", Context.MODE_PRIVATE)
+    private val sp: SharedPreferences = storage(ctx).getSharedPreferences(NAME, Context.MODE_PRIVATE)
+
+    companion object {
+        private const val NAME = "aube"
+        @Volatile private var migrated = false
+
+        /** Stockage protégé par l'appareil : lisible au redémarrage avant le premier déverrouillage. */
+        private fun storage(ctx: Context): Context {
+            val app = ctx.applicationContext ?: ctx
+            val dp = app.createDeviceProtectedStorageContext()
+            if (!migrated) {
+                synchronized(this) {
+                    if (!migrated) { runCatching { dp.moveSharedPreferencesFrom(app, NAME) }; migrated = true }
+                }
+            }
+            return dp
+        }
+    }
 
     private fun int(k: String, d: Int) = sp.getInt(k, d)
     private fun put(k: String, v: Int) = sp.edit().putInt(k, v).apply()
@@ -48,6 +64,14 @@ class Prefs(ctx: Context) {
     var skipUntil: Long
         get() = sp.getLong("skipUntil", 0L)
         set(v) = sp.edit().putLong("skipUntil", v).apply()
+    /** Dernier réveil effectivement déclenché : plancher anti-double sonnerie (recul d'horloge réseau). */
+    var lastRingWakeAt: Long
+        get() = sp.getLong("lastRingWakeAt", 0L)
+        set(v) = sp.edit().putLong("lastRingWakeAt", v).apply()
+    /** Volume alarme d'origine, persisté pour le restaurer même si le processus est tué. */
+    var savedVolume: Int
+        get() = sp.getInt("savedVolume", -1)
+        set(v) = sp.edit().putInt("savedVolume", v).commit().let { }
     var lastOnTime: Boolean
         get() = sp.getBoolean("lastOnTime", false)
         set(v) = sp.edit().putBoolean("lastOnTime", v).apply()

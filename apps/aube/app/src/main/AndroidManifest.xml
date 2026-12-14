@@ -33,6 +33,7 @@
 
         <activity
             android:name=".WakeActivity"
+            android:directBootAware="true"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
@@ -44,6 +45,7 @@
 
         <activity
             android:name=".MorningActivity"
+            android:directBootAware="true"
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity="fr.aube.reveil.wake"
@@ -53,13 +55,15 @@
 
         <service
             android:name=".WakeService"
+            android:directBootAware="true"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
-        <receiver android:name=".AlarmReceiver" android:exported="false" />
+        <receiver android:name=".AlarmReceiver" android:exported="false" android:directBootAware="true" />
 
-        <receiver android:name=".BootReceiver" android:exported="true">
+        <receiver android:name=".BootReceiver" android:exported="true" android:directBootAware="true">
             <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />

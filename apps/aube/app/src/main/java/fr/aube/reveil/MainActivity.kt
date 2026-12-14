@@ -121,8 +121,9 @@ class MainActivity : Activity() {
     }
 
     /** Enregistre + replanifie + rafraîchit l'affichage. */
-    private fun apply(userEdit: Boolean = false) {
-        if (userEdit) p.skipUntil = 0L
+    private fun apply(userEdit: Boolean = false, timeChanged: Boolean = false) {
+        if (timeChanged) p.skipUntil = 0L
+        if (userEdit) AlarmScheduler.cancelSnooze(this)
         AlarmScheduler.reschedule(this)
         clock.text = "%02d:%02d".format(p.hour, p.minute)
         enabled.isChecked = p.enabled
@@ -178,8 +179,9 @@ class MainActivity : Activity() {
 
     private fun pickTime() {
         TimePickerDialog(this, R.style.Aube_Picker, { _, h, m ->
+            val changed = h != p.hour || m != p.minute
             p.hour = h; p.minute = m; p.enabled = true
-            apply(true)
+            apply(true, changed)
             clock.performHapticFeedback(Haptics.confirm)
         }, p.hour, p.minute, true).show()
     }

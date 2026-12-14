@@ -95,6 +95,48 @@ class WakeService : Service() {
         const val CH_INFO = "aube_info"
         private const val NOTIF = 7
         private const val NOTIF_MISSED = 8
+        private const val NOTIF_ALERT = 9
+        private const val NOTIF_FALLBACK = 10
+        const val CH_FALLBACK = "aube_fallback"
+
+        /** Restaure le volume alarme laissé au max par un processus tué en pleine sonnerie. */
+        fun restoreStaleVolume(ctx: Context) {
+            val p = Prefs(ctx)
+            val v = p.savedVolume
+            if (v >= 0 && session == null) {
+                runCatching { ctx.getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, v, 0) }
+                p.savedVolume = -1
+            }
+        }
+
+        /** Dernier recours si le service ne peut pas démarrer : notification qui sonne elle-même en boucle. */
+        fun fallbackAlarmNotification(ctx: Context) {
+            runCatching {
+                val nm = ctx.getSystemService(NotificationManager::class.java)
+                val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+                nm.createNotificationChannel(
+                    NotificationChannel(CH_FALLBACK, "Réveil (secours)", NotificationManager.IMPORTANCE_HIGH).apply {
+                        setSound(uri, alarmAttrs()); enableVibration(true)
+                        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    },
+                )
+                val open = PendingIntent.getActivity(
+                    ctx, 13, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                val n = NotificationCompat.Builder(ctx, CH_FALLBACK)
+                    .setSmallIcon(R.drawable.ic_notif)
+                    .setContentTitle("C'est l'heure")
+                    .setContentText("Touche pour arrêter.")
+                    .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .setPriority(NotificationCompat.PRIORITY_MAX)
+                    .setFullScreenIntent(open, true)
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .build().apply { flags = flags or Notification.FLAG_INSISTENT }
+                nm.notify(NOTIF_FALLBACK, n)
+            }
+        }
 
         @Volatile var session: Session? = null
             private set
@@ -135,6 +177,20 @@ class WakeService : Service() {
     private var focus: AudioFocusRequest? = null
     private var savedVolume = -1
     private var lastPhase: Phase? = null
+    private var ringtone: android.media.Ringtone? = null
+
+    private fun startFallbackRingtone() {
+        runCatching {
+            val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+                ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE)
+            ringtone = android.media.RingtoneManager.getRingtone(this, uri)?.apply {
+                audioAttributes = alarmAttrs()
+                if (Build.VERSION.SDK_INT >= 28) isLooping = true
+                play()
+            }
+        }
+        if (Prefs(this).vibrate) vibrate(longArrayOf(0, 500, 450), intArrayOf(0, 200, 0))
+    }
 
     private val audio by lazy { getSystemService(AudioManager::class.java) }
     private val vibrator: Vibrator by lazy {
@@ -152,12 +208,15 @@ class WakeService : Service() {
 
         when (intent?.action) {
             ACTION_PREWAKE -> {
-                if (current == null) begin(WakeTimeline(now, wakeAt), preview = false, snoozed = false)
-                else promoteForeground(current)
+                if (current == null || current.ended || current.preview) {
+                    if (current != null) teardown(stop = false)
+                    begin(WakeTimeline(now, wakeAt), preview = false, snoozed = false)
+                } else promoteForeground(current)
             }
             ACTION_RING -> {
-                if (current != null && !current.ended && !current.preview && abs(current.wakeAt - wakeAt) < 120_000L) {
-                    promoteForeground(current) // l'aube est en cours : la timeline enchaîne toute seule
+                if (current != null && !current.preview && !snoozed && abs(current.wakeAt - wakeAt) < 120_000L) {
+                    // Aube en cours : la timeline enchaîne seule. Session déjà levée : on ne resonne pas.
+                    promoteForeground(current)
                 } else {
                     if (current != null) teardown(stop = false)
                     // Sonnerie en retard (téléphone éteint…) : la timeline part de maintenant.
@@ -188,13 +247,18 @@ class WakeService : Service() {
 
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aube:wake")
-            .apply { acquire(25 * 60_000L) }
+            .apply { acquire((tl.wakeAtMs - tl.startMs).coerceAtLeast(0L) + tl.giveUpAfterMs + 3 * 60_000L) }
 
         focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(alarmAttrs()).build().also { audio.requestAudioFocus(it) }
 
         raiseVolumeTo(if (s.tl.phase(System.currentTimeMillis()) == Phase.PREWAKE) 0.45f else 0.7f)
-        player = SynthPlayer().also { it.start() }
+        player = try {
+            SynthPlayer().also { it.start() }
+        } catch (e: Exception) {
+            // Audio refusé par le HAL / audioserver : sonnerie système d'alarme, jamais le silence.
+            startFallbackRingtone(); null
+        }
         handler.post(tick)
 
         if (preview) {
@@ -221,11 +285,13 @@ class WakeService : Service() {
             Phase.PREWAKE -> Unit
             Phase.RING -> {
                 raiseVolumeTo(0.7f)
+                if (!WakeActivity.visible) alertAgain(s)
                 if (vib) vibrate(longArrayOf(0, 220, 160, 220, 1900), intArrayOf(0, 70, 0, 45, 0))
                 notify(s)
             }
             Phase.INSIST -> {
                 raiseVolumeTo(1f)
+                if (!WakeActivity.visible) alertAgain(s)
                 if (vib) vibrate(longArrayOf(0, 500, 450), intArrayOf(0, 255, 0))
                 notify(s)
             }
@@ -285,6 +351,8 @@ class WakeService : Service() {
         handler.removeCallbacksAndMessages(null)
         session?.ended = true
         player?.stop(); player = null
+        runCatching { ringtone?.stop() }; ringtone = null
+        runCatching { getSystemService(NotificationManager::class.java).cancel(NOTIF_ALERT) }
         runCatching { vibrator.cancel() }
         restoreVolume()
         focus?.let { audio.abandonAudioFocusRequest(it) }; focus = null
@@ -306,7 +374,11 @@ class WakeService : Service() {
         runCatching {
             val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
             val cur = audio.getStreamVolume(AudioManager.STREAM_ALARM)
-            if (savedVolume < 0) savedVolume = cur
+            if (savedVolume < 0) {
+                val stale = Prefs(this).savedVolume
+                savedVolume = if (stale >= 0) stale else cur
+                Prefs(this).savedVolume = savedVolume
+            }
             val want = ceil(max * frac).toInt().coerceIn(1, max)
             if (cur < want) audio.setStreamVolume(AudioManager.STREAM_ALARM, want, 0)
         }
@@ -315,6 +387,7 @@ class WakeService : Service() {
     private fun restoreVolume() {
         if (savedVolume >= 0) runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, savedVolume, 0) }
         savedVolume = -1
+        Prefs(this).savedVolume = -1
     }
 
     private fun vibrate(timings: LongArray, amps: IntArray) {
@@ -367,6 +440,14 @@ class WakeService : Service() {
             .addAction(0, "Je suis levé", dismissPi)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
+    }
+
+    /** Nouvelle notification (autre id) : relance l'écran plein écran que l'utilisateur a quitté. */
+    private fun alertAgain(s: Session) {
+        runCatching {
+            val n = buildNotif(s)
+            getSystemService(NotificationManager::class.java).notify(NOTIF_ALERT, n)
+        }
     }
 
     private fun notifyMissed() {
