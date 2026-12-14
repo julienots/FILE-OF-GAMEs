@@ -1,7 +1,7 @@
 // CASSE-COU — logique de jeu : héros (sol, saut, vol, turbo), crashs en ragdoll, ralenti automatique,
 // pouvoirs, mannequins, caméra, statistiques et défis.
 import * as THREE from 'three';
-import { Character, GRAVITY, PELVIS, CHEST, HEAD, LAR, LAL, SHL, SHR } from './character.js';
+import { Character, GRAVITY, PELVIS, CHEST, HEAD, LAR, LAL, SHL, SHR, FOOTL, FOOTR } from './character.js';
 import { G_WORLD, G_PROP, G_RAGDOLL } from './groups.js';
 import { clamp, lerp, smooth, noise1, angleLerp } from './util.js';
 import { Monsters } from './monsters.js';
@@ -23,6 +23,8 @@ const CHALLENGES = [
 export class Game {
   constructor({ scene, camera, physics, RAPIER, world, fx, audio, input, ui, quality, settings }) {
     Object.assign(this, { scene, camera, physics, RAPIER, world, fx, audio, input, ui, quality, settings });
+    if (fx.setGround) fx.setGround((x, z) => world.heightAt(x, z));
+    this.coreSurge = 0;
     this.eventQueue = new RAPIER.EventQueue(true);
     this.charByCollider = new Map();
 
@@ -287,7 +289,7 @@ export class Game {
       const turnRate = (h.yaw - prevYaw) / Math.max(dt, 1e-4);
       h.bodyRoll = lerp(h.bodyRoll, clamp(-turnRate * 0.35 * f, -1.1, 1.1), smooth(4, dt));
       // bang supersonique
-      if (spd > 60 && this.boomCd <= 0) { this.boomCd = 4; this.audio.boom(); this.fx.ring(h.pos, 0.8, 9, 0.7, 0.8, 0xffffff, false, _v.copy(h.vel).normalize()); this.cam.shake = Math.max(this.cam.shake, 0.35); }
+      if (spd > 60 && this.boomCd <= 0) { this.boomCd = 4; this.audio.boom(); this.fx.sonicBoom(h.pos, _v.copy(h.vel).normalize()); this.cam.shake = Math.max(this.cam.shake, 0.35); }
       // atterrissage volontaire
       if (h.grounded && H.down) { this.land(h, false); }
       else if (h.grounded && spd < 6 && !H.jump) { this.land(h, false); }
@@ -357,7 +359,7 @@ export class Game {
     this.audio.land(clamp(impactV / 30, 0.1, 1));
     if (heavy) {
       this.fx.dust(feet, clamp(impactV / 30, 0.3, 1));
-      this.fx.ring(feet, 0.5, 6 + impactV * 0.2, 0.6, 0.8);
+      this.fx.distort(_v2.copy(feet).setY(feet.y + 0.3), 0.8, 22, { maxR: 3 + impactV * 0.12 });
       this.fx.crater(_v2.set(h.pos.x, this.world.heightAt(h.pos.x, h.pos.z), h.pos.z), this.world.normalAt(h.pos.x, h.pos.z, new THREE.Vector3()), 2 + impactV * 0.08);
       this.cam.shake = Math.max(this.cam.shake, clamp(impactV / 40, 0.2, 0.7));
       this.radialPush(feet, 6, impactV * 0.5, 0.3);
@@ -399,7 +401,7 @@ export class Game {
     if (kmh > this.stats.maxImpact) { this.stats.maxImpact = Math.round(kmh); }
     this.stats.totalOuch++; this.sessionOuch++;
     // Retour de force : l'Éclat absorbe le choc et recharge l'énergie
-    if (kind !== 'drop') this.energy = Math.min(100, this.energy + clamp(kmh * 0.18, 4, 45));
+    if (kind !== 'drop') { this.energy = Math.min(100, this.energy + clamp(kmh * 0.18, 4, 45)); this.coreSurge = 1; }
   }
 
   updateCrash(dt) {
@@ -485,7 +487,7 @@ export class Game {
     const dir = _v2.copy(this.aimPoint).sub(from).normalize();
     const res = this.raycast(from, dir, 160, true);
     const to = res ? _v3.copy(from).addScaledVector(dir, res.toi) : _v3.copy(from).addScaledVector(dir, 160);
-    this.fx.setBeam(true, from, to, this.simT);
+    this.fx.setBeam(true, from, to, this.simT, res ? { normal: res.normal || UP, solid: !res.ch && !res.prop } : null);
     if (!res) return;
     const push = _v4.copy(dir);
     if (res.ch && res.ch.monster) this.monsters.onBeam(res.ch, push, dt, res.seg);
@@ -498,10 +500,7 @@ export class Game {
       p.live = true;
       p.body.applyImpulse({ x: push.x * p.mass * 40 * dt, y: push.y * p.mass * 40 * dt + p.mass * 4 * dt, z: push.z * p.mass * 40 * dt }, true);
       if (p.kind === 'explosive') { p.heat = (p.heat || 0) + dt; if (p.heat > 0.4) this.explode(p); }
-    } else if (Math.random() < dt * 8) {
-      this.fx.crater(to, res.normal || UP, 0.6 + Math.random() * 0.4);
     }
-    if (Math.random() < dt * 30) this.fx.smoke.emit(to.x, to.y, to.z, 0, 1.5, 0, 1.2, 0.3, 1.6, 0.35, 0.33, 0.32, 0.5, -0.5, 1);
   }
 
   doPunch(mul = 1) {
@@ -523,7 +522,6 @@ export class Game {
       else c.goRagdoll(c.vel, { strength: 0.35, impulse: imp, at: Math.random() < 0.5 ? HEAD : CHEST });
       this.onNpcLaunched(c, power);
       hitAny = true;
-      this.fx.sparks(_v4.copy(p).setY(p.y + 0.4), 14, [1, 0.9, 0.6], 6);
     }
     if (this.monsters.onPunch(center, reach, fwd, power)) hitAny = true;
     for (const pr of this.world.props) {
@@ -540,12 +538,11 @@ export class Game {
     if (mul > 1) {
       // frappe chargée : onde conique devant le poing, même dans le vide
       const fp = _v4.copy(h.pos).addScaledVector(fwd, 1.2).add(_v3.set(0, 0.4, 0));
-      this.fx.ring(fp, 0.3, 3 + mul, 0.35, 0.8, 0xffc890, false, fwd);
-      this.fx.energyBurst(fp, 30);
-      this.fx.flashAt(fp, 3, 0xffb070);
+      this.fx.punch(fp, fwd, mul, hitAny);
       this.radialPush(_v4.copy(h.pos).addScaledVector(fwd, 4), 5 + mul, 6 * mul, 0.6);
       this.audio.boom(); this.cam.shake = Math.max(this.cam.shake, 0.6); this.hitstop = 0.09; this.triggerSlowmo(0.45);
     }
+    else this.fx.punch(_v4.copy(h.pos).addScaledVector(fwd, 0.9).add(_v3.set(0, h.loco === 'fly' ? 0 : 0.45, 0)), fwd, 1, hitAny);
     if (hitAny) {
       this.audio.punch(true);
       this.cam.shake = Math.max(this.cam.shake, 0.25);
@@ -555,12 +552,12 @@ export class Game {
   }
 
   shockwave(p, power) {
-    this.fx.shockwave(p, power);
+    this.fx.quake(p, power);
     this.audio.shockwave();
     this.cam.shake = Math.max(this.cam.shake, 0.5 * power);
     this.radialPush(p, 12 * power, 22 * power, 1);
     if (this.world.waterAt(p.x, p.z)) this.fx.splash(p, 1.5);
-    this.fx.crater(_v2.set(p.x, this.world.heightAt(p.x, p.z), p.z), this.world.normalAt(p.x, p.z, new THREE.Vector3()), 4 * power);
+    this.fx.crater(_v2.set(p.x, this.world.heightAt(p.x, p.z), p.z), this.world.normalAt(p.x, p.z, new THREE.Vector3()), 2.6 * power);
   }
 
   slamImpact() {
@@ -1050,13 +1047,32 @@ export class Game {
     const h = this.hero;
     const fly = h.mode === 'anim' && h.loco === 'fly';
     const spd = h.mode === 'ragdoll' ? (h.ragSpeed || 0) : h.vel.length();
-    // traînées : mains + cape en vol rapide
-    const on = fly ? clamp((spd - 18) / 25, 0, 1) : 0;
-    const heads = this._heads || (this._heads = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
+    // traînées de condensation : mains et pieds en vol rapide
+    const on = fly ? clamp((spd - 32) / 22, 0, 1) : 0;
+    const heads = this._heads || (this._heads = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
     heads[0].setFromMatrixPosition(h.bones[LAR].matrixWorld);
-    heads[1].setFromMatrixPosition(h.bones[SHL].matrixWorld);
-    heads[2].setFromMatrixPosition(h.bones[SHR].matrixWorld);
-    this.fx.update(dt, this.camera.position, heads, [on, on * 0.7, on * 0.7]);
+    heads[1].setFromMatrixPosition(h.bones[LAL].matrixWorld);
+    heads[2].setFromMatrixPosition(h.bones[FOOTL] ? h.bones[FOOTL].matrixWorld : h.bones[SHL].matrixWorld);
+    heads[3].setFromMatrixPosition(h.bones[FOOTR] ? h.bones[FOOTR].matrixWorld : h.bones[SHR].matrixWorld);
+    // Mach : cône de vapeur près du mur du son
+    if (this.fx.setMach) this.fx.setMach(fly && spd > 45, _v.setFromMatrixPosition(h.bones[CHEST].matrixWorld), _v2.copy(h.vel).normalize(), spd);
+    // Emprise : champ cinétique autour de l'objet tenu
+    if (this.fx.setField) {
+      let fp = null, fr = 1;
+      if (this.held && this.held.kind === 'prop') { const t = this.held.prop.body.translation(); fp = _v3.set(t.x, t.y, t.z); fr = clamp(this.held.prop.radius || 0.8, 0.4, 2.2); }
+      else if (this.held && this.held.ch && this.held.ch.pivW) { fp = _v3.copy(this.held.ch.pivW[CHEST]); fr = 0.9; }
+      const hand = _v4.setFromMatrixPosition(h.bones[LAR].matrixWorld).add(_v.setFromMatrixPosition(h.bones[LAL].matrixWorld)).multiplyScalar(0.5);
+      this.fx.setField(!!fp, fp || hand, fr, hand);
+    }
+    // L'Éclat : pulsation au sternum (énergie, charge de la Frappe, sursaut au Retour de force)
+    const core = h.mesh && h.mesh.material && h.mesh.material.userData.uCore;
+    if (core) {
+      const e = this.energy / 100, ch = this.charging ? clamp((this.punchHold - 0.45) / 0.8, 0, 1) : 0;
+      this.coreSurge = Math.max(0, this.coreSurge - realDt * 1.6);
+      const pulse = 0.5 + 0.5 * Math.sin(this.simT * (2.2 + 2.5 * e + ch * 14));
+      core.value = (0.55 + 1.1 * e) * (0.82 + 0.3 * pulse) + ch * (1.6 + 1.4 * pulse) + this.coreSurge * this.coreSurge * 5;
+    }
+    this.fx.update(dt, this.camera.position, heads, [on, on, on * 0.75, on * 0.75]);
     // rase-mottes : poussière soulevée
     if (fly && spd > 20) {
       const ground = this.world.heightAt(h.pos.x, h.pos.z);

@@ -29,28 +29,59 @@ const saveSettings = () => { try { localStorage.setItem('cassecou.settings', JSO
 // Passe d'étalonnage : vignette, grain, aberration chromatique et flou radial (vitesse / ralenti)
 // ---------------------------------------------------------------------------
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uSlow: { value: 0 }, uSpeed: { value: 0 }, uAspect: { value: 1 } },
+  uniforms: {
+    tDiffuse: { value: null }, uTime: { value: 0 }, uSlow: { value: 0 }, uSpeed: { value: 0 }, uAspect: { value: 1 },
+    // ondes de choc : (centre uv, rayon, force) + épaisseur ; 4 transitoires + 1 champ d'emprise
+    uW: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector4()) }, uWT: { value: [0.05, 0.05, 0.05, 0.05, 0.05] },
+    // ondulation de chaleur le long de la lance : segment écran (a, b), force, largeur
+    uHeat: { value: new THREE.Vector4() }, uHeatP: { value: new THREE.Vector2() },
+  },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: /* glsl */`
     precision mediump float;
     uniform sampler2D tDiffuse; uniform float uTime, uSlow, uSpeed, uAspect;
+    uniform vec4 uW[5]; uniform float uWT[5]; uniform vec4 uHeat; uniform vec2 uHeatP;
     varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
     void main(){
       vec2 c = vUv - 0.5;
       float r = length(c * vec2(uAspect, 1.0));
+      vec2 asp = vec2(uAspect, 1.0);
+      // réfraction par les ondes de choc
+      vec2 off = vec2(0.0); float edge = 0.0;
+      for (int i = 0; i < 5; i++) {
+        vec4 w = uW[i];
+        if (w.w <= 0.0) continue;
+        vec2 dv = (vUv - w.xy) * asp;
+        float d = length(dv);
+        float x = (d - w.z) / uWT[i];
+        float g = exp(-x * x * 2.0);
+        off += (dv / max(d, 1e-4)) * (x * g * w.w) / asp;
+        edge += g * w.w;
+      }
+      // ondulation de chaleur autour de la lance
+      if (uHeatP.x > 0.0) {
+        vec2 pa = (vUv - uHeat.xy) * asp, ba = (uHeat.zw - uHeat.xy) * asp;
+        float t = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+        float dd = length(pa - ba * t) / uHeatP.y;
+        float wg = exp(-dd * dd) * uHeatP.x * smoothstep(0.0, 0.08, t);
+        off += vec2(sin(vUv.y * 160.0 + uTime * 23.0 + vUv.x * 40.0), cos(vUv.x * 140.0 - uTime * 19.0 + vUv.y * 70.0)) * wg;
+      }
+      vec2 uv = vUv + off;
       // flou radial léger à grande vitesse
       vec3 col = vec3(0.0);
       float blur = uSpeed * 0.035 * smoothstep(0.15, 0.7, r);
       for (int i = 0; i < 6; i++) {
         float k = float(i) / 5.0;
-        col += texture2D(tDiffuse, vUv - c * blur * k).rgb;
+        col += texture2D(tDiffuse, uv - c * blur * k).rgb;
       }
       col /= 6.0;
-      // aberration chromatique (ralenti et vitesse)
-      float ca = (uSlow * 0.006 + uSpeed * 0.002) * r;
-      col.r = mix(col.r, texture2D(tDiffuse, vUv + c * ca).r, 0.85);
-      col.b = mix(col.b, texture2D(tDiffuse, vUv - c * ca).b, 0.85);
+      // aberration chromatique (ralenti, vitesse, front d'onde)
+      vec2 av = c * (uSlow * 0.006 + uSpeed * 0.002) * r + off * 0.9;
+      col.r = mix(col.r, texture2D(tDiffuse, uv + av).r, 0.85);
+      col.b = mix(col.b, texture2D(tDiffuse, uv - av).b, 0.85);
+      // front d'onde : air comprimé légèrement plus clair
+      col *= 1.0 + min(edge, 0.08) * 2.5;
       // ralenti : légère désaturation froide
       float l = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(col, vec3(l) * vec3(0.92, 1.0, 1.08), uSlow * 0.38);
@@ -61,6 +92,37 @@ const GradeShader = {
       gl_FragColor = vec4(col, 1.0);
     }`,
 };
+
+// Projette les ondes de fx (monde) en espace écran pour le GradeShader
+const _wp = new THREE.Vector3(), _wq = new THREE.Vector3();
+function projectDistortion(grade, fx, camera, active) {
+  const W = grade.uniforms.uW.value, T = grade.uniforms.uWT.value;
+  const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const toScreen = (p, out) => { out.copy(p).project(camera); return out.z < 1 && out.z > -1; };
+  const scr = (p, worldR) => worldR / (2 * Math.max(0.5, camera.position.distanceTo(p)) * tanH);
+  for (let i = 0; i < 4; i++) {
+    const w = active && fx.waves[i];
+    W[i].w = 0;
+    if (!w || !toScreen(w.p, _wp)) continue;
+    const rS = scr(w.p, w.r), th = Math.max(0.012, rS * w.thick, scr(w.p, 0.35));
+    W[i].set(_wp.x * 0.5 + 0.5, _wp.y * 0.5 + 0.5, rS, Math.min(0.035, th * 0.55) * w.strength * w.fade);
+    T[i] = th;
+  }
+  const f = fx.field;
+  W[4].w = 0;
+  if (active && f.on > 0.01 && toScreen(f.p, _wp)) {
+    const rS = scr(f.p, f.r * 1.3), th = Math.max(0.01, rS * 0.45);
+    W[4].set(_wp.x * 0.5 + 0.5, _wp.y * 0.5 + 0.5, rS, Math.min(0.012, th * 0.22) * f.on * (0.75 + 0.25 * Math.sin(fx.time * 9)));
+    T[4] = th;
+  }
+  const H = grade.uniforms.uHeatP.value;
+  H.x = 0;
+  if (active && fx.heat.on && toScreen(fx.heat.a, _wp) && toScreen(fx.heat.b, _wq)) {
+    grade.uniforms.uHeat.value.set(_wp.x * 0.5 + 0.5, _wp.y * 0.5 + 0.5, _wq.x * 0.5 + 0.5, _wq.y * 0.5 + 0.5);
+    const mid = _wp.copy(fx.heat.a).add(fx.heat.b).multiplyScalar(0.5);
+    H.set(0.0028, clamp(scr(mid, 0.4), 0.006, 0.05));
+  }
+}
 
 // ---------------------------------------------------------------------------
 // HUD et messages
@@ -318,6 +380,7 @@ async function boot() {
       grade.uniforms.uSlow.value = lerp(grade.uniforms.uSlow.value, state === 'play' ? clamp((1 - game.timeScale) / 0.8, 0, 1) : 0, 0.15);
       const spd = state === 'play' && game.hero.mode === 'anim' && game.hero.loco === 'fly' ? clamp((game.hero.vel.length() - 30) / 50, 0, 1) : 0;
       grade.uniforms.uSpeed.value = lerp(grade.uniforms.uSpeed.value, spd, 0.1);
+      projectDistortion(grade, fx, camera, state === 'play');
       composer.render(realDt);
     } else renderer.render(scene, camera);
 

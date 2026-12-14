@@ -227,7 +227,8 @@ function buildBodyGeometry(style) {
   for (const sx of [1, -1]) add(new THREE.SphereGeometry(hero ? 0.1 : 0.085, 14, 10), suit2, CHEST, { pos: [(hero ? 0.205 : 0.19) * sx, 0.355, 0], scale: [1.05, 0.88, 0.92], axisDown: false });
   // Emblème (losange lumineux) ou cible du mannequin
   if (hero) {
-    add(new THREE.OctahedronGeometry(0.06, 0), glow, CHEST, { pos: [0, 0.3, 0.118], scale: [1, 1.25, 0.25], axisDown: false }, 2.2);
+    // aEmit négatif : l'Éclat a sa propre intensité (uCore), pilotée par le jeu
+    add(new THREE.OctahedronGeometry(0.06, 0), glow, CHEST, { pos: [0, 0.3, 0.142], scale: [1, 1.25, 0.32], axisDown: false }, -2.2);
   } else {
     add(new THREE.CylinderGeometry(0.075, 0.075, 0.01, 20), 0x1a1a1a, CHEST, { rot: [Math.PI / 2, 0, 0], pos: [0, 0.29, 0.122], axisDown: false });
     add(new THREE.CylinderGeometry(0.045, 0.045, 0.012, 20), 0xffd23a, CHEST, { rot: [Math.PI / 2, 0, 0], pos: [0, 0.29, 0.126], axisDown: false });
@@ -277,14 +278,16 @@ function makeBodyMaterial(style) {
     metalness: hero ? 0.25 : style === 'monster' ? 0.06 : 0.05,
   });
   m.userData.uGlow = { value: 1 };
+  m.userData.uCore = { value: 1 };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uGlow = m.userData.uGlow;
+    sh.uniforms.uCore = m.userData.uCore;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aEmit;\nvarying float vEmit;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmit = aEmit;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vEmit;\nuniform float uGlow;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vEmit * uGlow;');
+      .replace('#include <common>', '#include <common>\nvarying float vEmit;\nuniform float uGlow, uCore;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * (vEmit < 0.0 ? -vEmit * uCore : vEmit * uGlow);');
   };
   return m;
 }

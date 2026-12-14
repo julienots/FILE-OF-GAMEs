@@ -62,3 +62,12 @@ Demande : supprimer la bande noire, lore, pouvoirs plus « badass » et réalist
 | 12 | Limite | Monstres au gabarit 1,9 m (pas d'échelle globale possible sans refaire les colliders du ragdoll) | Ouvert |
 
 Tests : `tests/claude/casse_cou_smoke.mjs` **36/36** (ajouts : écran Histoire, apparition des monstres, coup qui blesse, monstre abattu).
+
+## Session 3 (version 1.2) : effets des pouvoirs
+
+Agent dédié, vérifié par Claude (captures examinées, test de fumée relancé : **36/36**).
+- Distorsion d'écran par onde de choc (4 ondes plus un champ) dans le GradeShader. Pas de distorsion en qualité Basse (pas de post-traitement).
+- Séisme : fissures en étoile à lueur de lave, débris balistiques, mur de poussière. Frappe chargée : cône d'air comprimé, éclats, lignes de vitesse.
+- Lance thermique en trois couches, métal fondu, braises, brûlure qui refroidit. Mach : cône de vapeur, traînées de condensation aux mains et aux pieds.
+- Emprise : champ cinétique et filaments. Éclat : lueur au sternum (énergie, charge, Retour de force) ; cristal avancé pour sortir du torse.
+- Limites : décals plats sur pente raide, cône de vapeur peu lisible vu de dos, minutages vérifiés seulement sous rendu logiciel.
