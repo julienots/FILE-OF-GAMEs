@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+
+    <fr.aube.reveil.SkyView android:id="@+id/sky"
+        android:layout_width="match_parent" android:layout_height="match_parent" />
+
+    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent"
+        android:overScrollMode="never" android:scrollbars="none">
+
+        <LinearLayout android:id="@+id/content"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:paddingStart="22dp" android:paddingEnd="22dp">
+
+            <TextView android:id="@+id/hello"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="38sp" android:textColor="@color/text" android:fontFamily="sans-serif-light"
+                android:shadowColor="#55000000" android:shadowRadius="12" />
+
+            <TextView android:id="@+id/date"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="2dp" android:textSize="16sp" android:textColor="#E6FFFFFF"
+                android:shadowColor="#55000000" android:shadowRadius="8" />
+
+            <TextView android:id="@+id/summary"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="14dp" android:textSize="15sp" android:textColor="#E6FFFFFF"
+                android:shadowColor="#55000000" android:shadowRadius="8" />
+
+            <TextView android:id="@+id/streak"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:background="@drawable/bg_ghost"
+                android:paddingStart="16dp" android:paddingEnd="16dp"
+                android:paddingTop="8dp" android:paddingBottom="8dp"
+                android:textSize="14sp" android:textColor="@color/text" android:fontFamily="sans-serif-medium" />
+
+            <TextView android:id="@+id/quote"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="22dp" android:background="@drawable/bg_card_dark"
+                android:padding="22dp" android:lineSpacingMultiplier="1.3"
+                android:textSize="19sp" android:textColor="@color/text" android:fontFamily="serif" />
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="14dp" android:background="@drawable/bg_card_dark"
+                android:orientation="vertical" android:paddingTop="14dp" android:paddingBottom="10dp"
+                android:paddingStart="8dp" android:paddingEnd="8dp">
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp" android:layout_marginBottom="6dp"
+                    android:text="Les 5 premières minutes" android:textSize="17sp"
+                    android:textColor="@color/text" android:fontFamily="sans-serif-medium" />
+
+                <fr.aube.reveil.BreathView android:id="@+id/breath"
+                    android:layout_width="match_parent" android:layout_height="220dp"
+                    android:visibility="gone" />
+
+                <LinearLayout android:id="@+id/steps"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <TextView android:id="@+id/go"
+                android:layout_width="match_parent" android:layout_height="56dp"
+                android:layout_marginTop="22dp" android:background="@drawable/bg_pill"
+                android:gravity="center" android:textSize="16sp" android:textColor="@color/ink"
+                android:fontFamily="sans-serif-medium" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>
