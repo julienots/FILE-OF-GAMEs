@@ -19,7 +19,7 @@ void fragment() {
 	// UV.x: along hull (m), UV.y: girth from keel (m)
 	float planks = 7.0;
 	float g = UV.y * planks / 1.25;
-	float seam = smoothstep(0.0, 0.05, fract(g)) * smoothstep(1.0, 0.95, fract(g));
+	float seam = smoothstep(0.0, 0.05, fract(g)) * (1.0 - smoothstep(0.95, 1.0, fract(g)));
 	vec3 grain = texture(wood_tex, vec2(UV.x * 0.35, UV.y * 2.0 + floor(g) * 0.37)).rgb;
 	vec3 col;
 	float rough = 0.8;

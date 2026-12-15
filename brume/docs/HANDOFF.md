@@ -28,7 +28,7 @@ pour publier sur un store, générer un keystore définitif et le conserver hors
 scripts/ocean.gd (autoload, vagues), game.gd (autoload, état/sauvegarde/textes), main.gd (orchestration),
 world.gd + terrain.gd (archipel), boat.gd (simulation + modèle), sailor.gd (personnage IK),
 weather.gd (jour/nuit/tempête/brume), water.gd + shaders/water.gdshader (océan LOD), hud.gd + ui_widgets.gd,
-audio.gd, wake.gd, lighthouse.gd, bottle.gd, camera_rig.gd. Outils : tools/gen_textures.py, tools/gen_audio.py.
+audio.gd, wake.gd, lighthouse.gd, bottle.gd, camera_rig.gd. Outils : tools/gen_textures.py, tools/gen_audio.py, tools/gen_foam_cells.py (écume en bulles + gouttelettes). Debug : BRUME_DEBUG_LAYERS=1 avec --test-run ajoute des captures sans gerbes/sillage.
 
 ## Revue contradictoire
 Un agent de revue indépendant a audité le code ; ses 12 points ont été traités (voir CHANGELOG).

@@ -156,6 +156,7 @@ func _build_sea(q: int) -> void:
 	water_mat.set_shader_parameter("normal_a", preload("res://textures/water_normal_a.png"))
 	water_mat.set_shader_parameter("normal_b", preload("res://textures/water_normal_b.png"))
 	water_mat.set_shader_parameter("foam_tex", preload("res://textures/foam.png"))
+	water_mat.set_shader_parameter("foam_cells", preload("res://textures/foam_cells.png"))
 	water_mat.set_shader_parameter("cloud_tex", preload("res://textures/clouds.png"))
 	water_mat.set_shader_parameter("use_refraction", 1.0 if q > 0 else 0.0)
 	water_mat.set_shader_parameter("quality", q)

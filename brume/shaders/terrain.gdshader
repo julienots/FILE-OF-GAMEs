@@ -47,9 +47,9 @@ void fragment() {
 	float rock_w = smoothstep(0.32, 0.55, slope + r1 * 0.2);
 	col = mix(col, rock, rock_w);
 	// underwater
-	col = mix(col, seabed_col * (0.7 + 0.5 * r1), smoothstep(-0.5, -3.0, h));
+	col = mix(col, seabed_col * (0.7 + 0.5 * r1), smoothstep(0.5, 3.0, -h));
 	ALBEDO = col;
-	ROUGHNESS = mix(0.92, 0.45, wet * (1.0 - grass_w) * (1.0 - smoothstep(-0.2, -1.0, h)));
+	ROUGHNESS = mix(0.92, 0.45, wet * (1.0 - grass_w) * (1.0 - smoothstep(0.2, 1.0, -h)));
 	vec3 nm = texture(rock_nrm, uvw * 0.12).xyz;
 	NORMAL_MAP = nm;
 	NORMAL_MAP_DEPTH = mix(0.35, 1.2, rock_w);

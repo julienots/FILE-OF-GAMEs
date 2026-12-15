@@ -14,6 +14,8 @@ uniform vec4 wave_b[6]; // omega, Q, phase, unused
 uniform sampler2D normal_a : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_b : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D foam_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+// R: fine bubble network, G: coarse cells, B: low-frequency patch mask
+uniform sampler2D foam_cells : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D cloud_tex : hint_default_black, filter_linear_mipmap, repeat_enable;
@@ -155,6 +157,13 @@ void vertex() {
 	wheight = d.y;
 }
 
+// Lacy foam from a bubble network: c = coverage (0 none .. 1 solid). The threshold is
+// calibrated on the foam_cells distribution so the covered fraction grows ~linearly with c.
+float lace(float c, float b) {
+	float t = 0.8 - 0.79 * c;
+	return smoothstep(t - 0.06, t + 0.06, b) * smoothstep(0.0, 0.08, c);
+}
+
 float hull_half_width(float z) {
 	if (z > 0.2) {
 		float t = clamp((z - 0.2) / 2.5, 0.0, 1.0);
@@ -164,11 +173,25 @@ float hull_half_width(float z) {
 	return 0.95 - 0.2 * t * t;
 }
 
+// matches boat.gd keel_y / sheer_y / _section_point
+float hull_bottom_y(float x, float z, float w) {
+	float k = -0.55 + 0.62 * smoothstep(1.3, 2.65, z) + 0.1 * smoothstep(1.5, 2.45, -z);
+	float b = smoothstep(0.4, 2.65, z);
+	float sh = 0.5 + 0.2 * b * b + 0.04 * smoothstep(1.6, 2.45, -z);
+	float t = asin(clamp(abs(x) / max(w, 0.01), 0.0, 1.0)) * (2.0 / PI);
+	return k + (sh - k) * pow(1.0 - cos(t * PI * 0.5), 1.15);
+}
+
 void fragment() {
 	vec3 bl = (boat_inv_xform * vec4(wpos, 1.0)).xyz;
 	if (boat_mask > 0.5) {
-		if (bl.z > -2.45 && bl.z < 2.65 && abs(bl.x) < hull_half_width(bl.z) - 0.06 && bl.y < 0.5) {
-			discard;
+		float hw = hull_half_width(bl.z) - 0.06;
+		if (bl.z > -2.45 && bl.z < 2.65 && abs(bl.x) < hw && bl.y < 0.5) {
+			// only cut the water that is actually inside the hull (above its bottom planking):
+			// when the bow lifts clear of the sea, the water beneath it must stay visible
+			if (bl.y > hull_bottom_y(bl.x, bl.z, hw + 0.06) - 0.03) {
+				discard;
+			}
 		}
 	}
 	// distance outside the hull outline (for the bow wave and hull foam)
@@ -288,22 +311,44 @@ void fragment() {
 	float crest_foam = smoothstep(0.42 - storm_amount * 0.2, 0.85, crest + fn2 * 0.25) * smoothstep(0.35, 0.75, fn);
 	float shore_foam = shore * smoothstep(0.25, 0.7, fn * 0.7 + fn2 * 0.5 + sin(thick * 6.0 - ocean_time * 1.7) * 0.15);
 	float spd = clamp(boat_speed / 8.0, 0.0, 1.0);
-	float bow = smoothstep(-1.0, 2.6, bl.z);
-	float hull_band = 1.0 - smoothstep(0.0, 0.18 + 0.75 * spd * bow, hull_d);
-	float hull_foam = hull_band * hull_band * (0.06 + 0.7 * spd * (0.4 + 0.6 * bow)) * smoothstep(0.35, 0.8, fn * 0.75 + fn2 * 0.45 + hull_band * 0.2);
-	// propeller wash: turbulent boil right behind the outboard, spreading and fading aft
 	float thr = abs(boat_throttle);
-	float aft = -2.75 - bl.z; // metres behind the propeller
+	float hull_foam = 0.0;
 	float wash = 0.0;
-	if (aft > -0.3 && aft < 14.0 && thr > 0.02) {
-		float width = 0.25 + aft * 0.12;
-		float lateral = 1.0 - smoothstep(width * 0.4, width, abs(bl.x));
-		float along = (1.0 - smoothstep(0.0, 3.0 + 6.0 * spd, aft)) * smoothstep(-0.3, 0.2, aft);
-		vec2 tuv = vec2(bl.x * 0.9, bl.z * 0.35 + ocean_time * (90.0 / 600.0));
-		float boil = texture(foam_tex, tuv).r * 0.6 + texture(foam_tex, tuv * 2.1 + 0.37).r * 0.5;
-		wash = lateral * along * smoothstep(0.45, 0.95, boil + (1.0 - aft / 14.0) * 0.2) * (0.3 + 0.55 * thr);
-		// churned water is lighter and greener (bubbles) even where it is not white
-		col += scatter_color * lateral * along * thr * 0.35 * day_light;
+	float aft = -2.75 - bl.z; // metres behind the propeller
+	bool near_boat = hull_d < 3.0 || (aft > -0.4 && aft < 18.0 && abs(bl.x) < 5.0);
+	if (near_boat) {
+		// Boat-made foam is sampled in WORLD space: it stays where it was churned while the boat moves on.
+		vec2 fw = wpos.xz;
+		float cell_a = texture(foam_cells, fw * 0.38 + vec2(ocean_time * (4.0 / 600.0), 0.0)).r;
+		float cell_b = texture(foam_cells, fw * 0.83 + vec2(0.31, 0.31 - ocean_time * (7.0 / 600.0))).r;
+		float patch_n = texture(foam_cells, fw * 0.11).b;
+		float bubbles = clamp(cell_a * 0.65 + cell_b * 0.5, 0.0, 1.0);
+		// bow wave and hull lapping: a thin lacy rim at rest, a wide broken bow wave at speed
+		float bow = smoothstep(-1.0, 2.6, bl.z);
+		float hd = hull_d + (patch_n - 0.5) * 0.3 * spd;
+		float hull_band = 1.0 - smoothstep(0.0, 0.14 + 0.85 * spd * bow + 0.25 * spd, hd);
+		hull_foam = lace(pow(hull_band, 1.5) * (0.12 + 0.8 * spd * (0.35 + 0.65 * bow)), bubbles);
+		// propeller wash: a white aerated boil right behind the outboard that breaks into streaks
+		if (aft > -0.4 && aft < 18.0) {
+			float boil_len = 1.2 + 2.6 * spd;
+			float trail_len = 4.0 + 12.0 * spd;
+			float width = 0.28 + max(aft, 0.0) * 0.16;
+			float xd = abs(bl.x) + (cell_b - 0.5) * 0.35 + (patch_n - 0.5) * 0.4 * smoothstep(0.0, 4.0, aft);
+			float lateral = 1.0 - smoothstep(width * 0.45, width, xd);
+			float start = smoothstep(-0.4, 0.15, aft);
+			float boil_w = (1.0 - smoothstep(0.0, boil_len, aft)) * start;
+			float trail_w = (1.0 - smoothstep(0.0, trail_len, aft)) * start;
+			// the boil churns fast; sample a second, quickly moving network there
+			float churn = texture(foam_cells, fw * 0.62 + vec2(ocean_time * (60.0 / 600.0), ocean_time * (-40.0 / 600.0))).r;
+			float b_mix = mix(bubbles, clamp(churn * 0.7 + cell_b * 0.45, 0.0, 1.0), boil_w);
+			float power = smoothstep(0.0, 0.08, thr) * (0.25 + 0.75 * thr);
+			float cover = min(lateral * power * (boil_w * 0.8 + trail_w * (0.22 + 0.3 * patch_n)), 0.85);
+			wash = lace(cover, b_mix);
+			// aerated water: milky turquoise where bubbles are mixed in, even between the white streaks
+			float aer = lateral * power * trail_w * (0.55 + 0.45 * boil_w) * clamp(thr * 1.5, 0.0, 1.0);
+			vec3 aer_light = sun_color.rgb * (0.25 + 0.45 * sun_up) + sky_top.rgb * 0.55;
+			col = mix(col, vec3(0.30, 0.58, 0.56) * aer_light * day_light, aer * 0.5);
+		}
 	}
 	float foam = clamp(crest_foam * (0.45 + storm_amount * 0.55) + shore_foam + hull_foam + wash, 0.0, 1.0);
 	vec3 foam_col = vec3(0.92, 0.95, 0.96) * (sun_color.rgb * clamp(dot(N, L), 0.2, 1.0) * 0.6 + sky_top.rgb * 0.4 + 0.25) * day_light;

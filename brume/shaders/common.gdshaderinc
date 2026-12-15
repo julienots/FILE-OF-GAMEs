@@ -13,7 +13,7 @@ vec3 atmo_sky(vec3 dir) {
 	float up = pow(clamp(h, 0.0, 1.0), 0.42);
 	vec3 col = mix(sky_horizon.rgb, sky_top.rgb, up);
 	// below horizon: fade towards fog colour (seen in reflections at grazing angles)
-	col = mix(col, fog_color_g.rgb, smoothstep(0.0, -0.25, h));
+	col = mix(col, fog_color_g.rgb, smoothstep(0.0, 0.25, -h));
 	float sd = max(dot(dir, L), 0.0);
 	// broad forward-scattering glow around the sun (strong at sunset)
 	float glow = pow(sd, 6.0) * 0.35 + pow(sd, 48.0) * 0.6;

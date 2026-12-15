@@ -15,7 +15,7 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/wake.gdshader")
-	m.set_shader_parameter("foam_tex", preload("res://textures/foam.png"))
+	m.set_shader_parameter("foam_cells", preload("res://textures/foam_cells.png"))
 	m.render_priority = 1
 	material_override = m
 	top_level = true
@@ -33,7 +33,7 @@ func _process(delta: float) -> void:
 	var stern: Vector3 = boat.to_global(Vector3(0, 0, -2.5))
 	for p in _pts:
 		p["t"] += dt
-		p["w"] += dt * (0.3 + p["s"] * 0.05)
+		p["w"] += dt * (0.3 + p["s"] * 0.08)
 	while _pts.size() > 0 and _pts[0]["t"] > LIFETIME:
 		_pts.pop_front()
 	var last: Vector3 = _pts.back()["p"] if _pts.size() > 0 else Vector3(1e9, 0, 0)

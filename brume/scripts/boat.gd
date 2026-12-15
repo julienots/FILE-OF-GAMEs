@@ -337,12 +337,12 @@ func _build_particles() -> void:
 	pm.scale_curve = curve
 	spray.process_material = pm
 	var q := QuadMesh.new()
-	q.size = Vector2(0.35, 0.35)
+	q.size = Vector2(0.5, 0.5)
 	var m := StandardMaterial3D.new()
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_texture = preload("res://textures/spray.png")
-	m.albedo_color = Color(0.92, 0.96, 1.0, 0.55)
+	m.albedo_texture = preload("res://textures/droplets.png")
+	m.albedo_color = Color(0.92, 0.96, 1.0, 0.8)
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	q.material = m
 	spray.draw_pass_1 = q
@@ -351,14 +351,14 @@ func _build_particles() -> void:
 
 	# propeller wash: spray thrown up and aft by the outboard, scales with throttle
 	wash = GPUParticles3D.new()
-	wash.amount = 70
-	wash.lifetime = 0.9
+	wash.amount = 30
+	wash.lifetime = 0.75
 	wash.local_coords = false
 	_wash_mat = ParticleProcessMaterial.new()
 	_wash_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	_wash_mat.emission_sphere_radius = 0.18
 	_wash_mat.direction = Vector3(0, 0.55, -1)
-	_wash_mat.spread = 28.0
+	_wash_mat.spread = 34.0
 	_wash_mat.initial_velocity_min = 1.0
 	_wash_mat.initial_velocity_max = 2.5
 	_wash_mat.gravity = Vector3(0, -9.8, 0)
@@ -369,12 +369,12 @@ func _build_particles() -> void:
 	_wash_mat.scale_curve = curve
 	wash.process_material = _wash_mat
 	var wq := QuadMesh.new()
-	wq.size = Vector2(0.4, 0.4)
+	wq.size = Vector2(0.34, 0.34)
 	var wm := StandardMaterial3D.new()
 	wm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wm.albedo_texture = preload("res://textures/spray.png")
-	wm.albedo_color = Color(0.9, 0.95, 0.97, 0.5)
+	wm.albedo_texture = preload("res://textures/droplets.png")
+	wm.albedo_color = Color(0.9, 0.95, 0.97, 0.6)
 	wm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	wq.material = wm
 	wash.draw_pass_1 = wq
@@ -555,7 +555,8 @@ func _animate_parts(delta: float) -> void:
 		wash.amount_ratio = clampf(at, 0.0, 1.0)
 		_wash_mat.initial_velocity_min = 1.0 + at * 2.0 + speed * 0.15
 		_wash_mat.initial_velocity_max = 2.5 + at * 3.5 + speed * 0.25
-		_wash_mat.direction = Vector3(0, 0.55, -1.0 if throttle >= 0.0 else 1.0)
+		# a low rooster tail of droplets kicked up and aft (forward when reversing)
+		_wash_mat.direction = Vector3(0, 0.85, -1.0 if throttle >= 0.0 else 1.0)
 
 ## Returns a push-out vector if the hull at (p, y) intersects land, rocks or docks.
 func _hull_contact(p: Vector3, y: float) -> Vector3:

@@ -66,6 +66,15 @@ func _run() -> void:
 	main.rig.orbit(-260, -30)
 	await _wait(1.2)
 	await _shot("03b_close_hull")
+	if OS.get_environment("BRUME_DEBUG_LAYERS") != "":
+		boat.wash.visible = false
+		await _wait(0.1)
+		await _shot("03c_no_wash")
+		main.wake.visible = false
+		await _wait(0.1)
+		await _shot("03d_no_wash_no_wake")
+		boat.wash.visible = true
+		main.wake.visible = true
 	main.rig.zoom(2.0)
 	main.rig.orbit(-500, 40)
 	await _wait(1.5)
