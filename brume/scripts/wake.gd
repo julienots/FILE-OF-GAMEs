@@ -68,8 +68,13 @@ func _rebuild(stern: Vector3, spd: float) -> void:
 		a = clampf(a, 0.0, 1.0)
 		var l := pos + side * w
 		var r := pos - side * w
-		l.y = Ocean.height(l.x, l.z) + 0.04
-		r.y = Ocean.height(r.x, r.z) + 0.04
+		# one wave sample per point; the slope across the ribbon comes from the surface normal
+		var hc := Ocean.height(pos.x, pos.z)
+		var slope := side * w
+		var nrm := Ocean.normal(pos.x, pos.z) if i > n - 6 else Vector3.UP
+		var dh := -(nrm.x * slope.x + nrm.z * slope.z) / maxf(nrm.y, 0.3)
+		l.y = hc + dh + 0.05
+		r.y = hc - dh + 0.05
 		var v := float(i) * 0.35
 		if i < n - 1:
 			_vert(prev_l, Vector2(0, prev_v), prev_a)

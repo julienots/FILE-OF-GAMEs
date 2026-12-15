@@ -78,7 +78,20 @@ func reset_state() -> void:
 	}
 
 func has_save() -> bool:
+	_recover_backup()
 	return FileAccess.file_exists(SAVE_PATH)
+
+## If the app died between the two renames of save_game(), restore the previous save.
+func _recover_backup() -> void:
+	if FileAccess.file_exists(SAVE_PATH):
+		return
+	var dir := DirAccess.open("user://")
+	if dir == null:
+		return
+	for cand in [SAVE_PATH.get_file() + ".bak", SAVE_PATH.get_file() + ".tmp"]:
+		if dir.file_exists(cand):
+			dir.rename(cand, SAVE_PATH.get_file())
+			return
 
 func save_game() -> bool:
 	var tmp := SAVE_PATH + ".tmp"
@@ -90,9 +103,16 @@ func save_game() -> bool:
 	var dir := DirAccess.open("user://")
 	if dir == null:
 		return false
-	if dir.file_exists(SAVE_PATH.get_file()):
-		dir.remove(SAVE_PATH.get_file())
-	return dir.rename(tmp.get_file(), SAVE_PATH.get_file()) == OK
+	var main_f := SAVE_PATH.get_file()
+	var bak := main_f + ".bak"
+	if dir.file_exists(main_f):
+		if dir.file_exists(bak):
+			dir.remove(bak)
+		dir.rename(main_f, bak)
+	var okr := dir.rename(tmp.get_file(), main_f) == OK
+	if okr and dir.file_exists(bak):
+		dir.remove(bak)
+	return okr
 
 func load_game() -> bool:
 	if not has_save():
@@ -111,18 +131,20 @@ func load_game() -> bool:
 	state["oeil_lit"] = bool(data.get("oeil_lit", false))
 	state["play_time"] = float(data.get("play_time", 0.0))
 	var lit: Array = []
-	for v in data.get("lit", []):
+	for v in _arr(data.get("lit", [])):
 		if typeof(v) == TYPE_STRING and v in LIGHTHOUSE_ORDER and not lit.has(v):
 			lit.append(v)
 	state["lit"] = lit
 	var bottles: Array = []
-	for v in data.get("bottles", []):
+	for v in _arr(data.get("bottles", [])):
+		if typeof(v) != TYPE_INT and typeof(v) != TYPE_FLOAT:
+			continue
 		var i := int(v)
 		if i >= 0 and i < BOTTLE_TEXTS.size() and not bottles.has(i):
 			bottles.append(i)
 	state["bottles"] = bottles
 	var disc: Array = []
-	for v in data.get("discovered", []):
+	for v in _arr(data.get("discovered", [])):
 		if typeof(v) == TYPE_STRING and not disc.has(v):
 			disc.append(v)
 	if disc.is_empty():
@@ -142,9 +164,14 @@ func load_game() -> bool:
 		state["oeil_lit"] = false
 	return true
 
+static func _arr(v) -> Array:
+	return v if typeof(v) == TYPE_ARRAY else []
+
 func delete_save() -> void:
-	if has_save():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	for suffix in ["", ".bak", ".tmp"]:
+		var path: String = SAVE_PATH + suffix
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 func load_settings() -> void:
 	var cf := ConfigFile.new()

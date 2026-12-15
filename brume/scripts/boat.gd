@@ -11,6 +11,8 @@ const MASS := 620.0
 const HULL_LEN := 5.1
 const STERN_Z := -2.45
 const BOW_Z := 2.65
+const HULL_PROBES := [Vector3(0, 0, 2.6), Vector3(0.55, 0, 1.8), Vector3(-0.55, 0, 1.8), Vector3(0.95, 0, 0.2), Vector3(-0.95, 0, 0.2),
+	Vector3(0.8, 0, -2.3), Vector3(-0.8, 0, -2.3), Vector3(0, 0, -2.45)]
 
 var throttle := 0.0 # -1..1 (reverse limited)
 var steer := 0.0 # -1..1, positive = starboard (right)
@@ -504,11 +506,12 @@ func simulate(delta: float) -> void:
 	var hs := Ocean.height(stern.x, stern.z)
 	var hp := Ocean.height(port.x, port.z)
 	var hsb := Ocean.height(stbd.x, stbd.z)
-	var target_heave := (hb + hs + hp + hsb) * 0.25 - 0.02 + speed * 0.012
+	var hc := Ocean.height(new_pos.x, new_pos.z)
+	var target_heave := (hb + hs + hp + hsb + hc * 2.0) / 6.0 - 0.02 + speed * 0.012
 	var target_pitch := -atan2(hb - hs, 4.1) - clampf(v_long, -3.0, 11.0) * 0.007 - throttle * 0.02
 	var target_roll := atan2(hp - hsb, 1.7) + clampf(yaw_rate * v_long * 0.045, -0.2, 0.2)
 	var prev_hv := heave_v
-	heave_v += ((target_heave - heave) * 34.0 - heave_v * 6.5) * delta
+	heave_v += ((target_heave - heave) * 46.0 - heave_v * 8.0) * delta
 	heave += heave_v * delta
 	heave_acc = (heave_v - prev_hv) / maxf(delta, 0.0001)
 	pitch_v += ((target_pitch - pitch) * 26.0 - pitch_v * 5.0) * delta
@@ -558,9 +561,7 @@ func _animate_parts(delta: float) -> void:
 func _hull_contact(p: Vector3, y: float) -> Vector3:
 	var b := Basis(Vector3.UP, y)
 	var push := Vector3.ZERO
-	var probes := [Vector3(0, 0, 2.6), Vector3(0.55, 0, 1.8), Vector3(-0.55, 0, 1.8), Vector3(0.95, 0, 0.2), Vector3(-0.95, 0, 0.2),
-		Vector3(0.8, 0, -2.3), Vector3(-0.8, 0, -2.3), Vector3(0, 0, -2.45)]
-	for lp in probes:
+	for lp in HULL_PROBES:
 		var wp: Vector3 = p + b * (lp as Vector3)
 		var h := Terrain.height(wp.x, wp.z)
 		if h > -0.55:

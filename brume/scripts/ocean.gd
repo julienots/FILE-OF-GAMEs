@@ -74,6 +74,7 @@ func _push(m: ShaderMaterial) -> void:
 		p2[i] = Vector4(ws[i], qs[i], phases[i], 0.0)
 	m.set_shader_parameter("wave_a", p)
 	m.set_shader_parameter("wave_b", p2)
+	m.set_shader_parameter("chop_base_angle", atan2(dirs[0].y, dirs[0].x))
 
 func advance(delta: float) -> void:
 	time = fmod(time + delta, LOOP)
@@ -102,7 +103,8 @@ func displacement(x: float, z: float, t: float = -1.0) -> Vector3:
 		var th := ks[i] * (dir.x * x + dir.y * z) - ws[i] * t + phases[i]
 		var c := cos(th)
 		var amp := amps[i] * (g if i < 3 else 1.0)
-		var qa := qs[i] * amp
+		# groups scale height only: horizontal shift (and so steepness) stays bounded
+		var qa := qs[i] * amps[i]
 		d.x += qa * dir.x * c
 		d.z += qa * dir.y * c
 		d.y += amp * sin(th)
@@ -119,14 +121,27 @@ func height(x: float, z: float) -> float:
 		pz = z - d.z
 	return displacement(px, pz).y
 
-## Approximate surface normal at world (x, z) by central differences.
+
+## Analytic surface normal at world (x, z) (same formula as the shader, at the rest point).
 func normal(x: float, z: float) -> Vector3:
-	var e := 0.6
-	var hl := height(x - e, z)
-	var hr := height(x + e, z)
-	var hd := height(x, z - e)
-	var hu := height(x, z + e)
-	return Vector3(hl - hr, 2.0 * e, hd - hu).normalized()
+	var px := x
+	var pz := z
+	for _it in 3:
+		var d := displacement(px, pz)
+		px = x - d.x
+		pz = z - d.z
+	var g := group_mod(px, pz, time)
+	var n := Vector3(0.0, 1.0, 0.0)
+	for i in WAVE_COUNT:
+		var dir := dirs[i]
+		var th := ks[i] * (dir.x * px + dir.y * pz) - ws[i] * time + phases[i]
+		var amp := amps[i] * (g if i < 3 else 1.0)
+		var wa := ks[i] * amp
+		var c := cos(th)
+		n.x -= dir.x * wa * c
+		n.z -= dir.y * wa * c
+		n.y -= qs[i] * ks[i] * amps[i] * sin(th)
+	return n.normalized()
 
 ## Horizontal surface velocity (orbital drift) at world (x, z), m/s.
 func surface_velocity(x: float, z: float) -> Vector3:

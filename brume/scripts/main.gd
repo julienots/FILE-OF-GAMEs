@@ -27,10 +27,13 @@ var _bounds_warned := 0.0
 var _title_angle := 0.0
 var _aurel_active := false
 var _test_mode := false
+var _back_time := -100000
 
 func _ready() -> void:
 	_test_mode = OS.get_cmdline_user_args().has("--test-run")
 	var q: int = Game.settings["quality"]
+	if RenderingServer.get_current_rendering_driver_name() == "opengl3":
+		q = 0 # GLES fallback devices are weak: lowest settings
 	_apply_quality_viewport(q)
 	_build_environment(q)
 	hud = preload("res://scripts/hud.gd").new()
@@ -155,6 +158,7 @@ func _build_sea(q: int) -> void:
 	water_mat.set_shader_parameter("foam_tex", preload("res://textures/foam.png"))
 	water_mat.set_shader_parameter("cloud_tex", preload("res://textures/clouds.png"))
 	water_mat.set_shader_parameter("use_refraction", 1.0 if q > 0 else 0.0)
+	water_mat.set_shader_parameter("quality", q)
 	water.material_override = water_mat
 	add_child(water)
 	water.build(q)
@@ -190,7 +194,11 @@ func _process(delta: float) -> void:
 		var fwd := Vector2(boat.forward().x, boat.forward().z)
 		var cross := fwd.x * to_center.y - fwd.y * to_center.x
 		boat.steer_input = clampf(cross * 3.0, -1.0, 1.0)
-		boat.vel *= 0.995
+		var out := Vector3(-to_center.x, 0, -to_center.y)
+		boat.vel -= out * maxf(boat.vel.dot(out), 0.0) * clampf(dt * 3.0, 0.0, 1.0)
+		if flat.length() > WORLD_LIMIT + 60.0:
+			var cl := flat.normalized() * (WORLD_LIMIT + 60.0)
+			boat.global_position = Vector3(cl.x, boat.global_position.y, cl.y)
 		_bounds_warned -= dt
 		if _bounds_warned <= 0.0:
 			_bounds_warned = 8.0
@@ -279,8 +287,14 @@ func _update_hud() -> void:
 	hud.compass.markers = markers
 
 # ------------------------------------------------------------------ story flow
+func _clear_aurel() -> void:
+	if aurel_boat:
+		aurel_boat.queue_free()
+	aurel_boat = null
+	_aurel_active = false
+
 func _on_new_game() -> void:
-	Game.delete_save()
+	_clear_aurel()
 	Game.reset_state()
 	_apply_lit_state(true)
 	for b in world.bottle_nodes:
@@ -644,6 +658,7 @@ func save() -> void:
 
 func save_and_quit_to_title() -> void:
 	save()
+	_clear_aurel()
 	get_tree().paused = false
 	hud._close_all()
 	hud.set_gameplay_visible(false)
@@ -662,8 +677,20 @@ func _notification(what: int) -> void:
 			hud._on_pause()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if in_title:
+			if hud.any_menu_open() and not hud.title_menu.visible:
+				hud._open(hud.title_menu)
+				return
+			var now := Time.get_ticks_msec()
+			if now - _back_time < 2500:
+				get_tree().quit()
+			else:
+				_back_time = now
+				hud.toast("Touchez Retour encore une fois pour quitter.", 2.5)
 			return
-		if get_tree().paused:
+		save()
+		if hud.any_menu_open() and not hud.pause_menu.visible and get_tree().paused:
+			hud._open(hud.pause_menu)
+		elif get_tree().paused:
 			hud._on_resume()
 		elif not in_sequence:
 			hud._on_pause()

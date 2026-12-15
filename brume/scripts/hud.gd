@@ -37,6 +37,8 @@ var map_menu: Control
 var credits_menu: Control
 var journal_text: RichTextLabel
 var continue_button: Button
+var new_game_button: Button
+var _confirm_new := false
 
 var _touch := {} # index -> "wheel" | "throttle" | "cam"
 var _touch_pos := {}
@@ -232,8 +234,7 @@ func _build_dialogue() -> void:
 	dialogue_panel.offset_top = -250
 	dialogue_panel.offset_bottom = -40
 	dialogue_panel.visible = false
-	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	dialogue_panel.gui_input.connect(_on_dialogue_input)
+	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(dialogue_panel)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
@@ -350,7 +351,14 @@ func _build_menus() -> void:
 	sp.custom_minimum_size = Vector2(0, 40)
 	tvb.add_child(sp)
 	continue_button = _button(tvb, "Continuer", func(): continue_requested.emit())
-	_button(tvb, "Nouvelle traversée", func(): new_game_requested.emit())
+	new_game_button = _button(tvb, "Nouvelle traversée", func():
+		if Game.has_save() and not _confirm_new:
+			_confirm_new = true
+			new_game_button.text = "Effacer la partie ? Touchez pour confirmer"
+			return
+		_confirm_new = false
+		new_game_button.text = "Nouvelle traversée"
+		new_game_requested.emit())
 	_button(tvb, "Réglages", func(): _open(settings_menu))
 	_button(tvb, "Crédits", func(): _open(credits_menu))
 	# pause
@@ -453,8 +461,8 @@ func _slider(parent: Control, label: String, key: String, lo: float, hi: float) 
 	s.custom_minimum_size = Vector2(420, 40)
 	s.value_changed.connect(func(v):
 		Game.settings[key] = v
-		Game.save_settings()
 		settings_changed.emit())
+	s.drag_ended.connect(func(_changed): Game.save_settings())
 	parent.add_child(s)
 
 # ------------------------------------------------------------------ menu flow
@@ -477,6 +485,8 @@ func any_menu_open() -> bool:
 
 func show_title(has_save: bool) -> void:
 	continue_button.visible = has_save
+	_confirm_new = false
+	new_game_button.text = "Nouvelle traversée"
 	_open(title_menu)
 	set_gameplay_visible(false)
 
@@ -572,10 +582,14 @@ func _advance_dialogue() -> void:
 			main.ui_click()
 		_show_line()
 
-func _on_dialogue_input(ev: InputEvent) -> void:
-	if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed):
-		_advance_dialogue()
-		get_viewport().set_input_as_handled()
+var _last_advance_frame := -1
+
+func _tap_dialogue() -> void:
+	var f := Engine.get_process_frames()
+	if f - _last_advance_frame < 6:
+		return
+	_last_advance_frame = f
+	_advance_dialogue()
 
 func toast(text: String, duration := 3.5) -> void:
 	toast_label.text = text
@@ -630,6 +644,17 @@ func throttle_value() -> float:
 	return throttle.value
 
 # ------------------------------------------------------------------ touch handling
+var _finger_button := {}
+
+func _button_at(p: Vector2) -> Button:
+	if dock_button.visible and dock_button.get_global_rect().has_point(p):
+		return dock_button
+	if top_bar.visible:
+		for c in top_bar.get_children():
+			if c is Button and (c as Button).get_global_rect().has_point(p):
+				return c
+	return null
+
 func _hit_buttons(p: Vector2) -> bool:
 	if dock_button.visible and dock_button.get_global_rect().has_point(p):
 		return true
@@ -640,10 +665,23 @@ func _hit_buttons(p: Vector2) -> bool:
 	return false
 
 func _input(ev: InputEvent) -> void:
-	if dialogue_panel.visible and not gameplay_visible and not any_menu_open() and ev is InputEventScreenTouch and ev.pressed:
-		if not dialogue_panel.get_global_rect().has_point(ev.position):
-			_advance_dialogue()
+	if dialogue_panel.visible and not any_menu_open():
+		if ev is InputEventScreenTouch and ev.pressed:
+			_tap_dialogue()
+			get_viewport().set_input_as_handled()
 		return
+	# Godot only turns the first finger into mouse clicks: let other fingers press buttons too
+	if ev is InputEventScreenTouch and ev.index != 0 and not any_menu_open() and not get_tree().paused and gameplay_visible:
+		var bt := _button_at(ev.position)
+		if ev.pressed and bt:
+			_finger_button[ev.index] = bt
+			return
+		if not ev.pressed and _finger_button.has(ev.index):
+			var b0: Button = _finger_button[ev.index]
+			_finger_button.erase(ev.index)
+			if b0.visible and b0.get_global_rect().has_point(ev.position):
+				b0.pressed.emit()
+			return
 	if not gameplay_visible or any_menu_open() or get_tree().paused:
 		_touch.clear()
 		wheel.active = false
@@ -665,9 +703,6 @@ func _input(ev: InputEvent) -> void:
 				target = "throttle"
 				throttle.active = true
 				throttle.value = throttle.value_at(t.position.y - throttle.get_global_rect().position.y)
-			elif dialogue_panel.visible:
-				_advance_dialogue()
-				return
 			_touch[t.index] = target
 			_touch_pos[t.index] = t.position
 			_update_pinch()

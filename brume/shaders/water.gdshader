@@ -26,6 +26,8 @@ uniform vec3 shallow_tint : source_color = vec3(0.55, 0.78, 0.72);
 uniform float detail_strength = 0.55;
 uniform float use_refraction = 1.0;
 uniform float boat_mask = 1.0;
+uniform float chop_base_angle = 0.2;
+uniform int quality = 1;
 
 varying vec3 wpos;
 varying vec3 gnorm;
@@ -55,22 +57,23 @@ void gerstner(vec2 p, float dist, out vec3 disp, out vec3 nrm, out float jac) {
 		float lambda = 6.2831853 / a.w;
 		float fade = 1.0 - smoothstep(lambda * 9.0, lambda * 22.0, dist);
 		float amp = a.z * fade * (i < 3 ? g : 1.0);
+		float amp_h = a.z * fade; // horizontal shift is not scaled by groups (matches CPU)
 		float th = a.w * dot(a.xy, p) - b.x * ocean_time + b.z;
 		float s = sin(th);
 		float c = cos(th);
-		float qa = b.y * amp;
+		float qa = b.y * amp_h;
 		disp.x += qa * a.x * c;
 		disp.z += qa * a.y * c;
 		disp.y += amp * s;
 		float wa = a.w * amp;
 		n.x -= a.x * wa * c;
 		n.z -= a.y * wa * c;
-		n.y -= b.y * wa * s;
-		j -= b.y * wa * s;
+		n.y -= b.y * a.w * amp_h * s;
+		j -= b.y * a.w * amp_h * s;
 	}
 	float chop_fade = (1.0 - smoothstep(18.0, 45.0, dist)) * (1.0 + storm_amount * 1.5);
 	if (chop_fade > 0.0) {
-		float base_ang = atan(wave_a[0].y, wave_a[0].x);
+		float base_ang = chop_base_angle;
 		for (int i = 0; i < 4; i++) {
 			float w = 6.2831853 * CHOP_N[i] / 600.0;
 			float k = w * w / 9.81;
@@ -80,7 +83,7 @@ void gerstner(vec2 p, float dist, out vec3 disp, out vec3 nrm, out float jac) {
 			float th = k * dot(dir, p) - w * ocean_time + float(i) * 1.7;
 			float s = sin(th);
 			float c = cos(th);
-			float q = 0.6 / (k * max(amp, 0.0001) * 10.0);
+			float q = 0.4 / (k * max(amp, 0.0001) * 10.0);
 			disp.x += q * amp * dir.x * c;
 			disp.z += q * amp * dir.y * c;
 			disp.y += amp * s;
@@ -103,6 +106,7 @@ float clouds_at(vec3 dir) {
 
 // cheap hash for rain ripples
 vec2 hash22(vec2 p) {
+	p = mod(p, 256.0);
 	vec3 a = fract(p.xyx * vec3(123.34, 234.34, 345.65));
 	a += dot(a, a + 34.45);
 	return fract(vec2(a.x * a.y, a.y * a.z));
@@ -110,7 +114,7 @@ vec2 hash22(vec2 p) {
 
 vec2 rain_ripples(vec2 p, float t) {
 	vec2 acc = vec2(0.0);
-	for (int layer = 0; layer < 2; layer++) {
+	for (int layer = 0; layer < 1; layer++) {
 		vec2 q = p * (layer == 0 ? 1.6 : 2.3) + float(layer) * 17.0;
 		vec2 cell = floor(q);
 		vec2 f = fract(q);
@@ -186,7 +190,7 @@ void fragment() {
 	float dfade = 1.0 - smoothstep(30.0, 260.0, cam_dist);
 	float ds = detail_strength * (0.7 + storm_amount * 0.9);
 	vec2 dn = (na.xy * 0.6 + nb.xy * 0.4) * ds * (0.25 + 0.75 * dfade) + nc.xy * 0.35;
-	if (storm_amount > 0.45 && cam_dist < 45.0) {
+	if (quality > 0 && storm_amount > 0.45 && cam_dist < 45.0) {
 		float rain = smoothstep(0.45, 0.9, storm_amount) * (1.0 - smoothstep(20.0, 45.0, cam_dist));
 		dn += rain_ripples(wpos.xz, ocean_time) * 0.35 * rain;
 	}
@@ -260,7 +264,7 @@ void fragment() {
 		vec3 seabed = textureLod(screen_tex, ruv, 0.0).rgb;
 		float vdepth = thick * max(V.y, 0.15);
 		// caustics on the seabed (world position reconstructed from depth)
-		if (vdepth < 8.0) {
+		if (quality > 0 && vdepth < 8.0) {
 			vec3 vpos = up.xyz / up.w;
 			vec3 bed = (INV_VIEW_MATRIX * vec4(vpos, 1.0)).xyz;
 			vec2 cu = bed.xz * 0.35;

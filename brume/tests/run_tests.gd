@@ -198,6 +198,17 @@ func test_save() -> void:
 	ok(Game.lit_count() == 1 and not Game.state["oeil_lit"], "invalid ids filtered, finale not unlocked")
 	ok((Game.state["bottles"] as Array) == [2], "bottle indices sanitised")
 	ok(absf(float(Game.state["boat"]["z"])) < 2000.0, "absurd position replaced")
+	# app killed between the renames: only the .bak remains -> it must be recovered
+	Game.reset_state()
+	Game.state["lit"] = ["recif"]
+	Game.save_game()
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH), ProjectSettings.globalize_path(Game.SAVE_PATH + ".bak"))
+	ok(Game.has_save() and Game.load_game() and Game.is_lit("recif"), "backup save recovered")
+	f = FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"lit": 7, "bottles": "x", "discovered": {"a": 1}}))
+	f.close()
+	ok(Game.load_game() and Game.lit_count() == 0, "non-array fields tolerated")
+	ok(ProjectSettings.get_setting("application/config/quit_on_go_back") == false, "Android back does not quit")
 	Game.delete_save()
 	ok(not Game.has_save(), "delete works")
 	Game.reset_state()

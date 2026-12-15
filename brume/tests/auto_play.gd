@@ -30,6 +30,8 @@ func _auto_dialogue() -> void:
 		hud._advance_dialogue()
 
 func _shot(name: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(shots_dir + "/" + name + ".png")
@@ -55,6 +57,11 @@ func _run() -> void:
 	await _wait(6.0)
 	await _shot("03_sailing")
 	_check(boat.speed > 3.0, "boat accelerates (%.2f)" % boat.speed)
+	var acc := 0.0
+	for i in 60:
+		await get_tree().process_frame
+		acc += Performance.get_monitor(Performance.TIME_PROCESS)
+	print("PERF script process ms/frame: %.2f" % (acc / 60.0 * 1000.0))
 	main.rig.zoom(0.5)
 	main.rig.orbit(-260, -30)
 	await _wait(1.2)

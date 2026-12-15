@@ -55,6 +55,10 @@ func _process(_delta: float) -> void:
 	if collected:
 		return
 	var t := Ocean.time
+	# skip the costly wave sampling when nobody can see the bottle
+	var cam := get_viewport().get_camera_3d()
+	if cam and cam.global_position.distance_squared_to(rest) > 420.0 * 420.0:
+		return
 	var p := Vector3(rest.x, Ocean.height(rest.x, rest.z) + 0.05, rest.z)
 	position = p
 	var n := Ocean.normal(rest.x, rest.z)
