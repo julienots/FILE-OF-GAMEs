@@ -21,6 +21,7 @@ var sky_mat: ShaderMaterial
 var rain: GPUParticles3D
 var follow: Node3D
 var quality := 1
+var shadows_allowed := true
 
 const C_DAY_TOP := Color(0.22, 0.42, 0.68)
 const C_DAY_HOR := Color(0.68, 0.76, 0.82)
@@ -147,7 +148,7 @@ func update_now() -> void:
 	key_energy *= (1.0 - storm * 0.65)
 	sun.light_energy = key_energy + _flash * 2.5
 	sun.light_color = key_col if _flash <= 0.0 else key_col.lerp(Color(0.85, 0.9, 1.0), _flash)
-	sun.shadow_enabled = quality > 0 and key_energy > 0.15
+	sun.shadow_enabled = shadows_allowed and quality > 0 and key_energy > 0.15
 
 	env.ambient_light_color = top.lerp(hor, 0.5).lerp(Color(0.5, 0.55, 0.6), storm * 0.3)
 	env.ambient_light_energy = lerpf(0.9, 0.6, night) * (1.0 - storm * 0.25) + _flash * 0.8

@@ -106,6 +106,9 @@ func build(p_id: String, p_name: String, p_big: bool, stripe: Color) -> void:
 	_lamp.light_energy = 0.0
 	_lamp.position = glass.position
 	_lamp.shadow_enabled = false
+	_lamp.distance_fade_enabled = true
+	_lamp.distance_fade_begin = 260.0
+	_lamp.distance_fade_length = 60.0
 	add_child(_lamp)
 
 	_beam_pivot = Node3D.new()

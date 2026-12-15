@@ -62,6 +62,54 @@ func _run() -> void:
 		await get_tree().process_frame
 		acc += Performance.get_monitor(Performance.TIME_PROCESS)
 	print("PERF script process ms/frame: %.2f" % (acc / 60.0 * 1000.0))
+	if OS.get_cmdline_user_args().has("--bench-cpu"):
+		var nodes: Array[Node] = []
+		for n in get_tree().root.find_children("*", "", true, false):
+			if n.has_method("_process") or n.has_method("_physics_process"):
+				nodes.append(n)
+		var groups := {}
+		for n in nodes:
+			var key: String = n.get_script().resource_path.get_file() if n.get_script() else n.get_class()
+			if not groups.has(key):
+				groups[key] = []
+			groups[key].append(n)
+		for key: String in groups:
+			for n: Node in groups[key]:
+				n.set_process(false)
+				n.set_physics_process(false)
+			var a2 := 0.0
+			for k in 60:
+				await get_tree().process_frame
+				a2 += Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+			print("BENCHCPU without %s (%d): %.2f ms" % [key, groups[key].size(), a2 / 60.0 * 1000.0])
+			for n: Node in groups[key]:
+				n.set_process(true)
+				n.set_physics_process(true)
+	if OS.get_cmdline_user_args().has("--bench"):
+		for variant in ["res://shaders/water.gdshader", "res://shaders/water_lite.gdshader"]:
+			main.water_mat.shader = load(variant)
+			for k in 20:
+				await get_tree().process_frame
+			var t0 := Time.get_ticks_usec()
+			for k in 40:
+				await get_tree().process_frame
+			print("BENCH %s frame ms: %.1f" % [variant.get_file(), (Time.get_ticks_usec() - t0) / 40000.0])
+		var cases := {
+			"scale_0.5": func(): get_viewport().scaling_3d_scale = 0.5,
+			"water_hidden": func(): get_viewport().scaling_3d_scale = 1.0; main.water.visible = false,
+			"world_hidden": func(): main.water.visible = true; main.world.visible = false,
+			"shadows_off": func(): main.world.visible = true; main.weather.shadows_allowed = false; main.sun.shadow_enabled = false,
+			"glow_msaa_off": func(): get_viewport().msaa_3d = Viewport.MSAA_DISABLED; main.env_node.environment.glow_enabled = false,
+		}
+		for c: String in cases:
+			cases[c].call()
+			for k in 15:
+				await get_tree().process_frame
+			var t1 := Time.get_ticks_usec()
+			for k in 30:
+				await get_tree().process_frame
+			print("BENCH %s frame ms: %.1f" % [c, (Time.get_ticks_usec() - t1) / 30000.0])
+		main.weather.shadows_allowed = true
 	main.rig.zoom(0.5)
 	main.rig.orbit(-260, -30)
 	await _wait(1.2)

@@ -309,6 +309,9 @@ func _build_dock(id: String, isl: Dictionary, angle: float) -> void:
 	lamp.light_color = Color(1.0, 0.7, 0.4)
 	lamp.light_energy = 1.2
 	lamp.omni_range = 9.0
+	lamp.distance_fade_enabled = true
+	lamp.distance_fade_begin = 140.0
+	lamp.distance_fade_length = 40.0
 	lamp.position = Vector3(start.x, deck_y + 1.6, start.y) + basis * Vector3(1.0, 0, length - 0.5)
 	add_child(lamp)
 	var lp := MeshInstance3D.new()
@@ -377,6 +380,9 @@ func _build_home_port() -> void:
 			wl.light_color = Color(1.0, 0.72, 0.42)
 			wl.light_energy = 0.9
 			wl.omni_range = 7.0
+			wl.distance_fade_enabled = true
+			wl.distance_fade_begin = 90.0
+			wl.distance_fade_length = 30.0
 			wl.position = base + b * Vector3(w * 0.3, 2.2, dpt * 0.5 + 1.0)
 			lights_parent.add_child(wl)
 		placed += 1

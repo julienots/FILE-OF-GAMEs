@@ -28,6 +28,7 @@ var _title_angle := 0.0
 var _aurel_active := false
 var _test_mode := false
 var _back_time := -100000
+var governor: Node
 
 func _ready() -> void:
 	_test_mode = OS.get_cmdline_user_args().has("--test-run")
@@ -100,10 +101,26 @@ func _ready() -> void:
 func _apply_quality_viewport(q: int) -> void:
 	var vp := get_viewport()
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = [0.7, 0.85, 1.0][q]
+	# MSAA is nearly free on tile-based phone GPUs; FXAA is an extra full-screen pass, so only on high
 	vp.msaa_3d = Viewport.MSAA_DISABLED if q == 0 else Viewport.MSAA_2X
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if q == 0 else Viewport.SCREEN_SPACE_AA_FXAA
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 2 else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.mesh_lod_threshold = [4.0, 2.0, 1.0][q]
+	governor = preload("res://scripts/perf_governor.gd").new()
+	governor.name = "PerfGovernor"
+	governor.enabled = not _test_mode
+	add_child(governor)
+	governor.setup(q)
+	governor.tier_changed.connect(_on_perf_tier)
+
+func _on_perf_tier(tier: int) -> void:
+	if tier >= 1 and weather:
+		weather.shadows_allowed = false
+		sun.shadow_enabled = false
+	if tier >= 2:
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		if env_node:
+			env_node.environment.glow_enabled = false
 
 func _build_environment(q: int) -> void:
 	env_node = WorldEnvironment.new()
@@ -138,8 +155,8 @@ func _build_environment(q: int) -> void:
 	add_child(env_node)
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = q > 0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 60.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 2 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 60.0 if q == 2 else 35.0
 	sun.shadow_blur = 1.5
 	sun.light_angular_distance = 0.5
 	add_child(sun)
@@ -152,7 +169,8 @@ func _build_sea(q: int) -> void:
 	water = preload("res://scripts/water.gd").new()
 	water.name = "Ocean"
 	water_mat = ShaderMaterial.new()
-	water_mat.shader = preload("res://shaders/water.gdshader")
+	# the full shader copies the screen for refraction; lower qualities use the lite variant (alpha shallows)
+	water_mat.shader = preload("res://shaders/water.gdshader") if q == 2 else preload("res://shaders/water_lite.gdshader")
 	water_mat.set_shader_parameter("normal_a", preload("res://textures/water_normal_a.png"))
 	water_mat.set_shader_parameter("normal_b", preload("res://textures/water_normal_b.png"))
 	water_mat.set_shader_parameter("foam_tex", preload("res://textures/foam.png"))
