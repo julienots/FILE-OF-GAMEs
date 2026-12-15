@@ -37,6 +37,7 @@ common/physics_ticks_per_second=60
 
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
+rendering_device/fallback_to_opengl3=true
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1
 lights_and_shadows/directional_shadow/size=2048
@@ -45,6 +46,16 @@ lights_and_shadows/directional_shadow/soft_shadow_filter_quality=1
 environment/defaults/default_clear_color=Color(0.5, 0.6, 0.65, 1)
 
 [shader_globals]
+
+boat_throttle={
+"type": "float",
+"value": 0.0
+}
+
+boat_speed={
+"type": "float",
+"value": 0.0
+}
 
 ocean_time={
 "type": "float",

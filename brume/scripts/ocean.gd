@@ -79,19 +79,33 @@ func advance(delta: float) -> void:
 	time = fmod(time + delta, LOOP)
 	RenderingServer.global_shader_parameter_set("ocean_time", time)
 
+# Wave groups: slow spatial/temporal modulation of the three longest waves ("sets" of swell).
+# Must match group_mod() in water.gdshader. Frequencies are integer multiples of 2*PI/LOOP.
+const GROUP_K1 := TAU / 310.0
+const GROUP_K2 := TAU / 470.0
+const GROUP_W1 := TAU * 3.0 / LOOP
+const GROUP_W2 := TAU * 5.0 / LOOP
+
+static func group_mod(x: float, z: float, t: float) -> float:
+	var a := sin((x * 0.8 + z * 0.6) * GROUP_K1 - t * GROUP_W1)
+	var b := sin((x * -0.5 + z * 0.87) * GROUP_K2 - t * GROUP_W2 + 1.3)
+	return 1.0 + 0.32 * a * b + 0.12 * a
+
 ## Displacement of the surface point whose rest position is (x, z).
 func displacement(x: float, z: float, t: float = -1.0) -> Vector3:
 	if t < 0.0:
 		t = time
 	var d := Vector3(0.0, 0.0, 0.0)
+	var g := group_mod(x, z, t)
 	for i in WAVE_COUNT:
 		var dir := dirs[i]
 		var th := ks[i] * (dir.x * x + dir.y * z) - ws[i] * t + phases[i]
 		var c := cos(th)
-		var qa := qs[i] * amps[i]
+		var amp := amps[i] * (g if i < 3 else 1.0)
+		var qa := qs[i] * amp
 		d.x += qa * dir.x * c
 		d.z += qa * dir.y * c
-		d.y += amps[i] * sin(th)
+		d.y += amp * sin(th)
 	return d
 
 ## Surface height at the world position (x, z): inverts the horizontal Gerstner shift.

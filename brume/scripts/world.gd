@@ -228,7 +228,7 @@ func _boulder_mesh() -> Mesh:
 			var c: Vector3 = pts[r + 1][s + 1]
 			var d: Vector3 = pts[r][s + 1]
 			var cen := (a + b + c + d) * 0.25
-			var col := Color(0.55, 0.53, 0.5).lerp(Color(0.3, 0.32, 0.3), clampf(-cen.y + 0.3, 0.0, 1.0))
+			var col := Color(0.4, 0.39, 0.37).lerp(Color(0.2, 0.22, 0.2), clampf(-cen.y + 0.3, 0.0, 1.0))
 			Geo.quad(st, a, b, c, d, col, cen)
 	return st.commit()
 

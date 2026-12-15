@@ -26,8 +26,8 @@ const C_DAY_TOP := Color(0.22, 0.42, 0.68)
 const C_DAY_HOR := Color(0.68, 0.76, 0.82)
 const C_SET_TOP := Color(0.2, 0.25, 0.45)
 const C_SET_HOR := Color(0.98, 0.58, 0.32)
-const C_NIGHT_TOP := Color(0.008, 0.014, 0.03)
-const C_NIGHT_HOR := Color(0.04, 0.06, 0.09)
+const C_NIGHT_TOP := Color(0.018, 0.03, 0.06)
+const C_NIGHT_HOR := Color(0.06, 0.08, 0.12)
 
 func setup(world_env: WorldEnvironment, sun_light: DirectionalLight3D, q: int) -> void:
 	quality = q
@@ -116,7 +116,7 @@ func update_now() -> void:
 	var key_col := sun_col
 	if night > 0.5:
 		key_dir = moon_dir
-		key_col = Color(0.42, 0.52, 0.72) * 0.55
+		key_col = Color(0.5, 0.6, 0.8) * 0.7
 	# brume desaturates and whitens the horizon
 	var fog_base := Color(0.5, 0.56, 0.6).lerp(Color(0.72, 0.52, 0.42), dusk * 0.7)
 	var fog_col := hor.lerp(fog_base * lerpf(1.0, 0.09, night), 0.45 * brume + 0.3 * storm)
@@ -150,11 +150,11 @@ func update_now() -> void:
 	sun.shadow_enabled = quality > 0 and key_energy > 0.15
 
 	env.ambient_light_color = top.lerp(hor, 0.5).lerp(Color(0.5, 0.55, 0.6), storm * 0.3)
-	env.ambient_light_energy = lerpf(0.9, 0.35, night) * (1.0 - storm * 0.25) + _flash * 0.8
+	env.ambient_light_energy = lerpf(0.9, 0.6, night) * (1.0 - storm * 0.25) + _flash * 0.8
 	env.fog_light_color = fog_col
 	var dens := lerpf(0.0008, 0.0042, brume) + storm * 0.0025 + night * 0.0005
 	env.fog_density = dens
-	env.fog_sky_affect = 0.35 + 0.5 * brume
+	env.fog_sky_affect = 0.15 + 0.45 * brume
 
 func is_night() -> bool:
 	return night_amount() > 0.5

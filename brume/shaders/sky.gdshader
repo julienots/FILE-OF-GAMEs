@@ -37,9 +37,9 @@ void sky() {
 	// clouds: planar projection on a dome
 	if (dir.y > 0.0) {
 		vec2 cuv = dir.xz / (dir.y + 0.12) * 0.32;
-		vec2 drift = vec2(time_s * 0.0045, time_s * 0.0018);
+		vec2 drift = vec2(time_s * (3.0 / 600.0), time_s * (1.0 / 600.0)); // loops exactly with the 600 s ocean clock
 		float c1 = texture(cloud_tex, cuv + drift).r;
-		float c2 = texture(cloud_tex, cuv * 2.3 - drift * 1.6).r;
+		float c2 = texture(cloud_tex, cuv * 2.3 + vec2(time_s * (-5.0 / 600.0), time_s * (-2.0 / 600.0))).r;
 		float dens = c1 * 0.7 + c2 * 0.35;
 		float cover = mix(cloud_cover, 0.95, storm_amount);
 		float c = smoothstep(1.0 - cover, 1.0 - cover + 0.35, dens);

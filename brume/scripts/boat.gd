@@ -43,6 +43,8 @@ var lantern_glow: ShaderMaterial
 var sailor: Node3D
 var spray: GPUParticles3D
 var exhaust: GPUParticles3D
+var wash: GPUParticles3D
+var _wash_mat: ParticleProcessMaterial
 
 # hull outline (must match water.gdshader hull_half_width)
 static func half_width(z: float) -> float:
@@ -345,6 +347,40 @@ func _build_particles() -> void:
 	spray.visibility_aabb = AABB(Vector3(-6, -3, -6), Vector3(12, 8, 12))
 	add_child(spray)
 
+	# propeller wash: spray thrown up and aft by the outboard, scales with throttle
+	wash = GPUParticles3D.new()
+	wash.amount = 70
+	wash.lifetime = 0.9
+	wash.local_coords = false
+	_wash_mat = ParticleProcessMaterial.new()
+	_wash_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	_wash_mat.emission_sphere_radius = 0.18
+	_wash_mat.direction = Vector3(0, 0.55, -1)
+	_wash_mat.spread = 28.0
+	_wash_mat.initial_velocity_min = 1.0
+	_wash_mat.initial_velocity_max = 2.5
+	_wash_mat.gravity = Vector3(0, -9.8, 0)
+	_wash_mat.damping_min = 0.5
+	_wash_mat.damping_max = 1.5
+	_wash_mat.scale_min = 0.5
+	_wash_mat.scale_max = 1.4
+	_wash_mat.scale_curve = curve
+	wash.process_material = _wash_mat
+	var wq := QuadMesh.new()
+	wq.size = Vector2(0.4, 0.4)
+	var wm := StandardMaterial3D.new()
+	wm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wm.albedo_texture = preload("res://textures/spray.png")
+	wm.albedo_color = Color(0.9, 0.95, 0.97, 0.5)
+	wm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	wq.material = wm
+	wash.draw_pass_1 = wq
+	wash.visibility_aabb = AABB(Vector3(-6, -3, -10), Vector3(12, 8, 14))
+	wash.position = Vector3(0, -0.45, -0.25)
+	wash.emitting = false
+	engine_pivot.add_child(wash)
+
 	exhaust = GPUParticles3D.new()
 	exhaust.amount = 24
 	exhaust.lifetime = 1.6
@@ -508,6 +544,15 @@ func _animate_parts(delta: float) -> void:
 		prop.rotate_z(delta * throttle * 60.0)
 	if exhaust:
 		exhaust.amount_ratio = clampf(0.3 + absf(throttle), 0.0, 1.0)
+	if wash:
+		var at := absf(throttle)
+		var p := wash.global_position
+		var submerged := Ocean.height(p.x, p.z) > p.y - 0.25
+		wash.emitting = at > 0.12 and submerged and controls_enabled
+		wash.amount_ratio = clampf(at, 0.0, 1.0)
+		_wash_mat.initial_velocity_min = 1.0 + at * 2.0 + speed * 0.15
+		_wash_mat.initial_velocity_max = 2.5 + at * 3.5 + speed * 0.25
+		_wash_mat.direction = Vector3(0, 0.55, -1.0 if throttle >= 0.0 else 1.0)
 
 ## Returns a push-out vector if the hull at (p, y) intersects land, rocks or docks.
 func _hull_contact(p: Vector3, y: float) -> Vector3:

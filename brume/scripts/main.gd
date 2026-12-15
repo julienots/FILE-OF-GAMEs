@@ -153,6 +153,7 @@ func _build_sea(q: int) -> void:
 	water_mat.set_shader_parameter("normal_a", preload("res://textures/water_normal_a.png"))
 	water_mat.set_shader_parameter("normal_b", preload("res://textures/water_normal_b.png"))
 	water_mat.set_shader_parameter("foam_tex", preload("res://textures/foam.png"))
+	water_mat.set_shader_parameter("cloud_tex", preload("res://textures/clouds.png"))
 	water_mat.set_shader_parameter("use_refraction", 1.0 if q > 0 else 0.0)
 	water.material_override = water_mat
 	add_child(water)
@@ -202,6 +203,8 @@ func _process(delta: float) -> void:
 		if _aurel_active and aurel_boat:
 			_drive_aurel(sdt)
 	RenderingServer.global_shader_parameter_set("boat_inv_xform", Projection(boat.global_transform.affine_inverse()))
+	RenderingServer.global_shader_parameter_set("boat_speed", boat.speed)
+	RenderingServer.global_shader_parameter_set("boat_throttle", boat.throttle)
 	var night: float = weather.night_amount()
 	boat.set_lantern(clampf(night * 1.4 + weather.storm * 0.6, 0.0, 1.0))
 	world.set_night_lights(night > 0.35)
@@ -224,11 +227,25 @@ func _process(delta: float) -> void:
 		save()
 
 func _title_camera(dt: float) -> void:
-	_title_angle += dt * 0.05
+	_title_angle += dt * 0.07
 	rig.cinematic = true
 	var bp := boat.global_position
-	rig.cine_pos = bp + Vector3(sin(_title_angle) * 14.0, 3.2 + sin(_title_angle * 1.7) * 0.6, cos(_title_angle) * 14.0)
-	rig.cine_look = bp + Vector3(0, 1.4, 0)
+	# seaward side of the berth: away from the dock line
+	var base_dir := boat.right()
+	var dk: Dictionary = world.docks.get("vesper", {})
+	if dk.has("seg_a"):
+		var a: Vector3 = dk["seg_a"]
+		var b: Vector3 = dk["seg_b"]
+		var ab := (b - a)
+		var t := clampf((bp - a).dot(ab) / maxf(ab.length_squared(), 0.01), 0.0, 1.0)
+		base_dir = (bp - (a + ab * t))
+		base_dir.y = 0.0
+		base_dir = base_dir.normalized()
+	var swing := sin(_title_angle) * 0.9
+	var dir := base_dir.rotated(Vector3.UP, swing)
+	rig.cine_pos = bp + dir * 11.0 + Vector3(0, 2.6 + sin(_title_angle * 1.3) * 0.4, 0)
+	var cam_right := (-dir).cross(Vector3.UP).normalized()
+	rig.cine_look = bp + Vector3(0, 1.4, 0) - cam_right * 4.2
 
 func _update_hud() -> void:
 	var kn := boat.speed * 1.94384

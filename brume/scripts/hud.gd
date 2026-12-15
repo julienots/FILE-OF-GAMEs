@@ -309,11 +309,11 @@ func _build_menus() -> void:
 	var grad := TextureRect.new()
 	var gt := GradientTexture2D.new()
 	var g := Gradient.new()
-	g.set_color(0, Color(0, 0, 0, 0.0))
-	g.set_color(1, Color(0.0, 0.01, 0.02, 0.75))
+	g.set_color(0, Color(0.0, 0.01, 0.02, 0.72))
+	g.set_color(1, Color(0, 0, 0, 0.0))
 	gt.gradient = g
-	gt.fill_from = Vector2(0.5, 0.0)
-	gt.fill_to = Vector2(0.5, 1.0)
+	gt.fill_from = Vector2(0.0, 0.5)
+	gt.fill_to = Vector2(0.62, 0.5)
 	grad.texture = gt
 	grad.set_anchors_preset(Control.PRESET_FULL_RECT)
 	grad.stretch_mode = TextureRect.STRETCH_SCALE
@@ -321,12 +321,12 @@ func _build_menus() -> void:
 	grad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_menu.add_child(grad)
 	var tvb := VBoxContainer.new()
-	tvb.anchor_left = 0.5
-	tvb.anchor_right = 0.5
+	tvb.anchor_left = 0.0
+	tvb.anchor_right = 0.0
 	tvb.anchor_top = 0.5
 	tvb.anchor_bottom = 0.5
-	tvb.offset_left = -330
-	tvb.offset_right = 330
+	tvb.offset_left = 70
+	tvb.offset_right = 610
 	tvb.offset_top = -300
 	tvb.offset_bottom = 360
 	tvb.add_theme_constant_override("separation", 14)

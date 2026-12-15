@@ -5,6 +5,8 @@ render_mode blend_mix, depth_draw_always, cull_disabled, unshaded, shadows_disab
 
 global uniform float ocean_time;
 global uniform mat4 boat_inv_xform;
+global uniform float boat_speed;
+global uniform float boat_throttle;
 
 uniform vec4 wave_a[6]; // dir.x, dir.y, amplitude, k
 uniform vec4 wave_b[6]; // omega, Q, phase, unused
@@ -14,6 +16,8 @@ uniform sampler2D normal_b : hint_normal, filter_linear_mipmap_anisotropic, repe
 uniform sampler2D foam_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+uniform sampler2D cloud_tex : hint_default_black, filter_linear_mipmap, repeat_enable;
+uniform float cloud_cover = 0.45;
 
 uniform vec3 deep_color : source_color = vec3(0.012, 0.055, 0.075);
 uniform vec3 body_color : source_color = vec3(0.03, 0.16, 0.18);
@@ -28,16 +32,29 @@ varying vec3 gnorm;
 varying float crest;
 varying float wheight;
 
+// Must match Ocean.group_mod() (scripts/ocean.gd)
+float group_mod(vec2 p, float t) {
+	float a = sin((p.x * 0.8 + p.y * 0.6) * (6.2831853 / 310.0) - t * (6.2831853 * 3.0 / 600.0));
+	float b = sin((p.x * -0.5 + p.y * 0.87) * (6.2831853 / 470.0) - t * (6.2831853 * 5.0 / 600.0) + 1.3);
+	return 1.0 + 0.32 * a * b + 0.12 * a;
+}
+
+// GPU-only short chop (visual only, a few cm): harmonic numbers keep the 600 s loop exact.
+const float CHOP_N[4] = float[](520.0, 610.0, 735.0, 880.0);
+const float CHOP_DIR[4] = float[](0.35, -0.9, 1.4, -1.95);
+const float CHOP_A[4] = float[](0.035, 0.026, 0.018, 0.012);
+
 void gerstner(vec2 p, float dist, out vec3 disp, out vec3 nrm, out float jac) {
 	disp = vec3(0.0);
 	vec3 n = vec3(0.0, 1.0, 0.0);
 	float j = 1.0;
+	float g = group_mod(p, ocean_time);
 	for (int i = 0; i < 6; i++) {
 		vec4 a = wave_a[i];
 		vec4 b = wave_b[i];
 		float lambda = 6.2831853 / a.w;
 		float fade = 1.0 - smoothstep(lambda * 9.0, lambda * 22.0, dist);
-		float amp = a.z * fade;
+		float amp = a.z * fade * (i < 3 ? g : 1.0);
 		float th = a.w * dot(a.xy, p) - b.x * ocean_time + b.z;
 		float s = sin(th);
 		float c = cos(th);
@@ -51,8 +68,67 @@ void gerstner(vec2 p, float dist, out vec3 disp, out vec3 nrm, out float jac) {
 		n.y -= b.y * wa * s;
 		j -= b.y * wa * s;
 	}
+	float chop_fade = (1.0 - smoothstep(18.0, 45.0, dist)) * (1.0 + storm_amount * 1.5);
+	if (chop_fade > 0.0) {
+		float base_ang = atan(wave_a[0].y, wave_a[0].x);
+		for (int i = 0; i < 4; i++) {
+			float w = 6.2831853 * CHOP_N[i] / 600.0;
+			float k = w * w / 9.81;
+			float ang = base_ang + CHOP_DIR[i];
+			vec2 dir = vec2(cos(ang), sin(ang));
+			float amp = CHOP_A[i] * chop_fade;
+			float th = k * dot(dir, p) - w * ocean_time + float(i) * 1.7;
+			float s = sin(th);
+			float c = cos(th);
+			float q = 0.6 / (k * max(amp, 0.0001) * 10.0);
+			disp.x += q * amp * dir.x * c;
+			disp.z += q * amp * dir.y * c;
+			disp.y += amp * s;
+			n.x -= dir.x * k * amp * c;
+			n.z -= dir.y * k * amp * c;
+		}
+	}
 	nrm = n;
 	jac = j;
+}
+
+float clouds_at(vec3 dir) {
+	if (dir.y <= 0.0) return 0.0;
+	vec2 cuv = dir.xz / (dir.y + 0.12) * 0.32;
+	vec2 drift = vec2(ocean_time * (3.0 / 600.0), ocean_time * (1.0 / 600.0)); // loops exactly with the 600 s ocean clock
+	float dens = texture(cloud_tex, cuv + drift).r * 0.7 + texture(cloud_tex, cuv * 2.3 + vec2(ocean_time * (-5.0 / 600.0), ocean_time * (-2.0 / 600.0))).r * 0.35;
+	float cover = mix(cloud_cover, 0.95, storm_amount);
+	return smoothstep(1.0 - cover, 1.0 - cover + 0.35, dens) * smoothstep(0.0, 0.18, dir.y);
+}
+
+// cheap hash for rain ripples
+vec2 hash22(vec2 p) {
+	vec3 a = fract(p.xyx * vec3(123.34, 234.34, 345.65));
+	a += dot(a, a + 34.45);
+	return fract(vec2(a.x * a.y, a.y * a.z));
+}
+
+vec2 rain_ripples(vec2 p, float t) {
+	vec2 acc = vec2(0.0);
+	for (int layer = 0; layer < 2; layer++) {
+		vec2 q = p * (layer == 0 ? 1.6 : 2.3) + float(layer) * 17.0;
+		vec2 cell = floor(q);
+		vec2 f = fract(q);
+		for (int oy = -1; oy <= 1; oy++) {
+			for (int ox = -1; ox <= 1; ox++) {
+				vec2 o = vec2(float(ox), float(oy));
+				vec2 h = hash22(cell + o);
+				vec2 center = o + h;
+				float life = fract(t * 1.3 + h.x * 7.0);
+				vec2 d = f - center;
+				float r = length(d);
+				float ring = r - life * 0.9;
+				float wave = sin(ring * 40.0) * exp(-ring * ring * 300.0) * (1.0 - life) * (1.0 - life);
+				acc += (r > 0.0001 ? d / r : vec2(0.0)) * wave;
+			}
+		}
+	}
+	return acc;
 }
 
 void vertex() {
@@ -85,11 +161,17 @@ float hull_half_width(float z) {
 }
 
 void fragment() {
+	vec3 bl = (boat_inv_xform * vec4(wpos, 1.0)).xyz;
 	if (boat_mask > 0.5) {
-		vec3 bl = (boat_inv_xform * vec4(wpos, 1.0)).xyz;
 		if (bl.z > -2.45 && bl.z < 2.65 && abs(bl.x) < hull_half_width(bl.z) - 0.06 && bl.y < 0.5) {
 			discard;
 		}
+	}
+	// distance outside the hull outline (for the bow wave and hull foam)
+	float hull_d = 99.0;
+	if (bl.z > -3.0 && bl.z < 3.4 && abs(bl.x) < 3.0) {
+		float zc = clamp(bl.z, -2.45, 2.65);
+		hull_d = max(abs(bl.x) - hull_half_width(zc), 0.0) + max(abs(bl.z - zc), 0.0);
 	}
 	vec3 V = normalize(CAMERA_POSITION_WORLD - wpos);
 	float cam_dist = length(CAMERA_POSITION_WORLD - wpos);
@@ -104,6 +186,10 @@ void fragment() {
 	float dfade = 1.0 - smoothstep(30.0, 260.0, cam_dist);
 	float ds = detail_strength * (0.7 + storm_amount * 0.9);
 	vec2 dn = (na.xy * 0.6 + nb.xy * 0.4) * ds * (0.25 + 0.75 * dfade) + nc.xy * 0.35;
+	if (storm_amount > 0.45 && cam_dist < 45.0) {
+		float rain = smoothstep(0.45, 0.9, storm_amount) * (1.0 - smoothstep(20.0, 45.0, cam_dist));
+		dn += rain_ripples(wpos.xz, ocean_time) * 0.35 * rain;
+	}
 	vec3 N = normalize(gnorm + vec3(dn.x, 0.0, dn.y));
 	if (dot(N, V) < 0.02) {
 		N = normalize(N + V * (0.02 - dot(N, V)));
@@ -120,13 +206,27 @@ void fragment() {
 
 	vec3 R = reflect(-V, N);
 	R.y = abs(R.y) * 0.9 + 0.02;
-	vec3 refl = atmo_sky(normalize(R));
+	R = normalize(R);
+	vec3 refl = atmo_sky(R);
+	// clouds mirrored in the water
+	float cr = clouds_at(R);
+	vec3 cloud_lit = mix(sky_horizon.rgb * 1.05, vec3(1.0), 0.35) * mix(1.0, 0.18, night_amount);
+	cloud_lit = mix(cloud_lit, vec3(0.2, 0.22, 0.25) * mix(1.0, 0.2, night_amount), storm_amount * 0.7);
+	refl = mix(refl, cloud_lit, cr * 0.85);
+	refl = mix(refl, fog_color_g.rgb, 1.0 - smoothstep(0.0, 0.12, R.y));
 
-	// Specular sun glint: sharp + broad lobe
-	float rl = max(dot(R, L), 0.0);
-	float spec = pow(rl, 900.0) * 28.0 + pow(rl, 90.0) * 0.9;
-	spec *= sun_up * (1.0 - storm_amount * 0.9);
-	vec3 spec_col = sun_color.rgb * spec;
+	// Sun glitter: GGX microfacet lobe; roughness grows with distance (unresolved ripples) and wind
+	vec3 H = normalize(L + V);
+	float ndh = max(dot(N, H), 0.0);
+	float rough = mix(0.035, 0.2, smoothstep(15.0, 600.0, cam_dist)) + storm_amount * 0.12;
+	float a2 = rough * rough;
+	float dd = ndh * ndh * (a2 - 1.0) + 1.0;
+	float D = a2 / (3.14159 * dd * dd);
+	float ndl = max(dot(N, L), 0.0);
+	float vis = 0.25 / max(ndl * 0.5 + 0.5, 0.2) / max(ndv * 0.5 + 0.5, 0.2);
+	float spec = D * vis * ndl * (0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0));
+	spec *= sun_up * (1.0 - storm_amount * 0.85) * (1.0 - cr * 0.0) * 3.2;
+	vec3 spec_col = sun_color.rgb * min(spec, 40.0);
 
 	// Water body + subsurface scattering through crests
 	float lambert = clamp(dot(N, L) * 0.5 + 0.5, 0.0, 1.0);
@@ -138,6 +238,9 @@ void fragment() {
 
 	// Depth-aware refraction (shallow water shows the seabed)
 	float depth_raw = texture(depth_tex, SCREEN_UV).r;
+	#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	depth_raw = depth_raw * 2.0 - 1.0;
+#endif
 	vec4 up = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth_raw, 1.0);
 	float scene_z = -up.z / up.w;
 	float water_z = -VERTEX.z;
@@ -147,24 +250,58 @@ void fragment() {
 	if (use_refraction > 0.5 && thick < 60.0) {
 		vec2 ruv = SCREEN_UV + N.xz * 0.025 * clamp(thick * 0.5, 0.0, 1.0);
 		float d2 = texture(depth_tex, ruv).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		d2 = d2 * 2.0 - 1.0;
+#endif
 		vec4 up2 = INV_PROJECTION_MATRIX * vec4(ruv * 2.0 - 1.0, d2, 1.0);
 		if (-up2.z / up2.w < water_z) {
 			ruv = SCREEN_UV;
 		}
 		vec3 seabed = textureLod(screen_tex, ruv, 0.0).rgb;
 		float vdepth = thick * max(V.y, 0.15);
+		// caustics on the seabed (world position reconstructed from depth)
+		if (vdepth < 8.0) {
+			vec3 vpos = up.xyz / up.w;
+			vec3 bed = (INV_VIEW_MATRIX * vec4(vpos, 1.0)).xyz;
+			vec2 cu = bed.xz * 0.35;
+			float c1 = texture(foam_tex, cu + vec2(ocean_time * (7.0 / 600.0), ocean_time * (4.0 / 600.0))).r;
+			float c2 = texture(foam_tex, cu * 1.3 - vec2(ocean_time * (5.0 / 600.0), -ocean_time * (6.0 / 600.0))).r;
+			float caust = pow(1.0 - abs(c1 - c2), 7.0);
+			seabed *= 1.0 + caust * 1.6 * exp(-vdepth * 0.35) * sun_up * day_light;
+		}
 		vec3 ext = exp(-vec3(0.45, 0.11, 0.09) * thick * 1.2);
 		under = mix(body, seabed * ext * shallow_tint + body * 0.25, exp(-vdepth * 0.28));
-		shore = 1.0 - smoothstep(0.0, 1.4, vdepth);
+		shore = 1.0 - smoothstep(0.0, 0.55, vdepth);
 	}
 	vec3 col = mix(under, refl * mix(1.0, 0.35, night_amount), F) + spec_col;
 
 	// Foam: crests, storms, shoreline
-	float fn = texture(foam_tex, wpos.xz * 0.19 + vec2(ocean_time * (3.0 / 600.0), 0.0)).r;
+	// foam streaked along the wind (UV stretched across the main wave direction)
+	vec2 wdir = normalize(wave_a[0].xy);
+	vec2 wuv = vec2(dot(wpos.xz, wdir) * 0.09, dot(wpos.xz, vec2(-wdir.y, wdir.x)) * 0.3);
+	float fn = texture(foam_tex, wuv + vec2(ocean_time * (3.0 / 600.0), 0.0)).r;
 	float fn2 = texture(foam_tex, wpos.xz * 0.052 - vec2(0.0, ocean_time * (2.0 / 600.0))).r;
 	float crest_foam = smoothstep(0.42 - storm_amount * 0.2, 0.85, crest + fn2 * 0.25) * smoothstep(0.35, 0.75, fn);
 	float shore_foam = shore * smoothstep(0.25, 0.7, fn * 0.7 + fn2 * 0.5 + sin(thick * 6.0 - ocean_time * 1.7) * 0.15);
-	float foam = clamp(crest_foam * (0.55 + storm_amount * 0.8) + shore_foam, 0.0, 1.0);
+	float spd = clamp(boat_speed / 8.0, 0.0, 1.0);
+	float bow = smoothstep(-1.0, 2.6, bl.z);
+	float hull_band = 1.0 - smoothstep(0.0, 0.18 + 0.75 * spd * bow, hull_d);
+	float hull_foam = hull_band * hull_band * (0.06 + 0.7 * spd * (0.4 + 0.6 * bow)) * smoothstep(0.35, 0.8, fn * 0.75 + fn2 * 0.45 + hull_band * 0.2);
+	// propeller wash: turbulent boil right behind the outboard, spreading and fading aft
+	float thr = abs(boat_throttle);
+	float aft = -2.75 - bl.z; // metres behind the propeller
+	float wash = 0.0;
+	if (aft > -0.3 && aft < 14.0 && thr > 0.02) {
+		float width = 0.25 + aft * 0.12;
+		float lateral = 1.0 - smoothstep(width * 0.4, width, abs(bl.x));
+		float along = (1.0 - smoothstep(0.0, 3.0 + 6.0 * spd, aft)) * smoothstep(-0.3, 0.2, aft);
+		vec2 tuv = vec2(bl.x * 0.9, bl.z * 0.35 + ocean_time * (90.0 / 600.0));
+		float boil = texture(foam_tex, tuv).r * 0.6 + texture(foam_tex, tuv * 2.1 + 0.37).r * 0.5;
+		wash = lateral * along * smoothstep(0.45, 0.95, boil + (1.0 - aft / 14.0) * 0.2) * (0.3 + 0.55 * thr);
+		// churned water is lighter and greener (bubbles) even where it is not white
+		col += scatter_color * lateral * along * thr * 0.35 * day_light;
+	}
+	float foam = clamp(crest_foam * (0.45 + storm_amount * 0.55) + shore_foam + hull_foam + wash, 0.0, 1.0);
 	vec3 foam_col = vec3(0.92, 0.95, 0.96) * (sun_color.rgb * clamp(dot(N, L), 0.2, 1.0) * 0.6 + sky_top.rgb * 0.4 + 0.25) * day_light;
 	col = mix(col, foam_col, foam * 0.92);
 
