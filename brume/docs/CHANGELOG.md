@@ -1,5 +1,20 @@
 # Changelog BRUME
 
+## 1.0.2 — 2026-12-16
+- Fluidité (saccades signalées) : régulateur de performance (résolution 3D dynamique par paliers,
+  puis ombres, glow/MSAA, enfin 30 fps), eau « lite » sans copie d'écran en qualité basse/moyenne,
+  lumières à distance de fondu, mipmaps sur toutes les textures (scintillement et bande passante).
+- Bateau : skiff à clins modélisé sous Blender (tools/build_skiff.py), textures PBR bakées, barre, moteur
+  et hélice animés, défenses, aviron, lanterne.
+- Marin : humain complet (base MakeHuman CC0, tools/sailor/), vêtements de pêcheur générés (ciré, pull,
+  pantalon, bottes, bonnet), barbe, yeux ; mains fermées sur les poignées de la barre par IK, pieds plantés,
+  genoux qui amortissent, équilibre contre le roulis, respiration, regard qui suit les virages.
+- Eau plus réaliste : cartes de normales issues d'une vraie surface océanique (FFT de Tessendorf,
+  spectre de Phillips, crêtes « choppy ») ; vaguelettes alignées sur le vent ; ridules capillaires près de
+  la caméra ; rugosité de Toksvig (reflets nets de près, satinés au loin) ; moutons (crêtes qui déferlent)
+  sur la houle et sur les vagues de vent, en dentelle de bulles, plus nombreux par groupes de vagues ;
+  en tempête, traînées d'écume couchées par le vent sur toute la mer.
+
 ## 1.0.1 — 2026-12-15
 - Eau du moteur réaliste : écume en réseau de bulles (texture Worley foam_cells.png) au lieu d'un bruit flou ;
   remous d'hélice blanc qui se casse en traînées, eau aérée turquoise teintée par la lumière (coucher, tempête) ;

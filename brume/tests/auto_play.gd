@@ -37,6 +37,35 @@ func _shot(name: String) -> void:
 	img.save_png(shots_dir + "/" + name + ".png")
 	print("SHOT ", name)
 
+## Water look-dev views (debug only): same frames in normal / no-foam / reflection / foam-only,
+## then a storm and a low sun.
+func _water_shots(boat: Boat) -> void:
+	var cam := Camera3D.new()
+	cam.fov = 55.0
+	boat.get_parent().add_child(cam)
+	cam.current = true
+	var views := {
+		"w_low": [Vector3(3.0, 1.6, -4.0), Vector3(-6, -0.5, 25)],
+		"w_high": [Vector3(-8.0, 9.0, -12.0), Vector3(0, 0, 6)],
+	}
+	var setups := [["calm", 0.36, 0.0], ["sun", 0.69, 0.0], ["storm", 0.4, 1.0]]
+	for st in setups:
+		main.weather.time_of_day = st[1]
+		main.weather.forced_storm = st[2]
+		main.weather.storm = st[2]
+		await _wait(2.5)
+		for k: String in views:
+			for m in ([0, 2, 3, 4] if st[0] == "calm" else [0, 3]):
+				main.water_mat.set_shader_parameter("dbg_mode", m)
+				for f in 6:
+					var tr := boat.global_transform
+					cam.global_position = tr * views[k][0]
+					cam.look_at(tr * views[k][1], Vector3.UP)
+					await get_tree().process_frame
+				await _shot("%s_%s_%d" % [k, st[0], m])
+	main.water_mat.set_shader_parameter("dbg_mode", 0)
+	cam.queue_free()
+
 ## Close-up views of the helmsman, the camera locked to the boat frame (debug only).
 func _sailor_shots(boat: Boat) -> void:
 	main.hud.throttle.value = 0.0
@@ -87,6 +116,10 @@ func _run() -> void:
 	main.hud.throttle.value = 1.0
 	await _wait(6.0)
 	await _shot("03_sailing")
+	if OS.get_environment("BRUME_WATER_SHOTS") != "":
+		await _water_shots(boat)
+		get_tree().quit()
+		return
 	if OS.get_environment("BRUME_SAILOR_SHOTS") != "":
 		await _sailor_shots(boat)
 		get_tree().quit()

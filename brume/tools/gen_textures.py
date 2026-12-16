@@ -38,8 +38,7 @@ def normal_map(h, strength):
     return (n * 0.5 + 0.5) * 255
 
 N = 512
-png(f'{OUT}/water_normal_a.png', normal_map(spectrum_noise(N, 1.9, 2, 90, 0.3), 9.0))
-png(f'{OUT}/water_normal_b.png', normal_map(spectrum_noise(N, 1.6, 3, 140, 1.4), 6.0))
+# water normals: see tools/gen_ocean_normals.py (Tessendorf FFT, replaces the old noise maps)
 # foam: cellular-ish bubbly pattern from thresholded multi-octave noise
 f1 = spectrum_noise(N, 1.2, 4, 160)
 f2 = spectrum_noise(N, 0.9, 16, 220)
