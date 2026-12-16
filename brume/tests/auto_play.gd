@@ -37,6 +37,37 @@ func _shot(name: String) -> void:
 	img.save_png(shots_dir + "/" + name + ".png")
 	print("SHOT ", name)
 
+## Close-up views of the helmsman, the camera locked to the boat frame (debug only).
+func _sailor_shots(boat: Boat) -> void:
+	main.hud.throttle.value = 0.0
+	await _wait(12.0)
+	var cam := Camera3D.new()
+	cam.fov = 40.0
+	cam.near = 0.05
+	boat.get_parent().add_child(cam)
+	cam.current = true
+	var views := {
+		"s1_front34": [Vector3(1.3, 1.55, 1.3), Vector3(0, 0.85, -0.86)],
+		"s2_side": [Vector3(2.6, 1.2, -0.7), Vector3(0, 0.75, -0.75)],
+		"s3_back": [Vector3(-1.0, 1.8, -3.6), Vector3(0, 0.9, -0.7)],
+		"s4_face": [Vector3(0.25, 1.45, 0.0), Vector3(0, 1.38, -0.86)],
+		"s5_hands": [Vector3(0.75, 1.3, 0.25), Vector3(0.05, 0.85, -0.45)],
+		"s6_hands_low": [Vector3(-0.6, 0.9, 0.35), Vector3(0, 0.85, -0.45)],
+	}
+	for k: String in views:
+		for f in 40:
+			var tr := boat.global_transform
+			cam.global_position = tr * views[k][0]
+			cam.look_at(tr * views[k][1], Vector3.UP)
+			await get_tree().process_frame
+		var sk: Skeleton3D = boat.sailor.skel
+		for bn in ["wrist.L", "finger3-1.L", "finger3-2.L", "lowerarm02.L", "head"]:
+			var gb := sk.get_bone_global_pose(sk.find_bone(bn)).basis
+			print("BONE ", bn, " det ", gb.determinant(), " scale ", gb.get_scale())
+		print("VIEW ", k, " boat ", boat.global_transform, " head ", sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin, " cam ", cam.global_position, " vp cam ", get_viewport().get_camera_3d().name)
+		await _shot(k)
+	cam.queue_free()
+
 func _check(cond: bool, msg: String) -> void:
 	if not cond:
 		errors += 1
@@ -56,6 +87,10 @@ func _run() -> void:
 	main.hud.throttle.value = 1.0
 	await _wait(6.0)
 	await _shot("03_sailing")
+	if OS.get_environment("BRUME_SAILOR_SHOTS") != "":
+		await _sailor_shots(boat)
+		get_tree().quit()
+		return
 	_check(boat.speed > 3.0, "boat accelerates (%.2f)" % boat.speed)
 	var acc := 0.0
 	for i in 60:

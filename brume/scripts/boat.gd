@@ -11,6 +11,7 @@ const MASS := 620.0
 const HULL_LEN := 5.1
 const STERN_Z := -2.45
 const BOW_Z := 2.65
+const SKIFF_SCENE := preload("res://models/skiff.glb")
 const HULL_PROBES := [Vector3(0, 0, 2.6), Vector3(0.55, 0, 1.8), Vector3(-0.55, 0, 1.8), Vector3(0.95, 0, 0.2), Vector3(-0.95, 0, 0.2),
 	Vector3(0.8, 0, -2.3), Vector3(-0.8, 0, -2.3), Vector3(0, 0, -2.45)]
 
@@ -42,6 +43,7 @@ var engine_pivot: Node3D
 var prop: Node3D
 var lantern_light: OmniLight3D
 var lantern_glow: ShaderMaterial
+var _skiff: Node3D
 var sailor: Node3D
 var spray: GPUParticles3D
 var exhaust: GPUParticles3D
@@ -78,96 +80,15 @@ func _section_point(z: float, t: float, inset: float) -> Vector3:
 	return Vector3(x, y, z)
 
 func _build_hull() -> void:
-	var stations := 28
-	var girth := 10
-	var outer := _hull_surface(stations, girth, 0.0, false)
-	var inner := _hull_surface(stations, girth, 0.045, true)
-	var mat_out := ShaderMaterial.new()
-	mat_out.shader = preload("res://shaders/hull.gdshader")
-	mat_out.set_shader_parameter("wood_tex", preload("res://textures/wood.png"))
-	var mat_in := mat_out.duplicate() as ShaderMaterial
-	mat_in.set_shader_parameter("is_inside", 1.0)
-	var mo := MeshInstance3D.new()
-	mo.mesh = outer
-	mo.material_override = mat_out
-	add_child(mo)
-	var mi := MeshInstance3D.new()
-	mi.mesh = inner
-	mi.material_override = mat_in
-	add_child(mi)
+	# Clinker skiff modelled and baked in Blender (tools/build_skiff.py -> models/skiff.glb).
+	# Its outer skin follows half_width / keel_y / sheer_y, so buoyancy, the water-body mask
+	# and the hull foam still match the visible hull.
+	_skiff = SKIFF_SCENE.instantiate() as Node3D
+	_skiff.name = "Skiff"
+	add_child(_skiff)
 
-	# gunwale cap, transom, floor, thwarts, console
-	var st := Geo.begin()
-	var trim := Color(0.5, 0.36, 0.22)
-	var dark_wood := Color(0.3, 0.2, 0.12)
-	for side: float in [-1.0, 1.0]:
-		for i in stations:
-			var z0 := lerpf(STERN_Z, BOW_Z, float(i) / stations)
-			var z1 := lerpf(STERN_Z, BOW_Z, float(i + 1) / stations)
-			var a := _section_point(z0, 1.0, 0.0)
-			var b := _section_point(z1, 1.0, 0.0)
-			var ai := _section_point(z0, 1.0, 0.07)
-			var bi := _section_point(z1, 1.0, 0.07)
-			a.x *= side; b.x *= side; ai.x *= side; bi.x *= side
-			var up := Vector3(0, 0.05, 0)
-			Geo.quad(st, a + up, b + up, bi + up, ai + up, trim, Vector3.UP)
-			Geo.quad(st, a + up, b + up, b - Vector3(0, 0.03, 0), a - Vector3(0, 0.03, 0), trim, Vector3(side, 0, 0))
-	# transom board
-	var tz := STERN_Z
-	var tw := half_width(tz)
-	var tk := keel_y(tz)
-	var ts := sheer_y(tz)
-	var tpts := []
-	for i in 11:
-		var t := float(i) / 10.0
-		tpts.append(_section_point(tz, t, 0.0))
-	for i in 10:
-		var p0: Vector3 = tpts[i]
-		var p1: Vector3 = tpts[i + 1]
-		var m0 := Vector3(-p0.x, p0.y, p0.z)
-		var m1 := Vector3(-p1.x, p1.y, p1.z)
-		Geo.quad(st, p0, p1, m1, m0, Color(0.09, 0.2, 0.23), Vector3.BACK)
-		Geo.quad(st, p0 + Vector3(0, 0, 0.04), p1 + Vector3(0, 0, 0.04), m1 + Vector3(0, 0, 0.04), m0 + Vector3(0, 0, 0.04), trim, Vector3.FORWARD)
-	Geo.box(st, Vector3(tw * 2.0 + 0.04, 0.07, 0.09), trim, Transform3D(Basis(), Vector3(0, ts + 0.04, tz + 0.02)))
-	# floorboards
-	for i in 9:
-		var x := (i - 4) * 0.13
-		Geo.box(st, Vector3(0.115, 0.03, 3.4 - absf(x) * 1.2), Color(0.48, 0.34, 0.2) * (0.9 + 0.1 * (i % 3)), Transform3D(Basis(), Vector3(x, -0.34, -0.2)))
-	# thwarts (benches)
-	for z in [1.25, -1.95]:
-		var hw := half_width(z) - 0.04
-		Geo.box(st, Vector3(hw * 2.0, 0.05, 0.3), trim, Transform3D(Basis(), Vector3(0, 0.2, z)))
-		Geo.box(st, Vector3(0.08, 0.5, 0.08), dark_wood, Transform3D(Basis(), Vector3(0, -0.07, z)))
-	# steering console
-	var cz := -0.15
-	Geo.box(st, Vector3(0.62, 0.95, 0.42), Color(0.12, 0.25, 0.28), Transform3D(Basis(), Vector3(0, 0.12, cz)))
-	Geo.box(st, Vector3(0.66, 0.05, 0.5), trim, Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(0, 0.64, cz - 0.04)))
-	Geo.box(st, Vector3(0.5, 0.36, 0.03), Color(0.75, 0.82, 0.86) * 0.6, Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3(0, 0.88, cz + 0.17)))
-	# compass binnacle
-	Geo.cylinder(st, 0.07, 0.06, 0.06, 10, Color(0.6, 0.45, 0.2), Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(0.18, 0.67, cz - 0.04)))
-	# coiled rope + fenders + oars
-	for k in 3:
-		Geo.lathe(st, [Vector2(0.16 - k * 0.025, -0.3 + k * 0.035), Vector2(0.18 - k * 0.025, -0.28 + k * 0.035), Vector2(0.16 - k * 0.025, -0.26 + k * 0.035)], 14, Color(0.7, 0.62, 0.45), Transform3D(Basis(), Vector3(0.35, 0.0, 1.9)))
-	for side: float in [-1.0, 1.0]:
-		Geo.cylinder(st, 0.09, 0.09, 0.4, 10, Color(0.85, 0.85, 0.82), Transform3D(Basis(), Vector3(side * (half_width(0.6) + 0.07), 0.0, 0.6)))
-		Geo.limb(st, Vector3(side * 0.55, -0.22, -1.6), Vector3(side * 0.42, -0.2, 1.3), 0.025, 0.025, 6, trim)
-		Geo.box(st, Vector3(0.12, 0.012, 0.5), trim, Transform3D(Basis(Vector3.UP, side * 0.04), Vector3(side * 0.41, -0.2, 1.5)))
-	# lantern mast at bow
-	Geo.cylinder(st, 0.03, 0.025, 0.95, 6, dark_wood, Transform3D(Basis(), Vector3(0, sheer_y(2.3) - 0.1, 2.3)))
-	var lm := MeshInstance3D.new()
-	lm.mesh = st.commit()
-	lm.material_override = Geo.vc_material(0.8)
-	add_child(lm)
-
-	# lantern head
-	var lst := Geo.begin()
+	# the lantern head is part of the glb; glow and light sit in its glass globe
 	var lpos := Vector3(0, sheer_y(2.3) + 0.95, 2.3)
-	Geo.cylinder(lst, 0.08, 0.06, 0.04, 8, Color(0.12, 0.12, 0.12), Transform3D(Basis(), lpos))
-	Geo.cylinder(lst, 0.03, 0.07, 0.06, 8, Color(0.12, 0.12, 0.12), Transform3D(Basis(), lpos + Vector3(0, 0.2, 0)))
-	var lantern := MeshInstance3D.new()
-	lantern.mesh = lst.commit()
-	lantern.material_override = Geo.vc_material(0.5, 0.6)
-	add_child(lantern)
 	var glow := MeshInstance3D.new()
 	var gs := SphereMesh.new()
 	gs.radius = 0.16
@@ -189,68 +110,6 @@ func _build_hull() -> void:
 	lantern_light.position = lpos + Vector3(0, 0.12, 0)
 	add_child(lantern_light)
 
-func _hull_surface(stations: int, girth: int, inset: float, inside: bool) -> ArrayMesh:
-	var verts := PackedVector3Array()
-	var norms := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var idx := PackedInt32Array()
-	var cols := girth * 2 + 1 # from starboard gunwale through keel to port gunwale
-	for i in stations + 1:
-		var z := lerpf(STERN_Z, BOW_Z - 0.02, float(i) / stations)
-		# cumulative girth from the keel, used as plank coordinate
-		var cum := PackedFloat32Array([0.0])
-		var prevp := _section_point(z, 0.0, inset)
-		for k in range(1, girth + 1):
-			var pk := _section_point(z, float(k) / girth, inset)
-			cum.append(cum[k - 1] + pk.distance_to(prevp))
-			prevp = pk
-		for j in cols:
-			var gi := absi(j - girth)
-			var p := _section_point(z, float(gi) / girth, inset)
-			if j < girth:
-				p.x = -p.x
-			verts.append(p)
-			uvs.append(Vector2(z, cum[gi]))
-	# normals by finite differences on the grid
-	norms.resize(verts.size())
-	for i in stations + 1:
-		for j in cols:
-			var a := verts[i * cols + mini(j + 1, cols - 1)] - verts[i * cols + maxi(j - 1, 0)]
-			var b := verts[mini(i + 1, stations) * cols + j] - verts[maxi(i - 1, 0) * cols + j]
-			var n := a.cross(b).normalized()
-			# outward = away from the hull centre line
-			var p := verts[i * cols + j]
-			var outward := Vector3(p.x, minf(p.y - 0.3, 0.0), 0.0)
-			if n.dot(outward) < 0.0:
-				n = -n
-			if inside:
-				n = -n
-			norms[i * cols + j] = n
-	for i in stations:
-		for j in cols - 1:
-			var a := i * cols + j
-			var b := a + 1
-			var c := a + cols
-			var d := c + 1
-			for tri in [[a, b, c], [b, d, c]]:
-				var pa := verts[tri[0]]
-				var pb := verts[tri[1]]
-				var pc := verts[tri[2]]
-				var avg := norms[tri[0]] + norms[tri[1]] + norms[tri[2]]
-				if (pb - pa).cross(pc - pa).dot(avg) > 0.0:
-					idx.append_array([tri[0], tri[2], tri[1]])
-				else:
-					idx.append_array([tri[0], tri[1], tri[2]])
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_NORMAL] = norms
-	arr[Mesh.ARRAY_TEX_UV] = uvs
-	arr[Mesh.ARRAY_INDEX] = idx
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return m
-
 func _build_fittings() -> void:
 	# steering wheel on the console's sloped face
 	wheel = Node3D.new()
@@ -260,56 +119,35 @@ func _build_fittings() -> void:
 	var wheel_spin := Node3D.new()
 	wheel_spin.name = "Spin"
 	wheel.add_child(wheel_spin)
-	var st := Geo.begin()
-	var wood := Color(0.45, 0.28, 0.15)
-	var segs := 20
-	for i in segs:
-		var a0 := TAU * i / segs
-		var a1 := TAU * (i + 1) / segs
-		Geo.limb(st, Vector3(cos(a0) * 0.22, sin(a0) * 0.22, 0), Vector3(cos(a1) * 0.22, sin(a1) * 0.22, 0), 0.018, 0.018, 6, wood)
-	for k in 6:
-		var a := TAU * k / 6.0
-		Geo.limb(st, Vector3.ZERO, Vector3(cos(a) * 0.3, sin(a) * 0.3, 0), 0.012, 0.016, 5, wood)
-		Geo.sphere(st, Vector3(0.022, 0.022, 0.022), 4, 6, wood * 0.8, Transform3D(Basis(), Vector3(cos(a) * 0.31, sin(a) * 0.31, 0)))
-	Geo.cylinder(st, 0.045, 0.045, 0.06, 10, Color(0.55, 0.45, 0.2), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, 0.03)))
-	var wm := MeshInstance3D.new()
-	wm.mesh = st.commit()
-	wm.material_override = Geo.vc_material(0.55, 0.1)
-	wheel_spin.add_child(wm)
+	_adopt_part(_skiff, "WheelSpin", wheel_spin)
 
 	# outboard engine on the transom, pivots with the rudder
 	engine_pivot = Node3D.new()
 	engine_pivot.position = Vector3(0, sheer_y(STERN_Z) - 0.05, STERN_Z - 0.12)
 	add_child(engine_pivot)
-	var est := Geo.begin()
-	var body := Color(0.16, 0.17, 0.18)
-	Geo.lathe(est, [Vector2(0.01, 0.15), Vector2(0.2, 0.18), Vector2(0.24, 0.35), Vector2(0.23, 0.55), Vector2(0.15, 0.66), Vector2(0.01, 0.68)], 12, body, Transform3D(Basis().scaled(Vector3(0.85, 1, 1.25)), Vector3(0, 0, -0.08)))
-	Geo.box(est, Vector3(0.1, 0.75, 0.16), body, Transform3D(Basis(), Vector3(0, -0.2, -0.08)))
-	Geo.box(est, Vector3(0.22, 0.12, 0.3), Color(0.2, 0.2, 0.2), Transform3D(Basis(), Vector3(0, -0.6, -0.12)))
-	Geo.limb(est, Vector3(0, 0.35, -0.02), Vector3(0, 0.38, 0.45), 0.02, 0.025, 6, Color(0.1, 0.1, 0.1))
-	Geo.box(est, Vector3(0.2, 0.05, 0.12), Color(0.75, 0.6, 0.15), Transform3D(Basis(), Vector3(0, 0.45, -0.25)))
-	var em := MeshInstance3D.new()
-	em.mesh = est.commit()
-	em.material_override = Geo.vc_material(0.45, 0.3)
-	engine_pivot.add_child(em)
+	_adopt_part(_skiff, "Outboard", engine_pivot)
 	prop = Node3D.new()
 	prop.position = Vector3(0, -0.62, -0.3)
 	engine_pivot.add_child(prop)
-	var pst := Geo.begin()
-	for k in 3:
-		var a := TAU * k / 3.0
-		Geo.box(pst, Vector3(0.05, 0.16, 0.012), Color(0.6, 0.55, 0.4), Transform3D(Basis(Vector3.FORWARD, a).rotated(Vector3.UP, 0.4), Basis(Vector3.FORWARD, a) * Vector3(0, 0.08, 0)))
-	var pm := MeshInstance3D.new()
-	pm.mesh = pst.commit()
-	pm.material_override = Geo.vc_material(0.3, 0.8)
-	prop.add_child(pm)
+	_adopt_part(engine_pivot, "Prop", prop)
 
-	sailor = Sailor.new()
+	sailor = SailorReal.new()
 	sailor.elder = elder_skipper
 	sailor.name = "Skipper"
 	sailor.position = Vector3(0, -0.32, -0.86)
 	add_child(sailor)
 	sailor.setup(self)
+
+## Moves a node of the skiff glb under an animated pivot, keeping its authored origin
+## (the glb places the WheelSpin / Outboard / Prop origins exactly on these pivots).
+func _adopt_part(root: Node, part: String, new_parent: Node3D) -> void:
+	var n := root.find_child(part, true, false) as Node3D
+	if n == null:
+		push_warning("skiff.glb: missing node " + part)
+		return
+	n.get_parent().remove_child(n)
+	new_parent.add_child(n)
+	n.transform = Transform3D.IDENTITY
 
 func _build_particles() -> void:
 	spray = GPUParticles3D.new()
@@ -407,7 +245,7 @@ func _build_particles() -> void:
 	emat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	eq.material = emat
 	exhaust.draw_pass_1 = eq
-	exhaust.position = Vector3(0, 0.25, -0.3)
+	exhaust.position = Vector3(0, 0.08, -0.27)
 	exhaust.visibility_aabb = AABB(Vector3(-4, -2, -4), Vector3(8, 6, 8))
 	engine_pivot.add_child(exhaust)
 
