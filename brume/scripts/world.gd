@@ -30,10 +30,8 @@ func build(q: int) -> void:
 	terrain_mat.set_shader_parameter("rock_tex", preload("res://textures/rock_detail.png"))
 	terrain_mat.set_shader_parameter("rock_nrm", preload("res://textures/rock_normal.png"))
 	terrain_mat.set_shader_parameter("grass_tex", preload("res://textures/grass_detail.png"))
-	var pine := _pine_mesh()
+	var pine := [Conifer.build(true, 1), Conifer.build(false, 1), Conifer.build(true, 2)]
 	var boulder := _boulder_mesh()
-	var foliage_mat := ShaderMaterial.new()
-	foliage_mat.shader = preload("res://shaders/foliage.gdshader")
 	var rock_mat := StandardMaterial3D.new()
 	rock_mat.vertex_color_use_as_albedo = true
 	rock_mat.vertex_color_is_srgb = true
@@ -47,7 +45,7 @@ func build(q: int) -> void:
 	_place_lighthouse("oeil", "L'Œil", Color(0.55, 0.5, 0.35), 1.2, true)
 	_build_home_port()
 	for isl in Terrain.ISLANDS:
-		_build_island(isl, pine, foliage_mat, boulder, rock_mat)
+		_build_island(isl, pine, boulder, rock_mat)
 	_build_bottles()
 	_build_sea_stacks(boulder, rock_mat)
 
@@ -55,7 +53,7 @@ func _grid_spacing(r: float) -> float:
 	var base: float = [5.0, 3.5, 2.5][clampi(quality, 0, 2)]
 	return base * (1.0 if r > 100.0 else 0.75)
 
-func _build_island(isl: Dictionary, pine: Mesh, foliage_mat: Material, boulder: Mesh, rock_mat: Material) -> void:
+func _build_island(isl: Dictionary, pine: Array, boulder: Mesh, rock_mat: Material) -> void:
 	var c: Vector2 = isl["pos"]
 	var r: float = isl["r"]
 	var s := _grid_spacing(r)
@@ -141,17 +139,53 @@ func _build_island(isl: Dictionary, pine: Mesh, foliage_mat: Material, boulder: 
 		var bas := Basis(Vector3(rng.randf(), rng.randf(), rng.randf()).normalized(), rng.randf() * TAU).scaled(Vector3(sc * rng.randf_range(0.8, 1.6), sc * rng.randf_range(0.5, 1.0), sc))
 		rock_xf.append(Transform3D(bas, Vector3(px - c.x, h - sc * 0.3, pz - c.y)))
 	if tree_xf.size() > 0:
-		var mmi := _multimesh(pine, tree_xf, tree_col)
-		mmi.material_override = foliage_mat
-		mmi.position = Vector3(c.x, 0, c.y)
-		mmi.visibility_range_end = 900.0
-		add_child(mmi)
+		_add_forest(c, tree_xf, tree_col, pine)
 	if rock_xf.size() > 0:
 		var rmi := _multimesh(boulder, rock_xf, [])
 		rmi.material_override = rock_mat
 		rmi.position = Vector3(c.x, 0, c.y)
 		rmi.visibility_range_end = 700.0
 		add_child(rmi)
+
+## Trees in 60 m chunks; each chunk has a detailed spruce MultiMesh near the camera and a light
+## one beyond (visibility ranges are per node, so chunking gives a per-area LOD on big islands).
+func _add_forest(c: Vector2, xfs: Array[Transform3D], cols: Array[Color], pine: Array) -> void:
+	const CHUNK := 60.0
+	var near_end: float = [120.0, 170.0, 230.0][clampi(quality, 0, 2)]
+	var cells := {}
+	for i in xfs.size():
+		var o := xfs[i].origin
+		var key := Vector2i(floori(o.x / CHUNK), floori(o.z / CHUNK))
+		if not cells.has(key):
+			cells[key] = []
+		cells[key].append(i)
+	for key: Vector2i in cells:
+		var idx: Array = cells[key]
+		var centre := Vector3((key.x + 0.5) * CHUNK, 0.0, (key.y + 0.5) * CHUNK)
+		# two tree shapes alternate in the near forest so neighbours do not look cloned
+		for variant in 2:
+			var sx: Array[Transform3D] = []
+			var sc: Array[Color] = []
+			for n in idx.size():
+				if n % 2 == variant:
+					var xf: Transform3D = xfs[idx[n]]
+					xf.origin -= centre
+					sx.append(xf)
+					sc.append(cols[idx[n]])
+			if sx.is_empty():
+				continue
+			var hi := _multimesh(pine[0] if variant == 0 else pine[2], sx, sc)
+			hi.position = Vector3(c.x, 0, c.y) + centre
+			hi.visibility_range_end = near_end
+			hi.visibility_range_end_margin = 15.0
+			add_child(hi)
+			var lo := _multimesh(pine[1], sx, sc)
+			lo.position = hi.position
+			lo.visibility_range_begin = near_end
+			lo.visibility_range_begin_margin = 15.0
+			lo.visibility_range_end = 900.0
+			lo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(lo)
 
 func _excluded(x: float, z: float) -> bool:
 	for e in exclusions:
@@ -177,32 +211,6 @@ func _multimesh(mesh: Mesh, xfs: Array[Transform3D], cols: Array) -> MultiMeshIn
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	return mmi
-
-func _pine_mesh() -> Mesh:
-	var st := Geo.begin()
-	var trunk := Color(0.25, 0.17, 0.11)
-	Geo.cylinder(st, 0.28, 0.14, 3.2, 7, trunk)
-	var layers := 5
-	for l in layers:
-		var y := 1.6 + l * 1.45
-		var rr := lerpf(2.6, 0.7, float(l) / (layers - 1))
-		var col := Color(0.09, 0.17, 0.1).lerp(Color(0.16, 0.26, 0.14), float(l) / layers)
-		# drooping skirt cone with jagged rim
-		var segs := 9
-		for sgi in segs:
-			var a0 := TAU * sgi / segs
-			var a1 := TAU * (sgi + 1) / segs
-			var am := (a0 + a1) * 0.5
-			var tip := Vector3(0, y + 2.3, 0)
-			var p0 := Vector3(cos(a0) * rr, y, sin(a0) * rr)
-			var p1 := Vector3(cos(a1) * rr, y, sin(a1) * rr)
-			var pm := Vector3(cos(am) * rr * 1.08, y - 0.35, sin(am) * rr * 1.08)
-			var out := Vector3(cos(am), 0.6, sin(am))
-			Geo.tri(st, tip, p0, pm, col, out)
-			Geo.tri(st, tip, pm, p1, col, out)
-			Geo.tri(st, Vector3(0, y + 0.3, 0), pm, p0, col * 0.6, Vector3.DOWN)
-			Geo.tri(st, Vector3(0, y + 0.3, 0), p1, pm, col * 0.6, Vector3.DOWN)
-	return st.commit()
 
 func _boulder_mesh() -> Mesh:
 	var st := Geo.begin()
