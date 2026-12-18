@@ -28,7 +28,7 @@ pour publier sur un store, générer un keystore définitif et le conserver hors
 scripts/ocean.gd (autoload, vagues), game.gd (autoload, état/sauvegarde/textes), main.gd (orchestration),
 world.gd + terrain.gd (archipel), boat.gd (simulation, modèle models/skiff.glb), sailor_real.gd (marin models/sailor.glb, IK ; l'ancien sailor.gd procédural n'est plus instancié), perf_governor.gd (régulateur fps),
 weather.gd (jour/nuit/tempête/brume), water.gd + shaders/water.gdshader (océan LOD), hud.gd + ui_widgets.gd,
-audio.gd, wake.gd, lighthouse.gd, bottle.gd, camera_rig.gd. Outils : tools/gen_textures.py, tools/gen_audio.py, tools/gen_foam_cells.py (écume en bulles + gouttelettes), tools/gen_ocean_normals.py (normales d'eau FFT), tools/build_skiff.py (bateau, bpy), tools/sailor/ (marin : mh_body.py puis build_sailor.py sous bpy 5 avec les données MakeHuman CC0, tan_hands.py), tools/inspect_glb.gd. Debug avec --test-run : BRUME_DEBUG_LAYERS=1 (captures sans gerbes/sillage), BRUME_WATER_SHOTS=1 (vues d'eau : normal / reflet / écume / déclencheur des moutons, calme, couchant, tempête), BRUME_SAILOR_SHOTS=1 (gros plans du marin), --bench (coût des passes). tests/sailor_turntable.gd : rendu du marin seul.
+audio.gd, wake.gd, lighthouse.gd, bottle.gd, camera_rig.gd. Outils : tools/gen_textures.py, tools/gen_audio.py, tools/gen_foam_cells.py (écume en bulles + gouttelettes), tools/gen_ocean_normals.py (normales d'eau FFT), tools/build_skiff.py (bateau, bpy), tools/sailor/ (marin : mh_body.py puis build_sailor.py sous bpy 5 avec les données MakeHuman CC0, tan_hands.py), tools/inspect_glb.gd. Debug avec --test-run : BRUME_DEBUG_LAYERS=1 (captures sans gerbes/sillage), BRUME_WATER_SHOTS=1 (vues d'eau : normal / reflet / écume / déclencheur des moutons, calme, couchant, tempête), BRUME_SAILOR_SHOTS=1 (gros plans du marin), --bench (coût des passes). tests/sailor_turntable.gd : rendu du marin seul. scripts/conifer.gd (épicéa procédural, proche/loin) + shaders/foliage.gdshader, textures via tools/gen_conifer_tex.py ; tests/tree_view.gd : rendu des 3 maillages d'arbre. BRUME_SAILOR_DBG=1 : vêtements en jaune (faces avant) / magenta (faces arrière) pour traquer les déchirures de skinning.
 
 ## Revue contradictoire
 Un agent de revue indépendant a audité le code ; ses 12 points ont été traités (voir CHANGELOG).
@@ -38,3 +38,9 @@ Demandes : « ça bug (saccades), le bateau n'est pas beau, personnage ultra ré
 Fait : régulateur de perf + eau lite, skiff Blender, marin MakeHuman, eau FFT + moutons. Version 1.0.2.
 Mesures (lavapipe 1280x720) : eau complète 166 -> 174 ms/image après optimisation (pré-test des moutons, groupe en varying).
 Reste : test sur vrai téléphone (défaut 1), trace de manche (12).
+
+## Session 2026-12-18
+Demande : « Continue ». Choix (mode autonome) : épicéas réalistes à la place des cônes, correction de la manche (12).
+Fait : conifer.gd + foliage.gdshader + forêts en chunks LOD ; poids des vêtements recopiés entre couches et lissés. Version 1.0.3.
+Mesures (lavapipe, bruit ±15 ms) : arbres neufs ≈ +2 à +27 ms selon le passage, accepté ; autoplay --bench errors=0, 684 tests verts.
+Reste : test sur vrai téléphone (défaut 1).

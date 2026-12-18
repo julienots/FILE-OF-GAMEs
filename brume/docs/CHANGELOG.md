@@ -1,5 +1,13 @@
 # Changelog BRUME
 
+## 1.0.3 — 2026-12-18
+- Forêts : vrais épicéas à la place des cônes. Tronc, verticilles de branches pendantes en cartes
+  alpha (texture de fronde générée, tools/gen_conifer_tex.py), translucidité quand le soleil passe derrière,
+  pointes qui frémissent au vent. Deux variantes proches + une version allégée au loin, par chunks de 60 m
+  (MultiMesh, bascule par distance de visibilité, sans ombres au loin).
+- Marin : la manche ne se déchire plus au coude. Les deux couches de chaque vêtement reçoivent exactement
+  les mêmes poids d'os et les poids sont lissés sur ~8 cm autour des articulations (tools/sailor/build_sailor.py).
+
 ## 1.0.2 — 2026-12-16
 - Fluidité (saccades signalées) : régulateur de performance (résolution 3D dynamique par paliers,
   puis ombres, glow/MSAA, enfin 30 fps), eau « lite » sans copie d'écran en qualité basse/moyenne,

@@ -20,6 +20,58 @@ BONES = json.loads(str(D['bones'])); WEIGHTS = json.loads(str(D['weights']))
 used = np.unique(FV[FV >= 0])
 ymin = V[used, 1].min(); ymax = V[used, 1].max()
 S = HEIGHT / (ymax - ymin)
+
+def smooth_weights(obj, factor=0.5, repeat=12, limit=4):
+    """Laplacian-smooth every vertex group over the mesh edges, keep the 4 strongest, normalise."""
+    import numpy as np
+    me = obj.data
+    nv = len(me.vertices); ng = len(obj.vertex_groups)
+    if ng == 0 or nv == 0:
+        return
+    W = np.zeros((nv, ng), dtype=np.float64)
+    for v in me.vertices:
+        for ge in v.groups:
+            if ge.group < ng:
+                W[v.index, ge.group] = ge.weight
+    ed = np.zeros(len(me.edges) * 2, dtype=np.int64)
+    me.edges.foreach_get('vertices', ed)
+    ed = ed.reshape(-1, 2)
+    # the solidify inner shell is only joined to the outer one at the rims: link every vertex to its
+    # close neighbours across the gap so both shells end up with the same weights (else the inner
+    # shell pokes through the outer one at the elbow)
+    from scipy.spatial import cKDTree
+    co = np.zeros(nv * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    pairs = cKDTree(co).query_pairs(r=0.011, output_type='ndarray')
+    if len(pairs):
+        ed = np.concatenate([ed, pairs.astype(np.int64)])
+    deg = np.bincount(ed.ravel(), minlength=nv).astype(np.float64)
+    deg[deg == 0] = 1.0
+    for _ in range(repeat):
+        acc = np.zeros_like(W)
+        np.add.at(acc, ed[:, 0], W[ed[:, 1]])
+        np.add.at(acc, ed[:, 1], W[ed[:, 0]])
+        W = W * (1.0 - factor) + (acc / deg[:, None]) * factor
+    # inner shell vertex i+n is the solidify copy of outer vertex i: give it exactly the same weights
+    n = int(obj.get('shell_n', 0))
+    if n and nv >= 2 * n:
+        d = np.linalg.norm(co[n:2 * n] - co[:n], axis=1)
+        print(obj.name, 'shell pairing: median gap', float(np.median(d)), 'max', float(d.max()))
+        if np.median(d) < 0.02:
+            W[n:2 * n] = W[:n]
+    order = np.argsort(-W, axis=1)
+    keep = np.zeros_like(W, dtype=bool)
+    np.put_along_axis(keep, order[:, :limit], True, axis=1)
+    W[~keep] = 0.0
+    W[W < 1e-4] = 0.0
+    tot = W.sum(axis=1, keepdims=True); tot[tot == 0] = 1.0
+    W /= tot
+    for gi, vg in enumerate(obj.vertex_groups):
+        idx = np.nonzero(W[:, gi] > 0.0)[0]
+        allv = list(range(nv))
+        vg.remove(allv)
+        for i in idx:
+            vg.add([int(i)], float(W[i, gi]), 'REPLACE')
+
 def to_bl(p):  # MakeHuman (x, y up, z front) -> Blender (x, y back->front = -z, z up); feet at 0
     return Vector(((p[0]) * S, -(p[2]) * S, (p[1] - ymin) * S))
 
@@ -223,7 +275,10 @@ def make_garment(name, keep_vert, cuts, offset_fn, smooth=8, thickness=0.006, vo
     if thickness:
         m = obj.modifiers.new('Solid', 'SOLIDIFY')
         m.thickness = thickness; m.offset = -1.0; m.use_rim = True; m.use_even_offset = False
+        n_outer = len(obj.data.vertices)
         bpy.ops.object.modifier_apply(modifier='Solid')
+        if not voxel and not decimate:
+            obj['shell_n'] = n_outer
     if voxel:
         m = obj.modifiers.new('Remesh', 'REMESH')
         m.mode = 'VOXEL'; m.voxel_size = voxel; m.use_smooth_shade = True
@@ -394,6 +449,9 @@ for g in GARMENTS:
     m.layers_vgroup_select_src = 'ALL'; m.layers_vgroup_select_dst = 'NAME'
     bpy.ops.object.datalayout_transfer(modifier='DT')
     bpy.ops.object.modifier_apply(modifier='DT')
+    # smooth the transferred weights across the garment: nearest-surface transfer gives neighbouring
+    # sleeve vertices to different arm bones and the elbow bend tore the sleeve open
+    smooth_weights(g, factor=0.5, repeat=70, limit=4)
     am = g.modifiers.new('Armature', 'ARMATURE'); am.object = rig
     g.parent = rig
 

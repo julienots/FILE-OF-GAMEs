@@ -41,6 +41,11 @@ func setup_static() -> void:
 		if mi.name.begins_with("Clothes"):
 			# Aurel: an old faded oilskin (olive) instead of Mara's yellow one
 			mi.material_override = _make_mat("clothes", Color(0.5, 0.56, 0.42) if elder else Color.WHITE)
+			if OS.get_environment("BRUME_SAILOR_DBG") == "1":
+				var dbg := ShaderMaterial.new()
+				dbg.shader = Shader.new()
+				dbg.shader.code = "shader_type spatial; render_mode cull_disabled; void fragment(){ ALBEDO = FRONT_FACING ? vec3(0.8,0.8,0.2) : vec3(1.0,0.0,1.0); }"
+				mi.material_override = dbg
 		elif mi.name.begins_with("Body"):
 			mi.material_override = _make_mat("skin", Color(1.0, 0.96, 0.94) if elder else Color.WHITE)
 		elif mi.name.begins_with("Eyes"):
@@ -101,6 +106,10 @@ func _make_mat(part: String, tint: Color) -> StandardMaterial3D:
 	# few % of metal turned the hands grey-chrome under the sky; skin and cloth are dielectric
 	m.metallic = 0.0
 	m.metallic_specular = 0.5
+	if part == "clothes":
+		# solidified garments: push the outer shell out and the inner shell in along their normals
+		m.grow = true
+		m.grow_amount = 0.003
 	if part == "skin":
 		# the baked roughness (0.4-0.55) reads as wet plastic under the bright sea sky: skin uses a
 		# constant matte value, the clothes keep their map (glossy oilskin / rubber vs knit)
