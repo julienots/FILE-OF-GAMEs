@@ -29,6 +29,12 @@ var _aurel_active := false
 var _test_mode := false
 var _back_time := -100000
 var governor: Node
+var director: CreatureDirector
+var weapons: Weapons
+var salvage: Salvage
+var _wrecked := false
+var _hit_cool := 0.0
+var _rumble_t := 0.0
 
 func _ready() -> void:
 	_test_mode = OS.get_cmdline_user_args().has("--test-run")
@@ -60,12 +66,7 @@ func _ready() -> void:
 	world.build(q)
 	await get_tree().process_frame
 	_build_sea(q)
-	boat = Boat.new()
-	boat.name = "Sterne"
-	boat.world = world
-	add_child(boat)
-	boat.bumped.connect(_on_bumped)
-	boat.slammed.connect(_on_slammed)
+	boat = _new_boat(Game.active_boat())
 	weather.follow = boat
 	wake = preload("res://scripts/wake.gd").new()
 	wake.boat = boat
@@ -77,6 +78,33 @@ func _ready() -> void:
 	audio.boat = boat
 	audio.weather = weather
 	add_child(audio)
+	salvage = Salvage.new()
+	salvage.name = "Salvage"
+	salvage.boat = boat
+	add_child(salvage)
+	salvage.build()
+	salvage.reward.connect(_on_reward)
+	director = CreatureDirector.new()
+	director.name = "Creatures"
+	director.boat = boat
+	director.world = world
+	director.weather = weather
+	add_child(director)
+	director.boat_hit.connect(_on_creature_hit)
+	director.creature_killed.connect(_on_creature_killed)
+	director.creature_seen.connect(_on_creature_seen)
+	director.squid_repelled.connect(_on_squid_repelled)
+	director.grip_changed.connect(_on_grip)
+	weapons = Weapons.new()
+	weapons.name = "Weapons"
+	weapons.director = director
+	add_child(weapons)
+	weapons.setup(boat)
+	weapons.fired.connect(_on_fired)
+	weapons.impact.connect(_on_impact)
+	hud.fire_pressed.connect(func():
+		if not in_sequence and boat.controls_enabled:
+			weapons.fire())
 	hud.dock_pressed.connect(_on_dock_pressed)
 	hud.new_game_requested.connect(_on_new_game)
 	hud.continue_requested.connect(_on_continue)
@@ -229,7 +257,7 @@ func _process(delta: float) -> void:
 		boat.simulate(sdt)
 		if _aurel_active and aurel_boat:
 			_drive_aurel(sdt)
-	RenderingServer.global_shader_parameter_set("boat_inv_xform", Projection(boat.global_transform.affine_inverse()))
+	RenderingServer.global_shader_parameter_set("boat_inv_xform", Projection(boat.hull_xform().affine_inverse()))
 	RenderingServer.global_shader_parameter_set("boat_speed", boat.speed)
 	RenderingServer.global_shader_parameter_set("boat_throttle", boat.throttle)
 	var night: float = weather.night_amount()
@@ -239,8 +267,10 @@ func _process(delta: float) -> void:
 		_title_camera(dt)
 		return
 	_update_hud()
+	director.enabled = not in_sequence and not _wrecked
 	if in_sequence:
 		return
+	_update_threats(dt)
 	_check_docks()
 	_check_bottles()
 	_discover_timer -= dt
@@ -303,7 +333,17 @@ func _update_hud() -> void:
 	if best:
 		var d2: Vector3 = best.rest - boat.global_position
 		markers.append({"angle": atan2(d2.x, -d2.z), "color": Color(0.55, 0.95, 0.8), "dist": best_d})
+	for mk in salvage.nearest_markers(boat.global_position, 260.0):
+		var d3: Vector3 = mk["pos"] - boat.global_position
+		var col := Color(0.85, 0.65, 0.4) if mk["kind"] == "crate" else (Color(0.6, 0.85, 1.0) if mk["kind"] == "fish" else Color(0.75, 0.75, 0.72))
+		markers.append({"angle": atan2(d3.x, -d3.z), "color": col, "dist": float(mk["dist"])})
 	hud.compass.markers = markers
+	hud.set_hull(Game.hull_hp() / float(Game.boat_max_hp(Game.active_boat())))
+	var wk := weapons.kind
+	var wl := "Fusée" if wk == "flare" else ("Harpon" if wk == "harpoon" else "Canon")
+	var show_w := wk == "flare" or weapons.target != null or weapons.reload > 0.0
+	hud.set_weapon(wl, weapons.can_fire() and not in_sequence, weapons.ready_fraction(), show_w and not in_sequence)
+	hud.set_work(salvage.progress_label, salvage.progress if not in_sequence else -1.0)
 
 # ------------------------------------------------------------------ story flow
 func _clear_aurel() -> void:
@@ -315,6 +355,9 @@ func _clear_aurel() -> void:
 func _on_new_game() -> void:
 	_clear_aurel()
 	Game.reset_state()
+	_swap_boat(Game.active_boat())
+	director.clear_all()
+	salvage.refresh_wrecks()
 	_apply_lit_state(true)
 	for b in world.bottle_nodes:
 		b.set_collected(false)
@@ -330,6 +373,9 @@ func _on_continue() -> void:
 		hud.toast("Sauvegarde illisible. Nouvelle traversée.")
 		_on_new_game()
 		return
+	_swap_boat(Game.active_boat())
+	director.clear_all()
+	salvage.refresh_wrecks()
 	_apply_lit_state(true)
 	for b in world.bottle_nodes:
 		b.set_collected((Game.state["bottles"] as Array).has(b.index))
@@ -424,7 +470,15 @@ func _on_dock_pressed() -> void:
 		rig.snap()
 		hud.fade_to(0.0, 1.0)
 		await _wait_fade()
-		var lines := [["Mara", "Port-Vesper. Les fenêtres allumées me rappellent pourquoi je pars."]]
+		Game.state["last_port"] = "vesper"
+		var lines := []
+		if not Game.has_flag("shipyard_met"):
+			Game.set_flag("shipyard_met")
+			lines.append(["Mara", "Port-Vesper. Les fenêtres allumées me rappellent pourquoi je pars."])
+			lines.append_array(Game.SHIPYARD_FIRST)
+		else:
+			var bl: Array = Game.BRANN_LINES[int(Game.state["play_time"]) % Game.BRANN_LINES.size()]
+			lines.append_array(bl)
 		if Game.lit_count() > 0:
 			lines.append(["", "Phares rallumés : %d / 5. La partie est sauvegardée." % Game.lit_count()])
 		else:
@@ -432,7 +486,7 @@ func _on_dock_pressed() -> void:
 		hud.play_dialogue(lines)
 		await hud.dialogue_finished
 		save()
-		_end_sequence()
+		hud.open_shipyard()
 		return
 	var lh: Lighthouse = world.lighthouses.get(id)
 	if lh == null:
@@ -470,7 +524,9 @@ func _on_dock_pressed() -> void:
 	lh.set_lit(true)
 	rig.shake(0.35)
 	(Game.state["lit"] as Array).append(id)
+	Game.state["last_port"] = id
 	_update_brume()
+	_on_reward("lighthouse", Game.REWARDS["lighthouse"], boat.global_position)
 	await get_tree().create_timer(3.0).timeout
 	hud.show_title_card(lh.display_name + "\nrallumé", 3.5)
 	await get_tree().create_timer(3.5).timeout
@@ -522,6 +578,7 @@ func _finale(lh: Lighthouse) -> void:
 	lh.set_lit(true)
 	rig.shake(0.5)
 	Game.state["oeil_lit"] = true
+	_on_reward("oeil", Game.REWARDS["oeil"], boat.global_position)
 	_update_brume()
 	weather.forced_storm = 0.0
 	await get_tree().create_timer(4.0).timeout
@@ -602,7 +659,8 @@ func _check_bottles() -> void:
 			if not found.has(b.index):
 				found.append(b.index)
 			audio.play("pickup", -2.0)
-			hud.toast("Bouteille repêchée  (%d / 10)\nOuvre le Journal pour la lire." % found.size(), 5.0)
+			Game.add_coins(Game.REWARDS["bottle"])
+			hud.toast("Bouteille repêchée  (%d / 10)  +%d couronnes\nOuvre le Journal pour la lire." % [found.size(), Game.REWARDS["bottle"]], 5.0)
 			save()
 
 func _check_discovery() -> void:
@@ -719,3 +777,186 @@ func _run_test_sequence() -> void:
 	var t: Node = load("res://tests/auto_play.gd").new()
 	t.main = self
 	add_child(t)
+
+# ------------------------------------------------------------------ fleet, creatures, economy (1.1)
+func _new_boat(id: String) -> Boat:
+	var b := Boat.new()
+	b.boat_id = id
+	b.name = "Boat_" + id
+	b.world = world
+	add_child(b)
+	b.bumped.connect(_on_bumped)
+	b.slammed.connect(_on_slammed)
+	return b
+
+## Replaces the boat in place (shipyard purchase / choice): every system follows the new hull.
+func _swap_boat(id: String) -> void:
+	if boat and boat.boat_id == id:
+		return
+	var p := boat.global_position
+	var y := boat.yaw
+	director.clear_all()
+	boat.queue_free()
+	boat = _new_boat(id)
+	boat.place(p, y)
+	boat.controls_enabled = false
+	weather.follow = boat
+	wake.boat = boat
+	wake.reset()
+	rig.target = boat
+	audio.boat = boat
+	director.boat = boat
+	salvage.boat = boat
+	weapons.setup(boat)
+	rig.snap()
+
+func _update_threats(dt: float) -> void:
+	_hit_cool = maxf(_hit_cool - dt, 0.0)
+	var sq = director.squid
+	if sq and is_instance_valid(sq):
+		if sq.state == GiantSquid.S.APPROACH:
+			hud.alert("L'eau s'assombrit sous la coque…", 0.6)
+			_rumble_t -= dt
+			if _rumble_t <= 0.0:
+				_rumble_t = 2.4
+				audio.play("rumble", -4.0, randf_range(0.8, 1.0))
+				rig.shake(0.08)
+				if Game.settings["haptics"]:
+					Input.vibrate_handheld(60)
+		elif sq.state == GiantSquid.S.GRAB:
+			hud.alert("Elle agrippe la coque ! Plein gaz et braque pour t'arracher !", 0.6)
+	elif director.any_hunting():
+		hud.alert("Des ailerons tournent autour du bateau.", 0.6)
+
+func _on_creature_hit(dmg: float, source: String) -> void:
+	if _wrecked or in_sequence:
+		return
+	var broke := Game.damage_hull(dmg)
+	if source != "grip":
+		audio.play("creak%d" % (randi() % 3 + 1), 0.0, 0.6)
+		audio.play("hull_hit", -2.0, randf_range(0.85, 1.05))
+		rig.shake(0.45 if source == "squid" else 0.3)
+		if Game.settings["haptics"]:
+			Input.vibrate_handheld(160 if source == "squid" else 90)
+	if broke:
+		_shipwreck()
+
+func _on_creature_killed(kind: String) -> void:
+	if kind == "shark":
+		Game.state["stats"]["sharks"] = int(Game.state["stats"]["sharks"]) + 1
+		_on_reward("shark", Game.REWARDS["shark"], boat.global_position)
+
+func _on_creature_seen(kind: String) -> void:
+	if Game.discover_creature(kind):
+		var lines: Array = Game.FIRST_SHARK if kind == "shark" else Game.FIRST_SQUID
+		hud.toast(String(lines[0][1]) + "\n" + String(lines[1][1]), 6.0)
+		hud.show_title_card("Bestiaire\n" + ("Requin-taupe du Nord" if kind == "shark" else "La Mère-Encre"), 3.0)
+	if kind == "squid":
+		audio.play("squid_roar", 0.0, 0.9)
+		rig.shake(0.6)
+
+func _on_squid_repelled() -> void:
+	var first := int(Game.state["stats"]["squid"]) == 0
+	Game.state["stats"]["squid"] = int(Game.state["stats"]["squid"]) + 1
+	_on_reward("squid", Game.REWARDS["squid_first"] if first else Game.REWARDS["squid"], boat.global_position)
+	hud.show_title_card("La Mère-Encre\nrepoussée", 3.0)
+
+func _on_grip(on: bool) -> void:
+	if on:
+		audio.play("hull_hit", 0.0, 0.7)
+		rig.shake(0.5)
+
+func _on_fired(kind: String) -> void:
+	match kind:
+		"cannon":
+			audio.play("cannon", 0.0, randf_range(0.95, 1.05))
+			rig.shake(0.35)
+		"harpoon":
+			audio.play("harpoon", -2.0, randf_range(0.95, 1.1))
+		"flare":
+			audio.play("flare", -2.0)
+
+func _on_impact(kind: String, hit: bool, pos: Vector3) -> void:
+	var d := pos.distance_to(boat.global_position)
+	audio.play("splash%d" % (randi() % 3 + 1), clampf(-2.0 - d * 0.08, -20.0, 0.0), 0.7 if kind == "cannon" else 1.0)
+
+func _on_reward(kind: String, amount: int, pos: Vector3) -> void:
+	Game.add_coins(amount)
+	audio.play("coins", -4.0, randf_range(0.95, 1.05))
+	var what := {"crate": "Caisse repêchée", "fish": "Belle prise", "wreck": "Épave fouillée", "shark": "Requin vaincu",
+		"squid": "Mère-Encre repoussée", "lighthouse": "Prime du phare", "oeil": "Prime de l'Œil", "bottle": "Bouteille"}
+	hud.toast("%s  +%d couronnes" % [what.get(kind, ""), amount], 2.6)
+
+func _shipwreck() -> void:
+	if _wrecked:
+		return
+	_wrecked = true
+	in_sequence = true
+	boat.controls_enabled = false
+	hud.set_gameplay_visible(false)
+	director.clear_all()
+	audio.play("hull_hit", 0.0, 0.5)
+	hud.fade_to(1.0, 0.8)
+	await _wait_fade()
+	var lost := Game.shipwreck_penalty()
+	var port := String(Game.state.get("last_port", "vesper"))
+	if not world.docks.has(port):
+		port = "vesper"
+	var d: Dictionary = world.docks[port]
+	boat.place(d["pos"], d["yaw"])
+	boat.drag_extra = 0.0
+	boat.heave_offset = 0.0
+	boat.roll_offset = 0.0
+	wake.reset()
+	hud.throttle.value = 0.0
+	hud.wheel.angle = 0.0
+	rig.snap()
+	hud.fade_to(0.0, 0.8)
+	await _wait_fade()
+	var lines: Array = Game.SHIPWRECK.duplicate()
+	if lost > 0:
+		lines.append(["", "%d couronnes perdues dans les vagues." % lost])
+	hud.play_dialogue(lines)
+	await hud.dialogue_finished
+	_wrecked = false
+	save()
+	_end_sequence()
+
+# shipyard callbacks (ShipyardUI)
+func shipyard_buy(id: String) -> bool:
+	if not Game.buy_boat(id):
+		return false
+	_swap_boat(id)
+	audio.play("coins", -2.0, 0.8)
+	var lines: Array = Game.BOAT_BOUGHT.get(id, [])
+	if not lines.is_empty():
+		hud.toast(String(lines[lines.size() - 1][1]), 5.0)
+	save()
+	return true
+
+func shipyard_select(id: String) -> bool:
+	if not Game.select_boat(id):
+		return false
+	_swap_boat(id)
+	save()
+	return true
+
+func shipyard_upgrade(kind: String) -> bool:
+	if not Game.buy_upgrade(Game.active_boat(), kind):
+		return false
+	boat.apply_stats()
+	weapons.setup(boat)
+	audio.play("coins", -4.0, 1.1)
+	save()
+	return true
+
+func shipyard_repair() -> bool:
+	var ok := Game.repair()
+	if ok:
+		audio.play("creak1", -4.0, 1.2)
+		save()
+	return ok
+
+func on_shipyard_closed() -> void:
+	save()
+	_end_sequence()

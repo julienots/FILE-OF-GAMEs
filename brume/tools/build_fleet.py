@@ -1,0 +1,2311 @@
+"""Procedural fleet for BRUME: Le Goeland, Le Dogue, La Vigie.
+
+Same pipeline as tools/build_skiff.py: every mesh and every texture is generated from nothing in
+Blender (bpy as a Python module), the procedural materials are baked with Cycles into two PBR
+texture sets (base / normal / ORM, 2048, webp) and the boat is exported to models/fleet/<id>.glb.
+
+    .../python tools/build_fleet.py goeland            # full build (bake 2048)
+    FLEET_QUICK=1 .../python tools/build_fleet.py dogue  # tiny bake, fast check
+    FLEET_PREVIEW=/dir .../python tools/build_fleet.py vigie   # Cycles previews of the procedural
+                                                                # materials, no bake / export
+    FLEET_CLAY=1 with FLEET_PREVIEW: plain clay material (geometry check)
+    FLEET_BEAUTY=/dir: Cycles renders of the baked result after export
+
+Hull envelope: each outer skin is exactly the skiff envelope of scripts/boat.gd scaled by
+(sx, sy, sz) in boat space (half_width_s(z) = sx * half_width(z / sz), keel_y_s(z) =
+sy * keel_y(z / sz), sheer_y_s(z) = sy * sheer_y(z / sz), same section curve), so buoyancy, the
+water cut-out mask and the hull foam still match. Plating, strakes and fenders protrude <= 4 cm.
+
+Coordinates: geometry is authored in Godot boat space (+Y up, +Z bow, -X starboard) and converted
+to Blender with (x, y, z) -> (x, -z, y); the glTF exporter converts back.
+
+Nodes exported (all transforms are pure translations except WheelSpin):
+  Hull         static (set A material <Boat>Hull)
+  Fittings     static (set B material <Boat>Fittings)
+  Glass        static, untextured transparent glazing
+  HelmStand    empty at the helmsman's feet, facing +Z
+  WheelSpin    wheel, origin = hub (HelmStand + (0, 1.18, 0.46)), rotated -0.5 rad about X,
+               spin axis local Z, grips at radius 0.22
+  Prop         origin on the shaft, spins about local Z
+  Rudder       origin on the stock axis, turns about local Y
+  Gun          (dogue, vigie) yaw axis, local Y; child GunBarrel (trunnion, pitch about local X);
+               child Muzzle (empty at the barrel tip)
+  LanternLight, Exhaust, Searchlight (empties)
+"""
+import bpy
+import bmesh
+import math
+import os
+import random
+import sys
+import time
+
+import numpy as np
+from mathutils import Matrix, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+BOATS = {
+    "goeland": dict(scale=(1.1, 1.1, 1.35), label="Goeland"),
+    "dogue": dict(scale=(1.35, 1.3, 1.6), label="Dogue"),
+    "vigie": dict(scale=(1.6, 1.45, 2.0), label="Vigie"),
+}
+BOAT = os.environ.get("FLEET_BOAT", "")
+for a in sys.argv[1:]:
+    if a in BOATS:
+        BOAT = a
+if BOAT not in BOATS:
+    raise SystemExit("usage: build_fleet.py goeland|dogue|vigie")
+CFG = BOATS[BOAT]
+SX, SY, SZ = CFG["scale"]
+LABEL = CFG["label"]
+
+OUT_DIR = os.environ.get("FLEET_OUT", os.path.join(ROOT, "models", "fleet"))
+OUT = os.path.join(OUT_DIR, BOAT + ".glb")
+QUICK = os.environ.get("FLEET_QUICK", "") != ""
+PREVIEW = os.environ.get("FLEET_PREVIEW", "")
+CLAY = os.environ.get("FLEET_CLAY", "") != ""
+BEAUTY = os.environ.get("FLEET_BEAUTY", "")
+TEX_A = 256 if QUICK else int(os.environ.get("FLEET_TEX_A", "2048"))
+TEX_B = 256 if QUICK else int(os.environ.get("FLEET_TEX_B", "2048"))
+WORK = os.environ.get("FLEET_WORK", os.path.join("/tmp", "fleet_build", BOAT))
+os.makedirs(WORK, exist_ok=True)
+os.makedirs(OUT_DIR, exist_ok=True)
+
+rng = random.Random(11)
+T0 = time.time()
+
+
+def log(*a):
+    print("[%s %6.1fs]" % (BOAT, time.time() - T0), *a, flush=True)
+
+
+# ---------------------------------------------------------------- hull envelope (boat.gd, scaled)
+def smoothstep(a, b, x):
+    s = min(max((x - a) / (b - a), 0.0), 1.0)
+    return s * s * (3.0 - 2.0 * s)
+
+
+def _hw0(z):
+    if z > 0.2:
+        t = min(max((z - 0.2) / 2.5, 0.0), 1.0)
+        return 0.95 * max(1.0 - t * t, 0.0) ** 0.6
+    t2 = min(max((0.2 - z) / 2.7, 0.0), 1.0)
+    return 0.95 - 0.2 * t2 * t2
+
+
+def _keel0(z):
+    return -0.55 + 0.62 * smoothstep(1.3, 2.65, z) + 0.1 * smoothstep(-1.5, -2.45, z)
+
+
+def _sheer0(z):
+    b = smoothstep(0.4, 2.65, z)
+    return 0.5 + 0.2 * b * b + 0.04 * smoothstep(-1.6, -2.45, z)
+
+
+def half_width(z):
+    return SX * _hw0(z / SZ)
+
+
+def keel_y(z):
+    return SY * _keel0(z / SZ)
+
+
+def sheer_y(z):
+    return SY * _sheer0(z / SZ)
+
+
+STERN_Z = -2.45 * SZ
+BOW_Z = 2.65 * SZ
+
+
+def env(z, t):
+    w = half_width(z)
+    k = keel_y(z)
+    s = sheer_y(z)
+    a = t * math.pi * 0.5
+    return np.array([w * math.sin(a), k + (s - k) * (1.0 - math.cos(a)) ** 1.15, z])
+
+
+def env_normal(z, t):
+    h = 1e-3
+    t0, t1 = max(t - h, 0.0), min(t + h, 1.0)
+    z0, z1 = max(z - h, STERN_Z), min(z + h, BOW_Z)
+    dpt = (env(z, t1) - env(z, t0)) / (t1 - t0)
+    dpz = (env(z1, t) - env(z0, t)) / (z1 - z0)
+    n = np.cross(dpt, dpz)
+    ln = np.linalg.norm(n)
+    if ln < 1e-6:
+        n = np.array([0.0, -0.3, 1.0])
+        ln = np.linalg.norm(n)
+    return n / ln
+
+
+class Section:
+    def __init__(self, z):
+        self.z = z
+        self.tt = np.linspace(0.0, 1.0, 801)
+        pts = np.array([env(z, t) for t in self.tt])
+        seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+        self.S = np.concatenate([[0.0], np.cumsum(seg)])
+        self.L = max(self.S[-1], 1e-4)
+        self.ys = pts[:, 1]
+
+    def t_of_s(self, sn):
+        return float(np.interp(min(max(sn, 0.0), 1.0) * self.L, self.S, self.tt))
+
+    def point(self, sn, off=0.0):
+        t = self.t_of_s(sn)
+        return env(self.z, t) + env_normal(self.z, t) * off
+
+    def normal(self, sn):
+        return env_normal(self.z, self.t_of_s(sn))
+
+    def s_at_y(self, y):
+        ys = self.ys
+        if y < ys[0] or y > ys[-1]:
+            return None
+        t = float(np.interp(y, ys, self.tt))
+        return float(np.interp(t, self.tt, self.S)) / self.L
+
+
+_sec_cache = {}
+
+
+def section(z):
+    key = round(z, 5)
+    if key not in _sec_cache:
+        _sec_cache[key] = Section(z)
+    return _sec_cache[key]
+
+
+def hull_x_at_y(z, y, off=0.0):
+    sec = section(z)
+    sn = sec.s_at_y(y)
+    if sn is None:
+        return None
+    return sec.point(sn, off)[0]
+
+
+def outward_h(z):
+    n = env_normal(z, 1.0)
+    h = np.array([n[0], 0.0, n[2]])
+    return h / max(np.linalg.norm(h), 1e-6)
+
+
+# ---------------------------------------------------------------- mesh building
+def g2b(p):
+    return (float(p[0]), float(-p[2]), float(p[1]))
+
+
+def bvec(p):
+    return Vector(g2b(p))
+
+
+C_G2B = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+
+
+def godot_xform(origin, basis_cols=None):
+    m = Matrix.Identity(4)
+    if basis_cols is not None:
+        for c in range(3):
+            for r in range(3):
+                m[r][c] = basis_cols[c][r]
+    for r in range(3):
+        m[r][3] = origin[r]
+    return C_G2B @ m @ C_G2B.inverted()
+
+
+def nrm(v):
+    v = np.asarray(v, float)
+    return v / max(np.linalg.norm(v), 1e-12)
+
+
+class MB:
+    """Collects faces in Godot space with per-corner UV / grain coordinates."""
+
+    def __init__(self, uvw=1.0):
+        self.v = []
+        self.f = []
+        self.uv = []
+        self.gp = []
+        self.pid = []
+        self.mat = []
+        self.mir = []
+        self.w = []
+        self.uvw = uvw
+
+    def vert(self, p):
+        self.v.append(np.asarray(p, dtype=float))
+        return len(self.v) - 1
+
+    def face(self, idx, uvs, gps, pid=0.5, mat=0, expect=None, mirror=0, w=None):
+        idx = list(idx)
+        uvs = list(uvs)
+        gps = list(gps)
+        if expect is not None:
+            pts = [self.v[i] for i in idx]
+            n = np.zeros(3)
+            for k in range(len(pts)):
+                n += np.cross(pts[k], pts[(k + 1) % len(pts)])
+            if np.dot(n, expect) < 0.0:
+                idx.reverse()
+                uvs.reverse()
+                gps.reverse()
+        self.f.append(idx)
+        self.uv.append(uvs)
+        self.gp.append(gps)
+        self.pid.append(pid)
+        self.mat.append(mat)
+        self.mir.append(mirror)
+        self.w.append(self.uvw if w is None else w)
+
+    def to_object(self, name, mats, smart_uv=False):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([g2b(p) for p in self.v], [], self.f)
+        me.update()
+        assert len(me.polygons) == len(self.f), name
+        me.uv_layers.new(name="UVMap")
+        me.attributes.new("gpos", "FLOAT_VECTOR", "CORNER")
+        uvd = []
+        gpd = []
+        for fi, poly in enumerate(me.polygons):
+            for k in range(poly.loop_total):
+                uvd.extend(self.uv[fi][k])
+                gpd.extend(self.gp[fi][k])
+        me.uv_layers["UVMap"].data.foreach_set("uv", uvd)
+        me.attributes["gpos"].data.foreach_set("vector", gpd)
+        me.attributes.new("pid", "FLOAT", "FACE").data.foreach_set("value", self.pid)
+        me.attributes.new("mirror", "INT", "FACE").data.foreach_set("value", self.mir)
+        me.attributes.new("uvw", "FLOAT", "FACE").data.foreach_set("value", self.w)
+        for m in mats:
+            me.materials.append(m)
+        me.polygons.foreach_set("material_index", self.mat)
+        ob = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(ob)
+        if smart_uv:
+            smart_project(ob)
+        return ob
+
+
+def rand_off():
+    return np.array([rng.uniform(-50, 50), rng.uniform(0.12, 0.35) * rng.choice([-1, 1]), rng.uniform(0.08, 0.3)])
+
+
+def sweep(mb, path, frames, profile, closed_path=False, closed_prof=True, caps=(False, False), pid=None,
+          mat=0, mirror=0, scale_fn=None, mat_fn=None, gofs=None, start_u=0.0, w=None):
+    """Sweep a 2D profile [(a, d)] along path; frames[i] = (A, D) unit axes (Godot space)."""
+    pid = rng.random() if pid is None else pid
+    gofs = rand_off() if gofs is None else gofs
+    path = [np.asarray(p, float) for p in path]
+    npth = len(path)
+    npr = len(profile)
+    us = [start_u]
+    for i in range(1, npth):
+        us.append(us[-1] + float(np.linalg.norm(path[i] - path[i - 1])))
+    if closed_path:
+        us_close = us[-1] + float(np.linalg.norm(path[0] - path[-1]))
+    vs = [0.0]
+    prof_c = list(profile) + ([profile[0]] if closed_prof else [])
+    for k in range(1, len(prof_c)):
+        vs.append(vs[-1] + math.dist(prof_c[k], prof_c[k - 1]))
+    ring = []
+    centers = []
+    ca = sum(p[0] for p in profile) / npr
+    cd = sum(p[1] for p in profile) / npr
+    for i in range(npth):
+        A, D = frames[i]
+        sc = scale_fn(i) if scale_fn else (1.0, 1.0)
+        r = []
+        for (a, d) in profile:
+            r.append(mb.vert(path[i] + A * a * sc[0] + D * d * sc[1]))
+        ring.append(r)
+        centers.append(path[i] + A * ca * sc[0] + D * cd * sc[1])
+    segs_p = npth if closed_path else npth - 1
+    segs_r = npr if closed_prof else npr - 1
+    for i in range(segs_p):
+        i2 = (i + 1) % npth
+        u0 = us[i]
+        u1 = us[i2] if i2 > 0 else us_close
+        for k in range(segs_r):
+            k2 = (k + 1) % npr
+            v0, v1 = vs[k], vs[k + 1]
+            idx = [ring[i][k], ring[i][k2], ring[i2][k2], ring[i2][k]]
+            fc = sum((mb.v[j] for j in idx), np.zeros(3)) / 4.0
+            expect = fc - (centers[i] + centers[i2]) * 0.5
+            uvs = [(u0, v0), (u0, v1), (u1, v1), (u1, v0)]
+            pa, pb = profile[k], profile[k2]
+            gps = [tuple(np.array([u0, pa[0], pa[1]]) + gofs), tuple(np.array([u0, pb[0], pb[1]]) + gofs),
+                   tuple(np.array([u1, pb[0], pb[1]]) + gofs), tuple(np.array([u1, pa[0], pa[1]]) + gofs)]
+            m = mat_fn(i, k) if mat_fn else mat
+            mb.face(idx, uvs, gps, pid, m, expect, mirror, w)
+    for ci, on in enumerate(caps):
+        if not on or closed_path:
+            continue
+        i = 0 if ci == 0 else npth - 1
+        tdir = path[1] - path[0] if ci == 0 else path[-1] - path[-2]
+        tdir = tdir / np.linalg.norm(tdir)
+        expect = -tdir if ci == 0 else tdir
+        c = mb.vert(centers[i])
+        for k in range(npr):
+            k2 = (k + 1) % npr
+            idx = [c, ring[i][k], ring[i][k2]]
+            pa, pb = profile[k], profile[k2]
+            uvs = [(ca, cd), (pa[0], pa[1]), (pb[0], pb[1])]
+            uvs = [(x + 10.0 * ci, y) for (x, y) in uvs]
+            gps = [tuple(np.array([0.0, ca, cd]) + gofs), tuple(np.array([0.0, pa[0], pa[1]]) + gofs),
+                   tuple(np.array([0.0, pb[0], pb[1]]) + gofs)]
+            m = mat_fn(i, k) if mat_fn else mat
+            mb.face(idx, uvs, gps, pid, m, expect, mirror, w)
+
+
+def lathe(mb, origin, axis, profile, segs, pid=None, mat=0, mirror=0, mats=None, gofs=None, ref=None,
+          phase=0.0, w=None, arc=None):
+    """Revolve [(r, h)] around axis through origin. mats[k] = material of profile segment k."""
+    pid = rng.random() if pid is None else pid
+    gofs = rand_off() * np.array([1, 0.2, 0.2]) if gofs is None else gofs
+    axis = nrm(axis)
+    if ref is None:
+        ref = np.array([1.0, 0, 0]) if abs(axis[0]) < 0.9 else np.array([0, 1.0, 0])
+    ref = np.asarray(ref, float)
+    e1 = nrm(ref - axis * np.dot(ref, axis))
+    e2 = np.cross(axis, e1)
+    origin = np.asarray(origin, float)
+    rmax = max(p[0] for p in profile) + 1e-4
+    vs = [0.0]
+    for k in range(1, len(profile)):
+        vs.append(vs[-1] + math.dist(profile[k], profile[k - 1]))
+    full = arc is None
+    span = 2 * math.pi if full else arc
+    nring = segs if full else segs + 1
+    rings = []
+    for (r, h) in profile:
+        if r < 1e-6:
+            rings.append([mb.vert(origin + axis * h)] * nring)
+        else:
+            rr = []
+            for j in range(nring):
+                a = phase + span * j / segs
+                rr.append(mb.vert(origin + axis * h + (e1 * math.cos(a) + e2 * math.sin(a)) * r))
+            rings.append(rr)
+    circ = span * rmax
+    for k in range(len(profile) - 1):
+        for j in range(segs):
+            j2 = (j + 1) % nring
+            idx = [rings[k][j], rings[k][j2], rings[k + 1][j2], rings[k + 1][j]]
+            u0 = circ * j / segs
+            u1 = circ * (j + 1) / segs
+            uvs = [(u0, vs[k]), (u1, vs[k]), (u1, vs[k + 1]), (u0, vs[k + 1])]
+            a0 = phase + span * j / segs
+            a1 = phase + span * (j + 1) / segs
+            (r0, h0), (r1, h1) = profile[k], profile[k + 1]
+            gps = [(h0, r0 * math.cos(a0), r0 * math.sin(a0)), (h0, r0 * math.cos(a1), r0 * math.sin(a1)),
+                   (h1, r1 * math.cos(a1), r1 * math.sin(a1)), (h1, r1 * math.cos(a0), r1 * math.sin(a0))]
+            gps = [tuple(np.array(g) + gofs) for g in gps]
+            keep = []
+            for q in range(4):
+                if idx[q] not in [idx[w_] for w_ in keep]:
+                    keep.append(q)
+            if len(keep) < 3:
+                continue
+            fc = sum((mb.v[idx[q]] for q in keep), np.zeros(3)) / len(keep)
+            rad = fc - origin - axis * np.dot(fc - origin, axis)
+            rad = rad / max(np.linalg.norm(rad), 1e-9)
+            outward = rad * (h1 - h0) - axis * (r1 - r0)
+            m = mats[k] if mats else mat
+            mb.face([idx[q] for q in keep], [uvs[q] for q in keep], [gps[q] for q in keep], pid, m, outward,
+                    mirror, w)
+
+
+def ptf_frames(path, up=(0.0, 1.0, 0.0)):
+    """Parallel-transport frames (A, D) along a polyline, D starting near 'up'."""
+    path = [np.asarray(p, float) for p in path]
+    n = len(path)
+    tang = []
+    for i in range(n):
+        t = path[min(i + 1, n - 1)] - path[max(i - 1, 0)]
+        tang.append(nrm(t))
+    up = np.asarray(up, float)
+    d = up - tang[0] * np.dot(up, tang[0])
+    if np.linalg.norm(d) < 1e-4:
+        d = np.array([1.0, 0, 0]) - tang[0] * tang[0][0]
+    d = nrm(d)
+    frames = []
+    for i in range(n):
+        if i > 0:
+            d = d - tang[i] * np.dot(d, tang[i])
+            d = nrm(d)
+        a = np.cross(d, tang[i])
+        frames.append((nrm(a), d))
+    return frames
+
+
+def circle(r, k, rx=None):
+    rx = r if rx is None else rx
+    return [(rx * math.cos(2 * math.pi * i / k), r * math.sin(2 * math.pi * i / k)) for i in range(k)]
+
+
+def tube(mb, path, r, k=8, mat=0, caps=(True, True), up=(0, 1, 0), mirror=0, w=None, closed=False, pid=None):
+    path = [np.asarray(p, float) for p in path]
+    fr = ptf_frames(path, up)
+    sweep(mb, path, fr, circle(r, k), closed_path=closed, caps=caps, mat=mat, mirror=mirror, w=w, pid=pid)
+
+
+def chaikin(pts, it=2):
+    pts = [np.asarray(p, float) for p in pts]
+    for _ in range(it):
+        nw = [pts[0]]
+        for a_, b_ in zip(pts[:-1], pts[1:]):
+            nw += [a_ * 0.75 + b_ * 0.25, a_ * 0.25 + b_ * 0.75]
+        nw.append(pts[-1])
+        pts = nw
+    return pts
+
+
+def rrect(hw, hh, r, k=3):
+    """Rounded rectangle profile (half width hw along a, half height hh along d)."""
+    out = []
+    for (cx, cy, a0) in ((hw - r, hh - r, 0.0), (-hw + r, hh - r, 0.5 * math.pi), (-hw + r, -hh + r, math.pi),
+                         (hw - r, -hh + r, 1.5 * math.pi)):
+        for j in range(k + 1):
+            a = a0 + 0.5 * math.pi * j / k
+            out.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return out
+
+
+def cube_uv(bm):
+    uvl = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        n = f.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        for lp in f.loops:
+            co = lp.vert.co
+            if ax == 0:
+                lp[uvl].uv = (co.y, co.z)
+            elif ax == 1:
+                lp[uvl].uv = (co.x, co.z)
+            else:
+                lp[uvl].uv = (co.x, co.y)
+
+
+def bm_to_object(bm, name, mats, mat_fn=None, gofs=None, local_to_godot=None, pid=None, mirror=0,
+                 smart_uv=False, drop_fn=None, uvw=1.0, mat=None):
+    """bmesh authored in a local (length=x, width=y, thickness=z) frame -> object in Blender space."""
+    gofs = rand_off() if gofs is None else gofs
+    pid = rng.random() if pid is None else pid
+    bm.normal_update()
+    if not smart_uv:
+        cube_uv(bm)
+    gl = bm.loops.layers.float_vector.new("gpos")
+    for f in bm.faces:
+        for lp in f.loops:
+            co = lp.vert.co
+            lp[gl] = Vector((co.x + gofs[0], co.y + gofs[1], co.z + gofs[2]))
+    M = local_to_godot if local_to_godot is not None else Matrix.Identity(4)
+    full = C_G2B @ M
+    bmesh.ops.transform(bm, matrix=full, verts=bm.verts)
+    if full.determinant() < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    if drop_fn is not None:
+        bm.normal_update()
+        dead = [f for f in bm.faces if drop_fn(f)]
+        bmesh.ops.delete(bm, geom=dead, context="FACES")
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4], quad_method="BEAUTY",
+                          ngon_method="BEAUTY")
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    for m in mats:
+        me.materials.append(m)
+    if mat is not None:
+        me.polygons.foreach_set("material_index", [mat] * len(me.polygons))
+    elif mat_fn is not None:
+        idx = [mat_fn(p) for p in me.polygons]
+        me.polygons.foreach_set("material_index", idx)
+    me.attributes.new("pid", "FLOAT", "FACE").data.foreach_set("value", [pid] * len(me.polygons))
+    me.attributes.new("mirror", "INT", "FACE").data.foreach_set("value", [mirror] * len(me.polygons))
+    me.attributes.new("uvw", "FLOAT", "FACE").data.foreach_set("value", [uvw] * len(me.polygons))
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    if smart_uv:
+        smart_project(ob)
+    return ob
+
+
+def slab_bm(poly, thick, bevel=0.004, segs=1, crown=None):
+    """Extruded polygon [(x, y)] from z=0 to z=thick, edges bevelled."""
+    bm = bmesh.new()
+    vs = [bm.verts.new((x, y, 0.0)) for (x, y) in poly]
+    f = bm.faces.new(vs)
+    bmesh.ops.recalc_face_normals(bm, faces=[f])
+    if f.normal.z > 0:
+        f.normal_flip()
+    r = bmesh.ops.extrude_face_region(bm, geom=[f])
+    top = [e for e in r["geom"] if isinstance(e, bmesh.types.BMVert)]
+    for v in top:
+        v.co.z += thick
+        if crown:
+            v.co.z += crown(v.co.x, v.co.y)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if bevel > 0:
+        edges = [e for e in bm.edges if e.is_manifold and e.calc_face_angle(0) > math.radians(40)]
+        bmesh.ops.bevel(bm, geom=edges, offset=bevel, offset_type="OFFSET", segments=segs, profile=0.5,
+                        affect="EDGES", clamp_overlap=True)
+    return bm
+
+
+def box_bm(lx, ly, lz, bevel=0.004, segs=1):
+    h = (lx / 2, ly / 2)
+    bm = slab_bm([(-h[0], -h[1]), (h[0], -h[1]), (h[0], h[1]), (-h[0], h[1])], lz, bevel, segs)
+    bmesh.ops.translate(bm, vec=Vector((0, 0, -lz / 2)), verts=bm.verts)
+    return bm
+
+
+def frame_m(origin, xdir, ydir):
+    """Godot-space 4x4 from origin and local x/y axes (z = x cross y)."""
+    x = nrm(xdir)
+    y = np.asarray(ydir, float)
+    y = nrm(y - x * np.dot(x, y))
+    z = np.cross(x, y)
+    m = Matrix.Identity(4)
+    for r in range(3):
+        m[r][0], m[r][1], m[r][2], m[r][3] = x[r], y[r], z[r], origin[r]
+    return m
+
+
+def select_only(objs, active=None):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = active or objs[0]
+
+
+def smart_project(ob):
+    select_only([ob])
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(50), island_margin=0.0, area_weight=0.0,
+                             correct_aspect=True, scale_to_bounds=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def join(objs, name):
+    select_only(objs)
+    bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    ob.name = name
+    ob.data.name = name
+    return ob
+
+
+def weight_islands(ob):
+    """Scale each UV island by its 'uvw' weight (after average_islands_scale)."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    uvl = bm.loops.layers.uv.active
+    wl = bm.faces.layers.float.get("uvw")
+    if wl is None:
+        bm.free()
+        return
+    bm.faces.ensure_lookup_table()
+    parent = list(range(len(bm.faces)))
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+    for e in bm.edges:
+        lf = e.link_loops
+        if len(lf) != 2:
+            continue
+        l1, l2 = lf
+        # same island if the UVs of both edge ends match
+        a1, b1 = l1[uvl].uv, l1.link_loop_next[uvl].uv
+        a2, b2 = l2.link_loop_next[uvl].uv, l2[uvl].uv
+        if (a1 - a2).length < 1e-5 and (b1 - b2).length < 1e-5:
+            ra, rb = find(l1.face.index), find(l2.face.index)
+            if ra != rb:
+                parent[ra] = rb
+    groups = {}
+    for f in bm.faces:
+        groups.setdefault(find(f.index), []).append(f)
+    for fs in groups.values():
+        w = sum(max(f[wl], 0.0) for f in fs) / len(fs)
+        if w <= 0.0:
+            w = 1.0
+        if abs(w - 1.0) < 1e-3:
+            continue
+        uvs = [lp[uvl].uv.copy() for f in fs for lp in f.loops]
+        c = sum(uvs, Vector((0.0, 0.0))) / len(uvs)
+        for f in fs:
+            for lp in f.loops:
+                lp[uvl].uv = c + (lp[uvl].uv - c) * w
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+def pack_uvs(ob, margin):
+    select_only([ob])
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.object.mode_set(mode="OBJECT")
+    weight_islands(ob)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, rotate_method="ANY", scale=True, margin_method="FRACTION",
+                            margin=margin, shape_method="CONCAVE")
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def mirror_flagged(ob):
+    """Duplicate faces flagged 'mirror', mirror them across x (Godot/Blender share x), keep UVs."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    lay = bm.faces.layers.int.get("mirror")
+    faces = [f for f in bm.faces if f[lay] == 1]
+    d = bmesh.ops.duplicate(bm, geom=faces)
+    nv = [g for g in d["geom"] if isinstance(g, bmesh.types.BMVert)]
+    nf = [g for g in d["geom"] if isinstance(g, bmesh.types.BMFace)]
+    for v in nv:
+        v.co.x = -v.co.x
+    bmesh.ops.reverse_faces(bm, faces=nf)
+    seam = [v for v in bm.verts if abs(v.co.x) < 1e-5]
+    bmesh.ops.remove_doubles(bm, verts=seam, dist=1e-5)
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+
+
+def finish_normals(ob, angle=50):
+    me = ob.data
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    me.set_sharp_from_angle(angle=math.radians(angle))
+    select_only([ob])
+    md = ob.modifiers.new("wn", "WEIGHTED_NORMAL")
+    md.mode = "FACE_AREA"
+    md.keep_sharp = True
+    md.weight = 50
+    bpy.ops.object.modifier_apply(modifier=md.name)
+
+
+def text_mesh(body, size, name="txt", extrude=0.0, font_path=None, spacing=1.0, bold=False):
+    """Text as a mesh in local XY (x right, y up), centred, z = extrude. Returns (verts, faces)."""
+    cu = bpy.data.curves.new(name, "FONT")
+    cu.body = body
+    cu.size = size
+    cu.extrude = extrude
+    cu.align_x = "CENTER"
+    cu.align_y = "CENTER"
+    cu.space_character = spacing
+    cu.resolution_u = 3
+    if font_path:
+        try:
+            cu.font = bpy.data.fonts.load(font_path)
+        except Exception:
+            pass
+    if bold:
+        cu.offset = size * 0.018
+    ob = bpy.data.objects.new(name, cu)
+    bpy.context.scene.collection.objects.link(ob)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    verts = [tuple(v.co) for v in bm.verts]
+    bm.verts.index_update()
+    faces = [[v.index for v in f.verts] for f in bm.faces]
+    bm.free()
+    bpy.data.objects.remove(ob)
+    bpy.data.curves.remove(cu)
+    bpy.data.meshes.remove(me)
+    return verts, faces
+class NB:
+    def __init__(self, mat):
+        self.nt = mat.node_tree
+        self.n = self.nt.nodes
+        self.l = self.nt.links
+
+    def node(self, t, ins=None, **props):
+        nd = self.n.new(t)
+        for k, v in props.items():
+            setattr(nd, k, v)
+        if ins:
+            for k, v in ins.items():
+                sock = nd.inputs[k]
+                if isinstance(v, bpy.types.NodeSocket):
+                    self.l.new(v, sock)
+                else:
+                    sock.default_value = v
+        return nd
+
+    def math(self, op, a, b=None, c=None, clamp=False):
+        ins = {0: a}
+        if b is not None:
+            ins[1] = b
+        if c is not None:
+            ins[2] = c
+        return self.node("ShaderNodeMath", ins, operation=op, use_clamp=clamp).outputs[0]
+
+    def vmath(self, op, a, b=None, out=0):
+        ins = {0: a}
+        if b is not None:
+            ins[1] = b
+        return self.node("ShaderNodeVectorMath", ins, operation=op).outputs[out]
+
+    def mixc(self, fac, a, b):
+        nd = self.node("ShaderNodeMix", data_type="RGBA")
+        for i, v in ((0, fac), (6, a), (7, b)):
+            if isinstance(v, bpy.types.NodeSocket):
+                self.l.new(v, nd.inputs[i])
+            else:
+                nd.inputs[i].default_value = v if i == 0 else (tuple(v) + (1.0,))[:4]
+        return nd.outputs[2]
+
+    def mixf(self, fac, a, b):
+        nd = self.node("ShaderNodeMix", data_type="FLOAT")
+        for i, v in ((0, fac), (2, a), (3, b)):
+            if isinstance(v, bpy.types.NodeSocket):
+                self.l.new(v, nd.inputs[i])
+            else:
+                nd.inputs[i].default_value = v
+        return nd.outputs[0]
+
+    def noise(self, vec, scale=1.0, detail=2.0, rough=0.5, dist=0.0, out="Factor"):
+        return self.node("ShaderNodeTexNoise", {"Vector": vec, "Scale": scale, "Detail": detail,
+                                                 "Roughness": rough, "Distortion": dist}).outputs[out]
+
+    def ss(self, a, b, x):
+        """smoothstep(a, b, x) (works for a > b)."""
+        return self.node("ShaderNodeMapRange", {"Value": x, "From Min": a, "From Max": b, "To Min": 0.0,
+                                                 "To Max": 1.0}, interpolation_type="SMOOTHSTEP").outputs[0]
+
+    def scale(self, v, s):
+        return self.vmath("MULTIPLY", v, tuple(s))
+
+    def attr(self, name, out):
+        return self.node("ShaderNodeAttribute", attribute_name=name, attribute_type="GEOMETRY").outputs[out]
+
+    def geom(self):
+        return self.node("ShaderNodeNewGeometry")
+
+    def sepxyz(self, v):
+        return self.node("ShaderNodeSeparateXYZ", {0: v}).outputs
+
+    def ramp(self, fac, stops):
+        nd = self.node("ShaderNodeValToRGB", {0: fac})
+        el = nd.color_ramp.elements
+        while len(el) > len(stops):
+            el.remove(el[-1])
+        while len(el) < len(stops):
+            el.new(0.5)
+        for e, (p, c) in zip(el, stops):
+            e.position = p
+            e.color = tuple(c) + (1.0,) if len(c) == 3 else c
+        return nd.outputs[0]
+
+    def comb(self, x, y, z):
+        return self.node("ShaderNodeCombineXYZ", {0: x, 1: y, 2: z}).outputs[0]
+
+
+CHANNELS = {}  # material name -> dict(base, rough, metal, principled, out, img)
+
+
+def new_mat(name):
+    m = bpy.data.materials.new(name)
+    if not m.node_tree:
+        m.use_nodes = True
+    for nd in list(m.node_tree.nodes):
+        m.node_tree.nodes.remove(nd)
+    return m, NB(m)
+
+
+def finish_mat(m, nb, base, rough, metal, normal):
+    p = nb.node("ShaderNodeBsdfPrincipled")
+    nb.l.new(base, p.inputs["Base Color"])
+    for sock, val in ((p.inputs["Roughness"], rough), (p.inputs["Metallic"], metal)):
+        if isinstance(val, bpy.types.NodeSocket):
+            nb.l.new(val, sock)
+        else:
+            sock.default_value = val
+    nb.l.new(normal, p.inputs["Normal"])
+    out = nb.node("ShaderNodeOutputMaterial")
+    nb.l.new(p.outputs[0], out.inputs["Surface"])
+    em = nb.node("ShaderNodeEmission")
+    img = nb.node("ShaderNodeTexImage")
+    CHANNELS[m.name] = dict(base=base, rough=rough, metal=metal, p=p, out=out, em=em, img=img, nb=nb)
+    return m
+
+
+def gpos(nb):
+    return nb.attr("gpos", "Vector")
+
+
+def pidf(nb):
+    return nb.attr("pid", "Fac")
+
+
+def godot_pos(nb):
+    """(gx, gy, gz) sockets of the shading point in Godot boat space."""
+    s = nb.sepxyz(nb.geom().outputs["Position"])
+    gz = nb.math("MULTIPLY", s[1], -1.0)
+    return s[0], s[2], gz
+
+
+def edge_mask(nb, radius=0.006, gain=6.0):
+    bev = nb.node("ShaderNodeBevel", {"Radius": radius}, samples=8)
+    g = nb.geom()
+    d = nb.vmath("DOT_PRODUCT", bev.outputs[0], g.outputs["Normal"], out=1)
+    e = nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, d), gain, clamp=True)
+    return e, bev.outputs[0]
+
+
+def ao_mask(nb, dist=0.08):
+    ao = nb.node("ShaderNodeAmbientOcclusion", {"Distance": dist}, samples=12)
+    return ao.outputs["AO"]
+
+
+def wood(nb, gp, ring_scale=38.0, fiber_scale=170.0):
+    """Returns (rings 0..1 thin latewood lines, fibers 0..1, broad 0..1, pores)."""
+    warpc = nb.noise(nb.scale(gp, (0.8, 6.0, 6.0)), 1.0, 2.0, out="Color")
+    warp = nb.scale(nb.vmath("SUBTRACT", warpc, (0.5, 0.5, 0.5)), (0.0, 0.02, 0.02))
+    p = nb.vmath("ADD", gp, warp)
+    wv = nb.node("ShaderNodeTexWave", {"Vector": p, "Scale": ring_scale, "Distortion": 6.0, "Detail": 2.0,
+                                       "Detail Scale": 0.025, "Detail Roughness": 0.6},
+                 wave_type="RINGS", rings_direction="X", wave_profile="SIN")
+    rings = nb.math("POWER", wv.outputs["Factor"], 3.0)
+    fib = nb.noise(nb.scale(p, (3.0, fiber_scale, fiber_scale)), 1.0, 3.0, 0.55)
+    broad = nb.noise(nb.scale(p, (0.7, 7.0, 7.0)), 1.0, 2.0)
+    pores = nb.noise(nb.scale(p, (60.0, 900.0, 900.0)), 1.0, 0.0)
+    return rings, fib, broad, pores
+
+
+def wood_color(nb, rings, fib, broad, light, dark, pid=None):
+    g = nb.math("ADD", nb.math("MULTIPLY", rings, 0.85), nb.math("MULTIPLY", fib, 0.4))
+    g = nb.math("ADD", g, nb.math("MULTIPLY", nb.math("SUBTRACT", broad, 0.5), 0.7))
+    col = nb.ramp(g, [(0.12, light), (0.5, tuple(0.62 * a + 0.38 * b for a, b in zip(light, dark))), (0.9, dark)])
+    if pid is not None:
+        tint = nb.math("MULTIPLY_ADD", pid, 0.35, 0.82)
+        col = _mul_col(nb, col, tint)
+    return col
+
+
+def _mul_col(nb, col, f):
+    nd = nb.node("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+    nd.inputs[0].default_value = 1.0
+    nb.l.new(col, nd.inputs[6])
+    if isinstance(f, bpy.types.NodeSocket):
+        cmb = nb.node("ShaderNodeCombineColor")
+        for i in range(3):
+            nb.l.new(f, cmb.inputs[i])
+        nb.l.new(cmb.outputs[0], nd.inputs[7])
+    else:
+        nd.inputs[7].default_value = tuple(f) + (1.0,)
+    return nd.outputs[2]
+
+
+def bump(nb, height, strength, distance, normal=None):
+    ins = {"Height": height, "Strength": strength, "Distance": distance}
+    if normal is not None:
+        ins["Normal"] = normal
+    return nb.node("ShaderNodeBump", ins).outputs[0]
+
+def mat_bronze(name="B_bronze", base=(0.55, 0.33, 0.13)):
+    m, nb = new_mat(name)
+    pos = nb.geom().outputs["Position"]
+    edge, bevn = edge_mask(nb, 0.003, 8.0)
+    ao = ao_mask(nb, 0.03)
+    n1 = nb.noise(nb.scale(pos, (25, 25, 25)), 1.0, 5.0)
+    pat = nb.ss(0.35, 0.75, nb.math("ADD", nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, ao), 1.2),
+                                     nb.math("MULTIPLY", n1, 0.6)))
+    pat = nb.math("MULTIPLY", pat, nb.math("SUBTRACT", 1.0, edge))
+    tarn = nb.mixc(n1, base, _mul_col(nb, nb.mixc(0.0, base, base), (0.5, 0.45, 0.4)))
+    col = nb.mixc(nb.math("MULTIPLY", pat, 0.85), tarn, (0.1, 0.2, 0.15))
+    col = nb.mixc(nb.math("MULTIPLY", edge, 0.6), col, (0.75, 0.5, 0.25))
+    metal = nb.math("SUBTRACT", 1.0, nb.math("MULTIPLY", pat, 0.9))
+    rough = nb.mixf(pat, nb.math("ADD", 0.28, nb.math("MULTIPLY", n1, 0.25)), 0.8)
+    rough = nb.mixf(edge, rough, 0.18)
+    nrm = bump(nb, nb.math("MULTIPLY", n1, pat), 0.3, 0.001, bevn)
+    return finish_mat(m, nb, col, rough, metal, nrm)
+
+
+def mat_paint_metal(name, base, band=None, chip_col=(0.5, 0.5, 0.52), gloss=0.3, scum=None):
+    m, nb = new_mat(name)
+    pos = nb.geom().outputs["Position"]
+    gp = gpos(nb)
+    edge, bevn = edge_mask(nb, 0.004, 7.0)
+    ao = ao_mask(nb, 0.05)
+    n1 = nb.noise(nb.scale(pos, (35, 35, 35)), 1.0, 6.0, 0.65)
+    fade = nb.noise(nb.scale(pos, (4, 4, 4)), 1.0, 3.0)
+    col = nb.mixc(nb.math("MULTIPLY", fade, 0.35), base, _mul_col(nb, nb.mixc(0.0, base, base), (1.25, 1.25, 1.25)))
+    hgt = nb.sepxyz(gp)[0]
+    if band is not None:
+        lo, hi, bcol, pin = band
+        bm = nb.math("MULTIPLY", nb.ss(lo - 0.002, lo, hgt), nb.math("SUBTRACT", 1.0, nb.ss(hi, hi + 0.002, hgt)))
+        col = nb.mixc(bm, col, bcol)
+        for yy in (lo - 0.009, hi + 0.007):
+            pm = nb.math("MULTIPLY", nb.ss(yy - 0.0015, yy, hgt), nb.math("SUBTRACT", 1.0, nb.ss(yy + 0.003, yy + 0.0045, hgt)))
+            col = nb.mixc(pm, col, pin)
+    dirt = nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, ao), 0.8)
+    col = nb.mixc(dirt, col, (0.02, 0.02, 0.018))
+    chip = nb.ss(0.85, 0.95, nb.math("ADD", nb.math("MULTIPLY", edge, 0.9), nb.math("MULTIPLY", n1, 0.5)))
+    col = nb.mixc(chip, col, chip_col)
+    rough = nb.mixf(chip, nb.math("ADD", gloss, nb.math("MULTIPLY", fade, 0.15)), 0.35)
+    metal = nb.math("MULTIPLY", chip, 1.0)
+    if scum is not None:
+        gx_, gy_, gz_ = godot_pos(nb)
+        sc = nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, nb.ss(scum - 0.05, scum + 0.05, gy_)),
+                     nb.ss(0.4, 0.7, nb.noise(nb.scale(pos, (12, 12, 3)), 1.0, 4.0)))
+        col = nb.mixc(nb.math("MULTIPLY", sc, 0.6), col, (0.35, 0.36, 0.33))
+        rough = nb.mixf(sc, rough, 0.85)
+    scr = nb.noise(nb.scale(pos, (90, 90, 5)), 1.0, 2.0)
+    h = nb.math("ADD", nb.math("MULTIPLY", nb.ss(0.6, 0.7, scr), -0.2), nb.math("MULTIPLY", chip, -0.4))
+    nrm = bump(nb, h, 0.3, 0.001, bevn)
+    return finish_mat(m, nb, col, rough, metal, nrm)
+
+
+def mat_simple(name, base, rough_v, metal_v=0.0, noise_amt=0.15, bump_s=0.2, nscale=40.0, dirt_col=None):
+    m, nb = new_mat(name)
+    pos = nb.geom().outputs["Position"]
+    edge, bevn = edge_mask(nb, 0.003, 6.0)
+    ao = ao_mask(nb, 0.04)
+    n1 = nb.noise(nb.scale(pos, (nscale,) * 3), 1.0, 5.0)
+    col = nb.mixc(nb.math("MULTIPLY", n1, noise_amt * 2), base, _mul_col(nb, nb.mixc(0.0, base, base), (0.6, 0.6, 0.6)))
+    col = nb.mixc(nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, ao), 0.7), col, dirt_col or (0.02, 0.02, 0.02))
+    rough = nb.math("ADD", rough_v, nb.math("MULTIPLY", n1, 0.12))
+    nrm = bump(nb, n1, bump_s, 0.001, bevn)
+    return finish_mat(m, nb, col, rough, metal_v, nrm)
+
+
+def mat_fender():
+    m, nb = new_mat("B_fender")
+    pos = nb.geom().outputs["Position"]
+    gx, gy, gz = godot_pos(nb)
+    edge, bevn = edge_mask(nb, 0.004, 4.0)
+    ao = ao_mask(nb, 0.05)
+    n1 = nb.noise(nb.scale(pos, (10, 10, 2)), 1.0, 5.0)
+    col = nb.mixc(nb.math("MULTIPLY", nb.ss(0.45, 0.75, n1), 0.6), (0.72, 0.73, 0.71), (0.45, 0.44, 0.38))
+    low = nb.math("SUBTRACT", 1.0, nb.ss(0.05, 0.2, gy))
+    col = nb.mixc(nb.math("MULTIPLY", low, 0.6), col, (0.3, 0.32, 0.27))
+    col = nb.mixc(nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, ao), 0.8), col, (0.1, 0.1, 0.09))
+    rough = nb.math("ADD", 0.4, nb.math("MULTIPLY", n1, 0.2))
+    nrm = bump(nb, nb.noise(nb.scale(pos, (80, 80, 80)), 1.0, 3.0), 0.08, 0.001, bevn)
+    return finish_mat(m, nb, col, rough, 0.0, nrm)
+
+
+def mat_rope():
+    m, nb = new_mat("B_rope")
+    gp = gpos(nb)
+    s = nb.sepxyz(gp)
+    ang = nb.math("ARCTAN2", s[2], s[1])
+    ph = nb.math("ADD", nb.math("MULTIPLY", s[0], 2 * math.pi / 0.03), nb.math("MULTIPLY", ang, 3.0))
+    strand = nb.math("ADD", 0.5, nb.math("MULTIPLY", nb.math("SINE", ph), 0.5))
+    fib = nb.noise(nb.comb(nb.math("MULTIPLY", s[0], 40.0), nb.math("MULTIPLY", ang, 8.0), 0.0), 1.0, 4.0)
+    col = nb.ramp(nb.math("ADD", nb.math("MULTIPLY", strand, 0.6), nb.math("MULTIPLY", fib, 0.4)),
+                  [(0.1, (0.08, 0.06, 0.035)), (0.9, (0.42, 0.34, 0.2))])
+    pos = nb.geom().outputs["Position"]
+    dirt = nb.noise(nb.scale(pos, (6, 6, 6)), 1.0, 3.0)
+    col = nb.mixc(nb.math("MULTIPLY", nb.ss(0.5, 0.75, dirt), 0.5), col, (0.12, 0.11, 0.08))
+    edge, bevn = edge_mask(nb, 0.002, 2.0)
+    nrm = bump(nb, nb.math("ADD", strand, nb.math("MULTIPLY", fib, 0.3)), 0.9, 0.002, bevn)
+    return finish_mat(m, nb, col, 0.9, 0.0, nrm)
+
+
+def mat_rubber():
+    m, nb = new_mat("B_rubber")
+    gp = gpos(nb)
+    s = nb.sepxyz(gp)
+    ang = nb.math("ARCTAN2", s[2], s[1])
+    knurl = nb.math("MULTIPLY", nb.math("SINE", nb.math("MULTIPLY", s[0], 2 * math.pi / 0.006)),
+                    nb.math("SINE", nb.math("MULTIPLY", ang, 18.0)))
+    pos = nb.geom().outputs["Position"]
+    n1 = nb.noise(nb.scale(pos, (30, 30, 30)), 1.0, 4.0)
+    col = nb.mixc(nb.math("MULTIPLY", n1, 0.5), (0.018, 0.018, 0.018), (0.05, 0.048, 0.045))
+    edge, bevn = edge_mask(nb, 0.003, 4.0)
+    nrm = bump(nb, knurl, 0.25, 0.001, bevn)
+    return finish_mat(m, nb, col, nb.math("ADD", 0.72, nb.math("MULTIPLY", n1, 0.15)), 0.0, nrm)
+
+
+
+# ---------------------------------------------------------------- fleet materials
+def sheer_node(nb, gz):
+    b = nb.ss(0.4 * SZ, 2.65 * SZ, gz)
+    s = nb.math("ADD", nb.math("MULTIPLY", nb.math("MULTIPLY", b, b), 0.2), 0.5)
+    s = nb.math("ADD", s, nb.math("MULTIPLY", nb.ss(-1.6 * SZ, -2.45 * SZ, gz), 0.04))
+    return nb.math("MULTIPLY", s, SY)
+
+
+def band(nb, x, lo, hi, soft=0.002):
+    return nb.math("MULTIPLY", nb.ss(lo - soft, lo, x), nb.math("SUBTRACT", 1.0, nb.ss(hi, hi + soft, x)))
+
+
+def line_dist(nb, x, spacing, offset=0.0):
+    """distance of x to the nearest multiple of spacing (+offset)"""
+    q = nb.math("DIVIDE", nb.math("SUBTRACT", x, offset), spacing)
+    return nb.math("MULTIPLY", nb.math("ABSOLUTE", nb.math("SUBTRACT", q, nb.math("ROUND", q))), spacing)
+
+
+def rust_color(nb, n):
+    return nb.ramp(n, [(0.0, (0.035, 0.014, 0.006)), (0.45, (0.16, 0.05, 0.014)), (0.75, (0.3, 0.1, 0.025)),
+                       (1.0, (0.42, 0.17, 0.05))])
+
+
+WL = -0.04  # waterline (boat.gd floats the bigger hulls a little higher)
+
+
+def mat_steel(name, base, hull=False, rust=0.6, butt=None, scuppers=(), gloss=0.42, chip_amt=1.0,
+              boot=(0.012, 0.012, 0.013), bottom=(0.16, 0.03, 0.02), frames=0.0, salt=0.5, streak_top=None):
+    """Painted steel: fade, weld butts, frame dents, rust streaks, chips to primer / bare metal,
+    salt, grime; hull=True adds boot-top, antifouling and fouling below the waterline."""
+    m, nb = new_mat(name)
+    pos = nb.geom().outputs["Position"]
+    gx, gy, gz = godot_pos(nb)
+    edge, bevn = edge_mask(nb, 0.006, 7.0)
+    ao = ao_mask(nb, 0.12)
+    fade = nb.noise(nb.scale(pos, (0.9, 0.9, 1.6)), 1.0, 4.0)
+    blotch = nb.noise(nb.scale(pos, (5, 5, 5)), 1.0, 5.0, 0.6)
+    lighter = _mul_col(nb, nb.mixc(0.0, base, base), (1.35, 1.33, 1.3))
+    darker = _mul_col(nb, nb.mixc(0.0, base, base), (0.7, 0.7, 0.68))
+    col = nb.mixc(nb.ss(0.3, 0.75, fade), darker, lighter)
+    col = nb.mixc(nb.math("MULTIPLY", nb.ss(0.55, 0.8, blotch), 0.35), col, darker)
+    rough = nb.math("ADD", gloss, nb.math("MULTIPLY", fade, 0.18))
+    h = nb.math("MULTIPLY", nb.noise(nb.scale(pos, (260, 260, 260)), 1.0, 2.0), 0.08)  # orange peel
+    if frames > 0:
+        # "hungry horse": plating dished between the transverse frames
+        fr = nb.math("COSINE", nb.math("MULTIPLY", gz, 2 * math.pi / frames))
+        h = nb.math("ADD", h, nb.math("MULTIPLY", fr, 1.6))
+    if butt is not None:
+        bandi = nb.math("FLOOR", nb.math("DIVIDE", nb.math("ADD", gy, 2.0), 0.42))
+        offs = nb.math("MULTIPLY", nb.math("FRACT", nb.math("MULTIPLY", bandi, 0.618)), butt)
+        d = line_dist(nb, gz, butt, offs)
+        bead = nb.math("SUBTRACT", 1.0, nb.ss(0.003, 0.0075, d))
+        ripple = nb.noise(nb.scale(pos, (6, 6, 260)), 1.0, 1.0)
+        heat = nb.math("SUBTRACT", 1.0, nb.ss(0.006, 0.035, d))
+        col = nb.mixc(nb.math("MULTIPLY", heat, 0.25), col, darker)
+        col = nb.mixc(nb.math("MULTIPLY", bead, 0.3), col, lighter)
+        h = nb.math("ADD", h, nb.math("MULTIPLY", bead, nb.math("ADD", 2.0, nb.math("MULTIPLY", ripple, 0.8))))
+        weld_rust = nb.math("MULTIPLY", heat, nb.ss(0.55, 0.75, nb.noise(nb.scale(pos, (20, 20, 4)), 1.0, 4.0)))
+    else:
+        weld_rust = None
+    # grime in crevices
+    col = nb.mixc(nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, ao), 0.7), col, (0.02, 0.02, 0.017))
+    # rust streaks running down from the sheer, scuppers, welds
+    sh = sheer_node(nb, gz) if streak_top is None else streak_top
+    dsh = nb.math("SUBTRACT", sh, gy)
+    sn1 = nb.noise(nb.scale(pos, (38, 38, 1.1)), 1.0, 5.0, 0.6)
+    sn2 = nb.noise(nb.scale(pos, (140, 140, 2.5)), 1.0, 3.0)
+    streak = nb.math("MULTIPLY", nb.ss(0.56, 0.78, sn1), nb.math("SUBTRACT", 1.0, nb.ss(0.05, 0.75, dsh)))
+    streak = nb.math("MULTIPLY", streak, nb.ss(0.3, 0.6, sn2))
+    for (z0, y0, wdt) in scuppers:
+        jitter = nb.math("MULTIPLY", nb.math("SUBTRACT", sn2, 0.5), 0.05)
+        dz = nb.math("ADD", nb.math("ABSOLUTE", nb.math("SUBTRACT", gz, z0)), jitter)
+        below = nb.math("SUBTRACT", y0, gy)
+        sm = nb.math("MULTIPLY", nb.ss(wdt, wdt * 0.25, dz),
+                     nb.math("MULTIPLY", nb.ss(-0.01, 0.02, below), nb.math("SUBTRACT", 1.0, nb.ss(0.1, 1.1, below))))
+        sm = nb.math("MULTIPLY", sm, nb.ss(0.25, 0.6, sn1))
+        streak = nb.math("MAXIMUM", streak, sm)
+    if weld_rust is not None:
+        streak = nb.math("MAXIMUM", streak, nb.math("MULTIPLY", weld_rust, 0.7))
+    streak = nb.math("MULTIPLY", streak, rust)
+    rc = rust_color(nb, nb.noise(nb.scale(pos, (30, 30, 8)), 1.0, 4.0))
+    col = nb.mixc(nb.math("MULTIPLY", streak, 0.85), col, rc)
+    rough = nb.mixf(streak, rough, 0.8)
+    # salt crust
+    saltn = nb.noise(nb.scale(pos, (9, 9, 2.0)), 1.0, 5.0, 0.6)
+    sal = nb.math("MULTIPLY", nb.ss(0.6, 0.82, saltn), salt)
+    if hull:
+        sal = nb.math("MULTIPLY", sal, nb.math("SUBTRACT", 1.0, nb.ss(0.1, 0.6, nb.math("SUBTRACT", gy, WL))))
+    col = nb.mixc(nb.math("MULTIPLY", sal, 0.3), col, (0.42, 0.43, 0.42))
+    # chips: primer red oxide, deep ones bare rusty steel
+    chip_n = nb.noise(nb.scale(pos, (32, 32, 32)), 1.0, 6.0, 0.68)
+    chip = nb.ss(0.86, 0.95, nb.math("ADD", nb.math("MULTIPLY", edge, 0.85), nb.math("MULTIPLY", chip_n, 0.55)))
+    chip = nb.math("MULTIPLY", chip, chip_amt)
+    deep = nb.ss(0.62, 0.72, chip_n)
+    bare = nb.mixc(deep, (0.2, 0.055, 0.03), rc)
+    col = nb.mixc(chip, col, bare)
+    rough = nb.mixf(chip, rough, 0.75)
+    h = nb.math("SUBTRACT", h, nb.math("MULTIPLY", chip, 0.6))
+    h = nb.math("ADD", h, nb.math("MULTIPLY", nb.math("MULTIPLY", streak, sn2), 0.25))
+    if hull:
+        y = nb.math("SUBTRACT", gy, WL)
+        bt = band(nb, y, -0.03, 0.11, 0.003)
+        col = nb.mixc(bt, col, nb.mixc(nb.math("MULTIPLY", fade, 0.5), boot, (0.035, 0.035, 0.034)))
+        af = nb.math("SUBTRACT", 1.0, nb.ss(-0.033, -0.027, y))
+        afc = nb.mixc(nb.ss(0.3, 0.8, blotch), bottom, _mul_col(nb, nb.mixc(0.0, bottom, bottom), (0.6, 0.6, 0.6)))
+        slime = nb.math("MULTIPLY", band(nb, y, -0.35, -0.03, 0.12), nb.ss(0.35, 0.7, nb.noise(nb.scale(pos, (6, 6, 14)), 1.0, 4.0)))
+        afc = nb.mixc(nb.math("MULTIPLY", slime, 0.75), afc, (0.05, 0.06, 0.025))
+        col = nb.mixc(af, col, afc)
+        rough = nb.mixf(af, nb.mixf(bt, rough, 0.38), 0.82)
+        # tide line scum
+        tl = nb.math("MULTIPLY", band(nb, y, 0.1, 0.22, 0.05), nb.ss(0.5, 0.75, saltn))
+        col = nb.mixc(nb.math("MULTIPLY", tl, 0.35), col, (0.3, 0.3, 0.27))
+    nrmo = bump(nb, h, 0.35, 0.0015, bevn)
+    return finish_mat(m, nb, col, rough, nb.math("MULTIPLY", chip, nb.math("SUBTRACT", 1.0, deep)), nrmo)
+
+
+def mat_deck_steel(name, base, walk=(0.0,), plate=(1.4, 0.9), gloss=0.7):
+    """Non-skid deck paint over welded plates, worn walkways, rust in corners."""
+    m, nb = new_mat(name)
+    pos = nb.geom().outputs["Position"]
+    gx, gy, gz = godot_pos(nb)
+    edge, bevn = edge_mask(nb, 0.005, 6.0)
+    ao = ao_mask(nb, 0.15)
+    fade = nb.noise(nb.scale(pos, (1.3, 1.3, 1.3)), 1.0, 4.0)
+    col = nb.mixc(nb.ss(0.3, 0.75, fade), _mul_col(nb, nb.mixc(0.0, base, base), (0.78, 0.78, 0.78)),
+                  _mul_col(nb, nb.mixc(0.0, base, base), (1.25, 1.25, 1.22)))
+    grit = nb.noise(nb.scale(pos, (420, 420, 420)), 1.0, 1.0)
+    h = nb.math("MULTIPLY", grit, 1.0)
+    # walkways: worn smooth and lighter
+    ax = nb.math("ABSOLUTE", gx)
+    wk = None
+    for wx in walk:
+        wb = nb.ss(0.32, 0.0, nb.math("ABSOLUTE", nb.math("SUBTRACT", ax, wx)))
+        wk = wb if wk is None else nb.math("MAXIMUM", wk, wb)
+    wn = nb.noise(nb.scale(pos, (6, 6, 6)), 1.0, 5.0, 0.6)
+    wk = nb.math("MULTIPLY", wk, nb.ss(0.3, 0.7, wn))
+    col = nb.mixc(nb.math("MULTIPLY", wk, 0.45), col, (0.2, 0.2, 0.19))
+    h = nb.math("MULTIPLY", h, nb.math("SUBTRACT", 1.0, nb.math("MULTIPLY", wk, 0.7)))
+    rough = nb.mixf(wk, gloss, 0.5)
+    # welded plate seams
+    d = nb.math("MINIMUM", line_dist(nb, gz, plate[0], 0.31), line_dist(nb, ax, plate[1], 0.0))
+    bead = nb.math("SUBTRACT", 1.0, nb.ss(0.003, 0.007, d))
+    h = nb.math("ADD", h, nb.math("MULTIPLY", bead, 2.5))
+    col = nb.mixc(nb.math("MULTIPLY", bead, 0.3), col, _mul_col(nb, nb.mixc(0.0, base, base), (0.7, 0.7, 0.7)))
+    # rust + grime in corners and along welds
+    rn = nb.noise(nb.scale(pos, (14, 14, 14)), 1.0, 5.0, 0.6)
+    crev = nb.math("SUBTRACT", 1.0, ao)
+    rmask = nb.ss(0.45, 0.85, nb.math("ADD", nb.math("MULTIPLY", crev, 1.2), nb.math("MULTIPLY", rn, 0.5)))
+    rmask = nb.math("MAXIMUM", rmask, nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, nb.ss(0.004, 0.03, d)),
+                                                    nb.ss(0.62, 0.8, rn)))
+    rc = rust_color(nb, nb.noise(nb.scale(pos, (25, 25, 25)), 1.0, 4.0))
+    col = nb.mixc(nb.math("MULTIPLY", crev, 0.75), col, (0.02, 0.02, 0.018))
+    col = nb.mixc(nb.math("MULTIPLY", rmask, 0.8), col, rc)
+    rough = nb.mixf(rmask, rough, 0.9)
+    # standing water stains / oil
+    oil = nb.ss(0.68, 0.8, nb.noise(nb.scale(pos, (2.5, 2.5, 2.5)), 1.0, 3.0))
+    col = nb.mixc(nb.math("MULTIPLY", oil, 0.4), col, (0.03, 0.03, 0.03))
+    rough = nb.mixf(nb.math("MULTIPLY", oil, 0.7), rough, 0.25)
+    chip = nb.ss(0.85, 0.95, nb.math("ADD", nb.math("MULTIPLY", edge, 0.9), nb.math("MULTIPLY", rn, 0.4)))
+    col = nb.mixc(chip, col, (0.25, 0.25, 0.25))
+    nrmo = bump(nb, h, 0.32, 0.0012, bevn)
+    return finish_mat(m, nb, col, rough, nb.math("MULTIPLY", chip, 0.8), nrmo)
+
+
+def mat_varnish(name, light=(0.30, 0.10, 0.045), dark=(0.085, 0.025, 0.01), seams=None, gloss=0.12,
+                wear=0.6, ring_scale=38.0):
+    """Varnished mahogany."""
+    m, nb = new_mat(name)
+    gp = gpos(nb)
+    pos = nb.geom().outputs["Position"]
+    rings, fib, broad, pores = wood(nb, gp, ring_scale, 190.0)
+    col = wood_color(nb, rings, fib, broad, light, dark, pidf(nb))
+    edge, bevn = edge_mask(nb, 0.005, 6.0)
+    ao = ao_mask(nb, 0.08)
+    col = nb.mixc(nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, ao), 0.75), col, (0.03, 0.012, 0.006))
+    wn = nb.noise(nb.scale(pos, (2.5, 2.5, 2.5)), 1.0, 4.0)
+    worn = nb.ss(0.55, 0.92, nb.math("ADD", nb.math("MULTIPLY", edge, 0.8),
+                                      nb.math("MULTIPLY", nb.noise(nb.scale(pos, (30, 30, 30)), 1.0, 5.0), 0.45)))
+    worn = nb.math("MULTIPLY", worn, wear)
+    grey = _mul_col(nb, col, (1.45, 1.35, 1.25))
+    col = nb.mixc(nb.math("MULTIPLY", worn, 0.7), col, grey)
+    spots = nb.math("MULTIPLY", nb.ss(0.62, 0.8, wn), wear)
+    col = nb.mixc(nb.math("MULTIPLY", spots, 0.2), col, (0.2, 0.12, 0.08))
+    rough = nb.math("ADD", gloss, nb.math("MULTIPLY", fib, 0.05))
+    rough = nb.mixf(nb.math("MAXIMUM", worn, nb.math("MULTIPLY", spots, 0.6)), rough, 0.55)
+    h = nb.math("ADD", nb.math("MULTIPLY", fib, 0.25), nb.math("MULTIPLY", rings, 0.1))
+    h = nb.math("ADD", h, nb.math("MULTIPLY", pores, 0.1))
+    if seams is not None:
+        spacing, off = seams
+        y = nb.math("ABSOLUTE", nb.sepxyz(gp)[1])
+        q = nb.math("DIVIDE", nb.math("SUBTRACT", y, off), spacing)
+        dist = nb.math("MULTIPLY", nb.math("ABSOLUTE", nb.math("SUBTRACT", q, nb.math("ROUND", q))), spacing)
+        seam = nb.math("SUBTRACT", 1.0, nb.ss(0.0009, 0.0022, dist))
+        plank_r = nb.node("ShaderNodeTexWhiteNoise", {0: nb.comb(nb.math("ROUND", q), 3.0, 1.0)},
+                          noise_dimensions="3D").outputs["Value"]
+        col = _mul_col(nb, col, nb.math("MULTIPLY_ADD", plank_r, 0.3, 0.85))
+        col = nb.mixc(seam, col, (0.01, 0.006, 0.004))
+        h = nb.math("SUBTRACT", h, nb.math("MULTIPLY", seam, 0.5))
+    nrmo = bump(nb, h, 0.12, 0.0012, bevn)
+    return finish_mat(m, nb, col, rough, 0.0, nrmo)
+
+
+def mat_wood_hull(name, light=(0.30, 0.10, 0.045), dark=(0.085, 0.025, 0.01)):
+    """Carvel mahogany topsides (varnished), white boot stripe, antifouling."""
+    m, nb = new_mat(name)
+    gp = gpos(nb)
+    pos = nb.geom().outputs["Position"]
+    gx, gy, gz = godot_pos(nb)
+    rings, fib, broad, pores = wood(nb, gp, 36.0, 190.0)
+    y_ = nb.math("ABSOLUTE", nb.sepxyz(gp)[1])
+    q = nb.math("DIVIDE", y_, 0.105)
+    plank_r = nb.node("ShaderNodeTexWhiteNoise", {0: nb.comb(nb.math("FLOOR", q), 7.0, 1.0)},
+                      noise_dimensions="3D").outputs["Value"]
+    col = wood_color(nb, rings, fib, broad, light, dark)
+    col = _mul_col(nb, col, nb.math("MULTIPLY_ADD", plank_r, 0.35, 0.82))
+    dist = nb.math("MULTIPLY", nb.math("ABSOLUTE", nb.math("SUBTRACT", q, nb.math("ROUND", q))), 0.105)
+    seam = nb.math("SUBTRACT", 1.0, nb.ss(0.0007, 0.0018, dist))
+    col = nb.mixc(nb.math("MULTIPLY", seam, 0.8), col, (0.012, 0.005, 0.003))
+    edge, bevn = edge_mask(nb, 0.005, 6.0)
+    # deep gloss with faint water spots and a weathered band near the waterline
+    wn = nb.noise(nb.scale(pos, (3, 3, 3)), 1.0, 4.0)
+    y = nb.math("SUBTRACT", gy, WL)
+    near = nb.math("SUBTRACT", 1.0, nb.ss(0.1, 0.4, y))
+    col = nb.mixc(nb.math("MULTIPLY", near, nb.math("MULTIPLY", nb.ss(0.45, 0.75, wn), 0.4)), col,
+                  _mul_col(nb, col, (1.4, 1.3, 1.2)))
+    rough = nb.math("ADD", 0.07, nb.math("MULTIPLY", nb.ss(0.5, 0.8, wn), 0.12))
+    stripe = band(nb, y, 0.035, 0.085, 0.0015)
+    col = nb.mixc(stripe, col, (0.78, 0.77, 0.72))
+    af = nb.math("SUBTRACT", 1.0, nb.ss(0.03, 0.033, y))
+    afc = nb.mixc(nb.ss(0.3, 0.8, nb.noise(nb.scale(pos, (5, 5, 5)), 1.0, 5.0)), (0.2, 0.025, 0.018), (0.12, 0.02, 0.015))
+    slime = nb.math("MULTIPLY", band(nb, y, -0.3, 0.02, 0.1), nb.ss(0.4, 0.7, nb.noise(nb.scale(pos, (6, 6, 14)), 1.0, 4.0)))
+    afc = nb.mixc(nb.math("MULTIPLY", slime, 0.6), afc, (0.05, 0.055, 0.025))
+    col = nb.mixc(af, col, afc)
+    rough = nb.mixf(af, nb.mixf(stripe, rough, 0.25), 0.8)
+    h = nb.math("ADD", nb.math("MULTIPLY", fib, 0.15), nb.math("MULTIPLY", pores, 0.05))
+    h = nb.math("SUBTRACT", h, nb.math("MULTIPLY", seam, 0.6))
+    nrmo = bump(nb, h, 0.1, 0.0012, bevn)
+    return finish_mat(m, nb, col, rough, 0.0, nrmo)
+
+
+def mat_cream(name, base=(0.72, 0.64, 0.47), gloss=0.42, seams=None):
+    m, nb = new_mat(name)
+    pos = nb.geom().outputs["Position"]
+    gx, gy, gz = godot_pos(nb)
+    edge, bevn = edge_mask(nb, 0.005, 6.0)
+    ao = ao_mask(nb, 0.1)
+    fade = nb.noise(nb.scale(pos, (2, 2, 2)), 1.0, 4.0)
+    col = nb.mixc(nb.math("MULTIPLY", fade, 0.6), base, _mul_col(nb, nb.mixc(0.0, base, base), (0.86, 0.82, 0.72)))
+    col = nb.mixc(nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, ao), 0.8), col, (0.12, 0.1, 0.07))
+    dirt = nb.ss(0.6, 0.85, nb.noise(nb.scale(pos, (7, 7, 7)), 1.0, 6.0, 0.6))
+    col = nb.mixc(nb.math("MULTIPLY", dirt, 0.25), col, (0.3, 0.26, 0.18))
+    weave = nb.math("MULTIPLY", nb.math("SINE", nb.math("MULTIPLY", gx, 1800.0)), nb.math("SINE", nb.math("MULTIPLY", gz, 1800.0)))
+    h = nb.math("ADD", nb.math("MULTIPLY", weave, 0.15), nb.math("MULTIPLY", nb.noise(nb.scale(pos, (200, 200, 200)), 1.0, 2.0), 0.2))
+    if seams is not None:
+        d = line_dist(nb, nb.math("ABSOLUTE", gx), seams, 0.0)
+        s = nb.math("SUBTRACT", 1.0, nb.ss(0.0008, 0.002, d))
+        col = nb.mixc(nb.math("MULTIPLY", s, 0.5), col, (0.25, 0.2, 0.13))
+        h = nb.math("SUBTRACT", h, s)
+    chip = nb.ss(0.88, 0.96, nb.math("ADD", nb.math("MULTIPLY", edge, 0.9),
+                                       nb.math("MULTIPLY", nb.noise(nb.scale(pos, (30, 30, 30)), 1.0, 5.0), 0.45)))
+    col = nb.mixc(chip, col, (0.2, 0.12, 0.07))
+    rough = nb.mixf(dirt, nb.math("ADD", gloss, nb.math("MULTIPLY", fade, 0.1)), 0.7)
+    nrmo = bump(nb, h, 0.15, 0.001, bevn)
+    return finish_mat(m, nb, col, rough, 0.0, nrmo)
+
+
+def mat_teak(name="teak"):
+    m, nb = new_mat(name)
+    gp = gpos(nb)
+    pos = nb.geom().outputs["Position"]
+    rings, fib, broad, pores = wood(nb, gp, 34.0, 150.0)
+    col = wood_color(nb, rings, fib, broad, (0.3, 0.25, 0.17), (0.09, 0.07, 0.045), pidf(nb))
+    edge, bevn = edge_mask(nb, 0.005, 6.0)
+    ao = ao_mask(nb, 0.06)
+    col = nb.mixc(nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, ao), 0.85), col, (0.03, 0.025, 0.02))
+    dirt_n = nb.noise(nb.scale(pos, (5, 5, 5)), 1.0, 5.0)
+    col = nb.mixc(nb.math("MULTIPLY", nb.ss(0.5, 0.8, dirt_n), 0.4), col, (0.08, 0.065, 0.045))
+    col = nb.mixc(nb.math("MULTIPLY", edge, 0.5), col, (0.38, 0.34, 0.27))
+    rough = nb.math("ADD", 0.66, nb.math("MULTIPLY", fib, 0.18))
+    h = nb.math("ADD", nb.math("MULTIPLY", rings, 0.7), nb.math("MULTIPLY", fib, 0.6))
+    h = nb.math("ADD", h, nb.math("MULTIPLY", pores, 0.15))
+    nrmo = bump(nb, h, 0.5, 0.002, bevn)
+    return finish_mat(m, nb, col, rough, 0.0, nrmo)
+
+
+def mat_chrome(name="chrome"):
+    m, nb = new_mat(name)
+    pos = nb.geom().outputs["Position"]
+    edge, bevn = edge_mask(nb, 0.003, 6.0)
+    ao = ao_mask(nb, 0.03)
+    n1 = nb.noise(nb.scale(pos, (18, 18, 18)), 1.0, 5.0)
+    pit = nb.ss(0.7, 0.85, nb.noise(nb.scale(pos, (90, 90, 90)), 1.0, 3.0))
+    crev = nb.math("SUBTRACT", 1.0, ao)
+    col = nb.mixc(nb.math("MULTIPLY", n1, 0.3), (0.78, 0.79, 0.8), (0.6, 0.61, 0.62))
+    tarn = nb.math("MULTIPLY", nb.ss(0.3, 0.8, nb.math("ADD", crev, nb.math("MULTIPLY", pit, 0.5))), 0.8)
+    col = nb.mixc(tarn, col, (0.12, 0.1, 0.08))
+    rough = nb.math("ADD", 0.06, nb.math("MULTIPLY", nb.ss(0.5, 0.8, n1), 0.12))
+    rough = nb.mixf(tarn, rough, 0.6)
+    metal = nb.math("SUBTRACT", 1.0, nb.math("MULTIPLY", tarn, 0.6))
+    nrmo = bump(nb, nb.math("MULTIPLY", pit, 0.3), 0.15, 0.0005, bevn)
+    return finish_mat(m, nb, col, rough, metal, nrmo)
+
+
+def mat_gunmetal(name="gunmetal", base=(0.035, 0.038, 0.042)):
+    m, nb = new_mat(name)
+    pos = nb.geom().outputs["Position"]
+    edge, bevn = edge_mask(nb, 0.004, 8.0)
+    ao = ao_mask(nb, 0.05)
+    n1 = nb.noise(nb.scale(pos, (25, 25, 25)), 1.0, 5.0)
+    col = nb.mixc(nb.math("MULTIPLY", n1, 0.5), base, (0.06, 0.062, 0.065))
+    worn = nb.ss(0.5, 0.9, nb.math("ADD", nb.math("MULTIPLY", edge, 0.9), nb.math("MULTIPLY", n1, 0.3)))
+    col = nb.mixc(worn, col, (0.38, 0.38, 0.37))
+    rn = nb.noise(nb.scale(pos, (12, 12, 12)), 1.0, 5.0, 0.6)
+    rust = nb.math("MULTIPLY", nb.ss(0.4, 0.8, nb.math("ADD", nb.math("SUBTRACT", 1.0, ao), nb.math("MULTIPLY", rn, 0.6))), 0.85)
+    col = nb.mixc(rust, col, rust_color(nb, rn))
+    rough = nb.mixf(worn, nb.math("ADD", 0.38, nb.math("MULTIPLY", n1, 0.15)), 0.22)
+    rough = nb.mixf(rust, rough, 0.85)
+    metal = nb.math("SUBTRACT", 0.85, nb.math("MULTIPLY", rust, 0.8))
+    nrmo = bump(nb, nb.math("ADD", nb.math("MULTIPLY", rust, rn), nb.math("MULTIPLY", n1, 0.1)), 0.3, 0.001, bevn)
+    return finish_mat(m, nb, col, rough, metal, nrmo)
+
+
+def mat_leather(name="leather", base=(0.16, 0.022, 0.018), pleat=0.075):
+    m, nb = new_mat(name)
+    gp = gpos(nb)
+    pos = nb.geom().outputs["Position"]
+    gx, gy, gz = godot_pos(nb)
+    edge, bevn = edge_mask(nb, 0.008, 4.0)
+    ao = ao_mask(nb, 0.06)
+    pl = nb.math("ABSOLUTE", nb.math("SINE", nb.math("MULTIPLY", gx, math.pi / pleat)))
+    pl = nb.math("POWER", pl, 0.35)
+    grain = nb.noise(nb.scale(pos, (300, 300, 300)), 1.0, 3.0)
+    col = nb.mixc(nb.math("MULTIPLY", grain, 0.3), base, _mul_col(nb, nb.mixc(0.0, base, base), (0.7, 0.7, 0.7)))
+    col = nb.mixc(nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, pl), 0.7), col, _mul_col(nb, nb.mixc(0.0, base, base), (0.45, 0.45, 0.45)))
+    col = nb.mixc(nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, ao), 0.7), col, (0.02, 0.01, 0.008))
+    worn = nb.math("MULTIPLY", edge, nb.ss(0.4, 0.8, nb.noise(nb.scale(pos, (20, 20, 20)), 1.0, 4.0)))
+    col = nb.mixc(nb.math("MULTIPLY", worn, 0.6), col, _mul_col(nb, nb.mixc(0.0, base, base), (1.8, 1.6, 1.5)))
+    rough = nb.math("ADD", 0.38, nb.math("MULTIPLY", grain, 0.15))
+    rough = nb.mixf(worn, rough, 0.6)
+    h = nb.math("ADD", nb.math("MULTIPLY", pl, 1.0), nb.math("MULTIPLY", grain, 0.08))
+    nrmo = bump(nb, h, 0.4, 0.006, bevn)
+    return finish_mat(m, nb, col, rough, 0.0, nrmo)
+
+
+def mat_lifering(name="lifering"):
+    """Orange/white quarters (gpos.x = angle around the ring for lathe/sweep u)"""
+    m, nb = new_mat(name)
+    gp = gpos(nb)
+    pos = nb.geom().outputs["Position"]
+    gx, gy, gz = godot_pos(nb)
+    u = nb.sepxyz(gp)[0]
+    q = nb.math("FRACT", nb.math("DIVIDE", u, 0.5))
+    stripe = nb.ss(0.48, 0.5, q)
+    col = nb.mixc(stripe, (0.75, 0.12, 0.015), (0.75, 0.74, 0.7))
+    dirt = nb.ss(0.5, 0.85, nb.noise(nb.scale(pos, (12, 12, 12)), 1.0, 5.0))
+    col = nb.mixc(nb.math("MULTIPLY", dirt, 0.4), col, (0.25, 0.2, 0.14))
+    edge, bevn = edge_mask(nb, 0.004, 4.0)
+    nrmo = bump(nb, nb.noise(nb.scale(pos, (90, 90, 90)), 1.0, 3.0), 0.1, 0.001, bevn)
+    return finish_mat(m, nb, col, nb.math("ADD", 0.5, nb.math("MULTIPLY", dirt, 0.3)), 0.0, nrmo)
+
+
+def mat_lens(name, c):
+    m, nb = new_mat(name)
+    pos = nb.geom().outputs["Position"]
+    edge, bevn = edge_mask(nb, 0.002, 4.0)
+    n1 = nb.noise(nb.scale(pos, (400, 400, 400)), 1.0, 1.0)
+    fres = nb.math("ABSOLUTE", nb.math("SINE", nb.math("MULTIPLY", nb.sepxyz(pos)[2], 900.0)))
+    col = nb.mixc(nb.math("MULTIPLY", fres, 0.3), c, _mul_col(nb, nb.mixc(0.0, c, c), (0.6, 0.6, 0.6)))
+    nrmo = bump(nb, nb.math("ADD", fres, nb.math("MULTIPLY", n1, 0.1)), 0.1, 0.0005, bevn)
+    return finish_mat(m, nb, col, 0.08, 0.0, nrmo)
+
+
+def mat_canvas(name, base=(0.16, 0.17, 0.12)):
+    m, nb = new_mat(name)
+    pos = nb.geom().outputs["Position"]
+    gx, gy, gz = godot_pos(nb)
+    edge, bevn = edge_mask(nb, 0.006, 4.0)
+    ao = ao_mask(nb, 0.08)
+    weave = nb.math("MULTIPLY", nb.math("SINE", nb.math("MULTIPLY", nb.sepxyz(pos)[0], 1500.0)),
+                    nb.math("SINE", nb.math("MULTIPLY", nb.sepxyz(pos)[1], 1500.0)))
+    fade = nb.noise(nb.scale(pos, (4, 4, 4)), 1.0, 5.0)
+    col = nb.mixc(nb.math("MULTIPLY", fade, 0.6), base, _mul_col(nb, nb.mixc(0.0, base, base), (1.4, 1.4, 1.3)))
+    col = nb.mixc(nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, ao), 0.7), col, (0.02, 0.02, 0.015))
+    nrmo = bump(nb, nb.math("ADD", nb.math("MULTIPLY", weave, 0.3), nb.math("MULTIPLY", fade, 0.5)), 0.3, 0.002, bevn)
+    return finish_mat(m, nb, col, 0.85, 0.0, nrmo)
+
+
+def mat_stencil(name, base=(0.72, 0.72, 0.68), gold=False):
+    """Painted letters / gold leaf, worn."""
+    m, nb = new_mat(name)
+    pos = nb.geom().outputs["Position"]
+    n1 = nb.noise(nb.scale(pos, (45, 45, 45)), 1.0, 6.0, 0.65)
+    n2 = nb.noise(nb.scale(pos, (6, 6, 2)), 1.0, 4.0)
+    edge, bevn = edge_mask(nb, 0.002, 4.0)
+    if gold:
+        col = nb.mixc(nb.math("MULTIPLY", n2, 0.5), (0.85, 0.6, 0.25), (0.6, 0.38, 0.12))
+        chip = nb.ss(0.75, 0.85, n1)
+        col = nb.mixc(nb.math("MULTIPLY", chip, 0.7), col, (0.2, 0.06, 0.03))
+        return finish_mat(m, nb, col, nb.math("ADD", 0.18, nb.math("MULTIPLY", chip, 0.4)),
+                          nb.math("SUBTRACT", 1.0, chip), bump(nb, chip, 0.1, 0.0005, bevn))
+    chip = nb.ss(0.7, 0.8, n1)
+    col = nb.mixc(nb.math("MULTIPLY", n2, 0.35), base, _mul_col(nb, nb.mixc(0.0, base, base), (0.75, 0.74, 0.7)))
+    streak = nb.math("MULTIPLY", nb.ss(0.6, 0.8, nb.noise(nb.scale(pos, (40, 40, 1.2)), 1.0, 4.0)), 0.6)
+    col = nb.mixc(streak, col, (0.25, 0.1, 0.03))
+    col = nb.mixc(chip, col, (0.05, 0.05, 0.05))
+    return finish_mat(m, nb, col, nb.math("ADD", 0.45, nb.math("MULTIPLY", chip, 0.3)), 0.0,
+                      bump(nb, nb.math("SUBTRACT", 0.0, chip), 0.15, 0.0005, bevn))
+
+
+# ================================================================ scene + materials
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.render.engine = "CYCLES"
+scene.cycles.device = "CPU"
+scene.unit_settings.scale_length = 1.0
+
+log("materials")
+if BOAT == "goeland":
+    MA = {
+        "hull": mat_wood_hull("A_hull"),
+        "mahog": mat_varnish("A_mahog", seams=(0.1, 0.0)),
+        "mahog_plain": mat_varnish("A_mahog_plain", (0.27, 0.085, 0.038), (0.075, 0.02, 0.008)),
+        "deck": mat_cream("A_deck", (0.70, 0.62, 0.45), 0.38, seams=0.11),
+        "cabin": mat_cream("A_cabin", (0.74, 0.67, 0.5), 0.3),
+        "teak": mat_teak("A_teak"),
+        "inner": mat_varnish("A_inner", (0.24, 0.085, 0.04), (0.07, 0.02, 0.008), seams=(0.09, 0.0), wear=0.9),
+        "gold": mat_stencil("A_gold", gold=True),
+        "dark": mat_simple("A_dark", (0.03, 0.025, 0.02), 0.7, 0.0, 0.2, 0.2, 20.0),
+    }
+    MB_ = {
+        "chrome": mat_chrome("B_chrome"),
+        "bronze": mat_bronze("B_bronze"),
+        "leather": mat_leather("B_leather"),
+        "leather_w": mat_leather("B_leather_w", (0.62, 0.56, 0.44), 0.09),
+        "wood": mat_varnish("B_wood", (0.3, 0.11, 0.05), (0.09, 0.03, 0.012)),
+        "rubber": mat_rubber(),
+        "rope": mat_rope(),
+        "black": mat_paint_metal("B_black", (0.02, 0.02, 0.02), chip_col=(0.4, 0.4, 0.4), gloss=0.35),
+        "lens_r": mat_lens("B_lens_r", (0.6, 0.02, 0.01)),
+        "lens_g": mat_lens("B_lens_g", (0.02, 0.45, 0.08)),
+        "lens_w": mat_lens("B_lens_w", (0.8, 0.78, 0.7)),
+        "gauge": mat_simple("B_gauge", (0.75, 0.72, 0.62), 0.2, 0.0, 0.05, 0.05, 10.0),
+        "steel": mat_simple("B_steel", (0.5, 0.5, 0.5), 0.35, 1.0, 0.2, 0.2, 60.0, (0.15, 0.07, 0.03)),
+        "fender": mat_fender(),
+        "leg": mat_paint_metal("B_leg", (0.028, 0.03, 0.033), scum=0.0, gloss=0.38),
+    }
+elif BOAT == "dogue":
+    GREEN = (0.055, 0.068, 0.052)
+    MA = {
+        "hull": mat_steel("A_hull", GREEN, hull=True, butt=2.05, frames=0.5, rust=0.8,
+                          scuppers=[(z, sheer_y(z) - 0.47, 0.08) for z in (-3.0, -1.6, 0.2, 1.8)] +
+                                   [(4.0, sheer_y(4.0) - 0.1, 0.05)]),
+        "bulwark": mat_steel("A_bulwark", (0.085, 0.095, 0.08), rust=0.6, frames=0.0, salt=0.3),
+        "deck": mat_deck_steel("A_deck", (0.05, 0.052, 0.05), walk=(0.0, 0.65)),
+        "white": mat_stencil("A_white", (0.62, 0.62, 0.58)),
+        "dark": mat_simple("A_dark", (0.02, 0.02, 0.02), 0.7, 0.0, 0.2, 0.2, 20.0),
+    }
+    MB_ = {
+        "paint": mat_steel("B_paint", GREEN, rust=0.7, salt=0.3, streak_top=None),
+        "grey": mat_steel("B_grey", (0.1, 0.105, 0.1), rust=0.5, salt=0.2),
+        "gun": mat_gunmetal("B_gun"),
+        "steel": mat_simple("B_steel", (0.45, 0.45, 0.44), 0.4, 1.0, 0.25, 0.25, 60.0, (0.2, 0.08, 0.03)),
+        "rubber": mat_rubber(),
+        "fender": mat_paint_metal("B_fender", (0.018, 0.018, 0.018), chip_col=(0.06, 0.06, 0.06), gloss=0.7),
+        "rope": mat_rope(),
+        "black": mat_paint_metal("B_black", (0.02, 0.02, 0.02), chip_col=(0.3, 0.12, 0.05), gloss=0.45),
+        "bronze": mat_bronze("B_bronze"),
+        "lens_r": mat_lens("B_lens_r", (0.6, 0.02, 0.01)),
+        "lens_g": mat_lens("B_lens_g", (0.02, 0.45, 0.08)),
+        "lens_w": mat_lens("B_lens_w", (0.8, 0.78, 0.7)),
+        "lifering": mat_lifering(),
+        "canvas": mat_canvas("B_canvas"),
+        "wood": mat_varnish("B_wood", (0.22, 0.12, 0.06), (0.07, 0.035, 0.015), wear=1.0, gloss=0.4),
+        "gauge": mat_simple("B_gauge", (0.75, 0.72, 0.62), 0.2, 0.0, 0.05, 0.05, 10.0),
+        "red": mat_paint_metal("B_red", (0.4, 0.02, 0.015), chip_col=(0.3, 0.3, 0.3), gloss=0.35),
+        "jerry": mat_paint_metal("B_jerry", (0.06, 0.08, 0.04), chip_col=(0.25, 0.12, 0.05), gloss=0.5),
+    }
+else:
+    NAVY = (0.105, 0.115, 0.125)
+    MA = {
+        "hull": mat_steel("A_hull", NAVY, hull=True, butt=2.4, frames=0.55, rust=0.55,
+                          scuppers=[(z, sheer_y(z) - 0.52, 0.08) for z in (-4.0, -2.6, -0.6, 1.2, 2.8)] +
+                                   [(4.55, sheer_y(4.55) - 0.12, 0.06)],
+                          bottom=(0.18, 0.03, 0.022)),
+        "bulwark": mat_steel("A_bulwark", (0.14, 0.15, 0.16), rust=0.45, salt=0.3),
+        "deck": mat_deck_steel("A_deck", (0.04, 0.042, 0.045), walk=(0.0, 0.85)),
+        "white": mat_stencil("A_white", (0.7, 0.7, 0.67)),
+        "dark": mat_simple("A_dark", (0.02, 0.02, 0.02), 0.7, 0.0, 0.2, 0.2, 20.0),
+    }
+    MB_ = {
+        "paint": mat_steel("B_paint", NAVY, rust=0.5, salt=0.3),
+        "light": mat_steel("B_light", (0.17, 0.18, 0.19), rust=0.4, salt=0.2),
+        "gun": mat_gunmetal("B_gun"),
+        "steel": mat_simple("B_steel", (0.45, 0.45, 0.44), 0.4, 1.0, 0.25, 0.25, 60.0, (0.2, 0.08, 0.03)),
+        "rubber": mat_rubber(),
+        "rope": mat_rope(),
+        "black": mat_paint_metal("B_black", (0.02, 0.02, 0.02), chip_col=(0.3, 0.12, 0.05), gloss=0.45),
+        "bronze": mat_bronze("B_bronze"),
+        "brass": mat_bronze("B_brass", (0.6, 0.45, 0.18)),
+        "lens_r": mat_lens("B_lens_r", (0.6, 0.02, 0.01)),
+        "lens_g": mat_lens("B_lens_g", (0.02, 0.45, 0.08)),
+        "lens_w": mat_lens("B_lens_w", (0.8, 0.78, 0.7)),
+        "lifering": mat_lifering(),
+        "wood": mat_varnish("B_wood", (0.3, 0.13, 0.06), (0.09, 0.04, 0.015), wear=0.8, gloss=0.25),
+        "gauge": mat_simple("B_gauge", (0.75, 0.72, 0.62), 0.2, 0.0, 0.05, 0.05, 10.0),
+        "red": mat_paint_metal("B_red", (0.4, 0.02, 0.015), chip_col=(0.3, 0.3, 0.3), gloss=0.35),
+        "white": mat_paint_metal("B_white", (0.6, 0.6, 0.57), chip_col=(0.2, 0.2, 0.2), gloss=0.4),
+        "flag": None,
+        "canvas": mat_canvas("B_canvas", (0.5, 0.48, 0.42)),
+    }
+    # tricolour ensign
+    fm, fnb = new_mat("B_flag")
+    gpx = fnb.sepxyz(gpos(fnb))[0]
+    fcol = fnb.mixc(fnb.ss(0.333, 0.336, gpx), (0.02, 0.05, 0.3), (0.75, 0.75, 0.72))
+    fcol = fnb.mixc(fnb.ss(0.666, 0.669, gpx), fcol, (0.65, 0.03, 0.03))
+    fpos = fnb.geom().outputs["Position"]
+    fcol = fnb.mixc(fnb.math("MULTIPLY", fnb.ss(0.5, 0.9, fnb.noise(fnb.scale(fpos, (8, 8, 8)), 1.0, 4.0)), 0.3),
+                    fcol, (0.15, 0.13, 0.1))
+    ebev = fnb.node("ShaderNodeBevel", {"Radius": 0.001}, samples=4)
+    MB_["flag"] = finish_mat(fm, fnb, fcol, 0.8, 0.0, ebev.outputs[0])
+
+if CLAY:
+    for d in (MA, MB_):
+        for k in d:
+            cm, cnb = new_mat("clay_" + k)
+            g = cnb.node("ShaderNodeBevel", {"Radius": 0.003}, samples=4)
+            d[k] = finish_mat(cm, cnb, cnb.mixc(0.0, (0.5, 0.5, 0.5), (0.5, 0.5, 0.5)), 0.5, 0.0, g.outputs[0])
+
+A_MATS = list(MA.values())
+B_MATS = list(MB_.values())
+AI = {k: i for i, k in enumerate(MA)}
+BI = {k: i for i, k in enumerate(MB_)}
+
+glass_mat = bpy.data.materials.new("Glass")
+glass_mat.use_nodes = True
+_gp = glass_mat.node_tree.nodes.get("Principled BSDF")
+_gp.inputs["Base Color"].default_value = (0.05, 0.07, 0.07, 1.0)
+_gp.inputs["Roughness"].default_value = 0.04
+_gp.inputs["Alpha"].default_value = 0.28
+try:
+    glass_mat.surface_render_method = "BLENDED"
+except Exception:
+    pass
+
+parts_a = []
+parts_b = []
+PART = {"Fittings": 0, "WheelSpin": 1, "Prop": 2, "Rudder": 3, "Gun": 4, "GunBarrel": 5, "Radar": 6, "Harpoon": 7}
+PIVOT = {}      # part name -> Godot position of its node origin
+EMPTIES = {}    # empty name -> (Godot position, parent part or None)
+GLASS = MB()
+
+
+def tag(ob, part="Fittings"):
+    a = ob.data.attributes.new("part", "INT", "FACE")
+    a.data.foreach_set("value", [PART[part]] * len(ob.data.polygons))
+    parts_b.append(ob)
+    return ob
+
+
+def boxA(name, center, size, xdir=(1, 0, 0), ydir=(0, 1, 0), mat="mahog", bevel=0.006, mirror=0, uvw=1.0,
+         taper=None):
+    bm = box_bm(size[0], size[1], size[2], bevel)
+    if taper:
+        taper(bm)
+    ob = bm_to_object(bm, name, A_MATS, local_to_godot=frame_m(center, xdir, ydir), mat=AI[mat], mirror=mirror,
+                      uvw=uvw)
+    parts_a.append(ob)
+    return ob
+
+
+def boxB(name, center, size, xdir=(1, 0, 0), ydir=(0, 1, 0), mat="steel", bevel=0.004, part="Fittings",
+         mirror=0, uvw=1.0, taper=None):
+    bm = box_bm(size[0], size[1], size[2], bevel)
+    if taper:
+        taper(bm)
+    ob = bm_to_object(bm, name, B_MATS, local_to_godot=frame_m(center, xdir, ydir), mat=BI[mat], mirror=mirror,
+                      uvw=uvw)
+    return tag(ob, part)
+
+
+def slabA(name, poly, thick, M, mat, bevel=0.005, mirror=0, uvw=1.0, drop_fn=None, crown=None):
+    bm = slab_bm(poly, thick, bevel, 1, crown)
+    ob = bm_to_object(bm, name, A_MATS, local_to_godot=M, mat=AI[mat], mirror=mirror, uvw=uvw, drop_fn=drop_fn)
+    parts_a.append(ob)
+    return ob
+
+
+def slabB(name, poly, thick, M, mat, bevel=0.004, part="Fittings", mirror=0, uvw=1.0, crown=None):
+    bm = slab_bm(poly, thick, bevel, 1, crown)
+    ob = bm_to_object(bm, name, B_MATS, local_to_godot=M, mat=BI[mat], mirror=mirror, uvw=uvw)
+    return tag(ob, part)
+
+
+# ================================================================ hull (shared)
+N_BOW = 16
+ZS = list(np.linspace(STERN_Z, 1.55 * SZ, {"goeland": 26, "dogue": 28, "vigie": 32}[BOAT]))
+for i in range(1, N_BOW + 1):
+    v = i / float(N_BOW)
+    ZS.append(1.55 * SZ + (BOW_Z - 1.55 * SZ) * (1.0 - (1.0 - v) ** 2.2))
+
+
+def skin_columns(L, beads, z, ncol, bead_w, bead_h):
+    """[(sn, off)] across the girth with raised weld beads at the girth fractions 'beads'."""
+    fade = 1.0 - smoothstep(BOW_Z - 0.35 * SZ, BOW_Z - 0.02, z)
+    marks = [0.0]
+    for b in beads:
+        marks += [b - bead_w / L, b + bead_w / L]
+    marks.append(1.0)
+    cols = []
+    nseg = len(beads) + 1
+    for s in range(nseg):
+        a, b_ = marks[2 * s], marks[2 * s + 1]
+        n = max(2, int(round(ncol * (b_ - a))))
+        for k in range(n):
+            cols.append((a + (b_ - a) * k / n, 0.0))
+        if s < len(beads):
+            bc = beads[s]
+            hw_ = bead_w / L
+            cols += [(bc - hw_, 0.0), (bc - hw_ * 0.45, bead_h * 0.75 * fade), (bc, bead_h * fade),
+                     (bc + hw_ * 0.45, bead_h * 0.75 * fade)]
+    cols.append((1.0, 0.0))
+    return cols
+
+
+def build_skin(mb, mat, beads=(), ncol=24, bead_w=0.009, bead_h=0.0032, split_y=WL - 0.06):
+    L_mid = section(0.0).L
+    template = skin_columns(L_mid, beads, 0.0, ncol, bead_w, bead_h)
+    ncols = len(template)
+    grid = []
+    for z in ZS:
+        sec = section(z)
+        cols = skin_columns(sec.L, beads, z, ncol, bead_w, bead_h)
+        assert len(cols) == ncols
+        grid.append([(sec.point(sn, off), sn, off, sec.normal(sn)) for (sn, off) in cols])
+    # column index at the waterline amidships: faces below get their own (lower density) UV island
+    im = min(range(len(ZS)), key=lambda i: abs(ZS[i]))
+    c_split = max(1, min(range(ncols), key=lambda c: abs(grid[im][c][0][1] - split_y)))
+    U = np.zeros((len(ZS), ncols))
+    V = np.zeros((len(ZS), ncols))
+    for i in range(len(ZS)):
+        for c in range(ncols):
+            if i > 0:
+                U[i][c] = U[i - 1][c] + np.linalg.norm(grid[i][c][0] - grid[i - 1][c][0])
+            if c > 0:
+                V[i][c] = V[i][c - 1] + np.linalg.norm(grid[i][c][0] - grid[i][c - 1][0])
+    vid = [[mb.vert(grid[i][c][0]) for c in range(ncols)] for i in range(len(ZS))]
+    for i in range(len(ZS) - 1):
+        for c in range(ncols - 1):
+            idx = [vid[i][c], vid[i][c + 1], vid[i + 1][c + 1], vid[i + 1][c]]
+            expect = grid[i][c][3] + grid[i + 1][c + 1][3]
+            low = c < c_split
+            du = 0.0 if not low else 60.0
+            uvs = [(U[i][c] + du, V[i][c]), (U[i][c + 1] + du, V[i][c + 1]), (U[i + 1][c + 1] + du, V[i + 1][c + 1]),
+                   (U[i + 1][c] + du, V[i + 1][c])]
+            gps = [(U[ii][cc] + 3.0, V[ii][cc], grid[ii][cc][2]) for (ii, cc) in ((i, c), (i, c + 1), (i + 1, c + 1), (i + 1, c))]
+            mb.face(idx, uvs, gps, 0.37, mat, expect, mirror=1, w=0.5 if low else 1.0)
+    return c_split
+
+
+def build_inner(mb, mat, y_bot_fn, z0, z1, off, ncol=6, w=1.0, top_off=0.0):
+    """Inner face of topsides / bulwark from y_bot_fn(z) up to the sheer (offset 'off' < 0)."""
+    zz = [z0] + [z for z in ZS if z0 < z < z1] + [z1]
+    grid = []
+    for z in zz:
+        sec = section(z)
+        yb = y_bot_fn(z)
+        s0 = sec.s_at_y(yb)
+        if s0 is None:
+            s0 = 0.0
+        s1 = 1.0 - top_off / sec.L
+        grid.append([(sec.point(s0 + (s1 - s0) * k / ncol, off), sec.normal(s0 + (s1 - s0) * k / ncol))
+                     for k in range(ncol + 1)])
+    U = [0.0]
+    for i in range(1, len(zz)):
+        U.append(U[-1] + np.linalg.norm(grid[i][ncol][0] - grid[i - 1][ncol][0]))
+    vid = [[mb.vert(p) for (p, n) in row] for row in grid]
+    for i in range(len(zz) - 1):
+        for k in range(ncol):
+            idx = [vid[i][k], vid[i][k + 1], vid[i + 1][k + 1], vid[i + 1][k]]
+            expect = -(grid[i][k][1] + grid[i + 1][k + 1][1])
+            vv = [float(grid[i][k][0][1]), float(grid[i][k + 1][0][1])]
+            uvs = [(U[i], vv[0]), (U[i], vv[1]), (U[i + 1], vv[1]), (U[i + 1], vv[0])]
+            gps = [(U[i] + 9.0, vv[0], 0.1), (U[i] + 9.0, vv[1], 0.1), (U[i + 1] + 9.0, vv[1], 0.1), (U[i + 1] + 9.0, vv[0], 0.1)]
+            mb.face(idx, uvs, gps, 0.6, mat, expect, mirror=1, w=w)
+
+
+def sheer_path(z0, z1, sn_off=0.0, off=0.0, extra=()):
+    zz = [z0] + [z for z in ZS if z0 < z < z1] + [z1]
+    pts, frames = [], []
+    for z in zz:
+        sec = section(z)
+        sn = 1.0 - sn_off / sec.L
+        pts.append(sec.point(sn, off))
+        n = sec.normal(sn)
+        up = sec.point(min(sn + 0.01, 1.0)) - sec.point(sn - 0.01)
+        up = nrm(up - n * np.dot(up, n))
+        frames.append((up, n))
+    return pts, frames
+
+
+def deck_slab(mb, zs, top_fn, edge_fn, thick, mat, ncol=8, camber=0.0, w=1.0, gofs=(0.0, 0.0, 0.0)):
+    """Half deck (x >= 0, mirrored) between centreline and edge_fn(z), top at top_fn(z) + camber."""
+    T, B = [], []
+    for z in zs:
+        e = edge_fn(z)
+        rt, rb = [], []
+        for k in range(ncol + 1):
+            x = e * k / ncol
+            y = top_fn(z) + camber * (1.0 - (x / max(e, 1e-4)) ** 2)
+            rt.append(mb.vert((x, y, z)))
+            rb.append(mb.vert((x, y - thick, z)))
+        T.append(rt)
+        B.append(rb)
+    go = np.asarray(gofs)
+
+    def gp(i):
+        return tuple(np.array([mb.v[i][2], mb.v[i][0], mb.v[i][1] * 0.0]) + go)
+
+    def uv(i):
+        return (mb.v[i][0], mb.v[i][2])
+    n = len(zs)
+    for i in range(n - 1):
+        for k in range(ncol):
+            for G, sgn in ((T, 1.0), (B, -1.0)):
+                idx = [G[i][k], G[i][k + 1], G[i + 1][k + 1], G[i + 1][k]]
+                mb.face(idx, [uv(j) for j in idx], [gp(j) for j in idx], 0.5, mat, np.array([0, sgn, 0]), 1,
+                        w if sgn > 0 else 0.2)
+        idx = [T[i][ncol], B[i][ncol], B[i + 1][ncol], T[i + 1][ncol]]
+        out = np.array([1.0, 0.0, 0.0])
+        mb.face(idx, [(mb.v[j][2], mb.v[j][1]) for j in idx], [gp(j) for j in idx], 0.5, mat, out, 1, 0.3)
+    for i, sgn in ((0, -1.0), (n - 1, 1.0)):
+        for k in range(ncol):
+            idx = [T[i][k], T[i][k + 1], B[i][k + 1], B[i][k]]
+            mb.face(idx, [(mb.v[j][0], mb.v[j][1]) for j in idx], [gp(j) for j in idx], 0.5, mat,
+                    np.array([0, 0, sgn]), 1, 0.5)
+
+
+def transom_outline(off=0.006, top_extra=0.0, crown=0.03):
+    sec = section(STERN_Z)
+    half = []
+    for k in range(25):
+        p = sec.point(k / 24.0, off)
+        half.append((p[0], p[1]))
+    ts = sheer_y(STERN_Z) + top_extra
+    half[-1] = (half[-1][0], ts)
+    top = []
+    for k in range(1, 9):
+        x = half[-1][0] * (1 - k / 8.0)
+        top.append((x, ts + crown * (1 - (x / half[-1][0]) ** 2)))
+    outline = half + top
+    full = outline + [(-x, y) for (x, y) in reversed(outline[1:-1])]
+    clean = []
+    for p in full:
+        if not clean or math.dist(p, clean[-1]) > 0.002:
+            clean.append(p)
+    if math.dist(clean[0], clean[-1]) < 0.002:
+        clean.pop()
+    return clean
+
+
+def build_transom(mat_out, mat_in, thick=0.03, off=0.006, uvw=1.0, set_b=False):
+    poly = transom_outline(off)
+    bm = slab_bm(poly, thick, 0.006, 1)
+    M = Matrix(((-1, 0, 0, 0), (0, 1, 0, 0), (0, 0, -1, STERN_Z - off + thick), (0, 0, 0, 1)))
+    ob = bm_to_object(bm, "transom", A_MATS, local_to_godot=M, uvw=uvw,
+                      mat_fn=lambda p: AI[mat_out] if p.normal.y > 0.5 else AI[mat_in])
+    parts_a.append(ob)
+
+
+def build_bow_cap(mb, mat, protrude=0.035, w=1.0):
+    """Closes the blunt end of the envelope at BOW_Z with a rounded stem cap."""
+    sec = section(BOW_Z)
+    ys = np.linspace(keel_y(BOW_Z) + 0.002, sheer_y(BOW_Z), 14)
+    rows = []
+    prof = []
+    for y in ys:
+        sn = sec.s_at_y(y) or 0.0
+        p = sec.point(sn)
+        prof.append((p[0], y))
+    k = 7
+    for (hx, y) in prof:
+        row = []
+        for j in range(k + 1):
+            a = math.pi * j / k  # 0 -> +x side, pi -> -x side
+            x = hx * math.cos(a)
+            z = BOW_Z + min(protrude, hx * 0.6 + 0.004) * math.sin(a) ** 0.7
+            row.append(mb.vert((x, y, z)))
+        rows.append(row)
+    for i in range(len(rows) - 1):
+        for j in range(k):
+            idx = [rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]]
+            uvs = [(j * 0.05, ys[i]), ((j + 1) * 0.05, ys[i]), ((j + 1) * 0.05, ys[i + 1]), (j * 0.05, ys[i + 1])]
+            gps = [(ys[i] + 20, j * 0.05, 0), (ys[i] + 20, (j + 1) * 0.05, 0), (ys[i + 1] + 20, (j + 1) * 0.05, 0), (ys[i + 1] + 20, j * 0.05, 0)]
+            mb.face(idx, uvs, gps, 0.2, mat, np.array([0, 0, 1.0]), 0, w)
+
+
+def keel_line(z0, z1, n=30):
+    pts = []
+    for z in np.linspace(z0, z1, n):
+        pts.append(np.array([0.0, keel_y(z), z]))
+    return pts
+
+
+def build_keel_stem(mb, mat, width=0.022, depth=0.035, stem_w=0.02, w=0.6):
+    """Bar keel along the bottom, round forefoot, stem bar up the bow."""
+    kp = keel_line(STERN_Z + 0.02, BOW_Z - 0.02, 34)
+    top = np.array([0.0, sheer_y(BOW_Z) + 0.01, BOW_Z + 0.004])
+    cz = BOW_Z + 0.004
+    kb = keel_y(BOW_Z)
+    for y in np.linspace(kb + 0.03, top[1], 8):
+        kp.append(np.array([0.0, y, cz]))
+    kp = chaikin(kp, 1)
+    frames = []
+    for i in range(len(kp)):
+        t = nrm(kp[min(i + 1, len(kp) - 1)] - kp[max(i - 1, 0)])
+        out = np.array([0.0, -t[2], t[1]])
+        frames.append((np.array([1.0, 0, 0]), out))
+    prof = [(-1.0, -0.6), (-1.0, 0.5), (-0.7, 0.9), (0.0, 1.0), (0.7, 0.9), (1.0, 0.5), (1.0, -0.6)]
+    prof = [(a * width * 0.5, d * depth) for (a, d) in prof]
+    sweep(mb, kp, frames, prof, caps=(True, True), mat=mat, w=w)
+
+
+# ================================================================ components (shared)
+WHEEL_TILT = -0.5
+
+
+def wheel_frame(hub):
+    M = frame_m(hub, np.array([1.0, 0, 0]), np.array([0.0, math.cos(WHEEL_TILT), math.sin(WHEEL_TILT)]))
+    return np.array(M)
+
+
+def build_wheel(hub, style):
+    """Ship's wheel at hub (Godot), grips (rim) at radius 0.22, spokes, hub; part WheelSpin."""
+    Wn = wheel_frame(hub)
+    wX, wY, wZ = Wn[:3, 0], Wn[:3, 1], Wn[:3, 2]
+
+    def wl(p):
+        return (Wn @ np.array([p[0], p[1], p[2], 1.0]))[:3]
+    mb = MB(uvw=1.6)
+    R = 0.22
+    if style == "classic":
+        rim_m, spoke_m, hub_m, n_sp, rr = BI["wood"], BI["wood"], BI["brass"], 8, (0.019, 0.024)
+    elif style == "destroyer":
+        rim_m, spoke_m, hub_m, n_sp, rr = BI["black"], BI["steel"], BI["black"], 6, (0.016, 0.016)
+    else:
+        rim_m, spoke_m, hub_m, n_sp, rr = BI["wood"], BI["chrome"], BI["chrome"], 3, (0.015, 0.017)
+    path, frames = [], []
+    for k in range(48):
+        a = 2 * math.pi * k / 48
+        rad = np.array([math.cos(a), math.sin(a), 0.0])
+        path.append(wl(rad * R))
+        frames.append((wX * rad[0] + wY * rad[1], wZ))
+    rimp = [(rr[0] * math.cos(2 * math.pi * k / 10 + 0.3), rr[1] * math.sin(2 * math.pi * k / 10 + 0.3)) for k in range(10)]
+    sweep(mb, path, frames, rimp, closed_path=True, mat=rim_m)
+    for k in range(n_sp):
+        a = 2 * math.pi * k / n_sp + (math.pi / 2 if n_sp == 3 else 0.0)
+        d = wX * math.cos(a) + wY * math.sin(a)
+        if style == "classic":
+            prof = [(0.0, 0.04), (0.012, 0.045), (0.016, 0.065), (0.011, 0.085), (0.009, 0.2), (0.011, 0.24),
+                    (0.017, 0.258), (0.012, 0.28), (0.018, 0.305), (0.013, 0.325), (0.006, 0.334), (0.0, 0.336)]
+            lathe(mb, hub, d, prof, 8, mat=spoke_m, ref=wZ)
+        elif style == "destroyer":
+            lathe(mb, hub, d, [(0.0, 0.03), (0.011, 0.035), (0.009, 0.215), (0.0, 0.216)], 8, mat=spoke_m, ref=wZ)
+            # knob handle outside the rim
+            lathe(mb, hub, d, [(0.0, 0.228), (0.012, 0.232), (0.016, 0.26), (0.018, 0.29), (0.012, 0.3), (0.0, 0.302)],
+                  8, mat=BI["black"], ref=wZ)
+        else:
+            # dished chrome spoke: flat bar from the hub up to the rim
+            p0 = hub + d * 0.03 + wZ * 0.035
+            p1 = hub + d * 0.215
+            pth = [p0 + (p1 - p0) * t for t in np.linspace(0, 1, 6)]
+            fr = [(nrm(np.cross(wZ, d)), wZ)] * 6
+            sweep(mb, pth, fr, rrect(0.014, 0.004, 0.003, 2), caps=(True, True), mat=spoke_m)
+    if style == "classic":
+        lathe(mb, hub, wZ, [(0.0, -0.06), (0.022, -0.06), (0.03, -0.05), (0.034, -0.04), (0.05, -0.034),
+                            (0.056, -0.012), (0.054, 0.02), (0.042, 0.04), (0.024, 0.05), (0.024, 0.08)], 16, mat=hub_m)
+    elif style == "destroyer":
+        lathe(mb, hub, wZ, [(0.0, -0.045), (0.03, -0.045), (0.042, -0.03), (0.045, 0.01), (0.035, 0.03),
+                            (0.022, 0.04), (0.022, 0.08)], 14, mat=hub_m)
+    else:
+        lathe(mb, hub, wZ, [(0.0, -0.02), (0.03, -0.02), (0.04, -0.005), (0.045, 0.02), (0.04, 0.04),
+                            (0.022, 0.05), (0.022, 0.08)], 16, mat=hub_m)
+        lathe(mb, hub + wZ * -0.02, wZ, [(0.0, -0.012), (0.022, -0.01), (0.03, 0.0)], 12, mat=BI["black"])
+    tag(mb.to_object("WheelSpin", B_MATS), "WheelSpin")
+    PIVOT["WheelSpin"] = (hub, Wn)
+
+
+def console_profile(hub, floor_y, front_z, top_y=None, aft=0.08):
+    """(z, y) outline of a helm console whose sloped face carries the wheel shaft."""
+    AX = np.array([0.0, math.sin(-WHEEL_TILT), math.cos(-WHEEL_TILT)])
+    FACE_P = hub + AX * 0.15
+    fd = np.array([0.0, AX[2], -AX[1]])
+    f_top = FACE_P + fd * 0.11
+    f_bot = FACE_P - fd * 0.34
+    if top_y is None:
+        top_y = f_top[1] + 0.02
+    prof = [(f_bot[2] - aft, floor_y), (front_z, floor_y), (front_z, top_y), (f_top[2] + 0.06, f_top[1] + 0.035),
+            (f_top[2], f_top[1]), (f_bot[2], f_bot[1]), (f_bot[2] - aft, f_bot[1] - 0.06)]
+    return prof, AX, FACE_P, fd, f_top, f_bot
+
+
+def helm_shaft(mb, hub, AX, mat):
+    lathe(mb, hub, AX, [(0.0, 0.075), (0.017, 0.075), (0.017, 0.14), (0.046, 0.142), (0.052, 0.148), (0.052, 0.153)],
+          12, mat=mat)
+
+
+def gauge(mb, c, n, r=0.035, bezel="chrome"):
+    n = nrm(n)
+    lathe(mb, c, n, [(0.0, 0.0), (r + 0.006, 0.0), (r + 0.007, 0.006), (r + 0.004, 0.012), (r, 0.01)], 14, mat=BI[bezel])
+    lathe(mb, c, n, [(r, 0.01), (r * 0.8, 0.0085), (0.0, 0.008)], 14, mat=BI["gauge"])
+    lathe(mb, c + n * 0.009, n, [(0.0, 0.0), (r * 0.95, 0.0), (r * 0.6, 0.005), (0.0, 0.006)], 14, mat=BI["lens_w"])
+
+
+def build_prop(pp, radius, blades, mat, hub_r=None, hub_len=None):
+    mb = MB(uvw=0.5)
+    hub_r = hub_r or radius * 0.24
+    hub_len = hub_len or radius * 0.75
+    lathe(mb, pp, (0, 0, 1), [(0.0, hub_len * 0.25), (hub_r * 0.85, hub_len * 0.25), (hub_r, 0.0),
+                              (hub_r, -hub_len * 0.35), (hub_r * 0.82, -hub_len * 0.7), (hub_r * 0.5, -hub_len * 0.9),
+                              (0.0, -hub_len)], 14, mat=mat, ref=np.array([0, 1.0, 0]))
+    pitch = radius * 2.0 * 1.1
+    r0 = hub_r * 0.95
+    for b in range(blades):
+        phi0 = 2 * math.pi * b / blades
+        nr, nc = 8, 7
+        tops, bots = [], []
+        for i in range(nr):
+            r = r0 + (radius - r0) * (i / (nr - 1))
+            q = (r - r0) / (radius - r0)
+            chord = (radius * 0.95 / blades * 2.2) * max(1 - q ** 2.4, 0.0) ** 0.5 + radius * 0.12 * (1 - q) + radius * 0.07
+            beta = math.atan(pitch / (2 * math.pi * r))
+            skew = 0.35 * q * q
+            rowt, rowb = [], []
+            for j in range(nc):
+                c = -1 + 2 * j / (nc - 1)
+                arc = c * chord * 0.5
+                phi = phi0 + skew + arc * math.cos(beta) / r
+                z = -hub_len * 0.3 - arc * math.sin(beta)
+                th = (radius * 0.06 * (1 - 0.75 * q)) * math.sqrt(max(1 - c * c, 0.0)) * 0.5
+                et = np.array([-math.sin(phi), math.cos(phi), 0.0])
+                nn = et * math.sin(beta) + np.array([0, 0, 1.0]) * math.cos(beta)
+                p = pp + np.array([r * math.cos(phi), r * math.sin(phi), z])
+                if abs(c) < 1 and i < nr - 1:
+                    rowt.append(mb.vert(p + nn * th))
+                    rowb.append(mb.vert(p - nn * th))
+                else:
+                    v = mb.vert(p)
+                    rowt.append(v)
+                    rowb.append(v)
+            tops.append(rowt)
+            bots.append(rowb)
+        for grid, sg in ((tops, 1), (bots, -1)):
+            for i in range(nr - 1):
+                for j in range(nc - 1):
+                    idx = [grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]]
+                    keep = []
+                    for q_ in idx:
+                        if q_ not in keep:
+                            keep.append(q_)
+                    if len(keep) < 3:
+                        continue
+                    fc = sum((mb.v[q_] for q_ in keep), np.zeros(3)) / len(keep)
+                    rr_ = fc - pp
+                    phi = math.atan2(rr_[1], rr_[0])
+                    et = np.array([-math.sin(phi), math.cos(phi), 0.0])
+                    beta = math.atan(pitch / (2 * math.pi * max(math.hypot(rr_[0], rr_[1]), 1e-3)))
+                    nn = et * math.sin(beta) + np.array([0, 0, 1.0]) * math.cos(beta)
+                    uvs = [(jj * 0.02 + (0.3 if sg < 0 else 0.0) + b, ii * 0.02) for (ii, jj) in
+                           ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))]
+                    seen, uk = [], []
+                    for q_, uv_ in zip(idx, uvs):
+                        if q_ not in seen:
+                            seen.append(q_)
+                            uk.append(uv_)
+                    gps = [tuple(mb.v[q_] - pp) for q_ in keep]
+                    mb.face(keep, uk, gps, 0.3, mat, nn * sg)
+    tag(mb.to_object("Prop", B_MATS), "Prop")
+    PIVOT["Prop"] = (np.asarray(pp, float), None)
+
+
+def build_shaft(mb, pp, hub_len, exit_z, strut_z, shaft_r, mat_shaft, mat_strut, legs=2):
+    """Shaft from the prop hub forward/up into the hull at exit_z; V strut at strut_z."""
+    y_exit = keel_y(exit_z) + 0.02
+    p_exit = np.array([pp[0], y_exit, exit_z])
+    p_hub = np.array(pp) + np.array([0.0, 0.0, hub_len * 0.25])
+    tube(mb, [p_hub, p_exit], shaft_r, 10, mat_shaft, caps=(False, False), w=0.4)
+    # shaft log fairing at the hull
+    d = nrm(p_exit - p_hub)
+    lathe(mb, p_exit - d * 0.12, d, [(0.0, -0.06), (shaft_r * 1.6, -0.03), (shaft_r * 2.2, 0.06), (shaft_r * 2.6, 0.16),
+                                     (shaft_r * 2.4, 0.2)], 10, mat=mat_strut, w=0.4)
+    t = (strut_z - p_hub[2]) / (p_exit[2] - p_hub[2])
+    pc = p_hub + (p_exit - p_hub) * t
+    lathe(mb, pc - d * 0.07, d, [(0.0, -0.01), (shaft_r * 2.0, 0.0), (shaft_r * 2.4, 0.02), (shaft_r * 2.4, 0.12),
+                                 (shaft_r * 2.0, 0.14), (0.0, 0.15)], 10, mat=mat_strut, w=0.4)
+    for sgn in ((-1, 1) if legs == 2 else (0,)):
+        top = np.array([pc[0] + sgn * 0.16 * SX, 0.0, pc[2]])
+        top[1] = (hull_x_at_y(pc[2], 0.0) and 0.0)
+        # find the hull bottom height at that x
+        sec = section(pc[2])
+        ys = [sec.point(s)[1] for s in np.linspace(0, 1, 200)]
+        xs = [sec.point(s)[0] for s in np.linspace(0, 1, 200)]
+        top[1] = float(np.interp(abs(top[0]), xs, ys)) + 0.02
+        pth = [pc + np.array([sgn * 0.02, 0.0, 0.0]), top]
+        fr = [(np.array([0, 0, 1.0]), nrm(np.cross(np.array([0, 0, 1.0]), pth[1] - pth[0])))] * 2
+        foil_p = [(0.045 * math.cos(2 * math.pi * k / 10), 0.011 * math.sin(2 * math.pi * k / 10)) for k in range(10)]
+        sweep(mb, pth, fr, foil_p, caps=(False, False), mat=mat_strut, w=0.4)
+
+
+def build_rudder(rp, chord, height, thick, mat, part="Rudder"):
+    """Balanced spade rudder; rp = point on the stock axis at the hull bottom."""
+    mb = MB(uvw=0.45)
+    rp = np.asarray(rp, float)
+    # stock up into the hull
+    lathe(mb, rp + np.array([0, -0.06, 0]), (0, 1, 0), [(0.0, 0.0), (thick * 0.45, 0.0), (thick * 0.45, 0.22),
+                                                       (0.0, 0.221)], 10, mat=mat)
+    lathe(mb, rp + np.array([0, -0.02, 0]), (0, 1, 0), [(0.0, -0.02), (thick * 1.2, -0.02), (thick * 1.2, 0.0),
+                                                       (0.0, 0.001)], 12, mat=mat)
+    rings = []
+    ny = 7
+    for i in range(ny):
+        t = i / (ny - 1)
+        y = rp[1] - 0.04 - height * t
+        c = chord * (1.0 - 0.18 * t)
+        zf = rp[2] + c * 0.24 - 0.03 * t
+        zb = rp[2] - c * 0.76 + 0.02 * t
+        ring = []
+        for k in range(14):
+            a = 2 * math.pi * k / 14
+            u = 0.5 - 0.5 * math.cos(a)
+            th = thick * 2.4 * math.sqrt(max(u, 0.0)) * (1 - u) ** 1.1 * 0.55 + 0.0015
+            x = th * (1 if math.sin(a) >= 0 else -1)
+            ring.append((x, y, zf - (zf - zb) * u))
+        rings.append(ring)
+    vid = [[mb.vert(np.array(p) + np.array([rp[0], 0, 0])) for p in r] for r in rings]
+    cen = [np.mean([np.array(p) for p in r], axis=0) + np.array([rp[0], 0, 0]) for r in rings]
+    for i in range(ny - 1):
+        for k in range(14):
+            k2 = (k + 1) % 14
+            idx = [vid[i][k], vid[i][k2], vid[i + 1][k2], vid[i + 1][k]]
+            fc = sum((mb.v[q] for q in idx), np.zeros(3)) / 4
+            uvs = [(k * 0.04, i * 0.08), ((k + 1) * 0.04, i * 0.08), ((k + 1) * 0.04, (i + 1) * 0.08), (k * 0.04, (i + 1) * 0.08)]
+            gps = [tuple(mb.v[q] - rp) for q in idx]
+            mb.face(idx, uvs, gps, 0.4, mat, fc - (cen[i] + cen[i + 1]) * 0.5)
+    for i, sgn in ((0, 1.0), (ny - 1, -1.0)):
+        c = mb.vert(cen[i])
+        for k in range(14):
+            k2 = (k + 1) % 14
+            idx = [c, vid[i][k], vid[i][k2]]
+            mb.face(idx, [(0.5, 0.5), (0.5 + k * 0.01, 0.6), (0.5 + k2 * 0.01, 0.6)], [tuple(mb.v[q] - rp) for q in idx],
+                    0.4, mat, np.array([0, sgn, 0]))
+    tag(mb.to_object(part, B_MATS), part)
+    PIVOT[part] = (rp, None)
+
+
+def horn_cleat(mb, o, along, up, length=0.15, mat=None, r=0.0085):
+    along = nrm(along)
+    up = nrm(up)
+    side = np.cross(up, along)
+    pth, fr = [], []
+    for k in range(9):
+        u = (k / 8.0 - 0.5) * length
+        h = length * 0.21 - 0.5 * (2 * u / length) ** 2 * length * 0.08
+        pth.append(o + along * u + up * h)
+        tt = nrm(along + up * (-(2 * u / length) * 0.16))
+        fr.append((side, nrm(up - tt * np.dot(up, tt))))
+
+    def sc(i):
+        f = 1.0 - 0.45 * abs(i / 8.0 - 0.5) * 2
+        return (f, f)
+    sweep(mb, pth, fr, circle(r * length / 0.15, 8), caps=(True, True), mat=mat, scale_fn=sc)
+    for sgn in (-1, 1):
+        lathe(mb, o + along * sgn * length * 0.2, up, [(0.0, -0.002), (0.016 * length / 0.15, -0.002),
+                                                     (0.016 * length / 0.15, 0.004), (0.009 * length / 0.15, 0.01),
+                                                     (0.008 * length / 0.15, length * 0.19), (0.0, length * 0.2)], 8, mat=mat)
+
+
+def bollard_pair(mb, base, along, r=0.05, h=0.2, gap=0.26, mat=None, plate=True):
+    along = nrm(along)
+    side = np.cross(np.array([0, 1.0, 0]), along)
+    if plate:
+        bm = box_bm(gap + r * 3.0, r * 2.8, 0.02, 0.006)
+        ob = bm_to_object(bm, "bplate", B_MATS, local_to_godot=frame_m(base + np.array([0, 0.01, 0]), along, side),
+                          mat=mat, uvw=0.8)
+        tag(ob)
+    for sgn in (-1, 1):
+        c = base + along * sgn * gap * 0.5
+        lathe(mb, c, (0, 1, 0), [(0.0, 0.0), (r * 1.25, 0.0), (r * 1.2, 0.03), (r, 0.05), (r * 0.94, h * 0.75),
+                                 (r * 1.0, h * 0.85), (r * 1.35, h * 0.9), (r * 1.35, h * 0.97), (r * 1.2, h), (0.0, h + 0.004)],
+              14, mat=mat)
+
+
+def mushroom_vent(mb, base, r=0.06, h=0.22, mat=None):
+    lathe(mb, base, (0, 1, 0), [(0.0, 0.0), (r * 1.6, 0.0), (r * 1.6, 0.012), (r * 0.62, 0.02), (r * 0.6, h * 0.72),
+                                (r * 1.5, h * 0.78), (r * 1.55, h * 0.86), (r * 1.2, h * 0.97), (0.0, h)], 14, mat=mat)
+
+
+def life_ring(pos, normal, R=0.3, r=0.055, holder=None):
+    mb = MB(uvw=0.8)
+    n = nrm(normal)
+    ref = np.array([0, 1.0, 0]) if abs(n[1]) < 0.9 else np.array([1.0, 0, 0])
+    e1 = nrm(ref - n * np.dot(ref, n))
+    e2 = np.cross(n, e1)
+    path, frames = [], []
+    for k in range(32):
+        a = 2 * math.pi * k / 32
+        rad = e1 * math.cos(a) + e2 * math.sin(a)
+        path.append(pos + rad * R)
+        frames.append((rad, n))
+    prof = [(r * 1.05 * math.cos(2 * math.pi * k / 10), r * 0.85 * math.sin(2 * math.pi * k / 10)) for k in range(10)]
+    sweep(mb, path, frames, prof, closed_path=True, mat=BI["lifering"], gofs=np.zeros(3))
+    # grab line in 4 festoons
+    for q in range(4):
+        pts = []
+        for k in range(9):
+            a = 2 * math.pi * (q + k / 8.0) / 4
+            rad = e1 * math.cos(a) + e2 * math.sin(a)
+            sag = math.sin(math.pi * k / 8.0) * 0.035
+            pts.append(pos + rad * (R + r * 1.0 + sag) + n * r * 0.2)
+        tube(mb, pts, 0.006, 5, BI["rope"], caps=(True, True), up=n)
+    return mb
+
+
+def rope_coil(mb, cc, R=0.14, turns=4.0, rope_r=0.011, seg=22, mat=None, tail=None):
+    pts = []
+    nseg = int(turns * seg)
+    for k in range(nseg + 1):
+        a = 2 * math.pi * k / seg
+        lap = k / float(seg)
+        rr = R - 0.005 * lap + 0.007 * math.sin(a * 2 + lap)
+        yy = rope_r + 0.004 * math.sin(a + 0.7 * lap) + (rope_r * 1.2 if lap > turns - 1 else 0.0) * smoothstep(turns - 1, turns - 0.4, lap)
+        pts.append(cc + np.array([math.cos(a) * rr * 1.06, yy, math.sin(a) * rr * 0.94]))
+    if tail is not None:
+        last = pts[-1]
+        for f in np.linspace(0.1, 1.0, 8):
+            pts.append(last + (tail - last) * f + np.array([0, 0.05 * math.sin(math.pi * f), 0]))
+    tube(mb, pts, rope_r, 6, mat, caps=(True, True))
+
+
+def fender(mb, top, bot, r=0.07, mat=None, rope_to=None):
+    ax = top - bot
+    ln = np.linalg.norm(ax)
+    ax = ax / ln
+    prof = [(0.0, -0.005), (r * 0.33, -0.004), (r * 0.68, r * 0.18), (r * 0.88, r * 0.53), (r, r * 1.05), (r * 1.01, ln * 0.5),
+            (r, ln - r * 1.05), (r * 0.88, ln - r * 0.53), (r * 0.68, ln - r * 0.18), (r * 0.33, ln + 0.004), (0.0, ln + 0.005)]
+    lathe(mb, bot, ax, prof, 14, mat=mat)
+    lathe(mb, top + ax * 0.005, ax, [(0.0, 0.0), (0.012, 0.0), (0.01, 0.022), (0.0, 0.024)], 8, mat=mat)
+    if rope_to is not None:
+        pts = chaikin([top + ax * 0.02] + list(rope_to), 2)
+        tube(mb, pts, 0.005, 6, BI["rope"])
+
+
+def searchlight(mb, base, aim=(0, 0, 1), r=0.11, mat=None, lens="lens_w"):
+    """Pedestal + yoke + drum; returns the lens centre."""
+    aim = nrm(aim)
+    lathe(mb, base, (0, 1, 0), [(0.0, 0.0), (0.07, 0.0), (0.07, 0.015), (0.03, 0.03), (0.028, 0.14), (0.05, 0.15),
+                                (0.05, 0.165), (0.0, 0.166)], 12, mat=mat)
+    c = base + np.array([0, 0.165 + r + 0.03, 0])
+    side = nrm(np.cross(np.array([0, 1.0, 0]), aim))
+    for sgn in (-1, 1):
+        pth = [base + np.array([0, 0.165, 0]) + side * sgn * 0.04, base + np.array([0, 0.18, 0]) + side * sgn * (r + 0.025),
+               c + side * sgn * (r + 0.025)]
+        tube(mb, pth, 0.012, 6, mat, caps=(True, True))
+        lathe(mb, c + side * sgn * (r + 0.03), side * sgn, [(0.0, -0.02), (0.022, -0.02), (0.022, 0.0), (0.0, 0.001)], 10, mat=mat)
+    lathe(mb, c - aim * r * 1.1, aim, [(0.0, -0.02), (r * 0.5, -0.02), (r * 0.85, 0.02), (r, 0.12), (r, r * 2.0),
+                                       (r * 1.08, r * 2.0), (r * 1.08, r * 2.0 + 0.03), (r * 0.98, r * 2.0 + 0.032)], 16, mat=mat)
+    lathe(mb, c - aim * r * 1.1, aim, [(r * 0.98, r * 2.0 + 0.032), (r * 0.6, r * 2.0 + 0.04), (0.0, r * 2.0 + 0.042)], 16,
+          mat=BI[lens])
+    # handle at the back
+    tube(mb, [c - aim * r * 1.1 + np.array([0, 0.03, 0]), c - aim * (r * 1.1 + 0.1) + np.array([0, 0.03, 0]),
+              c - aim * (r * 1.1 + 0.13) - np.array([0, 0.03, 0])], 0.008, 6, BI["black"])
+    return c + aim * (r * 0.95)
+
+
+def nav_light(mb, pos, facing, lens, housing):
+    f = nrm(facing)
+    side = nrm(np.cross(np.array([0, 1.0, 0]), f))
+    bm = box_bm(0.1, 0.11, 0.08, 0.008)
+    ob = bm_to_object(bm, "navbox", B_MATS, local_to_godot=frame_m(pos, side, np.array([0, 1.0, 0])), mat=BI[housing])
+    tag(ob)
+    lathe(mb, pos + f * 0.035, f, [(0.0, 0.0), (0.035, 0.0), (0.038, 0.01), (0.03, 0.022), (0.0, 0.026)], 10, mat=BI[lens])
+
+
+def stanchion_rail(mb, pts_rail, posts, r_rail=0.019, r_post=0.016, mat=None, post_base=True):
+    tube(mb, chaikin(pts_rail, 2), r_rail, 8, mat)
+    for (top, bot) in posts:
+        tube(mb, [bot, top], r_post, 8, mat, caps=(False, False))
+        if post_base:
+            lathe(mb, bot, (0, 1, 0), [(0.0, 0.0), (r_post * 2.6, 0.0), (r_post * 2.4, 0.01), (r_post * 1.3, 0.03),
+                                       (r_post * 1.2, 0.06)], 10, mat=mat)
+
+
+def jerrycan(center, yaw, mat):
+    xd = np.array([math.cos(yaw), 0, math.sin(yaw)])
+    bm = box_bm(0.34, 0.47, 0.165, 0.02)
+    for v in bm.verts:
+        # X-pattern press
+        if abs(v.co.z) > 0.07 and abs(v.co.x) < 0.12 and abs(v.co.y) < 0.18:
+            v.co.z *= 0.95
+    ob = bm_to_object(bm, "jerry", B_MATS, local_to_godot=frame_m(center + np.array([0, 0.235, 0]), xd, np.array([0, 1.0, 0])),
+                      mat=BI[mat])
+    tag(ob)
+    mb = MB()
+    top = center + np.array([0, 0.47, 0])
+    for k in range(3):
+        o = top + xd * (-0.1 + 0.06 * k)
+        tube(mb, [o + np.array([0, -0.005, -0.03]), o + np.array([0, 0.03, -0.03]), o + np.array([0, 0.03, 0.03]),
+                  o + np.array([0, -0.005, 0.03])], 0.009, 6, BI[mat])
+    lathe(mb, top + xd * 0.12 + np.array([0, -0.02, 0]), (0.5, 1, 0), [(0.0, 0.0), (0.025, 0.0), (0.025, 0.04), (0.0, 0.041)],
+          10, mat=BI["black"])
+    tag(mb.to_object("jerry_h", B_MATS))
+
+
+def bolts_line(mb, p0, p1, n, normal, r=0.008, mat=None):
+    for k in range(n):
+        c = p0 + (p1 - p0) * (k + 0.5) / n
+        lathe(mb, c, normal, [(0.0, 0.0), (r, 0.0), (r * 0.8, r * 0.5), (0.0, r * 0.65)], 6, mat=mat)
+
+
+def windlass_anchor(base_z, mat_body, mat_metal, chain_end):
+    """Small capstan windlass on the foredeck, chain to the bow roller, anchor hung on the roller."""
+    mb = MB()
+    dy = DECK_TOP(base_z)
+    base = np.array([0.0, dy, base_z])
+    bm = box_bm(0.34, 0.24, 0.16, 0.02)
+    tag(bm_to_object(bm, "windlass", B_MATS, local_to_godot=frame_m(base + np.array([0, 0.08, 0]), (1, 0, 0), (0, 1, 0)),
+                     mat=BI[mat_body]))
+    lathe(mb, base + np.array([0, 0.16, 0]), (0, 1, 0), [(0.0, 0.0), (0.09, 0.0), (0.07, 0.02), (0.06, 0.1), (0.085, 0.12),
+                                                         (0.085, 0.14), (0.0, 0.145)], 14, mat=BI[mat_metal])
+    lathe(mb, base + np.array([0.17, 0.08, 0]), (1, 0, 0), [(0.0, 0.0), (0.07, 0.0), (0.07, 0.05), (0.03, 0.06), (0.0, 0.061)],
+          12, mat=BI[mat_metal])
+    # chain: links along a sagging line
+    start = base + np.array([0.18, 0.1, 0.0])
+    end = np.asarray(chain_end, float)
+    n = int(np.linalg.norm(end - start) / 0.055)
+    for k in range(n):
+        t = (k + 0.5) / n
+        c = start + (end - start) * t + np.array([0, -0.04 * math.sin(math.pi * t), 0])
+        d = nrm(end - start)
+        rot = (k % 2) * math.pi / 2
+        side = nrm(np.cross(d, np.array([0, 1.0, 0])))
+        up = np.cross(side, d)
+        nn = side * math.cos(rot) + up * math.sin(rot)
+        e1 = d
+        e2 = np.cross(nn, e1)
+        pth, fr = [], []
+        for j in range(8):
+            a = 2 * math.pi * j / 8
+            pth.append(c + e1 * math.cos(a) * 0.03 + e2 * math.sin(a) * 0.016)
+            rad = nrm(e1 * math.cos(a) / 0.03 + e2 * math.sin(a) / 0.016)
+            fr.append((rad, nn))
+        sweep(mb, pth, fr, circle(0.006, 5), closed_path=True, mat=BI[mat_metal])
+    tag(mb.to_object("windlass_parts", B_MATS))
+    return end
+
+
+def anchor(mb, crown, shank_dir, flukes_dir, size, mat):
+    """Stockless (Hall) anchor: shank + crown + two flukes."""
+    sd = nrm(shank_dir)
+    fd = nrm(flukes_dir)
+    side = nrm(np.cross(sd, fd))
+    top = crown + sd * size
+    bm = box_bm(size, size * 0.12, size * 0.08, 0.008)
+    ob = bm_to_object(bm, "shank", B_MATS, local_to_godot=frame_m((crown + top) * 0.5, sd, side), mat=mat)
+    tag(ob)
+    lathe(mb, top, sd, [(0.0, -0.01), (size * 0.09, -0.01), (size * 0.1, size * 0.05), (size * 0.06, size * 0.12),
+                        (0.0, size * 0.13)], 10, mat=mat)
+    for sgn in (-1, 1):
+        bm = box_bm(size * 0.55, size * 0.3, size * 0.06, 0.008)
+        for v in bm.verts:
+            t = (v.co.x + size * 0.275) / (size * 0.55)
+            v.co.y *= 1.0 - 0.6 * t
+        d = nrm(sd * 0.75 + side * sgn * 0.35 + fd * 0.55)
+        ob = bm_to_object(bm, "fluke", B_MATS, local_to_godot=frame_m(crown + d * size * 0.27, d, fd), mat=mat)
+        tag(ob)
+    bm = box_bm(size * 0.5, size * 0.2, size * 0.18, 0.01)
+    tag(bm_to_object(bm, "crown", B_MATS, local_to_godot=frame_m(crown, side, sd), mat=mat))

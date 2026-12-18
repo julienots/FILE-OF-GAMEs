@@ -1282,6 +1282,130 @@ def gen_music_finale():
     return normalize(x, -3.0)
 
 
+# ============================================================== 1.1: combat & creatures
+def gen_cannon():
+    rng = np.random.default_rng(1101)
+    dur = 3.2
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    crack = rng.standard_normal(n) * np.exp(-t / 0.006)
+    f = 75 * np.exp(-t / 0.25) + 34
+    boom = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.55)
+    tail = lp(rng.standard_normal(n), 180) * np.exp(-t / 0.9) * (1 - np.exp(-t / 0.02))
+    mid = bp(rng.standard_normal(n), 300, 2500) * np.exp(-t / 0.12)
+    x = dbg(-4) * nr(crack) + nr(boom) * 1.2 + dbg(-3) * nr(tail) + dbg(-8) * nr(mid)
+    # distant cliffs echo
+    d = int(0.62 * SR)
+    echo = np.zeros(n)
+    echo[d:] = lp(x[:-d], 900) * 0.28
+    x = x + echo
+    ir = make_ir(2.6, rng, stereo=False, predelay=0.02, damp=1800)
+    x = reverb(x, ir, 0.35)
+    return normalize(fade(hp(x, 25), SR, 0.0005, 0.6), -1.0, crest=17)
+
+
+def gen_harpoon():
+    rng = np.random.default_rng(1102)
+    dur = 1.4
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    thunk = resonate(rng.standard_normal(n) * np.exp(-t / 0.004), [120, 260, 410], [30, 50, 80], [1.0, 0.6, 0.4])
+    hiss = bp(rng.standard_normal(n), 1800, 7000) * np.exp(-t / 0.08)
+    fz = 900 * np.exp(-t / 0.5) + 300
+    whizz = nb_noise(fz, 60, rng) * bump(t, 0.03, 0.12, 1.5) * np.exp(-t / 0.45)
+    ring = resonate(rng.standard_normal(n) * np.exp(-t / 0.002), [1830, 2950, 4410], [6, 9, 12], [1.0, 0.5, 0.3])
+    x = nr(thunk) + dbg(-4) * nr(hiss) + dbg(-8) * nr(whizz) + dbg(-16) * nr(ring)
+    ir = make_ir(0.9, rng, stereo=False, predelay=0.01, damp=3000)
+    x = reverb(x, ir, 0.2)
+    return normalize(fade(hp(x, 50), SR, 0.0005, 0.3), -2.0, crest=16)
+
+
+def gen_flare():
+    rng = np.random.default_rng(1103)
+    dur = 2.6
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    pop = lp(rng.standard_normal(n), 2500) * np.exp(-t / 0.01)
+    fizz = bp(rng.standard_normal(n), 2000, 9000) * (1 - np.exp(-t / 0.05)) * np.exp(-t / 1.4)
+    idx = poisson_idx(lambda tt: 40 * np.exp(-tt / 1.2), n, rng)
+    crackle = scatter(n, idx, rng.lognormal(0, 0.5, len(idx)), np.hanning(int(0.0015 * SR) + 3))
+    whoosh = bp(rng.standard_normal(n), 400, 2000) * bump(t, 0.05, 0.35, 1.5)
+    x = dbg(-2) * nr(pop) + nr(fizz) + dbg(-6) * nr(hp(crackle, 1500)) + dbg(-5) * nr(whoosh)
+    return normalize(fade(hp(x, 80), SR, 0.001, 0.5), -3.0, crest=16)
+
+
+def gen_rumble():
+    rng = np.random.default_rng(1104)
+    dur = 2.6
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    env = bump(t, 0.0, 0.9, 1.4)
+    body = lp(rng.standard_normal(n), 110, order=4) * (0.6 + 0.4 * rand_curve(dur, 0.2, rng)(t))
+    sub = np.sin(2 * np.pi * np.cumsum(38 + 6 * rand_curve(dur, 0.4, rng)(t)) / SR)
+    groan = resonate(lp(rng.standard_normal(n), 400), [95, 180, 260], [12, 20, 30], [1.0, 0.5, 0.3])
+    x = (nr(body) + dbg(-2) * nr(sub) + dbg(-10) * nr(groan)) * env
+    ir = make_ir(2.0, rng, stereo=False, predelay=0.03, damp=600)
+    x = reverb(x, ir, 0.5)
+    return normalize(fade(hp(x, 22), SR, 0.2, 0.6), -2.0)
+
+
+def gen_squid_roar():
+    rng = np.random.default_rng(1105)
+    dur = 3.4
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    f0 = 62 * np.exp(-t / 3.0) + 30 + 3 * rand_curve(dur, 0.15, rng)(t)
+    ph = np.cumsum(f0) / SR
+    buzz = sg.sawtooth(2 * np.pi * ph) + 0.4 * rng.standard_normal(n)
+    voice = resonate(buzz, [220, 480, 900, 1600], [60, 90, 140, 200], [1.0, 0.7, 0.35, 0.15])
+    env = bump(t, 0.0, 0.5, 1.2) * fade(np.ones(n), SR, 0.08, 1.2)
+    gush = bp(rng.standard_normal(n), 200, 3000) * bump(t, 0.1, 0.4, 1.3)
+    bub = np.zeros(n)
+    for _ in range(60):
+        st = int(rng.uniform(0.0, dur - 0.3) * SR)
+        b = bubble(rng.uniform(150, 900), rng.uniform(0.02, 0.08), rng=rng)
+        e = min(n, st + len(b))
+        bub[st:e] += b[:e - st] * rng.uniform(0.3, 1.0)
+    x = nr(voice) * env + dbg(-6) * nr(gush) + dbg(-10) * nr(bub)
+    ir = make_ir(2.4, rng, stereo=False, predelay=0.02, damp=1200)
+    x = reverb(lp(x, 2500), ir, 0.45)
+    return normalize(fade(hp(x, 25), SR, 0.01, 0.8), -1.5)
+
+
+def gen_hull_hit():
+    rng = np.random.default_rng(1106)
+    dur = 1.6
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    exc = rng.standard_normal(n) * np.exp(-t / 0.008)
+    body = resonate(exc, [70, 115, 190, 310, 520], [14, 18, 26, 40, 70], [1.0, 0.8, 0.6, 0.35, 0.2])
+    crack = hp(rng.standard_normal(n), 1200) * np.exp(-t / 0.025)
+    slosh = bp(rng.standard_normal(n), 250, 2500) * bump(t, 0.05, 0.25, 1.4)
+    x = nr(body) * 1.3 + dbg(-7) * nr(crack) + dbg(-8) * nr(slosh)
+    ir = make_ir(0.6, rng, stereo=False, predelay=0.004, damp=2200)
+    x = reverb(x, ir, 0.25)
+    return normalize(fade(hp(x, 35), SR, 0.0005, 0.4), -1.5, crest=15)
+
+
+def gen_coins():
+    rng = np.random.default_rng(1107)
+    dur = 0.9
+    n = int(dur * SR)
+    x = np.zeros(n)
+    for k in range(4):
+        st = int((0.02 + k * rng.uniform(0.06, 0.11)) * SR)
+        m = n - st
+        tt = np.arange(m) / SR
+        base = rng.uniform(2600, 3400)
+        clink = np.zeros(m)
+        for ratio, dec in [(1.0, 0.12), (2.32, 0.07), (3.9, 0.05), (5.4, 0.03)]:
+            clink += np.sin(2 * np.pi * base * ratio * tt + rng.uniform(0, 6.28)) * np.exp(-tt / dec) / ratio
+        x[st:] += clink * rng.uniform(0.5, 1.0)
+    ir = make_ir(0.5, rng, stereo=False, predelay=0.005, damp=5000)
+    x = reverb(x, ir, 0.2)
+    return normalize(fade(x, SR, 0.0005, 0.2), -6.0)
+
+
 # ============================================================== registry
 SFX = [
     # name, function, sample rate, is_loop
@@ -1307,6 +1431,13 @@ SFX = [
     ("ui_click.wav", gen_ui_click, SR, False),
     ("ui_open.wav", gen_ui_open, SR, False),
     ("horn.wav", gen_horn, SR, False),
+    ("cannon.wav", gen_cannon, SR, False),
+    ("harpoon.wav", gen_harpoon, SR, False),
+    ("flare.wav", gen_flare, SR, False),
+    ("rumble.wav", gen_rumble, SR, False),
+    ("squid_roar.wav", gen_squid_roar, SR, False),
+    ("hull_hit.wav", gen_hull_hit, SR, False),
+    ("coins.wav", gen_coins, SR, False),
     ("music_day.wav", gen_music_day, MSR, True),
     ("music_night.wav", gen_music_night, MSR, True),
     ("music_storm.wav", gen_music_storm, MSR, True),

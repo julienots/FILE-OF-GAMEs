@@ -6,6 +6,7 @@ signal new_game_requested
 signal continue_requested
 signal settings_changed
 signal dialogue_finished
+signal fire_pressed
 
 var main: Node
 var title_font: FontVariation
@@ -39,6 +40,17 @@ var journal_text: RichTextLabel
 var continue_button: Button
 var new_game_button: Button
 var _confirm_new := false
+var coins_label: Label
+var hull_bar: HullBar
+var fire_button: Button
+var fire_ring: ReloadRing
+var alert_label: Label
+var work_bar: HullBar
+var work_label: Label
+var shipyard: ShipyardUI
+var _alert_time := 0.0
+var _coins_shown := -1
+var _coins_flash := 0.0
 
 var _touch := {} # index -> "wheel" | "throttle" | "cam"
 var _touch_pos := {}
@@ -92,6 +104,14 @@ func _ready() -> void:
 	_build_gameplay()
 	_build_dialogue()
 	_build_menus()
+	shipyard = ShipyardUI.new()
+	shipyard.hud = self
+	shipyard.build(title_font, ui_font_bold)
+	menu_layer.add_child(shipyard)
+	shipyard.closed.connect(func():
+		get_tree().paused = false
+		if main and main.has_method("on_shipyard_closed"):
+			main.on_shipyard_closed())
 	fade_rect = ColorRect.new()
 	fade_rect.color = Color(0.01, 0.015, 0.02, 1.0)
 	fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -222,6 +242,96 @@ func _build_gameplay() -> void:
 	dock_button.visible = false
 	dock_button.pressed.connect(func(): dock_pressed.emit())
 	root.add_child(dock_button)
+	# crowns + hull (top right, under the speed)
+	coins_label = Label.new()
+	coins_label.anchor_left = 1.0
+	coins_label.anchor_right = 1.0
+	coins_label.offset_left = -340
+	coins_label.offset_right = -30
+	coins_label.offset_top = 64
+	coins_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	coins_label.add_theme_font_override("font", ui_font_bold)
+	coins_label.add_theme_font_size_override("font_size", 24)
+	coins_label.add_theme_color_override("font_color", Color(0.95, 0.8, 0.45))
+	coins_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
+	root.add_child(coins_label)
+	hull_bar = HullBar.new()
+	hull_bar.anchor_left = 1.0
+	hull_bar.anchor_right = 1.0
+	hull_bar.offset_left = -250
+	hull_bar.offset_right = -32
+	hull_bar.offset_top = 102
+	hull_bar.offset_bottom = 124
+	hull_bar.label = "Coque"
+	hull_bar.font = ui_font_bold
+	hull_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hull_bar)
+	# weapon / flare button (bottom right, left of the throttle)
+	fire_button = Button.new()
+	fire_button.anchor_left = 1.0
+	fire_button.anchor_right = 1.0
+	fire_button.anchor_top = 1.0
+	fire_button.anchor_bottom = 1.0
+	fire_button.offset_left = -390
+	fire_button.offset_right = -230
+	fire_button.offset_top = -350
+	fire_button.offset_bottom = -190
+	fire_button.add_theme_font_override("font", ui_font_bold)
+	fire_button.add_theme_font_size_override("font_size", 22)
+	fire_button.add_theme_stylebox_override("normal", _sb(Color(0.45, 0.1, 0.07, 0.8), 80, 6))
+	fire_button.add_theme_stylebox_override("hover", _sb(Color(0.55, 0.13, 0.08, 0.85), 80, 6))
+	fire_button.add_theme_stylebox_override("pressed", _sb(Color(0.75, 0.2, 0.1, 0.95), 80, 6))
+	fire_button.add_theme_stylebox_override("disabled", _sb(Color(0.12, 0.1, 0.1, 0.5), 80, 6))
+	fire_button.visible = false
+	fire_button.pressed.connect(func(): fire_pressed.emit())
+	root.add_child(fire_button)
+	fire_ring = ReloadRing.new()
+	fire_ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fire_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fire_button.add_child(fire_ring)
+	alert_label = Label.new()
+	alert_label.anchor_left = 0.5
+	alert_label.anchor_right = 0.5
+	alert_label.offset_left = -520
+	alert_label.offset_right = 520
+	alert_label.offset_top = 166
+	alert_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	alert_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	alert_label.add_theme_font_override("font", title_font)
+	alert_label.add_theme_font_size_override("font_size", 34)
+	alert_label.add_theme_color_override("font_color", Color(1.0, 0.62, 0.5))
+	alert_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	alert_label.add_theme_constant_override("shadow_offset_y", 2)
+	alert_label.modulate.a = 0.0
+	alert_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(alert_label)
+	work_label = Label.new()
+	work_label.anchor_left = 0.5
+	work_label.anchor_right = 0.5
+	work_label.anchor_top = 1.0
+	work_label.anchor_bottom = 1.0
+	work_label.offset_left = -200
+	work_label.offset_right = 200
+	work_label.offset_top = -150
+	work_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	work_label.add_theme_font_override("font", ui_font_bold)
+	work_label.add_theme_font_size_override("font_size", 22)
+	work_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	work_label.visible = false
+	root.add_child(work_label)
+	work_bar = HullBar.new()
+	work_bar.anchor_left = 0.5
+	work_bar.anchor_right = 0.5
+	work_bar.anchor_top = 1.0
+	work_bar.anchor_bottom = 1.0
+	work_bar.offset_left = -170
+	work_bar.offset_right = 170
+	work_bar.offset_top = -112
+	work_bar.offset_bottom = -94
+	work_bar.fixed_color = Color(0.55, 0.9, 0.8)
+	work_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	work_bar.visible = false
+	root.add_child(work_bar)
 
 func _build_dialogue() -> void:
 	dialogue_panel = PanelContainer.new()
@@ -467,7 +577,7 @@ func _slider(parent: Control, label: String, key: String, lo: float, hi: float) 
 
 # ------------------------------------------------------------------ menu flow
 func _menus() -> Array:
-	return [title_menu, pause_menu, settings_menu, journal_menu, map_menu, credits_menu]
+	return [title_menu, pause_menu, settings_menu, journal_menu, map_menu, credits_menu, shipyard]
 
 func _open(m: Control) -> void:
 	for x in _menus():
@@ -538,16 +648,27 @@ func _on_journal() -> void:
 		for i in sorted:
 			t += Game.BOTTLE_TEXTS[i] + "\n\n"
 	t += "\n[center]Phares rallumés : %d / 5[/center]" % Game.lit_count()
+	var best: Array = Game.state["bestiary"]
+	if not best.is_empty():
+		t += "\n\n[center][i]Bestiaire[/i][/center]\n\n"
+		for c in ["shark", "squid", "porpoise", "jelly"]:
+			if best.has(c):
+				t += Game.BESTIARY[c] + "\n\n"
+	var st: Dictionary = Game.state["stats"]
+	t += "\n[center]Couronnes : %d   ·   Caisses : %d   ·   Prises : %d   ·   Requins : %d   ·   Mère-Encre repoussée : %d[/center]" % [Game.coins(), int(st["crates"]), int(st["fish"]), int(st["sharks"]), int(st["squid"])]
 	journal_text.text = t
 	_open(journal_menu)
 	get_tree().paused = true
 
 func set_gameplay_visible(v: bool) -> void:
 	gameplay_visible = v
-	for c in [wheel, throttle, compass, top_bar, speed_label, objective_label]:
+	for c in [wheel, throttle, compass, top_bar, speed_label, objective_label, coins_label, hull_bar]:
 		c.visible = v
 	if not v:
 		dock_button.visible = false
+		fire_button.visible = false
+		work_bar.visible = false
+		work_label.visible = false
 		_touch.clear()
 
 # ------------------------------------------------------------------ dialogue / toasts / fades
@@ -590,6 +711,34 @@ func _tap_dialogue() -> void:
 		return
 	_last_advance_frame = f
 	_advance_dialogue()
+
+## Danger message (creatures), stays while refreshed.
+func alert(text: String, duration := 2.5) -> void:
+	alert_label.text = text
+	_alert_time = duration
+
+func set_hull(frac: float) -> void:
+	hull_bar.value = clampf(frac, 0.0, 1.0)
+
+func set_weapon(label: String, can_fire: bool, ready_frac: float, show: bool) -> void:
+	fire_button.visible = show and gameplay_visible
+	fire_button.text = label
+	fire_button.disabled = not can_fire
+	fire_ring.value = ready_frac
+
+func set_work(label: String, frac: float) -> void:
+	var on := frac >= 0.0 and gameplay_visible
+	work_bar.visible = on
+	work_label.visible = on
+	if on:
+		work_label.text = label
+		work_bar.value = frac
+
+func open_shipyard() -> void:
+	_open(shipyard)
+	shipyard.main = main
+	shipyard.open()
+	get_tree().paused = true
 
 func toast(text: String, duration := 3.5) -> void:
 	toast_label.text = text
@@ -636,6 +785,22 @@ func _process(delta: float) -> void:
 	wheel.queue_redraw()
 	throttle.queue_redraw()
 	compass.queue_redraw()
+	if _alert_time > 0.0:
+		_alert_time -= dt
+		alert_label.modulate.a = move_toward(alert_label.modulate.a, 1.0, dt * 4.0)
+	else:
+		alert_label.modulate.a = move_toward(alert_label.modulate.a, 0.0, dt * 1.5)
+	var c := Game.coins()
+	if c != _coins_shown:
+		if _coins_shown >= 0 and c > _coins_shown:
+			_coins_flash = 1.0
+		_coins_shown = c
+		coins_label.text = "%d couronnes" % c
+	_coins_flash = maxf(_coins_flash - dt * 1.2, 0.0)
+	coins_label.scale = Vector2.ONE * (1.0 + 0.12 * _coins_flash)
+	coins_label.pivot_offset = Vector2(coins_label.size.x, 0)
+	hull_bar.queue_redraw()
+	fire_ring.queue_redraw()
 
 func steer_value() -> float:
 	return wheel.value()
@@ -649,6 +814,8 @@ var _finger_button := {}
 func _button_at(p: Vector2) -> Button:
 	if dock_button.visible and dock_button.get_global_rect().has_point(p):
 		return dock_button
+	if fire_button.visible and not fire_button.disabled and fire_button.get_global_rect().has_point(p):
+		return fire_button
 	if top_bar.visible:
 		for c in top_bar.get_children():
 			if c is Button and (c as Button).get_global_rect().has_point(p):
@@ -657,6 +824,8 @@ func _button_at(p: Vector2) -> Button:
 
 func _hit_buttons(p: Vector2) -> bool:
 	if dock_button.visible and dock_button.get_global_rect().has_point(p):
+		return true
+	if fire_button.visible and fire_button.get_global_rect().has_point(p):
 		return true
 	if top_bar.visible and top_bar.get_global_rect().has_point(p):
 		return true
@@ -762,3 +931,36 @@ func _update_pinch() -> void:
 		_pinch_dist = (_touch_pos[cams[0]] as Vector2).distance_to(_touch_pos[cams[1]])
 	else:
 		_pinch_dist = 0.0
+
+
+class HullBar extends Control:
+	var value := 1.0
+	var label := ""
+	var font: Font
+	var fixed_color := Color(0, 0, 0, 0)
+	func _draw() -> void:
+		var h := size.y
+		var r := Rect2(Vector2.ZERO, size)
+		draw_style_box(_box(Color(0, 0, 0, 0.45)), r)
+		var col := fixed_color
+		if col.a == 0.0:
+			col = Color(0.85, 0.25, 0.18).lerp(Color(0.55, 0.82, 0.45), smoothstep(0.15, 0.7, value))
+		if value > 0.01:
+			draw_style_box(_box(col), Rect2(Vector2(2, 2), Vector2((size.x - 4) * value, h - 4)))
+		if label != "" and font:
+			draw_string(font, Vector2(-70, h * 0.78), label, HORIZONTAL_ALIGNMENT_RIGHT, 62, 18, Color(0.94, 0.91, 0.84))
+	func _box(c: Color) -> StyleBoxFlat:
+		var s := StyleBoxFlat.new()
+		s.bg_color = c
+		s.set_corner_radius_all(int(size.y * 0.5))
+		s.anti_aliasing = true
+		return s
+
+class ReloadRing extends Control:
+	var value := 1.0
+	func _draw() -> void:
+		if value >= 0.999:
+			return
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.5 - 6.0
+		draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * value, 48, Color(1.0, 0.85, 0.55, 0.9), 6.0, true)

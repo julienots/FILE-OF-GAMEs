@@ -21,6 +21,19 @@ var throttle_input := 0.0
 var steer_input := 0.0
 var controls_enabled := true
 var elder_skipper := false
+## fleet (1.1): which boat this is, and its hull envelope scale (width, height, length) over the skiff lines
+var boat_id := "sterne"
+var hs := Vector3.ONE
+var mass := MASS
+var thrust_k := 1.0
+var turn_k := 1.0
+var gun: Node3D # yaw pivot (null if unarmed)
+var gun_barrel: Node3D # pitch pivot
+var muzzle: Node3D
+var helm_stand := Vector3(0, -0.32, -0.86)
+var _model: Node3D
+var _fleet := false
+var _rudder_base := Basis()
 
 var vel := Vector3.ZERO # world, horizontal
 var yaw := 0.0
@@ -37,6 +50,11 @@ var world: Node3D # world.gd (sea stacks + docks)
 var _collision_cooldown := 0.0
 var _slam_cooldown := 0.0
 var _prev_pitch_v := 0.0
+## external pushes for one step (creature hits, tentacle grip, cannon recoil); cleared each step
+var ext_force := Vector3.ZERO
+var heave_offset := 0.0 # squid grip pulls the hull down
+var roll_offset := 0.0
+var drag_extra := 0.0 # 0..1 grip slows the boat
 
 var wheel: Node3D
 var engine_pivot: Node3D
@@ -66,6 +84,9 @@ static func sheer_y(z: float) -> float:
 	return 0.5 + 0.2 * b * b + 0.04 * smoothstep(-1.6, -2.45, z)
 
 func _ready() -> void:
+	var def: Dictionary = Game.boat_def(boat_id)
+	hs = def["scale"]
+	apply_stats()
 	_build_hull()
 	_build_fittings()
 	_build_particles()
@@ -79,16 +100,37 @@ func _section_point(z: float, t: float, inset: float) -> Vector3:
 	var y := k + (s - k) * pow(1.0 - cos(t * PI * 0.5), 1.15)
 	return Vector3(x, y, z)
 
+## Mass, thrust and turning from the boat type and its upgrades (called again after a shop upgrade).
+func apply_stats() -> void:
+	var vol := hs.x * hs.y * hs.z
+	# heavier boats: more mass, and thrust grows with it so the top speed comes from the type
+	mass = MASS * sqrt(vol)
+	thrust_k = Game.thrust_mul(boat_id) * sqrt(vol)
+	turn_k = float(Game.boat_def(boat_id)["turn"])
+
 func _build_hull() -> void:
 	# Clinker skiff modelled and baked in Blender (tools/build_skiff.py -> models/skiff.glb).
 	# Its outer skin follows half_width / keel_y / sheer_y, so buoyancy, the water-body mask
-	# and the hull foam still match the visible hull.
-	_skiff = SKIFF_SCENE.instantiate() as Node3D
-	_skiff.name = "Skiff"
-	add_child(_skiff)
+	# and the hull foam still match the visible hull. Fleet boats (tools/build_fleet.py) use the
+	# same lines scaled by hs.
+	var path := "res://models/fleet/%s.glb" % boat_id
+	if boat_id != "sterne" and ResourceLoader.exists(path):
+		_model = (load(path) as PackedScene).instantiate() as Node3D
+		_fleet = true
+	else:
+		_model = SKIFF_SCENE.instantiate() as Node3D
+		if boat_id != "sterne":
+			# placeholder until the fleet model exists: the skiff stretched to the type's lines
+			_model.scale = hs
+	_skiff = _model
+	_model.name = "Model"
+	add_child(_model)
 
 	# the lantern head is part of the glb; glow and light sit in its glass globe
-	var lpos := Vector3(0, sheer_y(2.3) + 0.95, 2.3)
+	var lpos := Vector3(0, sheer_y(2.3) + 0.95, 2.3) * hs
+	var ln := _model.find_child("LanternLight", true, false) as Node3D
+	if _fleet and ln:
+		lpos = _model.transform * _node_pos(ln) - Vector3(0, 0.12, 0)
 	var glow := MeshInstance3D.new()
 	var gs := SphereMesh.new()
 	gs.radius = 0.16
@@ -111,32 +153,100 @@ func _build_hull() -> void:
 	add_child(lantern_light)
 
 func _build_fittings() -> void:
+	if _fleet:
+		_build_fleet_fittings()
+		return
 	# steering wheel on the console's sloped face
 	wheel = Node3D.new()
-	wheel.position = Vector3(0, 0.86, -0.4)
+	helm_stand = Vector3(0, -0.32 * hs.y, -0.86 * hs.z)
+	wheel.position = helm_stand + Vector3(0, 1.18, 0.46)
 	wheel.rotation.x = -0.5
 	add_child(wheel)
 	var wheel_spin := Node3D.new()
 	wheel_spin.name = "Spin"
 	wheel.add_child(wheel_spin)
 	_adopt_part(_skiff, "WheelSpin", wheel_spin)
+	if boat_id != "sterne":
+		wheel_spin.get_child(0).scale = Vector3.ONE
 
 	# outboard engine on the transom, pivots with the rudder
 	engine_pivot = Node3D.new()
-	engine_pivot.position = Vector3(0, sheer_y(STERN_Z) - 0.05, STERN_Z - 0.12)
+	engine_pivot.position = Vector3(0, sheer_y(STERN_Z) - 0.05, STERN_Z - 0.12) * hs
 	add_child(engine_pivot)
 	_adopt_part(_skiff, "Outboard", engine_pivot)
+	if boat_id != "sterne":
+		engine_pivot.scale = hs
 	prop = Node3D.new()
 	prop.position = Vector3(0, -0.62, -0.3)
 	engine_pivot.add_child(prop)
 	_adopt_part(engine_pivot, "Prop", prop)
+	_rudder_base = engine_pivot.basis
+	_add_sailor()
 
+func _add_sailor() -> void:
 	sailor = SailorReal.new()
 	sailor.elder = elder_skipper
 	sailor.name = "Skipper"
-	sailor.position = Vector3(0, -0.32, -0.86)
+	sailor.position = helm_stand
 	add_child(sailor)
 	sailor.setup(self)
+
+## Position of a glb node relative to the model root.
+func _node_pos(n: Node3D) -> Vector3:
+	return _node_xform(n).origin
+
+func _node_xform(n: Node3D) -> Transform3D:
+	var t := n.transform
+	var p := n.get_parent()
+	while p != null and p != _model:
+		if p is Node3D:
+			t = (p as Node3D).transform * t
+		p = p.get_parent()
+	return t
+
+## Fleet boats: wheel, rudder, prop and gun pivots come from the glb's authored origins.
+func _build_fleet_fittings() -> void:
+	var hsn := _model.find_child("HelmStand", true, false) as Node3D
+	if hsn:
+		helm_stand = _node_pos(hsn)
+	wheel = Node3D.new()
+	add_child(wheel)
+	var wheel_spin := Node3D.new()
+	wheel_spin.name = "Spin"
+	wheel.add_child(wheel_spin)
+	var ws := _model.find_child("WheelSpin", true, false) as Node3D
+	if ws:
+		wheel.transform = _node_xform(ws)
+		_adopt_part(_model, "WheelSpin", wheel_spin)
+	else:
+		wheel.position = helm_stand + Vector3(0, 1.18, 0.46)
+		wheel.rotation.x = -0.5
+	engine_pivot = _pivot_from("Rudder")
+	if engine_pivot == null:
+		engine_pivot = Node3D.new()
+		engine_pivot.position = Vector3(0, keel_y(STERN_Z) * hs.y + 0.2, STERN_Z * hs.z)
+		add_child(engine_pivot)
+	_rudder_base = engine_pivot.basis
+	prop = _pivot_from("Prop")
+	gun = _pivot_from("Gun")
+	if gun:
+		gun_barrel = gun.find_child("GunBarrel", true, false) as Node3D
+		muzzle = gun.find_child("Muzzle", true, false) as Node3D
+	_add_sailor()
+
+## Re-parents a glb node under a pivot placed at its origin (keeps its look, lets us animate it).
+func _pivot_from(part: String) -> Node3D:
+	var n := _model.find_child(part, true, false) as Node3D
+	if n == null:
+		return null
+	var pv := Node3D.new()
+	pv.name = part + "Pivot"
+	pv.transform = _node_xform(n)
+	add_child(pv)
+	n.get_parent().remove_child(n)
+	pv.add_child(n)
+	n.transform = Transform3D.IDENTITY
+	return pv
 
 ## Moves a node of the skiff glb under an animated pivot, keeping its authored origin
 ## (the glb places the WheelSpin / Outboard / Prop origins exactly on these pivots).
@@ -155,7 +265,7 @@ func _build_particles() -> void:
 	spray.lifetime = 1.1
 	spray.emitting = false
 	spray.local_coords = false
-	spray.position = Vector3(0, 0.1, 2.3)
+	spray.position = Vector3(0, 0.1, 2.3) * hs
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(0.5, 0.05, 0.2)
@@ -219,7 +329,11 @@ func _build_particles() -> void:
 	wash.visibility_aabb = AABB(Vector3(-6, -3, -10), Vector3(12, 8, 14))
 	wash.position = Vector3(0, -0.45, -0.25)
 	wash.emitting = false
-	engine_pivot.add_child(wash)
+	if _fleet:
+		wash.position = (prop.position if prop else engine_pivot.position) + Vector3(0, 0.1, -0.3)
+		add_child(wash)
+	else:
+		engine_pivot.add_child(wash)
 
 	exhaust = GPUParticles3D.new()
 	exhaust.amount = 24
@@ -247,7 +361,12 @@ func _build_particles() -> void:
 	exhaust.draw_pass_1 = eq
 	exhaust.position = Vector3(0, 0.08, -0.27)
 	exhaust.visibility_aabb = AABB(Vector3(-4, -2, -4), Vector3(8, 6, 8))
-	engine_pivot.add_child(exhaust)
+	var exn := _model.find_child("Exhaust", true, false) as Node3D if _fleet else null
+	if exn:
+		exhaust.position = _node_pos(exn)
+		add_child(exhaust)
+	else:
+		engine_pivot.add_child(exhaust)
 
 # ------------------------------------------------------------------ simulation
 func forward() -> Vector3:
@@ -283,25 +402,29 @@ func simulate(delta: float) -> void:
 	var r := right()
 	var v_long := vel.dot(f)
 	var v_lat := vel.dot(r)
-	var thrust := throttle * MAX_THRUST * (1.0 if throttle >= 0.0 else 0.45)
+	var thrust := throttle * MAX_THRUST * thrust_k * (1.0 if throttle >= 0.0 else 0.45)
 	# propeller loses grip when the stern is lifted out of the water
-	var stern_world := to_global(Vector3(0, -0.5, STERN_Z))
+	var stern_world := to_global(Vector3(0, -0.5 * hs.y, STERN_Z * hs.z))
 	var stern_depth := Ocean.height(stern_world.x, stern_world.z) - stern_world.y
 	thrust *= clampf(0.35 + stern_depth * 1.6, 0.2, 1.0)
-	var drag_long := 70.0 * v_long + 40.0 * v_long * absf(v_long)
-	var drag_lat := 900.0 * v_lat + 420.0 * v_lat * absf(v_lat)
+	var dk := mass / MASS
+	var drag_long := (70.0 * v_long + 40.0 * v_long * absf(v_long)) * dk
+	var drag_lat := (900.0 * v_lat + 420.0 * v_lat * absf(v_lat)) * dk
 	var force := f * (thrust - drag_long) - r * drag_lat
 	# wave slope makes the boat surf/drift downhill; storm wind pushes
 	var n := Ocean.normal(global_position.x, global_position.z)
-	force += Vector3(n.x, 0.0, n.z) * MASS * 9.81 * 0.32
+	force += Vector3(n.x, 0.0, n.z) * mass * 9.81 * 0.32 / hs.z
 	var wind := Vector3(0.6, 0, 0.8) * 160.0 * Ocean.storm
 	force += wind
-	vel += force / MASS * delta
+	vel += (force + ext_force) / mass * delta
+	ext_force = Vector3.ZERO
 	vel.y = 0.0
+	if drag_extra > 0.0:
+		vel *= 1.0 - clampf(drag_extra, 0.0, 1.0) * delta * 2.0
 
 	# rudder: effective with flow over it (boat speed + prop wash)
 	var flow := v_long + throttle * 2.2
-	var yaw_acc := -steer * (0.085 * flow) - yaw_rate * 1.7
+	var yaw_acc := -steer * (0.085 * flow) * turn_k / hs.z - yaw_rate * 1.7
 	yaw_acc += -v_lat * 0.02 # weather-vaning
 	yaw_rate += yaw_acc * delta
 
@@ -336,18 +459,18 @@ func simulate(delta: float) -> void:
 
 	# buoyancy: 4 probes
 	var b := Basis(Vector3.UP, yaw)
-	var bow := new_pos + b * Vector3(0, 0, 2.1)
-	var stern := new_pos + b * Vector3(0, 0, -2.0)
-	var port := new_pos + b * Vector3(0.85, 0, -0.1)
-	var stbd := new_pos + b * Vector3(-0.85, 0, -0.1)
+	var bow := new_pos + b * Vector3(0, 0, 2.1 * hs.z)
+	var stern := new_pos + b * Vector3(0, 0, -2.0 * hs.z)
+	var port := new_pos + b * Vector3(0.85 * hs.x, 0, -0.1)
+	var stbd := new_pos + b * Vector3(-0.85 * hs.x, 0, -0.1)
 	var hb := Ocean.height(bow.x, bow.z)
-	var hs := Ocean.height(stern.x, stern.z)
+	var hst := Ocean.height(stern.x, stern.z)
 	var hp := Ocean.height(port.x, port.z)
 	var hsb := Ocean.height(stbd.x, stbd.z)
 	var hc := Ocean.height(new_pos.x, new_pos.z)
-	var target_heave := (hb + hs + hp + hsb + hc * 2.0) / 6.0 - 0.02 + speed * 0.012
-	var target_pitch := -atan2(hb - hs, 4.1) - clampf(v_long, -3.0, 11.0) * 0.007 - throttle * 0.02
-	var target_roll := atan2(hp - hsb, 1.7) + clampf(yaw_rate * v_long * 0.045, -0.2, 0.2)
+	var target_heave := (hb + hst + hp + hsb + hc * 2.0) / 6.0 + (hs.y - 1.0) * 0.12 + heave_offset - 0.02 + speed * 0.012
+	var target_pitch := -atan2(hb - hst, 4.1 * hs.z) - clampf(v_long, -3.0, 11.0) * 0.007 - throttle * 0.02
+	var target_roll := atan2(hp - hsb, 1.7 * hs.x) + roll_offset + clampf(yaw_rate * v_long * 0.045, -0.2, 0.2)
 	var prev_hv := heave_v
 	heave_v += ((target_heave - heave) * 46.0 - heave_v * 8.0) * delta
 	heave += heave_v * delta
@@ -380,7 +503,7 @@ func _animate_parts(delta: float) -> void:
 		var spin := wheel.get_node("Spin") as Node3D
 		spin.rotation.z = steer * 2.4
 	if engine_pivot:
-		engine_pivot.rotation.y = -steer * 0.45
+		engine_pivot.basis = _rudder_base * Basis(Vector3.UP, -steer * 0.45)
 	if prop:
 		prop.rotate_z(delta * throttle * 60.0)
 	if exhaust:
@@ -401,7 +524,7 @@ func _hull_contact(p: Vector3, y: float) -> Vector3:
 	var b := Basis(Vector3.UP, y)
 	var push := Vector3.ZERO
 	for lp in HULL_PROBES:
-		var wp: Vector3 = p + b * (lp as Vector3)
+		var wp: Vector3 = p + b * ((lp as Vector3) * hs)
 		var h := Terrain.height(wp.x, wp.z)
 		if h > -0.55:
 			var away := Vector3(p.x - wp.x, 0, p.z - wp.z)
@@ -414,7 +537,7 @@ func _hull_contact(p: Vector3, y: float) -> Vector3:
 		if world:
 			push += _dock_push(wp)
 	if world and world.has_method("stack_push"):
-		push += world.stack_push(p, 1.4)
+		push += world.stack_push(p, 1.4 * hs.z)
 	return push
 
 func _dock_push(p: Vector3) -> Vector3:
@@ -432,15 +555,29 @@ func _dock_push(p: Vector3) -> Vector3:
 		var t := clampf(ap.dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
 		var closest := Vector2(a.x, a.z) + ab * t
 		var diff := Vector2(p.x, p.z) - closest
-		var rr := 1.35
+		var rr := 1.35 * hs.x
 		if diff.length() < rr:
 			var dn := diff.normalized() if diff.length() > 0.001 else Vector2(1, 0)
 			return Vector3(dn.x, 0, dn.y) * (rr - diff.length())
 	return Vector3.ZERO
 
 func set_lantern(on: float) -> void:
-	lantern_light.light_energy = on * 1.6
+	lantern_light.omni_range = Game.light_range(boat_id)
+	lantern_light.light_energy = on * 1.6 * (1.0 + 0.15 * Game.upgrade_level(boat_id, "light"))
 	lantern_glow.set_shader_parameter("intensity", on * 1.3)
 
 func save_state() -> Dictionary:
 	return {"x": global_position.x, "z": global_position.z, "yaw": yaw}
+
+## Boat transform with the hull scale: its inverse maps world points into the skiff's unit lines
+## (the water shader's cut-out mask and hull foam use the skiff envelope).
+func hull_xform() -> Transform3D:
+	return global_transform * Transform3D(Basis.from_scale(hs), Vector3.ZERO)
+
+## Instant push (creature ram etc.): impulse in N·s, applied to the velocity.
+func apply_impulse(imp: Vector3, spin := 0.0) -> void:
+	imp.y = 0.0
+	vel += imp / mass
+	yaw_rate += spin
+	roll_v += (imp.dot(right()) / mass) * 0.8
+	pitch_v -= 0.15 * imp.length() / mass

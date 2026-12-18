@@ -30,7 +30,8 @@ func _process(delta: float) -> void:
 		return
 	var dt := clampf(delta, 0.0, 0.1)
 	var spd: float = boat.get("speed")
-	var stern: Vector3 = boat.to_global(Vector3(0, 0, -2.5))
+	var hsc: Vector3 = boat.get("hs") if boat.get("hs") != null else Vector3.ONE
+	var stern: Vector3 = boat.to_global(Vector3(0, 0, -2.5 * hsc.z))
 	for p in _pts:
 		p["t"] += dt
 		p["w"] += dt * (0.3 + p["s"] * 0.08)
@@ -39,7 +40,7 @@ func _process(delta: float) -> void:
 	var last: Vector3 = _pts.back()["p"] if _pts.size() > 0 else Vector3(1e9, 0, 0)
 	if Vector2(stern.x - last.x, stern.z - last.z).length() > SAMPLE_DIST:
 		var f: Vector3 = boat.call("forward")
-		_pts.append({"p": stern, "dir": f, "t": 0.0, "w": 0.45, "s": spd})
+		_pts.append({"p": stern, "dir": f, "t": 0.0, "w": 0.45 * hsc.x, "s": spd})
 		if _pts.size() > MAX_POINTS:
 			_pts.pop_front()
 	_rebuild(stern, spd)
