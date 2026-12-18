@@ -1360,6 +1360,661 @@ def build_shark():
     return cr
 
 
+# ============================================================================ GIANT SQUID
+def build_squid():
+    """Architeuthis-like giant squid "la Mere-Encre": mantle 5 m, ~16 m with the tentacles.
+
+    Godot space.  Origin (and root bone) = centre between the eyes.  +Z = towards the mantle tip
+    (the squid swims mantle first, so +Z is its travel direction); the arms trail towards -Z.
+    +Y = dorsal.  The squid's own right side is +X (its head faces -Z).
+    Bones: root -> mantle_0..mantle_2 (collar -> tip, local X = +X: pitch bend);
+    root -> arm_<i>_0..7 (base -> tip); root -> tent_L_0..11 / tent_R_0..11; mantle_2 -> fin_L/fin_R;
+    root -> eye_L/eye_R.  Arms / tentacles: local X = tangent around the arm crown, so a NEGATIVE
+    rotation about local X curls the arm towards the mouth (oral side), positive flares it out.
+    Arm i sits at angle 22.5 + 45 i degrees around the crown, measured from dorsal (+Y) towards +X
+    (0/7 dorsal pair, 3/4 ventral pair).  tent_R between arms 2 and 3 (+X side), tent_L between 4 and 5.
+    Fins: local X = +Z (along the mantle), rotating about X flaps them.
+    """
+    cr = Creature("Squid", 256 if QUICK else 2048)
+    from scipy.interpolate import PchipInterpolator
+    ZC, ML = 0.42, 5.0
+    mt = np.array([0, .03, .1, .25, .45, .6, .72, .82, .9, .95, .98, 1.0])
+    mr = np.array([.40, .415, .45, .49, .485, .44, .36, .26, .165, .095, .045, 0.0])
+    fR = PchipInterpolator(mt, mr)
+    YS = 0.94  # dorso-ventral flattening
+
+    def Rm(z):
+        return float(fR(np.clip((z - ZC) / ML, 0, 1)))
+
+    # ------------------------------------------------------------------ mantle
+    NC = 44
+    phi = np.pi + 2 * np.pi * np.arange(NC) / NC  # column 0 = ventral midline
+    cphi, sphi = np.cos(phi), np.sin(phi)
+    zrim = ZC - 0.11 * np.clip(cphi, 0, 1) ** 3 + 0.03 * np.exp(-((phi - np.pi) / 0.35) ** 2)
+    R0 = float(fR(0))
+    ms = list(np.linspace(0.012, 0.1, 5)) + list(np.linspace(0.13, 0.8, 22)) + \
+        list(0.8 + 0.2 * (1 - (1 - np.linspace(0.04, 1, 14)) ** 1.4))
+    rows = []
+    mpar = []
+    # inner lip, rim, outer
+    rows.append((R0 - 0.04, zrim + 0.14))
+    mpar.append(-0.03)
+    rows.append((R0 - 0.022, zrim - 0.004))
+    mpar.append(-0.012)
+    rows.append((R0 - 0.004, zrim + 0.012))
+    mpar.append(0.0)
+    for m in ms:
+        z = ZC + ML * m
+        blend = ss(0.0, 0.06, m)
+        zz = lerp(zrim + 0.012 + ML * m, np.full(NC, z), blend)
+        rows.append((float(fR(m)), zz))
+        mpar.append(m)
+    P = np.zeros((len(rows), NC, 3))
+    for i, (r, z) in enumerate(rows):
+        P[i, :, 0] = r * sphi
+        P[i, :, 1] = r * cphi * YS
+        P[i, :, 2] = z
+    mpar = np.array(mpar)
+    mantle = cr.add(Grid("mantle", P, wrap=True, pole1=True,
+                         attrs=dict(m=np.repeat(mpar[:, None], NC, 1), dors=np.repeat(cphi[None], len(rows), 0))))
+    mantle.chart("mantle_a", 0, 16).chart("mantle_b", 16, None)
+
+    # ------------------------------------------------------------------ head
+    EYE_R = 0.15
+    eyes = {}
+    for side in (1, -1):
+        c = np.array([side * 0.305, 0.035, 0.0])
+        ax = nrm(np.array([side * 1.0, 0.05, -0.12]))
+        eyes[side] = (c, ax)
+    hz = np.array([0.66, 0.45, 0.25, 0.08, -0.08, -0.22, -0.34, -0.43, -0.50, -0.555, -0.585])
+    hr = np.array([0.335, 0.345, 0.35, 0.355, 0.345, 0.315, 0.28, 0.25, 0.20, 0.12, 0.0])
+    fH = PchipInterpolator(hz[::-1], hr[::-1])
+    NH = 48
+    hphi = np.pi + 2 * np.pi * np.arange(NH) / NH
+    zs = np.concatenate([np.linspace(0.66, -0.43, 22), [-0.47, -0.505, -0.535, -0.56, -0.585]])
+    PH = np.zeros((len(zs), NH, 3))
+    for i, z in enumerate(zs):
+        r = float(fH(z))
+        X = r * np.sin(hphi)
+        Y = r * np.cos(hphi) * YS
+        Pt = np.stack([X, Y, np.full(NH, z)], -1)
+        for side, (c, ax) in eyes.items():
+            v = Pt - c
+            along = v @ ax
+            rad = np.linalg.norm(v - along[:, None] * ax, axis=-1)
+            facing = ss(-0.05, 0.08, along)
+            # lid ring (skin rises around the eyeball) and a soft brow
+            bump = 0.055 * np.exp(-((rad - 0.14) / 0.05) ** 2) + 0.03 * np.exp(-(rad / 0.3) ** 2)
+            dirn = nrm(Pt - np.array([0, 0, z]))
+            Pt = Pt + dirn * (bump * facing)[:, None]
+        PH[i] = Pt
+    head = cr.add(Grid("head", PH, wrap=True, pole1=True,
+                       attrs=dict(z=np.repeat(zs[:, None], NH, 1), dors=np.repeat(np.cos(hphi)[None], len(zs), 0))))
+    head.chart("head")
+
+    eye_grids = []
+    for side, (c, ax) in eyes.items():
+        g = cr.add(lathe_sphere("eye%d" % side, c, ax, EYE_R, rows=13, cols=18))
+        g.chart("eye")
+        g.side = side
+        eye_grids.append(g)
+        # eyelid torus (skin)
+        up = np.array([0, 1.0, 0])
+        a = nrm(np.cross(up, ax))
+        b = np.cross(ax, a)
+        th = np.linspace(0, 2 * np.pi, 7)[:-1]
+        ph = np.linspace(0, 2 * np.pi, 20, endpoint=False)
+        R1, R2 = 0.128, 0.028
+        Pt = np.zeros((7, 20, 3))
+        for i, t in enumerate(list(th) + [th[0]]):
+            rr = R1 + R2 * math.cos(t)
+            hh = 0.06 + R2 * math.sin(t)
+            Pt[i] = c + ax * hh + rr * (np.cos(ph)[:, None] * a + np.sin(ph)[:, None] * b)
+        Pt[-1] = Pt[0]
+        g2 = Grid("lid%d" % side, Pt[:-1].transpose(1, 0, 2), wrap=True)
+        # rows = around the eye (open, 20), columns = around the tube (wrapped, 6)
+        Pt2 = np.concatenate([Pt[:-1].transpose(1, 0, 2), Pt[:-1].transpose(1, 0, 2)[:1]], 0)
+        g2 = cr.add(Grid("lid%d" % side, Pt2, wrap=True,
+                         attrs=dict(tube=np.repeat(th[None], 21, 0))))
+        g2.chart("lid")
+        g2.eye = (c, ax)
+
+    # ------------------------------------------------------------------ funnel
+    fz = np.array([0.6, 0.4, 0.2, 0.05, -0.06, -0.12, -0.135, -0.10, -0.04])
+    fr = np.array([0.13, 0.13, 0.115, 0.095, 0.078, 0.07, 0.062, 0.05, 0.045])
+    fy = np.array([-0.22, -0.25, -0.275, -0.29, -0.30, -0.305, -0.305, -0.30, -0.295])
+    NF = 16
+    fphi = np.pi + 2 * np.pi * np.arange(NF) / NF
+    PF = np.zeros((len(fz), NF, 3))
+    for i in range(len(fz)):
+        PF[i, :, 0] = fr[i] * 1.25 * np.sin(fphi)
+        PF[i, :, 1] = fy[i] + fr[i] * 0.75 * np.cos(fphi)
+        PF[i, :, 2] = fz[i]
+    funnel = cr.add(Grid("funnel", PF, wrap=True, attrs=dict(fi=np.repeat(np.arange(len(fz))[:, None] / 8.0, NF, 1))))
+    funnel.chart("funnel")
+
+    # ------------------------------------------------------------------ buccal mass + beak
+    buc = cr.add(lathe_sphere("buccal", np.array([0, 0, -0.56]), np.array([0, 0, -1.0]), 0.085, rows=7, cols=12,
+                              squash=0.8))
+    buc.chart("buccal")
+    PB = np.zeros((3, 8, 3))
+    bph = 2 * np.pi * np.arange(8) / 8
+    for i, (z, r) in enumerate(((-0.6, 0.035), (-0.66, 0.022), (-0.70, 0.0))):
+        PB[i, :, 0] = r * np.cos(bph)
+        PB[i, :, 1] = r * np.sin(bph) * 1.3 - 0.01 * i
+        PB[i, :, 2] = z
+    beak = cr.add(Grid("beak", PB, wrap=True, pole1=True))
+    beak.chart("beak")
+    cr.chart_px.update({"beak": (16, 16), "buccal": (48, 48)})
+
+    # ------------------------------------------------------------------ fins (custom planform hugging the tip)
+    FZ0, FZ1 = ZC + ML * 0.66, ZC + ML * 0.985
+    FSPAN = 0.62
+    fins = {}
+    cf, sidef = foil_columns(7)
+    fts = [-0.12, 0.0, 0.15, 0.32, 0.5, 0.68, 0.84, 0.95, 1.0]
+    for side in (1, -1):
+        Pf = np.zeros((len(fts), len(cf), 3))
+        for i, t in enumerate(fts):
+            tt = max(t, 0.0)
+            # planform in (z, lateral): rounded, widest a bit behind the middle -> heart-shaped pair
+            zle = FZ0 + (FZ1 - FZ0) * (0.55 * tt ** 1.5)
+            zte = FZ1 - (FZ1 - FZ0) * (0.42 * tt ** 2.2) - 0.0
+            zle = lerp(zle, 0.5 * (zle + zte), ss(0.85, 1.0, tt) * 0.9)
+            zte = lerp(zte, 0.5 * (zle + zte), ss(0.85, 1.0, tt) * 0.9)
+            z = zle + (zte - zle) * cf
+            rm = np.array([Rm(q) for q in z])
+            lat = rm * 0.86 + FSPAN * t * (1 - 0.15 * np.abs(cf - 0.5))
+            ch = abs(zte - zle)
+            half = naca_half(cf, 0.07) * ch * (1 - 0.6 * tt) + 0.004
+            y = 0.18 * rm + 0.05 * tt + sidef * half
+            Pf[i, :, 0] = side * lat
+            Pf[i, :, 1] = y
+            Pf[i, :, 2] = z
+        g = cr.add(Grid("fin%d" % side, Pf, wrap=True, pole1=True,
+                        attrs=dict(span=np.repeat(np.array(fts)[:, None], len(cf), 1),
+                                   chord=np.repeat(cf[None], len(fts), 0), side=np.repeat(sidef[None], len(fts), 0))))
+        g.chart("fin")
+        g.side = side
+        fins[side] = g
+
+    # ------------------------------------------------------------------ arms + tentacles
+    RC, ZCR = 0.215, -0.40
+    arm_len = {0: 3.2, 7: 3.2, 1: 3.5, 6: 3.5, 2: 3.6, 5: 3.6, 3: 3.4, 4: 3.4}
+    NA_C, NA_R = 14, 44
+    arms = []
+
+    def crown_frame(ang, beta, rc, z0):
+        rad = np.array([math.sin(ang), math.cos(ang), 0.0])
+        base = rad * rc + np.array([0, 0, z0])
+        d = nrm(np.array([rad[0] * math.sin(beta), rad[1] * math.sin(beta), -math.cos(beta)]))
+        a = nrm(rad - d * np.dot(rad, d))  # aboral (outwards)
+        b = np.cross(d, a)  # tangent: local X of the chain bones
+        return base, d, a, b
+
+    def arm_section(r, th, oral_depth=0.62, oral_w=1.04, keel=0.12):
+        c, s_ = np.cos(th), np.sin(th)
+        A = r * c * np.where(c > 0, 1.0, oral_depth)
+        kk = np.exp(-((np.abs(np.angle(np.exp(1j * th))) - 0.66 * np.pi) / 0.13) ** 2)
+        B = r * s_ * np.where(c > 0, 1.0, oral_w) * (1 + keel * kk)
+        return A, B
+
+    def arc_coord(A, B):
+        """signed arc length from the oral midline (theta = pi), per ring, on the uv grid (closed)."""
+        Ac = np.concatenate([A, A[:1]])
+        Bc = np.concatenate([B, B[:1]])
+        seg = np.hypot(np.diff(Ac), np.diff(Bc))
+        cum = np.concatenate([[0], np.cumsum(seg)])
+        mid = cum[len(A) // 2]
+        return cum - mid
+
+    def r_arm(t):
+        t = np.clip(t, 0, 1)
+        return 0.0055 + 0.0795 * (1 - t) ** 0.95
+
+    ths = 2 * np.pi * np.arange(NA_C) / NA_C  # column 0 = aboral midline (seam)
+    tA = np.concatenate([[-0.07, -0.03], np.linspace(0, 1, NA_R - 2) ** 1.08])
+    for i in range(8):
+        ang = math.radians(22.5 + 45 * i)
+        La = arm_len[i]
+        base, d, a, b = crown_frame(ang, math.radians(8), RC, ZCR)
+        Pa = np.zeros((len(tA), NA_C, 3))
+        wcoord = np.zeros((len(tA), NA_C + 1))
+        rr = np.zeros((len(tA), NA_C + 1))
+        for k, t in enumerate(tA):
+            r = r_arm(t)
+            A, B = arm_section(r, ths)
+            Pa[k] = base + d * t * La + A[:, None] * a + B[:, None] * b
+            wcoord[k] = arc_coord(A, B)
+            rr[k] = r
+        tt = np.repeat(tA[:, None], NA_C + 1, 1)
+        g = cr.add(Grid("arm%d" % i, Pa, wrap=True, pole1=True,
+                        attrs=dict(t=tt, w=wcoord, r=rr, oral=np.repeat(-np.cos(ths)[None], len(tA), 0))))
+        g.chart("arm_a", 0, 20).chart("arm_b", 20, None)
+        g.frame = (base, d, a, b, La)
+        g.idx = i
+        arms.append(g)
+
+    # tentacles
+    TL = 10.0
+    NT_C = 12
+    tsT = np.concatenate([[-0.05, -0.02], np.linspace(0, 0.875, 50), 0.875 + 0.125 * np.linspace(0, 1, 34)[1:] ** 0.9])
+    tht = 2 * np.pi * np.arange(NT_C) / NT_C
+    tents = {}
+    for side, nm_ in ((1, "R"), (-1, "L")):
+        ang = math.radians(135 if side == 1 else 225)
+        base, d, a, b = crown_frame(ang, math.radians(5), 0.14, ZCR + 0.03)
+        Pt = np.zeros((len(tsT), NT_C, 3))
+        wcoord = np.zeros((len(tsT), NT_C + 1))
+        rr = np.zeros((len(tsT), NT_C + 1))
+        for k, t in enumerate(tsT):
+            # stalk radius, club broadening
+            r = 0.05 - 0.022 * ss(0.0, 0.12, t) - 0.004 * ss(0.1, 0.85, t)
+            club = ss(0.865, 0.9, t) * (1 - ss(0.955, 1.0, t))
+            r = r + 0.012 * club
+            r = r * (1 - 0.75 * ss(0.96, 1.0, t))
+            ow = 1.0 + 0.9 * club  # oral face (with membranes) broadens on the club
+            od = 0.75 - 0.25 * club
+            A, B = arm_section(r, tht, oral_depth=od, oral_w=ow, keel=0.1 + 0.35 * club)
+            Pt[k] = base + d * t * TL + A[:, None] * a + B[:, None] * b
+            wcoord[k] = arc_coord(A, B)
+            rr[k] = r
+        g = cr.add(Grid("tent%s" % nm_, Pt, wrap=True, pole1=True,
+                        attrs=dict(t=np.repeat(tsT[:, None], NT_C + 1, 1), w=wcoord, r=rr,
+                                   oral=np.repeat(-np.cos(tht)[None], len(tsT), 0))))
+        nst = 52  # rows 0..51 stalk, 51.. club
+        g.chart("stalk_a", 0, 14).chart("stalk_b", 14, 27).chart("stalk_c", 27, 39).chart("stalk_d", 39, 51) \
+            .chart("club", 51, None)
+        g.frame = (base, d, a, b, TL)
+        tents[nm_] = g
+
+    cr.chart_mult.update({"mantle_a": 0.62, "mantle_b": 0.62, "head": 0.95, "fin": 0.8, "funnel": 0.6,
+                          "arm_a": 1.75, "arm_b": 1.9, "stalk_a": 1.0, "stalk_b": 1.0, "stalk_c": 1.0,
+                          "stalk_d": 1.0, "club": 2.6, "lid": 1.2})
+    cr.chart_px.update({"eye": (128, 160)})
+
+    # ------------------------------------------------------------------ shaders
+    DORS = np.array([0.36, 0.085, 0.11])
+    RUST = np.array([0.46, 0.17, 0.085])
+    PALE = np.array([0.74, 0.54, 0.47])
+    CHROMA = np.array([0.20, 0.035, 0.05])
+
+    def skin(P, dors, scale=1.0, seed=0, vent_pale=1.0):
+        """squid skin colour: deep red-purple / rust with chromatophores, paler ventrally."""
+        low = fbm(P * 0.7 + seed, 3, 101)
+        mid = fbm(P * 3.0 + seed, 3, 111)
+        base = lerp(DORS, RUST, ss(-0.4, 0.5, low)[..., None])
+        base = base * (1 + 0.12 * mid)[..., None]
+        ventral = ss(0.25, -0.55, dors) * vent_pale
+        base = lerp(base, PALE * (1 + 0.05 * mid)[..., None], (ventral * 0.85)[..., None])
+        # chromatophores: two populations of dots (expanded / contracted)
+        F1, cid, _ = worley(P * (70 / scale), 201 + seed)
+        size = 0.22 + 0.25 * cid
+        dens = lerp(1.0, 0.35, ventral)
+        dot = ss(size, size * 0.55, F1) * (cid < dens * 0.85)
+        F2, cid2, _ = worley(P * (190 / scale), 301 + seed)
+        dot2 = ss(0.3, 0.15, F2) * (cid2 < dens)
+        base = lerp(base, CHROMA, (0.75 * dot)[..., None])
+        base = lerp(base, base * 0.6, (0.5 * dot2)[..., None])
+        # irregular darker blotches
+        blot = ss(0.2, 0.55, fbm(P * 1.6 + seed, 3, 121)) * (1 - ventral)
+        base = lerp(base, base * 0.7, (0.5 * blot)[..., None])
+        hgt = 0.00035 * dot + 0.00012 * dot2 + 0.0004 * fbm(P * np.array([30, 30, 30]), 2, 131)
+        rough = 0.3 + 0.08 * mid + 0.06 * ventral
+        return base, hgt, rough, ventral
+
+    def sh_mantle(sm):
+        P, m, dors = sm["P"], sm["m"], sm["dors"]
+        alb, hgt, rough, ven = skin(P, dors)
+        # longitudinal muscle relief + fine wrinkles, faint gladius line on the dorsal midline
+        ang = np.arctan2(P[..., 0], P[..., 1])
+        hgt += 0.0006 * np.sin(ang * 46 + 2 * fbm(P * 2, 2, 7)) * ss(0.02, 0.15, m)
+        hgt += 0.0012 * fbm(P * np.array([14, 14, 3]), 3, 9)
+        glad = np.exp(-(ang / 0.035) ** 2) * ss(0.05, 0.15, m) * (1 - ss(0.8, 0.95, m))
+        hgt += 0.0015 * glad
+        alb = lerp(alb, alb * 0.75, (0.6 * glad)[..., None])
+        # rim and inner lip
+        inner = ss(-0.005, -0.025, m)
+        alb = lerp(alb, np.array([0.5, 0.3, 0.28]), inner[..., None])
+        ao = 1 - 0.55 * inner - 0.25 * ss(0.03, -0.01, m)
+        # fin attachment shadow
+        for side in (1, -1):
+            ao *= 1 - 0.3 * ss(0.65, 0.7, m) * (1 - ss(0.97, 1.0, m)) * np.exp(-((ang - side * 1.3) / 0.35) ** 2)
+        return dict(albedo=alb, rough=rough, height=hgt, ao=ao)
+
+    def sh_head(sm):
+        P, z, dors = sm["P"], sm["z"], sm["dors"]
+        alb, hgt, rough, ven = skin(P, dors, scale=0.9, seed=3)
+        ao = np.ones(P.shape[:-1])
+        # nuchal folds behind the eyes, wrinkles in front, silvery sheen around the eyes
+        hgt += 0.0025 * np.sin(z * 2 * np.pi / 0.045 + 3 * fbm(P * 4, 2, 5)) * ss(0.12, 0.25, z) * (1 - ss(0.38, 0.45, z))
+        hgt += 0.0015 * fbm(P * np.array([10, 10, 25]), 3, 15)
+        for side, (c, ax) in eyes.items():
+            v = P - c
+            along = v @ ax
+            rad = np.linalg.norm(v - along[..., None] * ax, axis=-1)
+            near = np.exp(-((rad - 0.2) / 0.08) ** 2) * (along > 0)
+            folds = np.sin(np.arctan2((v @ np.array([0, 1.0, 0])), (v @ np.array([0, 0, 1.0]))) * 22)
+            hgt += 0.0012 * folds * near
+            alb = lerp(alb, np.array([0.55, 0.5, 0.52]), (0.35 * near * (1 - ss(0.1, 0.5, fbm(P * 6, 2, 9))))[..., None])
+            ao *= 1 - 0.5 * np.exp(-((rad - 0.13) / 0.03) ** 2) * (along > -0.05)
+        # inside the mantle opening / crown
+        ao *= 1 - 0.6 * ss(0.38, 0.55, z)
+        ao *= 1 - 0.5 * ss(-0.36, -0.5, z)
+        return dict(albedo=alb, rough=rough, height=hgt, ao=ao)
+
+    def sh_lid(sm):
+        P = sm["P"]
+        g = sm["grid"]
+        c, ax = g.eye
+        alb, hgt, rough, ven = skin(P, P[..., 1] / 0.3, scale=0.9, seed=3)
+        tube = sm["tube"]
+        inner = ss(0.3, -0.6, np.cos(tube))  # inner rim faces the eye
+        alb = lerp(alb, np.array([0.62, 0.58, 0.6]), (0.55 * inner)[..., None])
+        hgt += 0.0008 * np.sin(sm["FI"] * 9)
+        return dict(albedo=alb, rough=rough * 0.8, height=hgt, ao=1 - 0.35 * inner)
+
+    def sh_eye(sm):
+        pol = sm["polar"]
+        P = sm["P"]
+        g = sm["grid"]
+        sh = np.zeros(pol.shape)
+        pupil = ss(0.42, 0.32, pol)
+        ring = np.exp(-((pol - 0.56) / 0.1) ** 2)
+        streak = 0.5 + 0.5 * np.sin(sm["FJ"] * 2 * np.pi / 17 * 40)
+        alb = np.zeros(P.shape) + np.array([0.035, 0.035, 0.045])
+        alb = lerp(alb, np.array([0.006, 0.006, 0.009]), pupil[..., None])
+        alb = lerp(alb, np.array([0.62, 0.62, 0.58]) * (0.8 + 0.2 * streak)[..., None], (0.9 * ring)[..., None])
+        alb = lerp(alb, np.array([0.08, 0.05, 0.05]), ss(0.9, 1.3, pol)[..., None])
+        hgt = 0.0006 * ring * streak
+        return dict(albedo=alb, rough=0.03 + sh + 0.25 * ss(0.95, 1.2, pol), height=hgt, ao=1 - 0.6 * ss(0.85, 1.2, pol))
+
+    def sh_funnel(sm):
+        P = sm["P"]
+        alb, hgt, rough, ven = skin(P, -np.ones(P.shape[:-1]) * 0.6, seed=5)
+        fi = sm["fi"]
+        inner = ss(0.78, 0.9, fi)
+        alb = lerp(alb, np.array([0.3, 0.12, 0.12]), inner[..., None])
+        return dict(albedo=alb, rough=rough, height=hgt + 0.001 * np.sin(fi * 50), ao=(1 - 0.6 * inner) * (1 - 0.4 * ss(0.3, 0.0, fi)))
+
+    def sh_buccal(sm):
+        P = sm["P"]
+        pol = sm["polar"]
+        alb = np.zeros(P.shape) + np.array([0.6, 0.38, 0.36])
+        alb = alb * (1 + 0.1 * fbm(P * 40, 2, 3))[..., None]
+        hgt = 0.002 * np.sin(np.arctan2(P[..., 1], P[..., 0]) * 7) * ss(0.2, 0.8, pol)
+        return dict(albedo=alb, rough=0.3 + 0 * pol, height=hgt, ao=0.55 + 0 * pol)
+
+    def sh_beak(sm):
+        P = sm["P"]
+        return dict(albedo=np.zeros(P.shape) + np.array([0.08, 0.05, 0.035]), rough=0.25 + 0 * P[..., 0])
+
+    def sh_fin(sm):
+        P, span, chord, side = sm["P"], sm["span"], sm["chord"], sm["side"]
+        dors = np.where(side >= 0, 0.8, -0.6)
+        alb, hgt, rough, ven = skin(P, dors, scale=0.8, seed=7, vent_pale=0.8)
+        # radial muscle striations + paler, thinner margin
+        hgt += 0.0005 * np.sin(chord * 70) * ss(0.05, 0.3, span)
+        edge = ss(0.8, 1.0, span) + ss(0.12, 0.0, np.minimum(chord, 1 - chord)) * ss(0.2, 0.5, span)
+        alb = lerp(alb, alb * 1.35 + 0.05, (0.35 * np.clip(edge, 0, 1))[..., None])
+        return dict(albedo=alb, rough=rough, height=hgt, ao=1 - 0.3 * ss(0.1, -0.05, span))
+
+    def suckers(s, w, D, rows_w, spacing, phase_tab, s_tab, stagger=True):
+        """height / albedo masks for rows of suckers. s, w in metres; D diameter (array)."""
+        phi_ = np.interp(s, s_tab, phase_tab)
+        hgt = np.zeros_like(s)
+        rim = np.zeros_like(s)
+        cup = np.zeros_like(s)
+        ring = np.zeros_like(s)
+        for k, wr in enumerate(rows_w):
+            off = 0.5 * (k % 2) if stagger else 0.0
+            f = phi_ + off
+            da = (f - np.round(f)) * spacing
+            dw = w - wr
+            rho = np.sqrt(da ** 2 + dw ** 2) / (0.5 * D)
+            hgt += D * (0.10 * np.exp(-((rho - 0.82) / 0.16) ** 2) - 0.16 * ss(0.72, 0.25, rho))
+            rim = np.maximum(rim, ss(1.05, 0.85, rho))
+            cup = np.maximum(cup, ss(0.62, 0.35, rho))
+            ring = np.maximum(ring, np.exp(-((rho - 0.62) / 0.08) ** 2))
+        return hgt, rim, cup, ring
+
+    SUCK = np.array([0.86, 0.76, 0.68])
+    RINGC = np.array([0.55, 0.38, 0.22])
+    CUPC = np.array([0.32, 0.15, 0.14])
+
+    # arm sucker phase: spacing proportional to the local diameter
+    tt_ = np.linspace(0, 1, 2000)
+    LA_N = 3.5
+    D_arm = lambda t: 0.5 * r_arm(t) * 1.0 + 0.003
+    sp_arm = 1.1 * D_arm(tt_)
+    s_tab_arm = tt_ * LA_N
+    ph_arm = np.concatenate([[0], np.cumsum(np.diff(s_tab_arm) / sp_arm[1:])])
+
+    def sh_arm(sm):
+        P, t, w, r, oral = sm["P"], sm["t"], sm["w"], sm["r"], sm["oral"]
+        s = np.clip(t, 0, 1) * LA_N
+        dors = -oral  # aboral side = "dorsal" colouring, oral side pale
+        alb, hgt, rough, ven = skin(P, dors * 0.9 + 0.1, scale=0.8, seed=11)
+        D = D_arm(np.clip(t, 0, 1))
+        spc = 1.1 * D
+        hs, rim, cup, ring = suckers(s, w, D, [-0.5 * r * 1.0, 0.5 * r * 1.0], spc, ph_arm, s_tab_arm)
+        oralm = ss(0.35, 0.6, oral) * ss(-0.02, 0.03, t)
+        hgt = hgt + hs * oralm
+        alb = lerp(alb, PALE * 1.05, (ss(0.1, 0.5, oral) * 0.8)[..., None])
+        alb = lerp(alb, SUCK, (rim * oralm)[..., None])
+        alb = lerp(alb, RINGC, (ring * oralm * 0.8)[..., None])
+        alb = lerp(alb, CUPC, (cup * oralm * 0.9)[..., None])
+        # aboral transverse wrinkles + protective membrane edge ridges with trabeculae
+        hgt += 0.0007 * np.sin(s * 2 * np.pi / (0.6 * r + 0.004)) * ss(0.2, -0.5, oral) * ss(0.0, 0.05, t)
+        memb = np.exp(-((np.abs(w) - 1.0 * r * 1.15) / (0.18 * r)) ** 2)
+        hgt += r * 0.04 * memb * (0.6 + 0.4 * np.sin(s * 2 * np.pi / (1.1 * D)))
+        ao = (1 - 0.45 * cup * oralm) * (1 - 0.5 * ss(0.03, -0.06, t))
+        rough = lerp(rough, 0.42, rim * oralm)
+        return dict(albedo=alb, rough=rough, height=hgt, ao=ao)
+
+    # tentacle stalk: sparse small suckers / knobs on the distal stalk; club: 4 rows
+    tt2 = np.linspace(0.85, 1.0, 3000)
+    s2 = tt2 * TL
+
+    def club_D(t):
+        manus = ss(0.885, 0.91, t) * (1 - ss(0.95, 0.975, t))
+        return 0.012 + 0.03 * manus + 0.006 * ss(0.875, 0.89, t) * (1 - manus)
+
+    sp_club = 1.05 * club_D(tt2)
+    ph_club = np.concatenate([[0], np.cumsum(np.diff(s2) / sp_club[1:])])
+
+    def sh_tent(sm):
+        P, t, w, r, oral = sm["P"], sm["t"], sm["w"], sm["r"], sm["oral"]
+        s = np.clip(t, 0, 1) * TL
+        alb, hgt, rough, ven = skin(P, -oral * 0.9 + 0.1, scale=0.7, seed=13)
+        alb = lerp(alb, PALE * 1.03, (ss(0.1, 0.5, oral) * 0.75)[..., None])
+        oralm = ss(0.3, 0.6, oral)
+        club = ss(0.87, 0.885, t)
+        # stalk: small paired suckers + knobs every ~9 cm on the distal half
+        Ds = 0.011
+        f = s / 0.09
+        da = (f - np.round(f)) * 0.09
+        stalk_m = ss(0.35, 0.45, t) * (1 - club)
+        hst = np.zeros_like(s)
+        rim_s = np.zeros_like(s)
+        for k, wr in enumerate((-0.35 * r, 0.35 * r)):
+            dd = np.sqrt((da + (0.045 if k else 0.0) - 0.045 * k) ** 2 + (w - wr) ** 2) / (0.5 * Ds)
+            hst += Ds * (0.12 * np.exp(-((dd - 0.8) / 0.18) ** 2) - 0.15 * ss(0.7, 0.2, dd))
+            rim_s = np.maximum(rim_s, ss(1.05, 0.8, dd))
+        hgt = hgt + hst * stalk_m * oralm
+        alb = lerp(alb, SUCK, (rim_s * stalk_m * oralm * 0.7)[..., None])
+        # club
+        D = club_D(np.clip(t, 0, 1))
+        bw = 1.0 * r * (1 + 0.9 * club)
+        rows_w = [-0.78 * bw, -0.27 * bw, 0.27 * bw, 0.78 * bw]
+        hs = np.zeros_like(s)
+        rim = np.zeros_like(s)
+        cup = np.zeros_like(s)
+        ring = np.zeros_like(s)
+        for k, wr in enumerate(rows_w):
+            scale = 1.0 if k in (1, 2) else 0.55
+            h_, r_, c_, g_ = suckers(s, w, D * scale, [wr], 1.05 * D, ph_club + (0.5 if k % 2 else 0), s2,
+                                     stagger=False)
+            hs += h_
+            rim = np.maximum(rim, r_)
+            cup = np.maximum(cup, c_)
+            ring = np.maximum(ring, g_)
+        cm = club * oralm * ss(0.997, 0.985, t)
+        hgt = hgt + hs * cm
+        alb = lerp(alb, SUCK, (rim * cm)[..., None])
+        alb = lerp(alb, RINGC, (ring * cm * 0.85)[..., None])
+        alb = lerp(alb, CUPC, (cup * cm * 0.9)[..., None])
+        # club protective membranes / keel
+        memb = np.exp(-((np.abs(w) - 1.15 * bw) / (0.12 * bw + 1e-4)) ** 2) * club
+        hgt += 0.002 * memb * np.sin(s * 2 * np.pi / 0.03)
+        hgt += 0.0004 * np.sin(s * 2 * np.pi / 0.035) * ss(0.2, -0.5, oral) * (1 - club)
+        ao = (1 - 0.45 * cup * cm) * (1 - 0.5 * ss(0.03, -0.04, t))
+        rough = lerp(rough, 0.42, rim * cm)
+        return dict(albedo=alb, rough=rough, height=hgt, ao=ao)
+
+    mantle.shader = sh_mantle
+    head.shader = sh_head
+    funnel.shader = sh_funnel
+    buc.shader = sh_buccal
+    beak.shader = sh_beak
+    for g in cr.grids:
+        if g.name.startswith("eye"):
+            g.shader = sh_eye
+        elif g.name.startswith("lid"):
+            g.shader = sh_lid
+        elif g.name.startswith("fin"):
+            g.shader = sh_fin
+        elif g.name.startswith("arm"):
+            g.shader = sh_arm
+        elif g.name.startswith("tent"):
+            g.shader = sh_tent
+
+    cr.assemble()
+    cr.pack()
+    cr.write_textures()
+
+    # ------------------------------------------------------------------ skeleton
+    cr.bone("root", (0, 0, 0), (0, 0, 0.35), None, (1, 0, 0))
+    mj = [ZC + 0.03, ZC + 0.03 + ML / 3, ZC + 0.03 + 2 * ML / 3, ZC + ML]
+    for k in range(3):
+        cr.bone("mantle_%d" % k, (0, 0, mj[k]), (0, 0, mj[k + 1]), "root" if k == 0 else "mantle_%d" % (k - 1),
+                (1, 0, 0))
+
+    def chain_joints(Ltot, n, ratio):
+        ls = ratio ** np.arange(n)
+        ls = ls / ls.sum() * Ltot
+        return np.concatenate([[0], np.cumsum(ls)])
+
+    arm_j = {}
+    for g in arms:
+        base, d, a, b, La = g.frame
+        jn = chain_joints(La * 0.985, 8, 0.86)
+        arm_j[g.idx] = jn
+        for k in range(8):
+            cr.bone("arm_%d_%d" % (g.idx, k), base + d * jn[k], base + d * jn[k + 1],
+                    "root" if k == 0 else "arm_%d_%d" % (g.idx, k - 1), b)
+    tent_j = {}
+    for nm_, g in tents.items():
+        base, d, a, b, TLL = g.frame
+        jn = chain_joints(TLL * 0.99, 12, 0.93)
+        tent_j[nm_] = jn
+        for k in range(12):
+            cr.bone("tent_%s_%d" % (nm_, k), base + d * jn[k], base + d * jn[k + 1],
+                    "root" if k == 0 else "tent_%s_%d" % (nm_, k - 1), b)
+    for side, nm_ in ((-1, "fin_L"), (1, "fin_R")):
+        zm = 0.5 * (FZ0 + FZ1)
+        h = np.array([side * Rm(zm) * 0.8, 0.18 * Rm(zm), zm])
+        t = np.array([side * (Rm(zm) * 0.86 + FSPAN * 0.85), 0.18 * Rm(zm) + 0.05, zm + 0.05])
+        cr.bone(nm_, h, t, "mantle_2", (0, 0, 1))
+    for side, nm_ in ((-1, "eye_L"), (1, "eye_R")):
+        c, ax = eyes[side]
+        cr.bone(nm_, c, c + ax * 0.2, "root", (0, 1, 0))
+    B = cr.bone_index
+    nb = len(cr.bones)
+
+    def mantle_w(z):
+        u = chain_coord(z, mj)
+        Wc = bspline_chain(u, 3)
+        W = np.zeros((len(z), nb))
+        for k in range(3):
+            W[:, B["mantle_%d" % k]] = Wc[:, k]
+        return W
+
+    for g in cr.grids:
+        V = g.V
+        W = np.zeros((len(V), nb))
+        if g.name == "mantle":
+            W = mantle_w(V[:, 2])
+        elif g.name in ("head", "funnel"):
+            wm = ss(0.38, 0.62, V[:, 2])
+            W = mantle_w(V[:, 2]) * wm[:, None]
+            W[:, B["root"]] += 1 - wm
+        elif g.name.startswith("fin"):
+            sp_ = g.attrs["span"][g.vrow, g.vcol]
+            wf = ss(0.0, 0.4, sp_)
+            W = mantle_w(V[:, 2]) * (1 - wf)[:, None]
+            W[:, B["fin_L" if g.side == -1 else "fin_R"]] += wf
+        elif g.name.startswith("eye"):
+            W[:, B["eye_L" if g.side == -1 else "eye_R"]] = 1
+        elif g.name.startswith("arm") or g.name.startswith("tent"):
+            base, d, a, b, Lc = g.frame
+            s = (V - base) @ d
+            if g.name.startswith("arm"):
+                jn = arm_j[g.idx]
+                pre = "arm_%d_" % g.idx
+            else:
+                nm_ = g.name[-1]
+                jn = tent_j[nm_]
+                pre = "tent_%s_" % nm_
+            n = len(jn) - 1
+            Wc = bspline_chain(chain_coord(s, jn), n)
+            for k in range(n):
+                W[:, B[pre + str(k)]] = Wc[:, k]
+            wr = 1 - ss(-0.25, 0.08, s)
+            W *= (1 - wr)[:, None]
+            W[:, B["root"]] += wr
+        else:
+            W[:, B["root"]] = 1
+        g.W = W
+    return cr
+
+
+SQUID_VIEWS = {
+    "side": ((-17.0, 1.5, -2.6), (0, 0, -2.6), 35),
+    "top": ((0.0, 19.0, -2.59), (0, 0, -2.6), 35),
+    "three_quarter": ((-6.5, 3.2, 6.0), (0, 0, 0.8), 38),
+    "head": ((-2.2, 0.6, -1.0), (0, 0, -0.3), 40),
+    "eye": ((-1.25, 0.2, -0.35), (-0.3, 0.03, 0.0), 50),
+    "arms_oral": ((1.4, -0.4, -3.4), (0, 0, -2.0), 35),
+    "club": ((0.9, -0.9, -9.4), (0.75, -0.75, -9.9), 40),
+}
+
+
+def _squid_curl(deg_arm, deg_tent, reach=False):
+    r = {}
+    for i in range(8):
+        for k in range(8):
+            r["arm_%d_%d" % (i, k)] = ("X", -deg_arm * (0.6 + 0.08 * k))
+    for nm_ in ("L", "R"):
+        for k in range(12):
+            if reach:
+                r["tent_%s_%d" % (nm_, k)] = ("X", (12 if k < 3 else -4) if k < 9 else -22)
+            else:
+                r["tent_%s_%d" % (nm_, k)] = ("X", -deg_tent)
+    r["fin_L"] = ("X", 20)
+    r["fin_R"] = ("X", -20)
+    r["mantle_1"] = ("X", 6)
+    r["mantle_2"] = ("X", 8)
+    return r
+
+
+SQUID_POSED = {
+    "posed_curl": (_squid_curl(22.5, 15.0), ((-7.0, 2.5, -3.0), (0, 0, -1.2), 38)),
+    "posed_reach": (_squid_curl(14.0, 0.0, reach=True), ((-11.0, 4.0, -1.5), (0, 0, -3.5), 38)),
+    "posed_curl_close": (_squid_curl(22.5, 15.0), ((-2.5, -1.2, -2.5), (0, -0.2, -1.2), 35)),
+}
+
+
 # ============================================================================ main
 def run(builder, views, posed):
     cr = builder()

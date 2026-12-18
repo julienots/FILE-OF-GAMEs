@@ -2724,6 +2724,443 @@ def build_harpoon_gun(gz):
     PIVOT["Harpoon"] = (np.array([TP[0], TP[1], hz]), None)
 
 
+# ================================================================ LA VIGIE
+def frame_rect(mb, center, xdir, ydir, w, h, prof_w=0.035, prof_h=0.016, r=0.05, mat=None):
+    """Rounded window frame around a w x h opening, on the plane (xdir, ydir), proud along x cross y."""
+    xd, yd = nrm(xdir), nrm(ydir)
+    zd = np.cross(xd, yd)
+    pts = []
+    for (cx, cy, a0) in ((w / 2 - r, h / 2 - r, 0.0), (-w / 2 + r, h / 2 - r, 0.5 * math.pi),
+                         (-w / 2 + r, -h / 2 + r, math.pi), (w / 2 - r, -h / 2 + r, 1.5 * math.pi)):
+        for j in range(4):
+            a = a0 + 0.5 * math.pi * j / 3
+            pts.append(center + xd * (cx + r * math.cos(a)) + yd * (cy + r * math.sin(a)))
+    fr = []
+    n = len(pts)
+    for i in range(n):
+        t = nrm(pts[(i + 1) % n] - pts[i - 1])
+        out = nrm(np.cross(t, zd))
+        fr.append((out, zd))
+    prof = [(0.0, -0.002), (prof_w, -0.002), (prof_w, prof_h * 0.6), (prof_w * 0.7, prof_h), (0.0, prof_h)]
+    sweep(mb, pts, fr, prof, closed_path=True, mat=mat)
+
+
+def glass_quad(c, xdir, ydir, w, h, both=True):
+    xd, yd = nrm(xdir), nrm(ydir)
+    n = np.cross(xd, yd)
+    q = [c - xd * w / 2 - yd * h / 2, c + xd * w / 2 - yd * h / 2, c + xd * w / 2 + yd * h / 2, c - xd * w / 2 + yd * h / 2]
+    ids = [GLASS.vert(p) for p in q]
+    GLASS.face(ids, [(0, 0), (1, 0), (1, 1), (0, 1)], [(0, 0, 0)] * 4, 0.5, 0, n)
+    if both:
+        ids = [GLASS.vert(p - n * 0.004) for p in q]
+        GLASS.face(ids, [(0, 0), (1, 0), (1, 1), (0, 1)], [(0, 0, 0)] * 4, 0.5, 0, -n)
+
+
+def build_vigie():
+    T_B = steel_hull(0.55, 0.05, beads=(0.36, 0.6, 0.8), rub=0.13)
+    HZ = -1.0
+    HY = DECK_TOP(HZ)
+    HS = np.array([0.0, HY, HZ])
+    HUB = HS + np.array([0.0, 1.18, 0.46])
+    EMPTIES["HelmStand"] = (HS, None)
+    log("vigie wheelhouse")
+    XW = 1.04          # outer face of the side walls
+    TW = 0.035         # armour plate thickness
+    ZR = -2.1          # open rear edge
+    ZF0 = 0.58         # front wall base (outer face)
+    SL = math.radians(14)
+    y0 = min(DECK_TOP(z, XW) for z in np.linspace(ZR, ZF0, 12)) - 0.03
+    y1 = HY + 2.17     # roof underside
+    def zfront(y):
+        return ZF0 - (y - y0) * math.tan(SL) - TW
+    # ---- side walls with a big open window over the helm
+    wa, wb = HY + 1.04, HY + 1.78
+    win = (-1.62, -0.42)
+    def inner_mat(sgn):
+        return lambda p: BI["light"] if p.normal.x * sgn < -0.5 else BI["paint"]
+    for sgn in (1, -1):
+        M = Matrix(((0, 0, 1, sgn * XW - (TW if sgn > 0 else 0.0)), (0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 1)))
+        pieces = [
+            [(ZR, y0), (zfront(y0), y0), (zfront(wa), wa), (ZR, wa)],
+            [(ZR, wb), (zfront(wb), wb), (zfront(y1), y1), (ZR, y1)],
+            [(ZR, wa), (win[0], wa), (win[0], wb), (ZR, wb)],
+            [(win[1], wa), (zfront(wa), wa), (zfront(wb), wb), (win[1], wb)],
+        ]
+        for poly in pieces:
+            bm = slab_bm(poly, TW, 0.006)
+            tag(bm_to_object(bm, "wall", B_MATS, local_to_godot=M, mat_fn=inner_mat(sgn), uvw=1.1))
+    # ---- sloped front wall with three glazed windows
+    c_, s_ = math.cos(SL), math.sin(SL)
+    vtop = (y1 - y0) / c_
+    Mf = frame_m(np.array([0.0, y0, ZF0 - TW]), (1, 0, 0), (0, c_, -s_))
+    va, vb = (HY + 1.3 - y0) / c_, (HY + 1.8 - y0) / c_
+    wins = [(-0.9, -0.33), (-0.27, 0.27), (0.33, 0.9)]
+    pieces = [[(-XW, 0.0), (XW, 0.0), (XW, va), (-XW, va)], [(-XW, vb), (XW, vb), (XW, vtop), (-XW, vtop)]]
+    edges = [-XW] + [v for w_ in wins for v in w_] + [XW]
+    for k in range(0, len(edges), 2):
+        pieces.append([(edges[k], va), (edges[k + 1], va), (edges[k + 1], vb), (edges[k], vb)])
+    for poly in pieces:
+        bm = slab_bm(poly, TW, 0.006)
+        tag(bm_to_object(bm, "fwall", B_MATS, local_to_godot=Mf, uvw=1.1,
+                         mat_fn=lambda p: BI["light"] if p.normal.y > 0.5 else BI["paint"]))
+    MfN = np.array(Mf)
+    fx, fy, fz = MfN[:3, 0], MfN[:3, 1], MfN[:3, 2]
+    fo = MfN[:3, 3]
+    mb = MB(uvw=1.1)
+    for (ua, ub) in wins:
+        c = fo + fx * (ua + ub) * 0.5 + fy * (va + vb) * 0.5 + fz * TW
+        frame_rect(mb, c, fx, fy, ub - ua, vb - va, 0.03, 0.014, 0.04, BI["black"])
+        glass_quad(c - fz * TW * 0.5, fx, fy, ub - ua + 0.01, vb - va + 0.01)
+        # wiper
+        tube(mb, [c - fy * (vb - va) * 0.45 + fz * 0.02, c + fy * (vb - va) * 0.25 + fx * 0.08 + fz * 0.02], 0.005, 5, BI["black"])
+    for sgn in (1, -1):
+        cw = np.array([sgn * (XW + 0.001), (wa + wb) * 0.5, (win[0] + win[1]) * 0.5])
+        frame_rect(mb, cw, (0, 0, -sgn), (0, 1, 0), win[1] - win[0], wb - wa, 0.03, 0.014, 0.05, BI["black"])
+        # bolt rows along the plate edges
+        bolts_line(mb, np.array([sgn * (XW + 0.001), y0 + 0.08, ZR + 0.03]), np.array([sgn * (XW + 0.001), y0 + 0.08, zfront(y0) - 0.05]),
+                   16, (sgn, 0, 0), 0.009, BI["paint"])
+        bolts_line(mb, np.array([sgn * (XW + 0.001), y1 - 0.06, ZR + 0.03]), np.array([sgn * (XW + 0.001), y1 - 0.06, zfront(y1) - 0.05]),
+                   14, (sgn, 0, 0), 0.009, BI["paint"])
+    bolts_line(mb, fo + fz * TW + fy * 0.08 - fx * (XW - 0.05), fo + fz * TW + fy * 0.08 + fx * (XW - 0.05), 18, fz, 0.009, BI["paint"])
+    # ---- roof with visor, rain gutter
+    rz0, rz1 = ZR - 0.08, zfront(y1) + TW + 0.2
+    rx = XW + 0.06
+    poly = rrect(rx, (rz1 - rz0) * 0.5, 0.07, 3)
+    slabB("roof", poly, 0.05, Matrix(((1, 0, 0, 0), (0, 0, 1, y1), (0, -1, 0, (rz0 + rz1) * 0.5), (0, 0, 0, 1))), "paint", 0.012,
+          crown=lambda x, y: 0.035 * (1 - (x / rx) ** 2), uvw=0.9)
+    ry = y1 + 0.05
+    lip = [np.array([a, ry + 0.035 * (1 - (a / rx) ** 2), (rz0 + rz1) * 0.5 - d]) for (a, d) in poly + [poly[0]]]
+    tube(mb, lip, 0.013, 6, BI["paint"], caps=(False, False))
+    # rear header beam + inner frames
+    boxB("header", np.array([0.0, y1 - 0.05, ZR + 0.04]), (2 * XW, 0.1, 0.08), mat="light", bevel=0.01)
+    for sgn in (1, -1):
+        boxB("rearpost", np.array([sgn * (XW - 0.05), (y0 + y1) * 0.5, ZR + 0.04]), (0.1, y1 - y0, 0.08), mat="paint", bevel=0.01)
+        # grab handle at the opening
+        tube(mb, [np.array([sgn * (XW - 0.12), HY + 0.9, ZR + 0.1]), np.array([sgn * (XW - 0.16), HY + 0.92, ZR + 0.1]),
+                  np.array([sgn * (XW - 0.16), HY + 1.5, ZR + 0.1]), np.array([sgn * (XW - 0.12), HY + 1.52, ZR + 0.1])],
+             0.013, 6, BI["steel"])
+    # ---- console
+    front_z = HUB[2] + 0.5
+    prof, AX, FACE_P, fd, f_top, f_bot = console_profile(HUB, HY - 0.01, front_z)
+    slabB("console", [(z, y) for (z, y) in prof], 0.7, Matrix(((0, 0, 1, -0.35), (0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 1))),
+          "light", 0.012, uvw=1.3)
+    helm_shaft(mb, HUB, AX, BI["brass"])
+    top_y = prof[2][1]
+    tz = (front_z + f_top[2] + 0.06) * 0.5
+    ty = (top_y + f_top[1] + 0.035) * 0.5
+    lathe(mb, np.array([0.0, ty, tz]), (0, 1, 0), [(0.0, 0.0), (0.09, 0.0), (0.095, 0.012), (0.085, 0.05), (0.075, 0.055)], 16,
+          mat=BI["brass"])
+    lathe(mb, np.array([0.0, ty, tz]), (0, 1, 0), [(0.075, 0.055), (0.07, 0.075), (0.05, 0.095), (0.025, 0.105), (0.0, 0.108)], 16,
+          mat=BI["lens_w"])
+    for k, gx_ in enumerate((-0.24, 0.24)):
+        gauge(mb, FACE_P + np.array([gx_, 0.0, 0.0]) + fd * 0.02 - AX * 0.002, -AX, 0.042, "brass")
+        gauge(mb, FACE_P + np.array([gx_, 0.0, 0.0]) - fd * 0.19 - AX * 0.002, -AX, 0.032, "brass")
+    tb = np.array([-0.35, HUB[1] - 0.12, HUB[2] + 0.25])
+    lathe(mb, tb, (-1, 0, 0), [(0.0, 0.0), (0.06, 0.0), (0.06, 0.03), (0.045, 0.04), (0.0, 0.041)], 12, mat=BI["black"])
+    for k, dz in enumerate((-0.02, 0.025)):
+        d = nrm(np.array([-0.1, 0.95, -0.35 + 0.2 * k]))
+        o = tb + np.array([-0.035, 0, dz])
+        lathe(mb, o, d, [(0.0, 0.0), (0.009, 0.0), (0.007, 0.16), (0.0, 0.161)], 8, mat=BI["steel"])
+        lathe(mb, o + d * 0.16, d, [(0.0, -0.01), (0.018, -0.006), (0.022, 0.012), (0.016, 0.03), (0.0, 0.034)], 10,
+              mat=BI["red"] if k == 0 else BI["black"])
+    # engine telegraph on the port side of the console
+    tg = np.array([0.5, HY, front_z - 0.15])
+    lathe(mb, tg, (0, 1, 0), [(0.0, 0.0), (0.1, 0.0), (0.09, 0.03), (0.06, 0.06), (0.05, 0.9), (0.06, 0.95), (0.0, 0.96)], 12,
+          mat=BI["brass"])
+    lathe(mb, tg + np.array([0, 1.06, 0]), (0, 0, 1), [(0.0, -0.06), (0.11, -0.06), (0.12, -0.04), (0.12, 0.04), (0.11, 0.06),
+                                                       (0.0, 0.06)], 16, mat=BI["brass"])
+    lathe(mb, tg + np.array([0, 1.06, -0.061]), (0, 0, -1), [(0.0, 0.0), (0.1, 0.0), (0.0, 0.002)], 16, mat=BI["gauge"])
+    tube(mb, [tg + np.array([0, 1.06, -0.08]), tg + np.array([0.0, 1.2, -0.12])], 0.01, 6, BI["brass"])
+    # chart table + radio, voice pipe
+    boxB("chart", np.array([0.72, HY + 0.85, -1.75]), (0.55, 0.04, 0.6), mat="wood", bevel=0.008)
+    boxB("chartleg", np.array([0.72, HY + 0.42, -1.75]), (0.5, 0.82, 0.5), mat="light", bevel=0.01)
+    boxB("radio", np.array([-0.82, HY + 1.35, -1.4]), (0.3, 0.2, 0.36), mat="black", bevel=0.012)
+    boxB("radiosh", np.array([-0.82, HY + 1.235, -1.4]), (0.36, 0.03, 0.42), mat="light", bevel=0.006)
+    for k in range(3):
+        gauge(mb, np.array([-0.665, HY + 1.37, -1.48 + 0.1 * k]), (1, 0, 0), 0.02, "steel")
+    tube(mb, [np.array([-0.9, HY + 0.2, -0.3]), np.array([-0.9, HY + 1.4, -0.3]), np.array([-0.85, HY + 1.55, -0.3]),
+              np.array([-0.75, HY + 1.58, -0.3])], 0.035, 10, BI["brass"])
+    lathe(mb, np.array([-0.75, HY + 1.58, -0.3]), (1, 0, 0), [(0.035, 0.0), (0.06, 0.03), (0.062, 0.06), (0.0, 0.062)], 10,
+          mat=BI["brass"])
+    lathe(mb, np.array([-0.85, HY + 0.3, ZR + 0.25]), (0, 1, 0), [(0.0, 0.0), (0.07, 0.0), (0.075, 0.02), (0.075, 0.4), (0.06, 0.44),
+                                                                  (0.025, 0.47), (0.02, 0.52), (0.0, 0.53)], 12, mat=BI["red"])
+    # ---- roof gear: mast, radar platform, masthead light, searchlight, liferaft, nav lights
+    mz = -1.35
+    mbase = np.array([0.0, ry + 0.03, mz])
+    mtop = ry + 2.15
+    lathe(mb, mbase, (0, 1, 0), [(0.0, 0.0), (0.1, 0.0), (0.1, 0.02), (0.06, 0.04), (0.055, 1.0), (0.04, mtop - mbase[1] - 0.12),
+                                 (0.0, mtop - mbase[1] - 0.11)], 12, mat=BI["light"])
+    for sgn in (1, -1):
+        tube(mb, [np.array([sgn * 0.75, ry + 0.02, mz - 0.45]), np.array([sgn * 0.05, ry + 1.0, mz - 0.02])], 0.022, 8, BI["light"])
+    plat_y = ry + 1.02
+    slabB("platform", rrect(0.32, 0.36, 0.06, 2), 0.03, Matrix(((1, 0, 0, 0), (0, 0, 1, plat_y), (0, -1, 0, mz + 0.12), (0, 0, 0, 1))),
+          "light", 0.006)
+    rail_pts = [np.array([a, plat_y + 0.42, mz + 0.12 - d]) for (a, d) in rrect(0.31, 0.35, 0.06, 2)]
+    tube(mb, rail_pts + [rail_pts[0]], 0.012, 6, BI["light"], caps=(False, False))
+    for (a, d) in rrect(0.31, 0.35, 0.06, 2)[::3]:
+        tube(mb, [np.array([a, plat_y + 0.03, mz + 0.12 - d]), np.array([a, plat_y + 0.42, mz + 0.12 - d])], 0.01, 5, BI["light"],
+             caps=(False, False))
+    rp = np.array([0.0, plat_y + 0.03, mz + 0.3])
+    lathe(mb, rp, (0, 1, 0), [(0.0, 0.0), (0.12, 0.0), (0.12, 0.12), (0.09, 0.15), (0.05, 0.16), (0.0, 0.161)], 12, mat=BI["white"])
+    radar_o = rp + np.array([0, 0.16, 0])
+    # Radar (spins about local Y)
+    rmb = MB(uvw=0.9)
+    lathe(rmb, radar_o, (0, 1, 0), [(0.0, 0.0), (0.04, 0.0), (0.04, 0.05), (0.0, 0.051)], 10, mat=BI["white"])
+    tag(rmb.to_object("Radar", B_MATS), "Radar")
+    bm = box_bm(1.1, 0.1, 0.13, 0.03)
+    tag(bm_to_object(bm, "scanner", B_MATS, local_to_godot=frame_m(radar_o + np.array([0, 0.1, 0.02]), (1, 0, 0), (0, 1, 0)),
+                     mat=BI["white"]), "Radar")
+    PIVOT["Radar"] = (radar_o, None)
+    tube(mb, [np.array([-0.5, mtop - 0.45, mz]), np.array([0.5, mtop - 0.45, mz])], 0.02, 8, BI["light"])
+    for sgn in (1, -1):
+        lathe(mb, np.array([sgn * 0.45, mtop - 0.43, mz]), (0, 1, 0), [(0.0, 0.0), (0.03, 0.0), (0.034, 0.02), (0.034, 0.07),
+                                                                    (0.03, 0.09), (0.0, 0.1)], 10, mat=BI["lens_r"] if sgn > 0 else BI["lens_g"])
+        tube(mb, [np.array([sgn * 0.3, mtop - 0.43, mz]), np.array([sgn * 0.31, mtop + 1.0, mz])], 0.006, 5, BI["black"])
+    lathe(mb, np.array([0.0, mtop - 0.12, mz]), (0, 1, 0), [(0.0, -0.02), (0.045, -0.02), (0.05, 0.0), (0.05, 0.01), (0.04, 0.02)],
+          12, mat=BI["black"])
+    lathe(mb, np.array([0.0, mtop - 0.12, mz]), (0, 1, 0), [(0.04, 0.02), (0.046, 0.06), (0.046, 0.1), (0.04, 0.12)], 12, mat=BI["lens_w"])
+    lathe(mb, np.array([0.0, mtop - 0.12, mz]), (0, 1, 0), [(0.04, 0.12), (0.055, 0.125), (0.05, 0.14), (0.0, 0.16)], 12, mat=BI["black"])
+    EMPTIES["LanternLight"] = (np.array([0.0, mtop - 0.04, mz]), None)
+    sl = searchlight(mb, np.array([-0.55, ry + 0.02, rz1 - 0.3]), (0, 0, 1), 0.12, BI["light"])
+    EMPTIES["Searchlight"] = (sl, None)
+    lathe(mb, np.array([0.55, ry + 0.02, rz1 - 0.25]), (0, 1, 0), [(0.0, 0.0), (0.05, 0.0), (0.03, 0.05), (0.03, 0.15), (0.0, 0.16)],
+          8, mat=BI["light"])
+    lathe(mb, np.array([0.55, ry + 0.16, rz1 - 0.3]), (0, 0, 1), [(0.0, -0.08), (0.025, -0.08), (0.03, 0.04), (0.085, 0.14),
+                                                                   (0.08, 0.15), (0.0, 0.11)], 12, mat=BI["steel"])
+    # liferaft canister in a cradle on the roof aft
+    lr_c = np.array([0.0, ry + 0.24, ZR + 0.2])
+    lathe(mb, lr_c - np.array([0.42, 0, 0]), (1, 0, 0), [(0.0, 0.0), (0.16, 0.0), (0.2, 0.04), (0.2, 0.4), (0.205, 0.42),
+                                                         (0.205, 0.44), (0.2, 0.46), (0.2, 0.8), (0.16, 0.84), (0.0, 0.84)], 16,
+          mat=BI["white"])
+    for xx in (-0.3, 0.3):
+        lathe(mb, lr_c + np.array([xx, 0, 0]), (1, 0, 0), [(0.204, -0.02), (0.212, -0.02), (0.212, 0.02), (0.204, 0.02)], 16,
+              mat=BI["black"])
+        boxB("cradle", np.array([xx, ry + 0.06, ZR + 0.2]), (0.06, 0.1, 0.42), mat="light", bevel=0.01)
+    for sgn, lens in ((1, "lens_r"), (-1, "lens_g")):
+        nav_light(mb, np.array([sgn * (XW + 0.06), y1 - 0.25, zfront(y1 - 0.25) - 0.25]), (0, 0, 1), lens, "black")
+        boxB("navscreen", np.array([sgn * (XW + 0.06), y1 - 0.25, zfront(y1 - 0.25) - 0.4]), (0.012, 0.16, 0.36), mat="black",
+             bevel=0.003)
+    # life rings on the wheelhouse sides
+    for sgn in (1, -1):
+        lrb = life_ring(np.array([sgn * (XW + 0.06), HY + 1.25, ZR + 0.45]), (sgn, 0, 0), 0.3, 0.055)
+        lathe(lrb, np.array([sgn * (XW + 0.01), HY + 1.55, ZR + 0.45]), (sgn, 0, 0), [(0.0, 0.0), (0.018, 0.0), (0.018, 0.06),
+                                                                                    (0.0, 0.061)], 8, mat=BI["steel"])
+        tag(lrb.to_object("lifering", B_MATS))
+    # ---- funnel aft of the wheelhouse
+    fz = -2.75
+    fy0 = DECK_TOP(fz) - 0.02
+    fy1 = HY + 2.45
+    pth = [np.array([0.0, fy0 + (fy1 - fy0) * t, fz - 0.16 * t]) for t in np.linspace(0, 1, 7)]
+    fr = [(np.array([1.0, 0, 0]), np.array([0, 0, 1.0]))] * 7
+    prof = rrect(0.26, 0.36, 0.2, 3)
+    sweep(mb, pth, fr, prof, caps=(False, True), mat_fn=lambda i, k: BI["black"] if i >= 5 else BI["paint"],
+          scale_fn=lambda i: (1.0 - 0.05 * i / 6, 1.0 - 0.05 * i / 6))
+    lip_pts = [pth[-1] + np.array([a, 0.0, d]) * 0.95 for (a, d) in prof]
+    tube(mb, lip_pts + [lip_pts[0]], 0.018, 6, BI["black"], caps=(False, False))
+    EMPTIES["Exhaust"] = (pth[-1] + np.array([0, 0.1, 0]), None)
+    for k in range(2):
+        tube(mb, [pth[-1] + np.array([0.18 - 0.36 * k, -0.02, 0.18]), pth[-1] + np.array([0.18 - 0.36 * k, 0.2, 0.2])], 0.03, 8,
+             BI["black"], caps=(False, True))
+    # ---- deck gun turret forward
+    build_deck_gun(2.95)
+    # ---- foredeck gear
+    end = np.array([0.0, sheer_y(BOW_Z) + 0.06, BOW_Z - 0.14])
+    windlass_anchor(4.45, "light", "steel", end)
+    lathe(mb, end + np.array([-0.06, 0.0, 0.0]), (1, 0, 0), [(0.0, 0.0), (0.045, 0.0), (0.045, 0.12), (0.0, 0.121)], 12, mat=BI["steel"])
+    for sgn in (-1, 1):
+        boxB("rollerbr", end + np.array([sgn * 0.075, -0.02, -0.04]), (0.012, 0.12, 0.26), mat="paint", bevel=0.003)
+    anchor(mb, end + np.array([0.0, -0.04, 0.1]), (0, 0.25, -1), (0, -1, 0.1), 0.42, BI["black"])
+    for sgn in (1, -1):
+        bollard_pair(mb, np.array([sgn * 0.5, DECK_TOP(3.95, 0.5), 3.95]), (0, 0, 1), 0.05, 0.2, 0.24, BI["black"])
+        bollard_pair(mb, np.array([sgn * 1.0, DECK_TOP(-4.3, 1.0), -4.3]), (0, 0, 1), 0.05, 0.2, 0.24, BI["black"])
+        bollard_pair(mb, np.array([sgn * 1.2, DECK_TOP(0.9, 1.2), 0.9]), (0, 0, 1), 0.045, 0.18, 0.22, BI["black"])
+        mushroom_vent(mb, np.array([sgn * 0.75, DECK_TOP(1.75, 0.75), 1.75]), 0.06, 0.3, BI["light"])
+        mushroom_vent(mb, np.array([sgn * 0.6, DECK_TOP(-3.4, 0.6), -3.4]), 0.06, 0.3, BI["light"])
+        # ready-use ammunition lockers behind the gun
+        boxB("locker", np.array([sgn * 0.75, DECK_TOP(2.0, 0.75) + 0.22, 2.05]), (0.45, 0.44, 0.6), mat="paint", bevel=0.015)
+        for zz_ in (1.85, 2.25):
+            lathe(mb, np.array([sgn * 0.75 + 0.0, DECK_TOP(2.0, 0.75) + 0.445, zz_]), (0, 1, 0),
+                  [(0.0, 0.0), (0.02, 0.0), (0.02, 0.02), (0.0, 0.021)], 8, mat=BI["steel"])
+    # forward hatch
+    hz_ = 3.55
+    boxB("fhatch", np.array([0.0, DECK_TOP(hz_) + 0.05, hz_]), (0.62, 0.1, 0.62), mat="paint", bevel=0.015)
+    for k in range(4):
+        a = math.pi / 4 + k * math.pi / 2
+        lathe(mb, np.array([0.3 * math.cos(a), DECK_TOP(hz_) + 0.09, hz_ + 0.3 * math.sin(a)]), (0, 1, 0),
+              [(0.0, 0.0), (0.018, 0.0), (0.018, 0.04), (0.0, 0.041)], 8, mat=BI["steel"])
+    # guard rail around the foredeck (on the bulwark cap)
+    zr0 = 0.9
+    rail_h = 0.42
+    ring = []
+    for z in np.linspace(zr0, BOW_Z - 0.25, 12):
+        xi = (hull_x_at_y(z, sheer_y(z), -T_B) or 0.1) - 0.035
+        ring.append(np.array([xi, sheer_y(z) + 0.013 + rail_h, z]))
+    tipz = BOW_Z - 0.1
+    rpath = [np.array([-p[0], p[1], p[2]]) for p in reversed(ring)] + [np.array([0.0, sheer_y(tipz) + 0.013 + rail_h, tipz])] + ring
+    posts = []
+    for z in np.linspace(zr0, BOW_Z - 0.35, 8):
+        xi = (hull_x_at_y(z, sheer_y(z), -T_B) or 0.1) - 0.035
+        for sgn in (1, -1):
+            posts.append((np.array([sgn * xi, sheer_y(z) + 0.013 + rail_h, z]), np.array([sgn * xi, sheer_y(z) + 0.013, z])))
+    stanchion_rail(mb, rpath, posts, 0.018, 0.015, BI["steel"])
+    tube(mb, chaikin([p + np.array([0, -rail_h * 0.5, 0]) for p in rpath], 1), 0.009, 6, BI["steel"])
+    # ---- stern: depth-charge rails, ensign staff, coiled lines
+    for sgn in (1, -1):
+        xr = sgn * 0.5
+        for zz_ in np.linspace(-4.55, -3.75, 2):
+            pass
+        y = DECK_TOP(-4.15, 0.5)
+        boxB("dcrail", np.array([xr, y + 0.06, -4.15]), (0.5, 0.06, 0.95), mat="paint", bevel=0.01)
+        for j in range(3):
+            zc = -4.5 + j * 0.33
+            lathe(mb, np.array([xr - 0.24, y + 0.09 + 0.19, zc]), (1, 0, 0),
+                  [(0.0, 0.0), (0.17, 0.0), (0.19, 0.02), (0.19, 0.12), (0.195, 0.13), (0.195, 0.15), (0.19, 0.16),
+                   (0.19, 0.32), (0.195, 0.33), (0.195, 0.35), (0.19, 0.36), (0.19, 0.46), (0.17, 0.48), (0.0, 0.48)], 14,
+                  mat=BI["black"])
+        tube(mb, [np.array([xr - 0.3, y + 0.3, -4.68]), np.array([xr + 0.3, y + 0.3, -4.68])], 0.015, 6, BI["steel"])
+        for xx in (xr - 0.28, xr + 0.28):
+            tube(mb, [np.array([xx, y + 0.09, -4.68]), np.array([xx, y + 0.3, -4.68])], 0.015, 6, BI["steel"])
+    st = np.array([0.0, DECK_TOP(-4.75), -4.75])
+    lathe(mb, st, (0, 1, 0), [(0.0, 0.0), (0.06, 0.0), (0.05, 0.03), (0.025, 0.06), (0.02, 1.35), (0.03, 1.37), (0.0, 1.39)], 10,
+          mat=BI["wood"])
+    # flag
+    fmb = MB()
+    nu, nv = 8, 4
+    fw, fh = 0.6, 0.4
+    grid_ = []
+    for i in range(nu + 1):
+        u = i / nu
+        row = []
+        for j in range(nv + 1):
+            v = j / nv
+            p = st + np.array([0.06 * math.sin(u * 5.0) * u + 0.02 * u, 1.33 - fh + fh * v - 0.06 * u * u, -0.03 - fw * u * 0.97])
+            row.append(fmb.vert(p))
+        grid_.append(row)
+    for i in range(nu):
+        for j in range(nv):
+            idx = [grid_[i][j], grid_[i + 1][j], grid_[i + 1][j + 1], grid_[i][j + 1]]
+            uvs = [(i / nu, j / nv), ((i + 1) / nu, j / nv), ((i + 1) / nu, (j + 1) / nv), (i / nu, (j + 1) / nv)]
+            gps = [(uv[0], uv[1], 0.0) for uv in uvs]
+            fmb.face(idx, uvs, gps, 0.5, BI["flag"], np.array([1.0, 0, 0]))
+            fmb.face(list(reversed(idx)), [(u_ + 2.0, v_) for (u_, v_) in reversed(uvs)], list(reversed(gps)), 0.5, BI["flag"],
+                     np.array([-1.0, 0, 0]))
+    # the back face uses the mirrored u, so the colours read hoist-blue on both sides
+    tag(fmb.to_object("flag", B_MATS))
+    rope_coil(mb, np.array([0.75, DECK_TOP(-3.8, 0.75) + 0.005, -3.85]), 0.16, 3.5, 0.012, mat=BI["rope"],
+              tail=np.array([1.0, DECK_TOP(-4.3, 1.0) + 0.17, -4.3]))
+    rope_coil(mb, np.array([-0.75, DECK_TOP(-3.8, 0.75) + 0.005, -3.85]), 0.16, 3.5, 0.012, mat=BI["rope"],
+              tail=np.array([-1.0, DECK_TOP(-4.3, 1.0) + 0.17, -4.3]))
+    tag(mb.to_object("vigie_gear", B_MATS))
+    hull_text("V-07", 0.44, 3.9, sheer_y(3.9) - 0.36, AI["white"], spacing=1.12)
+    transom_text("VIGIE", 0.15, sheer_y(STERN_Z) - 0.26, AI["white"], spacing=1.35)
+    # ---- drive
+    pp = np.array([0.0, keel_y(-4.0) - 0.06 - 0.28, -4.0])
+    build_prop(pp, 0.28, 4, BI["bronze"])
+    mb = MB()
+    build_shaft(mb, pp, 0.28 * 0.75, -2.5, -3.72, 0.032, BI["steel"], BI["black"])
+    tag(mb.to_object("shaft", B_MATS))
+    build_rudder(np.array([0.0, keel_y(-4.5), -4.5]), 0.45, 0.64, 0.07, BI["black"])
+    build_wheel(HUB, "classic")
+
+
+def build_deck_gun(gz):
+    """Shielded deck gun: static pedestal, Gun (yaw: turntable, shield, cradle), GunBarrel, Muzzle."""
+    dy = DECK_TOP(gz)
+    GP = np.array([0.0, dy + 0.42, gz])
+    mb = MB(uvw=1.1)
+    lathe(mb, np.array([0.0, dy, gz]), (0, 1, 0), [(0.0, 0.0), (0.42, 0.0), (0.42, 0.03), (0.38, 0.04), (0.33, 0.07), (0.32, 0.36),
+                                                     (0.36, 0.38), (0.36, 0.41), (0.0, 0.411)], 20, mat=BI["paint"])
+    for k in range(12):
+        a = 2 * math.pi * k / 12
+        lathe(mb, np.array([0.39 * math.cos(a), dy + 0.03, gz + 0.39 * math.sin(a)]), (0, 1, 0),
+              [(0.0, 0.0), (0.018, 0.0), (0.018, 0.012), (0.0, 0.02)], 6, mat=BI["steel"])
+    tag(mb.to_object("gunbase", B_MATS))
+    # --- Gun (yaw)
+    mb = MB(uvw=1.2)
+    lathe(mb, GP, (0, 1, 0), [(0.0, -0.005), (0.4, -0.005), (0.4, 0.04), (0.0, 0.041)], 20, mat=BI["paint"])
+    # shield: sloped front with a slot for the barrel, angled cheeks, open back
+    SLs = math.radians(28)
+    c_, s_ = math.cos(SLs), math.sin(SLs)
+    zf = gz + 0.5
+    Mfs = frame_m(np.array([0.0, GP[1] + 0.04, zf]), (1, 0, 0), (0, c_, -s_))
+    H = 0.82
+    slot = (-0.11, 0.11, 0.2, 0.62)
+    pieces = [[(-0.55, 0.0), (0.55, 0.0), (0.55, slot[2]), (-0.55, slot[2])],
+              [(-0.55, slot[3]), (0.55, slot[3]), (0.5, H), (-0.5, H)],
+              [(-0.55, slot[2]), (slot[0], slot[2]), (slot[0], slot[3]), (-0.55, slot[3])],
+              [(slot[1], slot[2]), (0.55, slot[2]), (0.55, slot[3]), (slot[1], slot[3])]]
+    for poly in pieces:
+        bm = slab_bm(poly, 0.03, 0.006)
+        tag(bm_to_object(bm, "shield", B_MATS, local_to_godot=Mfs, mat=BI["paint"], uvw=1.2), "Gun")
+    MfsN = np.array(Mfs)
+    sx_, sy_, sz_ = MfsN[:3, 0], MfsN[:3, 1], MfsN[:3, 2]
+    so = MfsN[:3, 3]
+    for sgn in (1, -1):
+        # side cheek plates, angled outward-aft
+        a0 = so + sx_ * sgn * 0.55
+        a1 = so + sx_ * sgn * 0.5 + sy_ * H
+        back = np.array([sgn * 0.12, 0.0, -0.62])
+        poly3 = [a0, a0 + back, a1 + back * 0.55 + np.array([0, -0.1, 0]), a1]
+        n_ = nrm(np.cross(poly3[1] - poly3[0], poly3[3] - poly3[0]))
+        loc_x = nrm(poly3[1] - poly3[0])
+        loc_y = nrm(np.cross(n_, loc_x))
+        poly2 = [(float(np.dot(p - a0, loc_x)), float(np.dot(p - a0, loc_y))) for p in poly3]
+        bm = slab_bm(poly2, 0.025, 0.005)
+        tag(bm_to_object(bm, "cheekplate", B_MATS, local_to_godot=frame_m(a0 - n_ * 0.0125 * sgn, loc_x, loc_y), mat=BI["paint"]), "Gun")
+        bolts_line(mb, so + sx_ * sgn * 0.5 + sy_ * 0.06 + sz_ * 0.03, so + sx_ * sgn * 0.47 + sy_ * (H - 0.06) + sz_ * 0.03, 7, sz_,
+                   0.01, BI["paint"])
+    bolts_line(mb, so - sx_ * 0.48 + sy_ * 0.05 + sz_ * 0.03, so + sx_ * 0.48 + sy_ * 0.05 + sz_ * 0.03, 10, sz_, 0.01, BI["paint"])
+    TP = GP + np.array([0.0, 0.42, 0.02])
+    # cradle cheeks + trunnion bearings
+    for sgn in (1, -1):
+        poly = [(-0.28, 0.0), (0.26, 0.0), (0.16, 0.48), (-0.08, 0.5), (-0.24, 0.3)]
+        bm = slab_bm(poly, 0.025, 0.006)
+        M = Matrix(((0, 0, 1, sgn * 0.15 - 0.0125), (0, 1, 0, GP[1] + 0.04), (1, 0, 0, GP[2]), (0, 0, 0, 1)))
+        tag(bm_to_object(bm, "cradle", B_MATS, local_to_godot=M, mat=BI["gun"]), "Gun")
+        lathe(mb, TP + np.array([sgn * 0.16, 0, 0]), (sgn, 0, 0), [(0.0, 0.0), (0.05, 0.0), (0.055, 0.015), (0.045, 0.04), (0.0, 0.041)],
+              12, mat=BI["gun"])
+    # elevation and training handwheels, gunner's shoulder pads, seat
+    for sgn, hy in ((1, 0.28), (-1, 0.22)):
+        hw_c = GP + np.array([sgn * 0.3, hy, -0.18])
+        lathe(mb, hw_c - np.array([sgn * 0.12, 0, 0]), (sgn, 0, 0), [(0.0, 0.0), (0.018, 0.0), (0.018, 0.12), (0.0, 0.121)], 8,
+              mat=BI["gun"])
+        pth = [hw_c + np.array([0, 0.12 * math.cos(2 * math.pi * k / 16), 0.12 * math.sin(2 * math.pi * k / 16)]) for k in range(16)]
+        tube(mb, pth, 0.011, 6, BI["gun"], closed=True, caps=(False, False))
+        for k in range(3):
+            a = 2 * math.pi * k / 3
+            tube(mb, [hw_c, hw_c + np.array([0, 0.115 * math.cos(a), 0.115 * math.sin(a)])], 0.007, 5, BI["gun"])
+        lathe(mb, hw_c + np.array([0, 0.1, 0.06]), (sgn, 0, 0), [(0.0, 0.0), (0.014, 0.0), (0.016, 0.07), (0.0, 0.072)], 8, mat=BI["black"])
+        tube(mb, [GP + np.array([sgn * 0.25, 0.04, -0.3]), GP + np.array([sgn * 0.36, 0.25, -0.42])], 0.02, 6, BI["gun"])
+        lathe(mb, GP + np.array([sgn * 0.36, 0.25, -0.42]), (0, 1, 0), [(0.0, 0.0), (0.12, 0.0), (0.12, 0.04), (0.0, 0.05)], 12,
+              mat=BI["black"])
+    tag(mb.to_object("Gun", B_MATS), "Gun")
+    PIVOT["Gun"] = (GP, None)
+    # --- GunBarrel
+    mb = MB(uvw=1.4)
+    Lb = 1.6
+    lathe(mb, TP + np.array([0, 0, -0.1]), (0, 0, 1),
+          [(0.0, 0.0), (0.075, 0.0), (0.075, 0.2), (0.062, 0.22), (0.058, 0.3), (0.05, 0.32), (0.048, Lb * 0.5),
+           (0.042, Lb - 0.05), (0.046, Lb - 0.04), (0.046, Lb - 0.02), (0.04, Lb)], 16, mat=BI["gun"], ref=np.array([0, 1.0, 0]))
+    # muzzle brake: drum with side ports
+    mzb = TP + np.array([0, 0, Lb - 0.1])
+    lathe(mb, mzb, (0, 0, 1), [(0.0, 0.0), (0.06, 0.0), (0.065, 0.01), (0.065, 0.06), (0.06, 0.065), (0.06, 0.1), (0.065, 0.105),
+                               (0.065, 0.15), (0.058, 0.16), (0.03, 0.16), (0.03, 0.14)], 14, mat=BI["gun"], ref=np.array([0, 1.0, 0]))
+    # breech block + recoil cylinders
+    boxB("breech", TP + np.array([0, 0.0, -0.32]), (0.2, 0.2, 0.36), mat="gun", bevel=0.015, part="GunBarrel")
+    boxB("breechlever", TP + np.array([0.12, 0.05, -0.38]), (0.03, 0.03, 0.24), mat="gun", bevel=0.005, part="GunBarrel")
+    for sgn in (1, -1):
+        lathe(mb, TP + np.array([sgn * 0.06, -0.1, -0.35]), (0, 0, 1), [(0.0, 0.0), (0.035, 0.0), (0.035, 0.75), (0.028, 0.78),
+                                                                       (0.0, 0.781)], 10, mat=BI["gun"], ref=np.array([0, 1.0, 0]))
+    lathe(mb, TP, (1, 0, 0), [(0.0, -0.17), (0.035, -0.17), (0.035, 0.17), (0.0, 0.171)], 10, mat=BI["steel"])
+    # sight arm
+    boxB("sightarm", TP + np.array([-0.16, 0.12, 0.05]), (0.025, 0.025, 0.3), mat="gun", bevel=0.004, part="GunBarrel")
+    lathe(mb, TP + np.array([-0.16, 0.12, 0.2]), (0, 0, 1), [(0.0, -0.02), (0.025, -0.02), (0.025, 0.02), (0.0, 0.021)], 8,
+          mat=BI["black"])
+    tag(mb.to_object("GunBarrel", B_MATS), "GunBarrel")
+    PIVOT["GunBarrel"] = (TP, None)
+    EMPTIES["Muzzle"] = (TP + np.array([0, 0, Lb - 0.1 + 0.16]), "GunBarrel")
+
+
 # ================================================================ build the selected boat
 DECK_Y = DECK_TOP = DECK_EDGE = None
 globals()["build_" + BOAT]()

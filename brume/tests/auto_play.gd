@@ -367,4 +367,17 @@ func _depths_shots() -> void:
 	_check(not main.in_sequence, "back at sea after the shipyard")
 	main.shipyard_select("sterne")
 	await _wait(1.0)
+	# shipwreck: the hull gives way at sea, Brann fishes Mara out, back at the last port
+	main.boat.place(spot, 0.0)
+	await _wait(0.5)
+	var purse := Game.coins()
+	Game.set_hull_hp(3.0)
+	main.director.boat_hit.emit(10.0, "shark")
+	await _wait(8.0)
+	_check(Game.coins() == purse - int(floor(purse * 0.2)), "shipwreck costs 20 %")
+	_check(Game.hull_hp() > 0.0, "hull refloated")
+	var vd: Dictionary = main.world.docks[String(Game.state["last_port"])]
+	_check(main.boat.global_position.distance_to(vd["pos"]) < 8.0, "rescued at the last port")
+	_check(not main.in_sequence, "play resumes after the shipwreck")
+	await _shot("21_after_shipwreck")
 	main.director.enabled = true
