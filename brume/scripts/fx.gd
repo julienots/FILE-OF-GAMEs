@@ -16,14 +16,12 @@ static func _init_mats() -> void:
 	_drop_mat.albedo_texture = preload("res://textures/droplets.png")
 	_drop_mat.albedo_color = Color(0.92, 0.96, 1.0, 0.85)
 	_drop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-	_drop_mat.vertex_color_use_as_albedo = true
 	_smoke_mat = StandardMaterial3D.new()
 	_smoke_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	_smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_smoke_mat.albedo_texture = preload("res://textures/spray.png")
 	_smoke_mat.albedo_color = Color(0.55, 0.55, 0.56, 0.45)
 	_smoke_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-	_smoke_mat.vertex_color_use_as_albedo = true
 	_ink_mat = StandardMaterial3D.new()
 	_ink_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	_ink_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

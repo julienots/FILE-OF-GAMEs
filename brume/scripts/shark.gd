@@ -75,7 +75,7 @@ func _build_model() -> void:
 			_rest[b] = _skel.get_bone_rest(b).basis.get_rotation_quaternion()
 		_jaw_bone = _skel.find_bone("jaw")
 		if _jaw_bone >= 0:
-			_jaw_axis = _local_axis(_jaw_bone, Vector3.RIGHT)
+			_jaw_axis = Vector3.RIGHT # build_creatures.py: jaw opens with a positive rotation about local X
 			_rest[_jaw_bone] = _skel.get_bone_rest(_jaw_bone).basis.get_rotation_quaternion()
 		for nm in ["pec_L", "pec_R"]:
 			var pb := _skel.find_bone(nm)
@@ -307,7 +307,7 @@ func _animate(dt: float) -> void:
 		var a := sin(_phase - t * 2.6) * amp * (0.15 + t * t * 1.6)
 		_skel.set_bone_pose_rotation(b, (_rest[b] as Quaternion) * Quaternion(_spine_axis[i], a))
 	if _jaw_bone >= 0:
-		_skel.set_bone_pose_rotation(_jaw_bone, (_rest[_jaw_bone] as Quaternion) * Quaternion(_jaw_axis, _jaw * 0.45))
+		_skel.set_bone_pose_rotation(_jaw_bone, (_rest[_jaw_bone] as Quaternion) * Quaternion(_jaw_axis, _jaw * 0.55))
 	for k in _pec.size():
 		var pb: int = _pec[k]
-		_skel.set_bone_pose_rotation(pb, (_rest[pb] as Quaternion) * Quaternion(Vector3.FORWARD, sin(_phase * 0.5) * 0.08 * (1.0 if k == 0 else -1.0)))
+		_skel.set_bone_pose_rotation(pb, (_rest[pb] as Quaternion) * Quaternion(Vector3.RIGHT, sin(_phase * 0.5) * 0.08 * (1.0 if k == 0 else -1.0)))

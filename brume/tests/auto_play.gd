@@ -124,6 +124,10 @@ func _run() -> void:
 		await _sailor_shots(boat)
 		get_tree().quit()
 		return
+	if OS.get_environment("BRUME_CREATURE_SHOTS") != "":
+		await _creature_shots()
+		get_tree().quit()
+		return
 	if OS.get_environment("BRUME_NEW_SHOTS") != "":
 		await _depths_shots()
 		print("AUTOPLAY DONE errors=", errors)
@@ -312,19 +316,33 @@ func _depths_shots() -> void:
 	main.rig.orbit(300, 30)
 	await _wait(1.0)
 	await _shot("16_shark")
+	await _look_at_creature(sh, Vector3(5, 2.2, 5))
+	await _shot("16b_shark_close")
+	sh.depth = -0.2 # breach for a look at the body
+	sh._jaw = 1.0
+	await _wait(0.1)
+	await _shot("16c_shark_body")
+	main.rig.cinematic = false
 	_check(is_instance_valid(sh), "shark alive in scene")
 	# the giant squid
 	main.director.spawn_squid()
 	var q: GiantSquid = main.director.squid
 	_check(q != null, "squid spawned")
-	q.global_position = main.boat.global_position - main.boat.forward() * 16.0
-	q._state_t = 7.0
-	await _wait(3.0)
+	q.global_position = main.boat.global_position + main.boat.right() * 14.0
+	q.depth = 0.45
+	q.heading = main.boat.yaw + PI * 0.5
+	q._set_state(GiantSquid.S.SURFACE)
+	await _wait(2.5)
 	main.rig.orbit(-700, 0)
 	await _wait(1.5)
 	await _shot("17_squid")
 	await _wait(3.0)
 	await _shot("17b_squid_attack")
+	await _look_at_creature(q, Vector3(-9, 6, 13))
+	await _shot("17c_squid_close")
+	await _wait(2.0)
+	await _shot("17d_squid_close2")
+	main.rig.cinematic = false
 	main.director.clear_all()
 	_check(main.director.squid == null, "creatures cleared")
 	# the fleet: buy and show each boat
@@ -381,3 +399,68 @@ func _depths_shots() -> void:
 	_check(not main.in_sequence, "play resumes after the shipwreck")
 	await _shot("21_after_shipwreck")
 	main.director.enabled = true
+
+func _look_at_creature(c: Node3D, off: Vector3) -> void:
+	main.rig.cinematic = true
+	main.rig._cine_blend = 1.0
+	for i in 20:
+		main.rig.cine_pos = c.global_position + off
+		main.rig.cine_pos.y = maxf(main.rig.cine_pos.y, Ocean.height(main.rig.cine_pos.x, main.rig.cine_pos.z) + 1.5)
+		main.rig.cine_look = c.global_position
+		await get_tree().process_frame
+
+## Close looks at the creatures in game light (debug).
+func _creature_shots() -> void:
+	main.weather.time_of_day = 0.4
+	main.hud.throttle.value = 0.0
+	var spot := Vector3(250, 0, 520)
+	main.boat.place(spot, 0.0)
+	main.director.enabled = false
+	await _wait(1.0)
+	Fx.splash(main, spot + Vector3(6, 0, 6), 2.0)
+	await _look_at_creature(main.boat, Vector3(-8, 5, 12))
+	await _wait(0.3)
+	await _shot("fx_splash")
+	main.director.spawn_squid()
+	var q: GiantSquid = main.director.squid
+	q.global_position = spot + Vector3(16, 0, 4)
+	q.depth = 0.45
+	q.heading = -PI * 0.5
+	q._set_state(GiantSquid.S.CHASE)
+	q._attack_cd = 100.0
+	for k in [["c1", Vector3(-6, 4, 14)], ["c2", Vector3(10, 7, -6)], ["c3", Vector3(0, 14, 2)]]:
+		await _look_at_creature(q, k[1])
+		await _wait(0.5)
+		await _shot("sq_chase_" + k[0])
+	q._attack_cd = 0.0
+	q._rng.seed = 1
+	q.global_position = spot + Vector3(9, 0, 2)
+	q._set_state(GiantSquid.S.SLAM)
+	await _look_at_creature(q, Vector3(-14, 6, 10))
+	await _wait(0.5)
+	await _shot("sq_slam_a")
+	await _wait(0.45)
+	await _shot("sq_slam_b")
+	q._set_state(GiantSquid.S.GRAB)
+	q._grab_side = 1.0
+	await _wait(1.5)
+	await _look_at_creature(main.boat, Vector3(-8, 5, 8))
+	await _shot("sq_grab_a")
+	await _look_at_creature(main.boat, Vector3(9, 4, -7))
+	await _shot("sq_grab_b")
+	main.director.clear_all()
+	var sh := Shark.new()
+	sh.director = main.director
+	sh.boat = main.boat
+	main.director.add_child(sh)
+	sh.spawn(spot + Vector3(12, 0, 0), 3)
+	main.director.sharks.append(sh)
+	await _wait(1.0)
+	sh.set_process(false)
+	await _look_at_creature(sh, Vector3(4, 2.5, 5))
+	await _shot("sh_fin")
+	sh.global_position.y = Ocean.height(sh.global_position.x, sh.global_position.z) + 0.25
+	sh._jaw = 1.0
+	sh._animate(0.3)
+	await _look_at_creature(sh, Vector3(3, 1.2, 3.5))
+	await _shot("sh_body")

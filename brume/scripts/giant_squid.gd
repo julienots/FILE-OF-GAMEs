@@ -47,6 +47,7 @@ var _rest: Dictionary = {}
 ## the model's arms point towards -Z (mantle tip +Z); she hunts arms-first, so the node faces its
 ## heading with the arms leading
 var arms_axis := Vector3.BACK
+var _model_yaw := 0.0 # 0 = mantle leads (model arms point -Z), PI = arms lead
 
 func spawn(p: Vector3) -> void:
 	_rng.randomize()
@@ -68,8 +69,9 @@ func _build_model() -> void:
 	else:
 		_model = _placeholder()
 		add_child(_model)
-	# arms lead: turn the model so its arms point along the node's +Z (heading)
-	_model.rotation.y = PI if arms_axis.z < 0.0 else 0.0
+	# she swims mantle-first (arms trailing) and turns arms-first to strike: _model_yaw blends
+	_model.rotation.y = 0.0
+	_tint(_model)
 	if _skel == null:
 		return
 	for i in 8:
@@ -87,6 +89,21 @@ func _build_model() -> void:
 		if fb >= 0:
 			_fins.append(fb)
 			_rest[fb] = _skel.get_bone_rest(fb).basis.get_rotation_quaternion()
+
+## Wet, deep maroon skin under the cold northern light (the baked albedo reads too pink here).
+func _tint(root: Node) -> void:
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for si in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(si)
+			if m is StandardMaterial3D:
+				var d := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+				d.albedo_color = Color(0.52, 0.37, 0.39)
+				d.rim_enabled = true
+				d.rim = 0.25
+				d.rim_tint = 0.7
+				d.metallic_specular = 0.6
+				mi.set_surface_override_material(si, d)
 
 func _add_chain(prefix: String, n: int, kind: String) -> void:
 	var bones: Array[int] = []
@@ -176,14 +193,15 @@ func _build_bubbles() -> void:
 	var m := StandardMaterial3D.new()
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_texture = preload("res://textures/foam_cells.png")
-	m.albedo_color = Color(0.9, 0.95, 0.97, 0.7)
+	m.albedo_texture = preload("res://textures/droplets.png")
+	m.albedo_color = Color(0.9, 0.95, 0.97, 0.55)
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	q.material = m
 	_bubbles.draw_pass_1 = q
 	_bubbles.visibility_aabb = AABB(Vector3(-10, -4, -10), Vector3(20, 10, 20))
 	_bubbles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_bubbles.top_level = true
+	_bubbles.emitting = false
 	add_child(_bubbles)
 
 # ------------------------------------------------------------------ queries
@@ -364,6 +382,10 @@ func _process(delta: float) -> void:
 	var wy := Ocean.height(pos.x, pos.z)
 	global_position = Vector3(pos.x, wy - depth, pos.z)
 	basis = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, sin(_t * 0.7) * 0.04)
+	var arms_first := state == S.SLAM or state == S.GRAB
+	_model_yaw = rotate_toward(_model_yaw, PI if arms_first else 0.0, dt * 2.2)
+	if _model:
+		_model.rotation.y = _model_yaw
 	_animate(dt, dist)
 
 func _animate(dt: float, dist: float) -> void:
@@ -375,22 +397,28 @@ func _animate(dt: float, dist: float) -> void:
 		var bones: Array = c["bones"]
 		var n := bones.size()
 		var is_tent: bool = c["kind"] == "tent"
-		var lift := 0.0 # total curl lifting the chain out of the water
+		# per-chain pose as a lift profile: base bones rise, tip bones curl back down
+		var base_lift := 0.0
+		var tip_curl := 0.0
 		var swing := 0.0
 		if state == S.SLAM and ci == _slam_chain:
 			var k := _state_t
-			lift = (smoothstep(0.0, 0.9, k) - smoothstep(0.9, 1.25, k) * 1.4) * 2.6
-		elif state == S.GRAB:
-			# arms on the boat side curl up and over the gunwale; the others writhe
-			var on_side := sin(float(c["angle0"])) * _grab_side > -0.2
-			lift = 2.4 if on_side and not is_tent else 0.6
-			swing = 0.9 * _grab_side if on_side else 0.0
+			var up := smoothstep(0.0, 0.9, k) - smoothstep(0.9, 1.2, k) * 1.25
+			base_lift = up * (0.9 if is_tent else 1.3)
+			tip_curl = up * 0.4
+		elif state == S.GRAB and not is_tent:
+			# arms reach over the gunwale and hook down onto the deck edge
+			base_lift = 0.9 + 0.08 * sin(_t * 3.0 + ci)
+			tip_curl = -1.5
+			swing = (float(ci % 4) - 1.5) * 0.12
 		elif state == S.SURFACE:
-			lift = 1.2 * sin(clampf(_state_t / 1.8, 0.0, 1.0) * PI)
+			base_lift = 0.5 * sin(clampf(_state_t / 1.8, 0.0, 1.0) * PI)
+		var nb := maxi(int(n * 0.4), 1)
 		for i in n:
 			var t := float(i) / maxf(n - 1, 1)
-			var wave := sin(_t * swim * (2.0 if is_tent else 2.6) - t * 4.0 + float(c["phase"])) * (0.12 + 0.18 * t)
-			var a_lift := lift / n + wave * 0.6
+			# small per-bone undulation (it accumulates along the chain)
+			var wave := sin(_t * swim * (2.0 if is_tent else 2.6) - t * 4.0 + float(c["phase"])) * (0.025 + 0.045 * t)
+			var a_lift := (base_lift / nb if i < nb else tip_curl / maxf(n - nb, 1)) + wave * 0.6
 			var a_swing := swing / n + wave * 0.4
 			var q: Quaternion = (c["rest"][i] as Quaternion) * Quaternion(c["lift"][i], a_lift) * Quaternion(c["swing"][i], a_swing)
 			_skel.set_bone_pose_rotation(bones[i], q)
@@ -401,4 +429,4 @@ func _animate(dt: float, dist: float) -> void:
 		_skel.set_bone_pose_rotation(b, (_rest[b] as Quaternion) * Quaternion(_mantle_axis[i], a))
 	for k in _fins.size():
 		var fb: int = _fins[k]
-		_skel.set_bone_pose_rotation(fb, (_rest[fb] as Quaternion) * Quaternion(Vector3.FORWARD, sin(_t * 2.4) * 0.35 * (1.0 if k == 0 else -1.0)))
+		_skel.set_bone_pose_rotation(fb, (_rest[fb] as Quaternion) * Quaternion(Vector3.RIGHT, sin(_t * 2.4) * 0.35 * (1.0 if k == 0 else -1.0)))

@@ -598,6 +598,7 @@ class Creature:
         gn.node_tree = grp
         nt.links.new(sep.outputs[0], gn.inputs["Occlusion"])
         p.inputs["Specular IOR Level"].default_value = 0.5
+        mat.use_backface_culling = True  # every surface is closed -> glTF doubleSided = false
         me.materials.append(mat)
         # armature
         arm = bpy.data.armatures.new(self.name + "Rig")
@@ -689,12 +690,14 @@ def setup_preview(target_size):
     return co
 
 
-def render(co, pos, tgt, lens, path, w=1280, h=720, spp=48):
+def render(co, pos, tgt, lens, path, w=1280, h=720, spp=48, roll=0.0):
+    from mathutils import Quaternion
     scene = bpy.context.scene
     co.data.lens = lens
     co.location = Vector(g2b(pos))
     d = Vector(g2b(tgt)) - co.location
-    co.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+    q = d.to_track_quat("-Z", "Y") @ Quaternion((0.0, 0.0, 1.0), math.radians(roll))
+    co.rotation_euler = q.to_euler()
     scene.render.resolution_x, scene.render.resolution_y = w, h
     scene.render.resolution_percentage = 100
     scene.cycles.samples = spp
@@ -1194,9 +1197,6 @@ def build_shark():
         rough = lerp(rough, 0.25, inner)
         ao = ao * (1 - 0.65 * inner)
         hgt = hgt * (1 - inner) + inner * 0.001 * np.sin(-P[..., 2] * 260)
-        # fin roots
-        for g in fins:
-            pass
         # occlusion around the pectoral roots and the dorsal base
         for side in (1, -1):
             r = pecs[side].root
@@ -1301,7 +1301,6 @@ def build_shark():
     Jx = np.array([0.0, 0.12, 0.24, 0.35, 0.46, 0.56, 0.65, 0.73, 0.795])
     up = np.array([0, 1.0, 0])
     cr.bone("root", (0, 0, 0), (0, 0, 0.35), None, (1, 0, 0))
-    jpts = [np.array([0, 0.0, -x * L]) + shift * np.array([0, 0, 1]) for x in Jx]
     # the spine runs along the body axis (y = 0 in design space)
     jpts = [np.array([0.0, shift[1] + 0.0, -x * L + shift[2]]) for x in Jx]
     for k in range(8):
@@ -1463,19 +1462,18 @@ def build_squid():
         a = nrm(np.cross(up, ax))
         b = np.cross(ax, a)
         th = np.linspace(0, 2 * np.pi, 7)[:-1]
-        ph = np.linspace(0, 2 * np.pi, 20, endpoint=False)
+        ph = np.linspace(0, 2 * np.pi, 26, endpoint=False)
         R1, R2 = 0.128, 0.028
-        Pt = np.zeros((7, 20, 3))
+        Pt = np.zeros((7, 26, 3))
         for i, t in enumerate(list(th) + [th[0]]):
             rr = R1 + R2 * math.cos(t)
             hh = 0.06 + R2 * math.sin(t)
             Pt[i] = c + ax * hh + rr * (np.cos(ph)[:, None] * a + np.sin(ph)[:, None] * b)
         Pt[-1] = Pt[0]
-        g2 = Grid("lid%d" % side, Pt[:-1].transpose(1, 0, 2), wrap=True)
-        # rows = around the eye (open, 20), columns = around the tube (wrapped, 6)
+        # rows = around the eye (closed by repeating the first row), columns = around the tube
         Pt2 = np.concatenate([Pt[:-1].transpose(1, 0, 2), Pt[:-1].transpose(1, 0, 2)[:1]], 0)
         g2 = cr.add(Grid("lid%d" % side, Pt2, wrap=True,
-                         attrs=dict(tube=np.repeat(th[None], 21, 0))))
+                         attrs=dict(tube=np.repeat(th[None], 27, 0))))
         g2.chart("lid")
         g2.eye = (c, ax)
 
@@ -1570,7 +1568,7 @@ def build_squid():
 
     def r_arm(t):
         t = np.clip(t, 0, 1)
-        return 0.0055 + 0.0795 * (1 - t) ** 0.95
+        return 0.0045 + 0.088 * (1 - t) ** 1.25 * (1 - 0.12 * np.exp(-((t - 0.0) / 0.08) ** 2))
 
     ths = 2 * np.pi * np.arange(NA_C) / NA_C  # column 0 = aboral midline (seam)
     tA = np.concatenate([[-0.07, -0.03], np.linspace(0, 1, NA_R - 2) ** 1.08])
@@ -1634,9 +1632,9 @@ def build_squid():
     cr.chart_px.update({"eye": (128, 160)})
 
     # ------------------------------------------------------------------ shaders
-    DORS = np.array([0.36, 0.085, 0.11])
-    RUST = np.array([0.46, 0.17, 0.085])
-    PALE = np.array([0.74, 0.54, 0.47])
+    DORS = np.array([0.27, 0.065, 0.105])
+    RUST = np.array([0.38, 0.14, 0.075])
+    PALE = np.array([0.70, 0.56, 0.52])
     CHROMA = np.array([0.20, 0.035, 0.05])
 
     def skin(P, dors, scale=1.0, seed=0, vent_pale=1.0):
@@ -1644,13 +1642,13 @@ def build_squid():
         low = fbm(P * 0.7 + seed, 3, 101)
         mid = fbm(P * 3.0 + seed, 3, 111)
         base = lerp(DORS, RUST, ss(-0.4, 0.5, low)[..., None])
-        base = base * (1 + 0.12 * mid)[..., None]
+        base = base * (1 + 0.18 * mid)[..., None]
         ventral = ss(0.25, -0.55, dors) * vent_pale
         base = lerp(base, PALE * (1 + 0.05 * mid)[..., None], (ventral * 0.85)[..., None])
         # chromatophores: two populations of dots (expanded / contracted)
         F1, cid, _ = worley(P * (70 / scale), 201 + seed)
         size = 0.22 + 0.25 * cid
-        dens = lerp(1.0, 0.35, ventral)
+        dens = lerp(1.0, 0.35, ventral) * (0.55 + 0.6 * ss(-0.35, 0.45, fbm(P * 2.2 + seed, 3, 141)))
         dot = ss(size, size * 0.55, F1) * (cid < dens * 0.85)
         F2, cid2, _ = worley(P * (190 / scale), 301 + seed)
         dot2 = ss(0.3, 0.15, F2) * (cid2 < dens)
@@ -1687,7 +1685,8 @@ def build_squid():
         alb, hgt, rough, ven = skin(P, dors, scale=0.9, seed=3)
         ao = np.ones(P.shape[:-1])
         # nuchal folds behind the eyes, wrinkles in front, silvery sheen around the eyes
-        hgt += 0.0025 * np.sin(z * 2 * np.pi / 0.045 + 3 * fbm(P * 4, 2, 5)) * ss(0.12, 0.25, z) * (1 - ss(0.38, 0.45, z))
+        hgt += 0.0011 * np.sin(z * 2 * np.pi / 0.05 + 5 * fbm(P * 3, 2, 5)) * ss(0.12, 0.25, z) * (1 - ss(0.38, 0.45, z)) \
+            * ss(-0.3, 0.3, fbm(P * 5, 2, 6))
         hgt += 0.0015 * fbm(P * np.array([10, 10, 25]), 3, 15)
         for side, (c, ax) in eyes.items():
             v = P - c
@@ -1719,12 +1718,16 @@ def build_squid():
         P = sm["P"]
         g = sm["grid"]
         sh = np.zeros(pol.shape)
-        pupil = ss(0.42, 0.32, pol)
-        ring = np.exp(-((pol - 0.56) / 0.1) ** 2)
-        streak = 0.5 + 0.5 * np.sin(sm["FJ"] * 2 * np.pi / 17 * 40)
-        alb = np.zeros(P.shape) + np.array([0.035, 0.035, 0.045])
-        alb = lerp(alb, np.array([0.006, 0.006, 0.009]), pupil[..., None])
-        alb = lerp(alb, np.array([0.62, 0.62, 0.58]) * (0.8 + 0.2 * streak)[..., None], (0.9 * ring)[..., None])
+        pupil = ss(0.40, 0.30, pol)
+        ring = ss(0.36, 0.46, pol) * ss(0.78, 0.6, pol)
+        c_, ax_ = eyes[g.side]
+        v_ = P - c_
+        an_ = np.arctan2(v_[..., 1], v_[..., 2] + 1e-9)
+        streak = fbm(np.stack([np.cos(an_) * 4, np.sin(an_) * 4, pol * 5 + g.side], -1), 3, 41)
+        alb = np.zeros(P.shape) + np.array([0.03, 0.03, 0.04])
+        alb = lerp(alb, np.array([0.005, 0.005, 0.008]), pupil[..., None])
+        iris = np.array([0.42, 0.42, 0.40]) * (0.75 + 0.35 * streak)[..., None]
+        alb = lerp(alb, iris, (ring * (0.65 + 0.3 * ss(0.45, 0.55, pol)))[..., None])
         alb = lerp(alb, np.array([0.08, 0.05, 0.05]), ss(0.9, 1.3, pol)[..., None])
         hgt = 0.0006 * ring * streak
         return dict(albedo=alb, rough=0.03 + sh + 0.25 * ss(0.95, 1.2, pol), height=hgt, ao=1 - 0.6 * ss(0.85, 1.2, pol))
@@ -1772,15 +1775,15 @@ def build_squid():
             da = (f - np.round(f)) * spacing
             dw = w - wr
             rho = np.sqrt(da ** 2 + dw ** 2) / (0.5 * D)
-            hgt += D * (0.10 * np.exp(-((rho - 0.82) / 0.16) ** 2) - 0.16 * ss(0.72, 0.25, rho))
+            hgt += D * (0.22 * ss(1.15, 0.8, rho) - 0.12 * ss(0.62, 0.2, rho))
             rim = np.maximum(rim, ss(1.05, 0.85, rho))
             cup = np.maximum(cup, ss(0.62, 0.35, rho))
             ring = np.maximum(ring, np.exp(-((rho - 0.62) / 0.08) ** 2))
         return hgt, rim, cup, ring
 
-    SUCK = np.array([0.86, 0.76, 0.68])
-    RINGC = np.array([0.55, 0.38, 0.22])
-    CUPC = np.array([0.32, 0.15, 0.14])
+    SUCK = np.array([0.88, 0.80, 0.74])
+    RINGC = np.array([0.62, 0.46, 0.30])
+    CUPC = np.array([0.50, 0.30, 0.28])
 
     # arm sucker phase: spacing proportional to the local diameter
     tt_ = np.linspace(0, 1, 2000)
@@ -1805,7 +1808,8 @@ def build_squid():
         alb = lerp(alb, RINGC, (ring * oralm * 0.8)[..., None])
         alb = lerp(alb, CUPC, (cup * oralm * 0.9)[..., None])
         # aboral transverse wrinkles + protective membrane edge ridges with trabeculae
-        hgt += 0.0007 * np.sin(s * 2 * np.pi / (0.6 * r + 0.004)) * ss(0.2, -0.5, oral) * ss(0.0, 0.05, t)
+        hgt += 0.00028 * np.sin(s * 2 * np.pi / (0.7 * r + 0.006) + 4 * fbm(P * 6, 2, 8)) * ss(0.2, -0.5, oral) \
+            * ss(0.0, 0.05, t) * ss(-0.4, 0.4, fbm(P * 4, 2, 9))
         memb = np.exp(-((np.abs(w) - 1.0 * r * 1.15) / (0.18 * r)) ** 2)
         hgt += r * 0.04 * memb * (0.6 + 0.4 * np.sin(s * 2 * np.pi / (1.1 * D)))
         ao = (1 - 0.45 * cup * oralm) * (1 - 0.5 * ss(0.03, -0.06, t))
@@ -1980,13 +1984,13 @@ def build_squid():
 
 
 SQUID_VIEWS = {
-    "side": ((-17.0, 1.5, -2.6), (0, 0, -2.6), 35),
-    "top": ((0.0, 19.0, -2.59), (0, 0, -2.6), 35),
+    "side": ((-15.5, 1.0, -2.6), (0, 0, -2.6), 35),
+    "top": ((0.0, 19.0, -2.6), (0, 0, -2.6), 35, 90),
     "three_quarter": ((-6.5, 3.2, 6.0), (0, 0, 0.8), 38),
     "head": ((-2.2, 0.6, -1.0), (0, 0, -0.3), 40),
     "eye": ((-1.25, 0.2, -0.35), (-0.3, 0.03, 0.0), 50),
     "arms_oral": ((1.4, -0.4, -3.4), (0, 0, -2.0), 35),
-    "club": ((0.9, -0.9, -9.4), (0.75, -0.75, -9.9), 40),
+    "club": ((0.3, -0.3, -9.35), (0.71, -0.71, -9.95), 42),
 }
 
 
@@ -2023,10 +2027,15 @@ def run(builder, views, posed):
     if PREVIEW:
         os.makedirs(PREVIEW, exist_ok=True)
         co = setup_preview(1)
-        for nm, (pos, tgt, lens) in views.items():
-            render(co, pos, tgt, lens, os.path.join(PREVIEW, "%s_%s.png" % (cr.name.lower(), nm)),
-                   spp=16 if QUICK else 48)
+        only = os.environ.get("CREATURE_VIEWS", "")
+        for nm, v in views.items():
+            if only and nm not in only.split(","):
+                continue
+            render(co, v[0], v[1], v[2], os.path.join(PREVIEW, "%s_%s.png" % (cr.name.lower(), nm)),
+                   spp=16 if QUICK else 48, roll=v[3] if len(v) > 3 else 0.0)
         for nm, (rots, (pos, tgt, lens)) in posed.items():
+            if only and nm not in only.split(","):
+                continue
             pose(cr.aob, rots)
             render(co, pos, tgt, lens, os.path.join(PREVIEW, "%s_%s.png" % (cr.name.lower(), nm)),
                    spp=16 if QUICK else 48)
