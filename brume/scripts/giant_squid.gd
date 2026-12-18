@@ -283,14 +283,14 @@ func _process(delta: float) -> void:
 					director.creature_seen.emit("squid")
 		S.SURFACE:
 			want_speed = boat.speed
-			want_depth = 1.0
+			want_depth = 0.45
 			_bubbles.emitting = false
 			if _state_t > 1.8:
 				_set_state(S.CHASE)
 				_attack_cd = 1.5
 		S.CHASE:
 			want_speed = minf(boat_top * 0.86, 9.0) if dist > reach * 0.7 else boat.speed
-			want_depth = 1.0
+			want_depth = 0.45
 			if (_t > PATIENCE and dist > reach * 2.5) or (_attacks >= MAX_ATTACKS and _attack_cd <= 0.0):
 				_retreat(false)
 			elif dist < reach and _attack_cd <= 0.0 and _scared <= 0.0:
@@ -309,7 +309,7 @@ func _process(delta: float) -> void:
 					_set_state(S.SLAM)
 		S.SLAM:
 			want_speed = boat.speed * 0.9
-			want_depth = 0.9
+			want_depth = 0.35
 			# raise for 0.9 s, strike at 1.1 s
 			if not _slam_hit and _state_t > 1.1:
 				_slam_hit = true
@@ -330,7 +330,7 @@ func _process(delta: float) -> void:
 			pos = global_position
 			heading = rotate_toward(heading, atan2(-side.x, -side.z), dt * 2.0)
 			want_speed = 0.0
-			want_depth = 1.2
+			want_depth = 0.5
 			boat.drag_extra = 0.85
 			boat.heave_offset = -0.12 * boat.hs.y
 			boat.roll_offset = 0.16 * _grab_side
@@ -346,7 +346,7 @@ func _process(delta: float) -> void:
 		S.RETREAT:
 			want_dir = -to_boat
 			want_speed = 10.0
-			want_depth = lerpf(1.0, 16.0, clampf(_state_t / 3.0, 0.0, 1.0))
+			want_depth = lerpf(0.5, 16.0, clampf(_state_t / 3.0, 0.0, 1.0))
 			_bubbles.emitting = false
 			if _state_t > 7.0:
 				done = true

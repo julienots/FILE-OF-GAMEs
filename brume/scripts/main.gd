@@ -32,6 +32,7 @@ var governor: Node
 var director: CreatureDirector
 var weapons: Weapons
 var salvage: Salvage
+var life: AmbientLife
 var _wrecked := false
 var _hit_cool := 0.0
 var _rumble_t := 0.0
@@ -95,6 +96,16 @@ func _ready() -> void:
 	director.creature_seen.connect(_on_creature_seen)
 	director.squid_repelled.connect(_on_squid_repelled)
 	director.grip_changed.connect(_on_grip)
+	life = AmbientLife.new()
+	life.name = "Life"
+	life.boat = boat
+	life.weather = weather
+	life.director = director
+	add_child(life)
+	life.build()
+	life.seen.connect(func(k):
+		if Game.discover_creature(k):
+			hud.toast("Nouveau dans le Bestiaire : " + ("les marsouins" if k == "porpoise" else "les méduses-lanternes"), 3.5))
 	weapons = Weapons.new()
 	weapons.name = "Weapons"
 	weapons.director = director
@@ -341,7 +352,8 @@ func _update_hud() -> void:
 	hud.set_hull(Game.hull_hp() / float(Game.boat_max_hp(Game.active_boat())))
 	var wk := weapons.kind
 	var wl := "Fusée" if wk == "flare" else ("Harpon" if wk == "harpoon" else "Canon")
-	var show_w := wk == "flare" or weapons.target != null or weapons.reload > 0.0
+	var danger := director.any_hunting() or (director.squid != null and is_instance_valid(director.squid))
+	var show_w := (wk == "flare" and danger) or weapons.target != null or weapons.reload > 0.0
 	hud.set_weapon(wl, weapons.can_fire() and not in_sequence, weapons.ready_fraction(), show_w and not in_sequence)
 	hud.set_work(salvage.progress_label, salvage.progress if not in_sequence else -1.0)
 
@@ -414,6 +426,8 @@ func _start_game(intro: bool) -> void:
 		await hud.dialogue_finished
 		Game.state["intro_done"] = true
 		hud.toast("Tourne le volant à gauche, pousse la manette des gaz à droite.\nGlisse au centre pour regarder autour.", 7.0)
+		get_tree().create_timer(9.0).timeout.connect(func():
+			hud.toast("Caisses à la dérive, bancs de poissons, épaves : tout rapporte des couronnes.\nLe chantier d'Ysolde, à Port-Vesper, vend des bateaux plus solides.", 7.0))
 	_end_sequence()
 	save()
 
@@ -807,6 +821,7 @@ func _swap_boat(id: String) -> void:
 	audio.boat = boat
 	director.boat = boat
 	salvage.boat = boat
+	life.boat = boat
 	weapons.setup(boat)
 	rig.snap()
 
@@ -849,8 +864,9 @@ func _on_creature_killed(kind: String) -> void:
 func _on_creature_seen(kind: String) -> void:
 	if Game.discover_creature(kind):
 		var lines: Array = Game.FIRST_SHARK if kind == "shark" else Game.FIRST_SQUID
-		hud.toast(String(lines[0][1]) + "\n" + String(lines[1][1]), 6.0)
 		hud.show_title_card("Bestiaire\n" + ("Requin-taupe du Nord" if kind == "shark" else "La Mère-Encre"), 3.0)
+		get_tree().create_timer(3.2).timeout.connect(func():
+			hud.toast(String(lines[0][1]) + "\n" + String(lines[1][1]), 6.0))
 	if kind == "squid":
 		audio.play("squid_roar", 0.0, 0.9)
 		rig.shake(0.6)

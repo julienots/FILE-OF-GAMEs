@@ -124,6 +124,11 @@ func _run() -> void:
 		await _sailor_shots(boat)
 		get_tree().quit()
 		return
+	if OS.get_environment("BRUME_NEW_SHOTS") != "":
+		await _depths_shots()
+		print("AUTOPLAY DONE errors=", errors)
+		get_tree().quit()
+		return
 	_check(boat.speed > 3.0, "boat accelerates (%.2f)" % boat.speed)
 	var acc := 0.0
 	for i in 60:
@@ -256,6 +261,8 @@ func _run() -> void:
 	await _wait(0.5)
 	await _shot("13_journal")
 	main.hud._close_overlay()
+	await _depths_shots()
+	boat = main.boat
 	# save / load round trip
 	main.save()
 	var lit_before := Game.lit_count()
@@ -273,3 +280,91 @@ func _run() -> void:
 		await _shot("14_finale")
 	print("AUTOPLAY DONE errors=", errors)
 	get_tree().quit(1 if errors > 0 else 0)
+
+## 1.1 "Les Profondeurs": creatures, fleet, weapons, salvage, shipyard.
+func _depths_shots() -> void:
+	var spot := Vector3(250, 0, 520)
+	main.weather.time_of_day = 0.38
+	main.weather.storm = 0.0
+	main.weather.forced_storm = 0.0
+	main.hud.throttle.value = 0.0
+	main.boat.place(spot, 0.3)
+	main.rig.snap()
+	main.director.enabled = false
+	await _wait(1.0)
+	# a crate drifting just ahead
+	var c: Dictionary = main.salvage.crates[1]
+	c["pos"] = main.boat.global_position + main.boat.forward() * 9.0 + main.boat.right() * 2.0
+	c["alive"] = true
+	(c["node"] as Node3D).visible = true
+	main.rig.orbit(-200, 10)
+	await _wait(1.0)
+	await _shot("15_crate")
+	c["pos"] = Vector3(0, 0, 600)
+	# a shark circling
+	var sh := Shark.new()
+	sh.director = main.director
+	sh.boat = main.boat
+	main.director.add_child(sh)
+	sh.spawn(main.boat.global_position + main.boat.right() * 12.0 + main.boat.forward() * 4.0, 11)
+	main.director.sharks.append(sh)
+	await _wait(2.5)
+	main.rig.orbit(300, 30)
+	await _wait(1.0)
+	await _shot("16_shark")
+	_check(is_instance_valid(sh), "shark alive in scene")
+	# the giant squid
+	main.director.spawn_squid()
+	var q: GiantSquid = main.director.squid
+	_check(q != null, "squid spawned")
+	q.global_position = main.boat.global_position - main.boat.forward() * 16.0
+	q._state_t = 7.0
+	await _wait(3.0)
+	main.rig.orbit(-700, 0)
+	await _wait(1.5)
+	await _shot("17_squid")
+	await _wait(3.0)
+	await _shot("17b_squid_attack")
+	main.director.clear_all()
+	_check(main.director.squid == null, "creatures cleared")
+	# the fleet: buy and show each boat
+	Game.add_coins(20000)
+	for id in ["goeland", "dogue", "vigie"]:
+		_check(main.shipyard_buy(id), "bought " + id)
+		await _wait(1.5)
+		_check(main.boat.boat_id == id, "boat swapped to " + id)
+		main.boat.controls_enabled = true
+		main.rig.orbit(-260, 15)
+		await _wait(1.5)
+		await _shot("18_boat_" + id)
+	# the Vigie fires its deck gun at a shark
+	var target := Shark.new()
+	target.director = main.director
+	target.boat = main.boat
+	main.director.add_child(target)
+	target.spawn(main.boat.global_position + main.boat.forward() * 40.0, 2)
+	target.state = Shark.S.PATROL
+	main.director.sharks.append(target)
+	await _wait(1.0)
+	var fired: bool = main.weapons.fire()
+	_check(fired, "deck gun fires")
+	await _wait(0.25)
+	await _shot("19_cannon")
+	await _wait(2.5)
+	main.director.clear_all()
+	# shipyard at Port-Vesper
+	var d: Dictionary = main.world.docks["vesper"]
+	main.boat.place(d["pos"] + Vector3(3, 0, 3), d["yaw"])
+	await _wait(0.6)
+	main._check_docks()
+	main._on_dock_pressed()
+	await _wait(6.0)
+	_check(main.hud.shipyard.visible, "shipyard opens at Port-Vesper")
+	await _shot("20_shipyard")
+	main.hud.shipyard.visible = false
+	main.hud.shipyard.closed.emit()
+	await _wait(1.0)
+	_check(not main.in_sequence, "back at sea after the shipyard")
+	main.shipyard_select("sterne")
+	await _wait(1.0)
+	main.director.enabled = true

@@ -294,11 +294,11 @@ func _build_gameplay() -> void:
 	alert_label.anchor_right = 0.5
 	alert_label.offset_left = -520
 	alert_label.offset_right = 520
-	alert_label.offset_top = 166
+	alert_label.offset_top = 150
 	alert_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	alert_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	alert_label.add_theme_font_override("font", title_font)
-	alert_label.add_theme_font_size_override("font_size", 34)
+	alert_label.add_theme_font_size_override("font_size", 28)
 	alert_label.add_theme_color_override("font_color", Color(1.0, 0.62, 0.5))
 	alert_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	alert_label.add_theme_constant_override("shadow_offset_y", 2)
@@ -785,11 +785,12 @@ func _process(delta: float) -> void:
 	wheel.queue_redraw()
 	throttle.queue_redraw()
 	compass.queue_redraw()
-	if _alert_time > 0.0:
+	if _alert_time > 0.0 and _toast_time <= 0.0:
 		_alert_time -= dt
 		alert_label.modulate.a = move_toward(alert_label.modulate.a, 1.0, dt * 4.0)
 	else:
-		alert_label.modulate.a = move_toward(alert_label.modulate.a, 0.0, dt * 1.5)
+		_alert_time = maxf(_alert_time - dt, 0.0)
+		alert_label.modulate.a = move_toward(alert_label.modulate.a, 0.0, dt * 3.0)
 	var c := Game.coins()
 	if c != _coins_shown:
 		if _coins_shown >= 0 and c > _coins_shown:

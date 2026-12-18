@@ -782,7 +782,7 @@ def build_shark():
         sp = 0.0085 + 0.0105 * ss(0.10, 0.16, x) - 0.0045 * ss(0.62, 0.72, x)
         xr.append(min(x + sp, X_END))
     xr = np.array(xr)
-    NJ = 36
+    NJ = 40
     psis = np.pi * 0 + 2 * np.pi * np.arange(NJ) / NJ
     ni = len(xr)
     P = np.zeros((ni, NJ, 3))
@@ -793,11 +793,11 @@ def build_shark():
         if XM0 - 0.004 < x < XT + 0.004:
             xe = x_edge(min(max(x, XM0), XT))
             inside = np.clip(xe - np.abs(X), 0, None) * (ver < 0.15)
-            depth = 0.085 * ss(XM0, XM0 + 0.012, x) * (1 - ss(XMC, XT, x))
+            depth = 0.085 * ss(XM0, XM0 + 0.012, x) * (1 - ss(XMC - 0.004, XMC + 0.008, x))
             f = ss(0.0, 0.03, inside)
             Y = Y + depth * f
             X = X * (1 - 0.18 * f * ss(XM0, XM0 + 0.02, x))
-            recess[i] = f * (depth > 0.01)
+            recess[i] = f * min(depth / 0.06, 1.0)
         P[i, :, 0] = X
         P[i, :, 1] = Y
         P[i, :, 2] = -x * L
@@ -831,7 +831,7 @@ def build_shark():
         nn = nrm(np.stack([tg[:, 1], -tg[:, 0]], -1))
         if np.mean(nn[:, 1]) > 0:
             nn = -nn
-        inward = 0.022 * np.clip((x - XMC) / (XT - XMC), 0, 1)
+        inward = 0.03 * ss(XMC - 0.002, XMC + 0.01, x)
         push = 0.003 - inward
         X = X + nn[:, 0] * push
         Y = Y + nn[:, 1] * push
@@ -1122,16 +1122,20 @@ def build_shark():
             a_ = du * ca + dv * sa
             b_ = -du * sa + dv * ca
             for q in range(cnt):
-                bb = b_ - (q - (cnt - 1) / 2) * sp
-                lnq = ln * (1 - 0.15 * q)
-                t = np.clip(a_ / lnq + 0.5, 0, 1)
-                inside = (np.abs(a_) < lnq * 0.5)
-                wob = 0.002 * np.sin(a_ * 60 + q)
-                w = 0.0035 * (1 - (2 * t - 1) ** 2) ** 0.5 + 0.0008
+                rq = np.random.RandomState(int(xs0 * 1000) + q)
+                off = (q - (cnt - 1) / 2) * sp * rq.uniform(0.7, 1.3)
+                curv = rq.uniform(-2.5, 2.5)
+                bb = b_ - off - curv * a_ ** 2
+                lnq = ln * rq.uniform(0.55, 1.0)
+                a0 = a_ - rq.uniform(-0.2, 0.2) * ln
+                t = np.clip(a0 / lnq + 0.5, 0, 1)
+                inside = ss(0.5, 0.42, np.abs(a0) / lnq)
+                wob = 0.0012 * fbm(np.stack([a0 * 40, bb * 0, a0 * 0 + q], -1), 2, 3)
+                w = (0.0022 + 0.0012 * rq.rand()) * (1 - (2 * t - 1) ** 2) ** 0.5 + 0.0005
                 v = np.exp(-((bb + wob) / w) ** 2) * inside * m
-                hgt -= 0.0016 * v
-                hgt += 0.0005 * np.exp(-((np.abs(bb + wob) - w * 1.6) / (w * 0.8)) ** 2) * inside * m
-                mark = np.maximum(mark, v * (1.5 if fresh else 1.0))
+                hgt -= 0.0012 * v
+                hgt += 0.0004 * np.exp(-((np.abs(bb + wob) - w * 1.7) / (w * 0.9)) ** 2) * inside * m
+                mark = np.maximum(mark, v * (1.3 if fresh else 0.75) * rq.uniform(0.6, 1.0))
         # snout pores (ampullae of Lorenzini) and nostrils
         snout = 1 - ss(0.06, 0.1, x)
         F1, _, _ = worley(P * 90, 21)
