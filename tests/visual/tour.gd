@@ -1,0 +1,74 @@
+extends SceneTree
+## Captures ciblées du décor : VUES="village,manoir" (vide = toutes). Rendu réel sous xvfb. Aucune assertion.
+const WORLD = preload("res://world.gd")
+var g
+var dir := ""
+## nom : [caméra, cible, heure du jeu (0 = 18 h, 60 = nuit, 150 = jour)]
+const VIEWS := {
+	"rue_jour": [Vector3(2.5, 1.7, 30), Vector3(-1, 2, 0), 150.0], "maison_pres": [Vector3(-4.2, 1.7, 1.5), Vector3(-7, 2.0, -10), 150.0],
+	"maison_soir": [Vector3(3.5, 1.7, 18), Vector3(8, 2.0, 9), 12.0], "sol_foret": [Vector3(-52, 1.6, -52), Vector3(-60, 0.3, -60), 150.0],
+	"chemin": [Vector3(0.5, 1.6, 62), Vector3(1, 0.6, 80), 150.0], "chemin_nuit": [Vector3(0.5, 1.6, 62), Vector3(1, 1.2, 80), 60.0],
+	"ville": [Vector3(150, 1.8, 1.5), Vector3(178, 4, 0), 150.0], "ville_maisons": [Vector3(166, 1.8, 8), Vector3(150, 4, 16), 150.0],
+	"cathedrale": [Vector3(176, 1.8, 6), Vector3(194, 9, 20), 150.0], "porte_ville": [Vector3(116, 1.8, 3), Vector3(132, 5, 0), 150.0],
+	"manoir_facade": [Vector3(5, 2.2, 27), Vector3(0, 3.5, 40), 150.0], "manoir_soir": [Vector3(-7, 1.8, 26), Vector3(0, 3.5, 40), 14.0],
+	"cimetiere": [Vector3(-17, 1.8, -80), Vector3(-34, 1, -82), 150.0], "deversoir": [Vector3(78, 2.2, -45), Vector3(78, 2, -66), 150.0],
+	"camp": [Vector3(80, 1.8, 30), Vector3(80, 1, 45), 14.0], "moulin": [Vector3(-82, 1.8, -9), Vector3(-82, 3, -26), 150.0],
+	"fosse": [Vector3(-74, 2.4, 64), Vector3(-74, 0, 84), 150.0], "noye": [Vector3(12, 1.8, 90), Vector3(30, 1, 91), 150.0],
+	"repaire": [Vector3(-26, 1.7, 30), Vector3(-38, 1.5, 36), 150.0], "lac": [Vector3(20, 1.7, -24), Vector3(34, 0, -28), 150.0],
+	"prairie": [Vector3(3, 1.7, -160), Vector3(20, 1, -190), 150.0], "bois_profonds": [Vector3(20, 1.7, 160), Vector3(35, 1, 180), 150.0],
+	"riviere": [Vector3(-140, 1.8, 4), Vector3(-160, 0, -3), 150.0],
+}
+## Intérieurs, en repère du manoir ou d'une maison.
+const ROOMS := {"salon": [Vector3(3.2, 1.7, 3.2), Vector3(6.4, 0.9, -1.5)], "salle": [Vector3(-3.0, 1.7, 3.2), Vector3(-6, 0.8, -1)],
+	"cuisine": [Vector3(-3.1, 1.7, -3.6), Vector3(-6.4, 0.8, -7)], "biblio": [Vector3(3.1, 1.7, -3.6), Vector3(6.4, 0.9, -7)],
+	"hall": [Vector3(-1.4, 1.7, 3.2), Vector3(1.0, 1.4, -4)], "chambre": [Vector3(3.2, 5.1, 3.0), Vector3(6.4, 4.0, -2.8)],
+	"cave": [Vector3(3.4, -1.2, -3.6), Vector3(-2, -2.0, -5)], "grenier": [Vector3(3.6, 8.2, -3), Vector3(-4, 7.0, -1)]}
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func run() -> void:
+	dir = OS.get_environment("CAPTURE_DIR")
+	DirAccess.make_dir_recursive_absolute(dir)
+	g = load("res://hunt/hunt.tscn").instantiate()
+	root.add_child(g)
+	for i in 5: await process_frame
+	g.ready_to_save = false
+	g.lore.seen = true
+	g.ui.dispatch("play")
+	g.ui.visible = false
+	var cam := Camera3D.new()
+	cam.fov = 68
+	cam.far = 160
+	root.add_child(cam)
+	cam.make_current()
+	var want := OS.get_environment("VUES")
+	var names := want.split(",") if want != "" else PackedStringArray(VIEWS.keys() + ROOMS.keys() + ["maison_dedans"])
+	for n in names:
+		var from: Vector3
+		var to: Vector3
+		if VIEWS.has(n):
+			from = VIEWS[n][0]
+			to = VIEWS[n][1]
+			g.air.clock = VIEWS[n][2]
+		elif ROOMS.has(n):
+			from = g.manor.FRAME * ROOMS[n][0]
+			to = g.manor.FRAME * ROOMS[n][1]
+			g.air.clock = 14.0
+		else:
+			from = g.village.frames[1] * Vector3(3.2, 1.8, 3.2)
+			to = g.village.frames[1] * Vector3(-2, 0.7, -2)
+			g.air.clock = 14.0
+		g.village.update_routine(true)
+		g.air._illuminate()
+		g.player.position = from + Vector3(0, -100, 0) if OS.get_environment("JOUEUR") == "" else from
+		g.player.velocity = Vector3.ZERO
+		g.player.set_physics_process(false)
+		cam.look_at_from_position(from, to)
+		for i in 26: await process_frame
+		cam.make_current()
+		await process_frame
+		var img := root.get_texture().get_image()
+		img.save_jpg(dir.path_join(n + ".jpg"), 0.88)
+		print("vue %s · appels %d · triangles %d" % [n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	quit(0)

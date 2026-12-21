@@ -753,9 +753,6 @@ func _lights() -> void:
 	add_child(attic_light)
 
 func _bake() -> void:
-	var paint := StandardMaterial3D.new()
-	paint.vertex_color_use_as_albedo = true
-	paint.roughness = 0.9
 	var amber := StandardMaterial3D.new()
 	amber.vertex_color_use_as_albedo = true
 	amber.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -765,21 +762,26 @@ func _bake() -> void:
 	glass.roughness = 0.08
 	glass.metallic_specular = 0.9
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for spec in [[_boxes, paint, "Bâti"], [_shine, amber, "Flammes"], [_glass, glass, "Vitres"]]:
+	var skin := preload("res://kit/surface.gd")
+	for spec in [[_boxes, skin.material(0, false), "Bâti"], [_shine, amber, "Flammes"], [_glass, glass, "Vitres"]]:
 		var list: Array = spec[0]
 		var mm := MultiMesh.new()
 		mm.mesh = BoxMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
+		var built: bool = spec[2] == "Bâti"
+		mm.use_custom_data = built
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i][0])
 			mm.set_instance_color(i, list[i][1])
+			if built:
+				mm.set_instance_custom_data(i, skin.custom("box", list[i][1], list[i][0].basis, true))
 		var inst := MultiMeshInstance3D.new()
 		inst.name = spec[2]
 		inst.multimesh = mm
 		inst.material_override = spec[1]
-		if spec[1] != paint:
+		if not built:
 			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(inst)
 	_boxes.clear()
