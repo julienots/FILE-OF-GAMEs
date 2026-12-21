@@ -14,7 +14,7 @@ func check(ok: bool, msg: String) -> void:
 
 func _initialize() -> void:
 	var bank: Dictionary = Atmosphere._synthesize()
-	check(bank.size() == 14, "14 sounds synthesized (%d)" % bank.size())
+	check(bank.size() == 16, "16 sounds synthesized (%d)" % bank.size())
 	var loops := 0
 	for k in bank:
 		var s: AudioStreamWAV = bank[k]
