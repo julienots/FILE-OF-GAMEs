@@ -1,8 +1,13 @@
 extends RefCounted
 ## Fichier produit par tools/assets/make_humans.py : ne pas modifier à la main.
 const BODIES := {
+	"bourgeois": {"sex": "m", "scale": 0.99536, "lift": 0.00303, "height": 1.76, "eye": Vector3(-0.0296, 1.6333, -0.1268), "tris": 5840, "far": 1349},
 	"chasseur": {"sex": "m", "scale": 1.04526, "lift": 0.00287, "height": 1.83, "eye": Vector3(-0.031, 1.714, -0.1336), "tris": 5829, "far": 1348},
 	"domestique": {"sex": "f", "scale": 0.89029, "lift": 0.00661, "height": 1.63, "eye": Vector3(-0.0294, 1.5241, -0.1204), "tris": 5951, "far": 1349},
+	"fermier": {"sex": "m", "scale": 0.96667, "lift": 0.01061, "height": 1.7, "eye": Vector3(-0.0289, 1.5862, -0.1211), "tris": 5838, "far": 1350},
+	"garde": {"sex": "m", "scale": 1.02635, "lift": -0.00313, "height": 1.79, "eye": Vector3(-0.0303, 1.6818, -0.1324), "tris": 5837, "far": 1350},
+	"grandmere": {"sex": "f", "scale": 0.83714, "lift": 0.01744, "height": 1.55, "eye": Vector3(-0.028, 1.4454, -0.1387), "tris": 5908, "far": 1350},
+	"jeune": {"sex": "m", "scale": 1.0127, "lift": -0.00495, "height": 1.77, "eye": Vector3(-0.0298, 1.6588, -0.1308), "tris": 5236, "far": 1349},
 	"paysan": {"sex": "m", "scale": 0.9858, "lift": -0, "height": 1.72, "eye": Vector3(-0.0291, 1.6162, -0.1265), "tris": 5836, "far": 1350},
 	"paysanne": {"sex": "f", "scale": 0.88254, "lift": 0.00958, "height": 1.62, "eye": Vector3(-0.0292, 1.5137, -0.1265), "tris": 5943, "far": 1349},
 	"veilleur": {"sex": "m", "scale": 1.01636, "lift": 0.00478, "height": 1.78, "eye": Vector3(-0.0302, 1.6672, -0.1292), "tris": 5832, "far": 1350},
