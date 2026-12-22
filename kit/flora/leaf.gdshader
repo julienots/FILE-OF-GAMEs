@@ -64,7 +64,9 @@ void fragment() {
 	if (leaf) {
 		vec2 q = fwidth(UV) * size;
 		float far = max(0.0, log2(max(max(q.x, q.y), 1.0)));
-		if (t.a * (1.0 + 0.10 * far) < cut) discard;
+		// Herbes : le pied se perd dans le sol au lieu de finir en ligne droite.
+		float root = press > 0.5 ? smoothstep(-0.03, 0.13, rise - 0.10 * soft(wp.xz * 19.0)) : 1.0;
+		if (t.a * root * (1.0 + 0.10 * far) < cut) discard;
 	}
 	vec3 c = t.rgb;
 	float ao = leaf ? pow(COLOR.r, 1.35) : COLOR.r;

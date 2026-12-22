@@ -548,6 +548,10 @@ func wilderness():
 					if meadow:
 						for f in 4:
 							var q := pt + Vector3(r.randf_range(-3, 3), .06, r.randf_range(-3, 3))
+							if skin != null:
+								var tall := .34 + .05 * ((kind + f * 3) % 5)
+								p("fleur", q - Vector3(0, .07, 0), Vector3(tall, tall, tall), ["c9b94e","d6d0bd","9c4a60","7a68a8"][(kind + f) % 4], Vector3(0, spin + f * 1.7, 0))
+								continue
 							p("box", q + Vector3(0, .12, 0), Vector3(.025, .26, .025), "4a6a32")
 							p("box", q + Vector3(0, .27, 0), Vector3(.1, .035, .1), ["d8cf6a","e9e3d0","b0506a","8a74c4"][(kind + f) % 4], Vector3(0, f * .7, 0))
 	# Rivière la Vive et pont de l'allée ouest.
@@ -707,6 +711,7 @@ func bake():
 		primitives["vitrail"]=primitives["ogive"]
 		primitives["basin"]=skin.basin()
 		primitives["auvent"]=skin.auvent()
+		primitives["fleur"]=skin.fleur()
 		for k in ["stele","cote","tente"]: primitives[k]=skin.call(k)
 		primitives["blood"]=PlaneMesh.new()
 		primitives["blood"].size=Vector2.ONE
@@ -740,6 +745,9 @@ func bake():
 			inst.material_override=gore.stain_mat(gore.DARK,1 if k=="blood" else 4)
 			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if k=="vitrail": inst.material_override=skin.stained(1)
+		if k=="fleur":
+			inst.material_override=skin.petals()
+			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if k=="water":
 			inst.material_override=skin.water(0)
 			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -749,6 +757,6 @@ func bake():
 		if wide and inst.multimesh.instance_count > 0:
 			var box:AABB=inst.get_aabb()
 			if box.size.length() < 400.0:
-				inst.visibility_range_end=130.0+box.size.length()*0.5
+				inst.visibility_range_end=(24.0 if k=="fleur" else 130.0)+box.size.length()*0.5
 		add_child(inst)
 	parts.clear()

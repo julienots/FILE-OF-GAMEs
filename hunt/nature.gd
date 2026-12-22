@@ -87,6 +87,7 @@ uniform vec3 walker = vec3(0.0, -99.0, 0.0);
 global uniform float wind;
 global uniform float wet;
 varying float tip;
+varying vec3 at;
 varying flat vec3 tint;
 varying flat float seen;
 varying flat float cut;
@@ -131,6 +132,7 @@ void vertex(){
 	v.y*=1.0-0.75*near;
 	v.xz+=jit*0.9;
 	VERTEX=v;
+	at=(MODEL_MATRIX*vec4(v,1.0)).xyz;
 	float dry=h21(floor(wp*0.21));
 	tint=mix(vec3(1.05,1.0,0.95),vec3(1.25,1.1,0.85),dry*0.55)*(0.75+r*0.4)*mix(vec3(1.0),vec3(0.72,0.72,0.86),meadow);
 }
@@ -138,6 +140,10 @@ void fragment(){
 	float grain=fract(52.9829189*fract(dot(FRAGCOORD.xy,vec2(0.06711056,0.00583715))));
 	if(grain>=seen+0.001) discard;
 	vec4 t=texture(atlas,UV,-0.8);
+	// Le pied des brins se perd dans le sol : ni ligne droite, ni étoile.
+	vec2 g=at.xz*17.0; vec2 gi=floor(g); vec2 gf=fract(g);
+	float rag=mix(mix(h21(gi),h21(gi+vec2(1,0)),gf.x),mix(h21(gi+vec2(0,1)),h21(gi+vec2(1,1)),gf.x),gf.y);
+	t.a*=smoothstep(-0.02,0.12,at.y-0.13*rag);
 	if(t.a<cut) discard;
 	// Le pied prend la couleur du sol : la touffe en sort au lieu d'être posée dessus.
 	ALBEDO=mix(vec3(0.12,0.10,0.052),t.rgb*tint,smoothstep(0.0,0.45,tip))*mix(0.65,1.0,tip)*(1.0-0.25*wet);
