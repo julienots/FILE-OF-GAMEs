@@ -133,7 +133,7 @@ static func _model(n: String) -> Dictionary:
 	return _cache[n]
 
 func _ready() -> void:
-	if body == "":
+	if not DATA.BODIES.has(body):
 		body = body_for(role, variant)
 	var d := _model(body)
 	var info: Dictionary = DATA.BODIES[body]
