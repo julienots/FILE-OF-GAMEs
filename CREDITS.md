@@ -1,6 +1,6 @@
 # Crédits et licences
 
-Toutes les ressources ci-dessous sont en licence CC0 1.0 (domaine public) : usage libre, crédit donné par courtoisie.
+Sauf mention contraire, les ressources ci-dessous sont en licence CC0 1.0 (domaine public) : usage libre, crédit donné par courtoisie.
 
 ## Matières, ciels, meubles et plantes
 Poly Haven, https://polyhaven.com : listes dans `tools/assets/fetch_polyhaven.py` et `kit/props/SOURCES.md`.
@@ -36,3 +36,6 @@ Les auteurs sont nommés sur chaque page.
 - Wolf Monster Sound : https://opengameart.org/content/wolf-monster-sound
 
 La cloche, la boîte à musique, le chœur, la berceuse, le train, le loup, la chouette et le corbeau sont calculés par le même outil.
+
+## Créations du projet
+Monstres, bêtes, épouvantails, manège, train de 23 h 40, vêtements, portraits et tirages de l'écran de chargement : modelés ou calculés par les scripts de `tools/assets/`. Les chevaux du manège partent d'une statue Poly Haven (CC0). Détail par dossier : `kit/beasts/SOURCES.md`, `kit/beasts/SOURCES_humanoides.md`, `kit/flora/SOURCES.md`, `kit/human/SOURCES.md`, `kit/props/SOURCES.md`.

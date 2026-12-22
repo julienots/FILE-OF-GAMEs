@@ -99,6 +99,20 @@ func run() -> void:
 		g.action("interact")
 		check(g.ui.page == "read" and g.lore.echoes.has(e[0]), "Agir reads " + e[0])
 		g.ui.dispatch("play")
+	# --- Voiture déraillée : une vraie marche au joystick, de la voie au bout du couloir et dehors.
+	var halt: Transform3D = h.roots["Halte de Saint-Gral"].global_transform
+	g.player.global_position = halt * Vector3(0, .15, -21.0)
+	var top := 0.0
+	var last := 0.0
+	for i in 900:
+		var ahead: Vector3 = halt.basis * Vector3(0, 0, -1)
+		g.player.velocity = Vector3(ahead.x * 2.6, g.player.velocity.y - 9.8 / 60.0, ahead.z * 2.6)
+		g.player.move_and_slide()
+		var at: Vector3 = halt.affine_inverse() * g.player.global_position
+		top = maxf(top, at.y)
+		last = at.z
+		if last < -38.5: break
+	check(top > 1.0 and last < -38.5, "derailed carriage can be walked through (haut %.2f, z %.1f)" % [top, last])
 	# --- Nuit : chaque mise en scène va au bout.
 	g.air.clock = 60.0
 	g.air._process(0.0) if g.air.has_method("_process") else null

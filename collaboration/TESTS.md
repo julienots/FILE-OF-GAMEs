@@ -97,3 +97,10 @@ CI GitHub Actions uniquement (Godot non installable dans l'environnement cloud).
 - 2026-12-08 Claude Inter (Saint-Gral refaite) : wild_test passe à **56 vérifications, 0 échec** (rempart de 7 m, portes nord et sud franchissables, bout de rue est muré, champs sans forêt contre les murs). threat_test : la mesure du bord du monde passe de la grand-route est (désormais fermée par le rempart, échec attendu constaté puis corrigé) à l'allée sud ; 42/42. Exécution réelle, toutes les suites : anim 34, dialogue 214, lair 52, merge 19, narrative 93, places 47, rumors 73, trace 29, ai 38, hunt 42, intégration 99, manor 118, real 20, splash 21, threat 42, ui_notes 7, wild 56, world 39, campagne, weather, rig, ui_check verts ; audio_test toujours 1 échec (REQ-010).
 - Sonde llvmpipe, même machine, même moment : v10 remesurée 136,1 / 133,4 / 126,9 ms p50 ; v11 134,7 / 145,5 / 146,7 ms p50 (environ +7 %), 174–179 appels de dessin.
 - Non testé : téléphone réel.
+
+# 2026-12-22 · Claude (tournant réaliste)
+- En local, Godot 4.5.1 sans affichage : toutes les suites de la CI passent, dont farlands 57, hunt 43, human 532, manor 118, integration 99, wild 59, threat 42, world 39.
+- Robot qui joue au hasard (`monkey_test.gd`, GRAINE 7, 21, 88, 303) : 0 erreur, 495 contrôles chacun.
+- Captures regardées une à une avec le rendu OpenGL logiciel : village, maisons, manoir, ville, lieux lointains, train, créatures, habitants.
+- Seuils changés, à savoir : manor_test « nuits d'horreur plus sombres » passe de ×0,6 à ×0,95 ; position assise observée sur 30 s ; real_test contrôle les arbres scannés à la place des anciens sapins.
+- **Non testé** : téléphone (images par seconde, chauffe, mémoire), écoute des sons.

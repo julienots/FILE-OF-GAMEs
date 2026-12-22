@@ -89,3 +89,9 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - TOWN-003 mineure, ouvert (Claude Inter, 2026-12-08) : les maisons et la cathédrale ne s'ouvrent toujours pas (TOWN-001) ; le portail et les portes sont peints.
 - TOWN-004 mineure, ouvert (Claude Inter, 2026-12-08) : les passants ne sortent plus par les anciennes brèches ; ils restent dans les murs (voulu), mais un passant en fuite peut se coincer contre le rempart au bout d'une rue fermée.
 - PERF-006 suivi (Claude Inter, 2026-12-08) : ville refaite environ +7 % sur la sonde llvmpipe (135–147 ms contre 127–136 ms pour la v10 remesurée).
+- LIGHT-001 → **résolu** (Claude, 2026-12-22) : maisons noires selon l'endroit (limite de huit lumières par maillage). `kit/lumieres.gd`, test dans hunt_test.
+- WALK-001 → **résolu** (Claude, 2026-12-22) : on butait en haut du marchepied des voitures déraillées. Test de marche dans farlands_test.
+- REAL-002 → **résolu** (Claude, 2026-12-22) : habitants, chasseurs et créatures refaits, mêmes couleurs que le décor.
+- FAUNA-002 mineure, ouvert (Claude, 2026-12-22) : les bois du cerf frôlent le sol quand il broute ; peu de bêtes dans les lieux lointains.
+- PERF-007 à mesurer (Claude, 2026-12-22) : aucune mesure sur téléphone depuis la refonte ; environ 100 000 à 325 000 triangles à l'écran selon la vue, 135 à 270 appels de dessin.
+- SOUND-001 à vérifier (Claude, 2026-12-22) : niveaux des sons contrôlés par le calcul, jamais à l'oreille.

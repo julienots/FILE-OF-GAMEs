@@ -487,7 +487,7 @@ static func _wagon(w, mesh: Mesh, mat: Material, c: Vector3, yaw: float, roll: f
 		# Marches de bois et rampe invisible, à chaque bout.
 		for k in 2:
 			b(w, 0, .72 - k * .34, s * (5.05 + k * .34), 1.0, .07, .34, BOARD)
-		w.wall(w.frame * Transform3D(Basis(Vector3.RIGHT, s * .62), Vector3(0, .42, s * 5.62)), Vector3(1.4, .12, 1.95))
+		w.wall(w.frame * Transform3D(Basis(Vector3.RIGHT, s * .57), Vector3(0, .46, s * 5.754)), Vector3(1.4, .12, 2.2))      # le haut affleure le plancher : 5 cm plus bas, on bute
 	w.frame = keep
 
 # --- Foire Barnave : manège (bâti par haunts.gd), chapiteau, roue, baraques -----------------------------------------
