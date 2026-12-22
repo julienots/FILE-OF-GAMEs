@@ -157,7 +157,7 @@ def pack(b, L, margin=.0045):
 def piece_of(J, i):
     o = copy(J, "bake_%d" % i); bm = bmesh.new(); bm.from_mesh(o.data); k = bm.faces.layers.int["pid"]; bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[k] != i], context="FACES"); bm.to_mesh(o.data); bm.free(); o.data.update(); return o
 
-def bake(J, L, size, ao_samples=24):
+def bake(J, L, size, ao_samples=12):
     sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.use_denoising = False; sc.render.bake.use_selected_to_active = True; sc.render.bake.margin = 0; sc.render.bake.use_clear = True
     sc.render.bake.normal_g = "POS_Y"; sc.render.bake.normal_space = "TANGENT"; sc.render.bake.use_pass_direct = sc.render.bake.use_pass_indirect = False; sc.render.bake.use_pass_color = True
     if not sc.world: sc.world = bpy.data.worlds.new("w")
@@ -167,7 +167,7 @@ def bake(J, L, size, ao_samples=24):
     m = bpy.data.materials.new("target"); m.use_nodes = True; nd = m.node_tree.nodes.new("ShaderNodeTexImage"); m.node_tree.nodes.active = nd
     for i, l in enumerate(L):
         o = piece_of(J, i); o.data.materials.clear(); o.data.materials.append(m); o.hide_render = False
-        for kind, sp in (("DIFFUSE", 4), ("NORMAL", 4), ("ROUGHNESS", 1), ("AO", ao_samples)):
+        for kind, sp in (("DIFFUSE", 3), ("NORMAL", 3), ("ROUGHNESS", 1), ("AO", ao_samples)):
             im = bpy.data.images.new("b", size, size, alpha=True, float_buffer=True, is_data=True); im.generated_color = (0, 0, 0, 0); nd.image = im; sc.cycles.samples = sp
             active(o); [h.select_set(True) for h in l.hds]; bpy.context.view_layer.objects.active = o
             for h in l.hds: h.hide_render = False
@@ -194,7 +194,7 @@ def save(out, path, orm=512):
     c = out["cover"]; g = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)[::-1])
     ao = np.clip(out["AO"][..., 0], 0, 1); al = out["DIFFUSE"] * (1 - .5 * (1 - ao))[..., None]; g(srgb(dilate(al, c))).save(path + "_a.webp", quality=90, method=6)
     n = out["NORMAL"].copy(); bad = n[..., 2] < .5; n[bad] = (.5, .5, 1); g(dilate(n, c)).save(path + "_n.jpg", quality=92, subsampling=0)
-    o = np.stack([dilate(ao, c), dilate(out["ROUGHNESS"][..., 0], c), np.zeros_like(ao), dilate(out["tint"], c)], -1); g(o).resize((orm, orm), Image.LANCZOS).save(path + "_o.webp", quality=88, method=6, exact=True)
+    o = np.stack([dilate(ao, c), dilate(out["ROUGHNESS"][..., 0], c), np.zeros_like(ao), dilate(out["tint"], c)], -1); Image.merge("RGBA", [x.resize((orm, orm), Image.LANCZOS) for x in g(o).split()]).save(path + "_o.webp", quality=88, method=6, exact=True)
 
 # --- Export GLB ------------------------------------------------------------------------------------------------------
 G = lambda v: np.stack([-v[..., 0], v[..., 2], v[..., 1]], -1)

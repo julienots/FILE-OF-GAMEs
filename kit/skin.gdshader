@@ -3,9 +3,10 @@ render_mode cull_back;
 // Peau, pelage et étoffe des êtres vivants. Une seule matière par maillage.
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-// R = occlusion, G = rugosité, B = lueur (yeux, braises), A inutilisé.
+// R = occlusion, G = rugosité, B = lueur (yeux, braises), A = part teintable (voir tint_mask).
 uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 tint : source_color = vec4(1.0);
+uniform float tint_mask = 0.0;       // 1 : la teinte ne touche que l'étoffe (canal A de orm_tex)
 uniform vec3 glow_color : source_color = vec3(1.0, 0.75, 0.35);
 uniform float glow = 0.0;
 uniform float wet = 0.0;
@@ -26,8 +27,8 @@ void fragment(){
 		EMISSION += edge_color.rgb * smoothstep(0.09, 0.0, d - dissolve) * 3.0;
 	}
 	vec4 a = texture(albedo_tex, UV);
-	vec3 orm = texture(orm_tex, UV).rgb;
-	vec3 c = a.rgb * tint.rgb;
+	vec4 orm = texture(orm_tex, UV);
+	vec3 c = a.rgb * mix(vec3(1.0), tint.rgb, mix(1.0, orm.a, tint_mask));
 	float rough = mix(orm.g, orm.g * 0.35, wet);
 	if (gore > 0.001) {
 		float g = smoothstep(1.0 - gore * 0.75, 1.12 - gore * 0.75, n3(op * 5.0) * 0.6 + n3(op * 17.0) * 0.4 + 0.12);

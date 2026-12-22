@@ -13,7 +13,6 @@ const FLOOR := 3.4
 const TOP := 6.4
 const WALK := 1.15
 const RUN := 2.9
-const SIT_DROP := 0.40
 ## Cave (sol en y = CELLAR) et grenier (plancher en y = ATTIC), demande de Julien du 2026-12-06.
 const CELLAR := -2.8
 const ATTIC := TOP + 0.2
@@ -87,9 +86,9 @@ const SPOTS := {
 	"rayons": [Vector3(7.05, 0, -5.8), -PI * 0.5, "stand", "library", "cherche un livre"],
 	"horloge": [Vector3(-1.55, 0, 3.0), PI * 0.5, "stand", "hall", "remonte l'horloge"],
 	"porte": [Vector3(0, 0, 3.35), PI, "stand", "entree", "vérifie la porte"],
-	"jouer": [Vector3(-4.6, FLOOR, 0.4), -PI * 0.5, "stand", "enfants", "joue aux billes"],
-	"jouer2": [Vector3(-5.6, FLOOR, -0.9), 0.4, "stand", "enfants", "fait galoper le cheval de bois"],
-	"fenetre_enfants": [Vector3(-5.0, FLOOR, 3.35), PI, "stand", "enfants", "colle son nez à la vitre"],
+	"jouer": [Vector3(-4.6, FLOOR, 0.4), -PI * 0.5, "stand", "enfants", "feuillette un vieux livre"],
+	"jouer2": [Vector3(-5.6, FLOOR, -0.9), 0.4, "stand", "enfants", "caresse le vieux cheval de bois"],
+	"fenetre_enfants": [Vector3(-5.0, FLOOR, 3.35), PI, "stand", "enfants", "guette derrière la vitre"],
 	"coiffeuse": [Vector3(3.6, FLOOR, 3.0), PI, "sit", "maitre_mid", "se coiffe"],
 	"armoire": [Vector3(3.3, FLOOR, 0.0), PI * 0.5, "stand", "maitre_mid", "range le linge"],
 	"fenetre_maitre": [Vector3(7.3, FLOOR, 1.5), -PI * 0.5, "stand", "maitre_mid", "guette la forêt"],
@@ -106,9 +105,15 @@ const SPOTS := {
 	# Grenier : malles, linge, vieux jouets, sous la pente du toit.
 	"malle": [Vector3(-4.6, ATTIC, -1.2), PI * 0.5, "stand", "grenier_o", "fouille une vieille malle"],
 	"linge": [Vector3(2.4, ATTIC, -2.6), PI, "stand", "grenier", "étend du linge"],
-	"poupee": [Vector3(-2.2, ATTIC, 0.6), PI, "stand", "grenier_o", "parle à une poupée"],
+	"poupee": [Vector3(-2.2, ATTIC, 0.6), PI, "stand", "grenier_o", "berce une vieille poupée"],
 	"lucarne": [Vector3(0.0, ATTIC, 2.3), PI, "stand", "grenier", "guette par la lucarne"],
 }
+## Geste joué à chaque activité (animations de kit/human) ; les autres attendent debout ou assis.
+const ACTS := {"cuisiner": "stir", "laver": "wash", "table_cuisine": "knit", "diner_0": "eat", "diner_1": "eat", "diner_2": "eat", "diner_3": "eat",
+	"diner_4": "eat", "diner_5": "stir", "fenetre_salle": "look", "feu": "warm", "canape": "doze", "fauteuil": "knit", "piano": "piano", "fenetre_salon": "look",
+	"lire": "read", "bureau": "write", "rayons": "shelf", "horloge": "shelf", "porte": "look", "jouer2": "warm", "fenetre_enfants": "look", "armoire": "shelf",
+	"fenetre_maitre": "look", "lavabo": "wash", "baignoire": "wash", "prier": "pray", "couloir_fenetre": "look", "vin": "shelf", "charbon": "warm",
+	"conserves": "shelf", "etabli": "wash", "malle": "wash", "linge": "shelf", "lucarne": "look", "enquete": "look"}
 ## Lit de chaque habitant : [pieds, cap de la tête, hauteur du matelas].
 const BEDS := [
 	[Vector3(6.05, FLOOR, -2.45), -PI * 0.5, FLOOR + 0.62],
@@ -946,7 +951,8 @@ func place(r: Dictionary) -> void:
 			var b: Array = BEDS[r["slot"]]
 			var m: Node3D = r["model"]
 			m.sitting = 0.0
-			m.transform = FRAME * Transform3D(Basis(Vector3.UP, b[1]) * Basis(Vector3.RIGHT, -PI * 0.5), Vector3(b[0].x, b[2] + 0.15, b[0].z))
+			m.pose = "sleep"
+			m.transform = FRAME * Transform3D(Basis(Vector3.UP, b[1]), Vector3(b[0].x, b[2] + 0.02, b[0].z))
 			r["lp"] = _bedside(r["slot"])
 			r["ly"] = float(b[1])
 			r["act"] = "lit"
@@ -1066,7 +1072,12 @@ func _apply(r: Dictionary) -> void:
 	var m: Node3D = r["model"]
 	var lp: Vector3 = r["lp"]
 	m.sitting = r.get("sit", 0.0)
-	m.transform = FRAME * Transform3D(Basis(Vector3.UP, r["ly"]), lp - Vector3(0, SIT_DROP * m.sitting, 0))
+	m.transform = FRAME * Transform3D(Basis(Vector3.UP, r["ly"]), lp)
+	if m.pose != "auto":
+		m.pose = "auto"
+	var act: String = ACTS.get(r.get("act", ""), "") if r.get("path", []).is_empty() else ""
+	if m.act != act:
+		m.act = act
 	r["pos"] = FRAME * lp
 	r["yaw"] = _world_yaw(r["ly"])
 

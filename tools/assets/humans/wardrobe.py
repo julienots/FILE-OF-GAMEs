@@ -21,7 +21,7 @@ def join(obs):
 class Wardrobe:
     def __init__(s, T, hd, fast=False):
         s.T, s.hd, s.b, s.fast = T, hd, T.b, fast; s.layers = [T.collider]; s.pieces = []
-        s.fr = 14 if fast else 40
+        s.fr = 10 if fast else 17
     def add(s, *a, **k): p = Piece(*a, **k); s.pieces.append(p); return p
     def sim(s, ob, pin, over=None, **k):
         k.setdefault("frames", s.fr)
@@ -137,7 +137,8 @@ class Wardrobe:
             L = []; z = top - .012; t = bvh(s.layers[-2]); p, *_ = t.ray_cast(Vector((0, 1, z)), Vector((0, -1, 0))); y = p.y if p else .12
             for sg in (-1, 1):
                 bpy.ops.mesh.primitive_torus_add(major_segments=28, minor_segments=10, major_radius=.034, minor_radius=.011); o = bpy.context.object; Q = verts(o); Q[:, 2] *= 1.9; Q = np.stack([Q[:, 0] * 1.25 + sg * .038, Q[:, 2] * .8 + y + .018, Q[:, 1] * .62 + z - .008 * np.abs(Q[:, 0]) / .03], 1); set_verts(o, Q); L.append(o)
-                g = np.linspace(0, 1, 14); def back(x_, z_): q, *_ = t.ray_cast(Vector((x_, 1, z_)), Vector((0, -1, 0))); return q.y if q else y
+                g = np.linspace(0, 1, 14)
+                def back(x_, z_): q, *_ = t.ray_cast(Vector((x_, 1, z_)), Vector((0, -1, 0))); return q.y if q else y
                 W = np.array([[(sg * (.012 + .03 * v) + (u - .5) * (.030 + .02 * v), max(back(sg * (.012 + .03 * v) + k_, z - .22 * v) for k_ in (-.02, 0, .02)) + .010 + .003 * math.sin(v * 6 + u * 3), z - .22 * v) for u in np.linspace(0, 1, 6)] for v in g]).reshape(-1, 3)
                 L.append(new_obj("tail", W, [(i * 6 + j, i * 6 + j + 1, i * 6 + j + 7, i * 6 + j + 6) for i in range(13) for j in range(5)]))
                 modify(L[-1], "SOLIDIFY", thickness=.004, offset=0)

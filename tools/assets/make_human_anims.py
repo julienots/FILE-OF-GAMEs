@@ -149,6 +149,7 @@ def ground(c, mode="min"):
 
 def stay(c):
     """Clip sur place : les pieds sont cloués à leur position moyenne, à plat."""
+    f = (c.G[:, 0] @ np.array([0, 0, -1.])).mean(0) + (c.G[:, BI["spine_03"]] @ np.array([0, 0, -1.])).mean(0); t_ = c.turn(math.degrees(math.atan2(f[0], -f[2]))); c.G, c.root = t_.G, t_.root
     before = c.local(); X = soles(c)
     for k, s in enumerate("lr"):
         f = BI["foot_" + s]; P = c.pos(); an = P[:, f]; m = np.median(an, 0); m[1] = HEAD[f][1]
@@ -216,3 +217,182 @@ def held(name, a, b, sec=4.):
     return pingpong(smooth(load(name, a, b), 4))
 def center(c, at="pelvis"):
     P = c.pos(); q = {"pelvis": P[:, 0]}.get(at, P[:, BI[at] if at in BI else 0]).mean(0); c.root[:, [0, 2]] -= q[[0, 2]]; return c
+
+def rev(c, sec, ease=1.6):
+    """Se relever, à l'envers et accéléré : le corps s'effondre. sec = durée obtenue ; départ lent, chute vive."""
+    n = int(sec * FPS) + 1; t = np.linspace(0, 1, n) ** ease * (c.n - 1); ix = (c.n - 1) - t; return resample(c, ix)
+def resample(c, ix):
+    ix = np.clip(ix, 0, c.n - 1); a = np.floor(ix).astype(int); b = np.minimum(a + 1, c.n - 1); f = ix - a; return Clip(qmix(c.G[a], c.G[b], f), c.root[a] * (1 - f)[:, None] + c.root[b] * f[:, None])
+RAD = {"pelvis": .115, "spine_01": .12, "spine_03": .13, "neck_01": .07, "head": .085, "upperarm": .055, "lowerarm": .05, "hand": .035, "thigh": .09, "calf": .06, "foot": .05, "ball": .03, "fingers_b": .015}
+def on_floor(c, k=5):
+    """Corps couché : chaque articulation, avec son épaisseur, reste au-dessus du sol."""
+    P = c.pos(); r = np.array([RAD.get(b[:-2] if b[-2:] in ("_l", "_r") else b, .03) for b in BONES]); y = np.minimum((P[..., 1] - r).min(1), soles(c)[..., 1].min(1)); y = np.minimum(y, (c.pos(True)[:, BI["head"], 1] - .06)); c.root[:, 1] -= np.convolve(np.pad(y, k, "edge"), np.ones(2 * k + 1) / (2 * k + 1), "valid"); return c
+def head_to(c, deg):
+    """Oriente le corps couché : tête vers -Z (deg = 0) à la dernière image, et recentre le départ."""
+    P = c.pos()[-1]; d = P[BI["head"]] - P[0]; return c.turn(math.degrees(math.atan2(d[0], -d[2])) + deg)
+
+def damp(c, k):
+    """Garde k de l'amplitude autour de la pose moyenne."""
+    m = np.stack([Ro.from_matrix(c.G[:, i]).mean().as_matrix() for i in range(len(BONES))]); r = c.root.mean(0); return Clip(qmix(np.broadcast_to(m, c.G.shape), c.G, k), r + (c.root - r) * k)
+
+def seated(sec=6., read=0.):
+    """Assis, dos vivant, pieds à plat ; base de toutes les occupations assises (siège à 0,45 m)."""
+    c = held("114_05", 0., sec / 2); n = c.n
+    f = lambda s, k: BI[k + "_" + s]
+    for s, sg in (("l", -1), ("r", 1)):
+        yaw = ry(-sg * 7.); c.G[:, f(s, "thigh")] = yaw @ align(np.array([0, -1., 0]), np.array([0, -.10, -1.])) @ ry(0); c.G[:, f(s, "calf")] = yaw @ rx(4.); c.G[:, f(s, "foot")] = yaw; c.G[:, f(s, "ball")] = yaw
+    # Le buste se redresse, tiré vers la verticale.
+    fix = {"pelvis": -4., "spine_01": 2., "spine_02": 5., "spine_03": 7., "neck_01": 4., "head": 0.}
+    for b, a in fix.items():
+        i = BI[b]; m = Ro.from_matrix(c.G[:, i]).mean().as_matrix(); c.G[:, i] = c.G[:, i] @ m.T @ rx(-a)
+    for s in "lr": c.G[:, f(s, "clavicle")] = c.G[:, BI["spine_03"]]
+    c.root[:] = [0, 0, 0]; y = soles(c)[..., 1].min(1); c.root[:, 1] = -y; c.root[:, 0] = 0; c.root[:, 2] = .02; return c
+def tt(n): return np.arange(n) / (n - 1) * 2 * math.pi
+def wob(n, k, a, ph=0.): return a * np.sin(tt(n) * k + ph)
+V3 = lambda x, y, z: np.stack(np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float), np.asarray(z, float)), -1)
+def look(c, down, yaw=0.):
+    """Incline la tête (degrés, vers le bas) en gardant les épaules."""
+    n = c.n; d = np.broadcast_to(down, n); y = np.broadcast_to(yaw, n); L = c.local()
+    for b, k in (("neck_01", .45), ("head", .55)): L[:, BI[b]] = np.stack([ry(-yy * k) @ rx(-dd * k) for dd, yy in zip(d, y)]) @ L[:, BI[b]]
+    return Clip.of(L, c.root)
+
+R_ = {}     # attaches des accessoires : rotation et position dans le repère de la main
+def attach(name, c, s, X, i=0):
+    """X : (rotation 3x3, position) voulue de l'accessoire dans le monde à l'image i -> repère de la main."""
+    h = BI["hand_" + s]; G = c.G[i, h]; p = c.pos()[i, h]; R_[name] = dict(hand=s, basis=(G.T @ X[0]).round(5).tolist(), origin=(G.T @ (np.asarray(X[1]) - p)).round(5).tolist())
+
+def rifle_at(c, grip, dirv, reach=.36, roll=0.):
+    """Deux mains sur le fusil : grip = poignée, dirv = axe du canon."""
+    n = c.n; g = np.broadcast_to(np.asarray(grip, float), (n, 3)); d = np.broadcast_to(np.asarray(dirv, float), (n, 3)); d = d / np.linalg.norm(d, axis=1, keepdims=True)
+    up = np.array([0, 1., 0]); X = np.cross(d, up); X /= np.linalg.norm(X, axis=1, keepdims=True); U = np.cross(X, d); B = np.stack([X, U, -d], 2)      # colonnes : droite, haut, arrière
+    hr = B @ palm("r", (-.18, -.45, -1.), (-1., -.1, .1)); hl = B @ palm("l", (.55, .35, -1.), (.35, 1., 0.)); wr = g + np.einsum("nij,j->ni", B, np.array([.035, -.035, .085])); wl = g + np.einsum("nij,j->ni", B, np.array([-.055, -.065, -reach + .06]))
+    before = c.local(); P = c.pos(); ik(c, "upperarm_r", "lowerarm_r", "hand_r", wr, P[:, BI["upperarm_r"]] + np.array([.35, -.45, .15])); c.G[:, BI["hand_r"]] = hr; ik(c, "upperarm_l", "lowerarm_l", "hand_l", wl, P[:, BI["upperarm_l"]] + np.array([-.12, -.6, -.1])); c.G[:, BI["hand_l"]] = hl; fix_children(c, before); curl(c, "r", 45, 60, 25); curl(c, "l", 40, 40, 5); return B, g
+
+def build():
+    A = {}
+    def put(name, c, loop_=True, speed=0., **k): A[name] = dict(clip=c, loop=loop_, speed=speed, **k); print("%-14s %3d images %.2f s %s" % (name, c.n, (c.n - 1) / FPS, "%.2f m/s" % speed if speed else ""), flush=True)
+    def walkclip(name, src, a, b, lo, hi, k=1):
+        c = straighten(cycle(smooth(load(src, a, b), k), lo, hi)); c = gait(loop(c, travel=True)); put(name, c, True, c.speed)
+    walkclip("walk", "35_01", 0., None, .9, 1.4); w_ = A["walk"]["clip"]; put("walk_old", look(lean(w_.copy(), ["spine_01", "spine_02", "spine_03"], [rx(-8), rx(-8), rx(-5)]), -14.), True, A["walk"]["speed"]); walkclip("walk_worry", "142_17", 8., 12.6, .9, 1.7)
+    walkclip("run", "35_17", 0., None, .55, .95); walkclip("panic", "104_37", .2, None, .5, .95)
+    # --- Debout ---
+    a = stay(damp(held("40_10", .5, 3.5), .3)); put("idle", ground(center(a), "clip")); a = stay(damp(held("137_28", 14., 17.), .4)); put("idle_b", ground(center(a), "clip")); a = stay(held("79_73", 1., 3.4)); put("worry", ground(center(a), "clip"))
+    base = A["idle"]["clip"]; n = base.n
+    put("look", look(lean(base.copy(), ["spine_02"], [rx(-4)]), 2 + 4 * np.sin(tt(n) * 2), 52 * np.sin(tt(n)) * np.minimum(1., 1.4 * np.abs(np.sin(tt(n))))))
+    # Prière debout : mains jointes, tête basse.
+    c = look(base.copy(), 26.); h = c.pos()[:, BI["spine_03"]]
+    for s, sg in (("l", -1), ("r", 1)): c = hand_to(c, s, h + V3(sg * .030, .06 + wob(n, 2, .004), -.26), h + V3(sg * .5, -.45, 0), palm(s, (-sg * .05, .85, -.5), (-sg, 0, 0)))
+    curl(c, "l", 6, 6, 4); curl(c, "r", 6, 6, 4); put("pray", c)
+    # Travail debout : remuer, laver, étagère.
+    c = lean(look(base.copy(), 24.), ["spine_01", "spine_02"], [rx(-6), rx(-6)]); a_ = tt(n) * 4
+    c = hand_to(c, "r", V3(.13 + .07 * np.cos(a_), 1.12 + .012 * np.sin(a_), -.42 + .07 * np.sin(a_)), V3(.55, .85, 0), palm("r", (-.25, -.55, -.8), (-1, 0, -.1))); c = hand_to(c, "l", V3(-.22, 1.0 + wob(n, 1, .006), -.36), V3(-.6, .8, .1), palm("l", (.3, -.2, -1), (0, -1, 0))); curl(c, "r", 55, 60, 30); put("stir", c)
+    c = lean(look(base.copy(), 30.), ["spine_01", "spine_02", "spine_03"], [rx(-8), rx(-8), rx(-6)]); q = np.sin(tt(n) * 7) * (.6 + .4 * np.sin(tt(n) * 2))
+    c = hand_to(c, "r", V3(.07 + .06 * q, .98, -.42 + .05 * np.cos(tt(n) * 7)), V3(.6, .8, .1), palm("r", (-.6, -.3, -.8), (-.2, -1, 0))); c = hand_to(c, "l", V3(-.12 - .01 * q, .96, -.42), V3(-.6, .8, .1), palm("l", (.5, -.3, -.8), (.2, -1, 0))); put("wash", c)
+    c = look(base.copy(), -8., wob(n, 1, 14.)); k = .5 + .5 * np.sin(tt(n) * 2); c = hand_to(c, "r", V3(.16 + .12 * np.sin(tt(n)), 1.42 + .10 * k, -.44), V3(.6, 1., .05), palm("r", (-.1, .35, -1), (-.3, -1, 0))); c = hand_to(c, "l", V3(-.2, 1.28 - .06 * k, -.36), V3(-.6, .9, .05), palm("l", (.2, .1, -1), (.6, -.8, 0))); put("shelf", c)
+    # Mains tendues vers le feu.
+    c = lean(look(base.copy(), 16.), ["spine_02"], [rx(-6)])
+    for s, sg in (("l", -1), ("r", 1)): c = hand_to(c, s, V3(sg * .17 + wob(n, 3, .008, sg), 1.10 + wob(n, 2, .010, sg), -.40), V3(sg * .55, .75, .1), palm(s, (-sg * .1, .25, -1), (0, -.8, -.6)))
+    curl(c, "l", 8, 8, 0); curl(c, "r", 8, 8, 0); put("warm", c)
+    # Balayer.
+    c = load("79_55", 2., 9.); c = smooth(c, 2); c = cycle(c, 1.6, 4.) ; c = loop(c); put("sweep", ground(center(stay(c)), "clip"))
+    # --- Assis ---
+    s0 = seated(); n = s0.n; lap = lambda sg: V3(sg * .13, .64, -.34)
+    c = s0.copy()
+    for s, sg in (("l", -1), ("r", 1)): c = hand_to(c, s, V3(sg * .13, .625 + wob(n, 1, .003), -.32), V3(sg * .5, .7, .2), palm(s, (-sg * .25, -.12, -1), (0, -1, 0)))
+    put("sit", look(c, 6., wob(n, 1, 10.)))
+    c = lean(s0.copy(), ["spine_02"], [rx(-5)])
+    for s, sg in (("l", -1), ("r", 1)): c = hand_to(c, s, V3(sg * .125, .86 + wob(n, 1, .006), -.36), V3(sg * .45, .6, .1), palm(s, (-sg * .10, .35, -1.), (-sg * 1., .25, .1)))
+    c = look(c, 34., wob(n, 2, 5.)); curl(c, "l", 25, 30, -8); curl(c, "r", 25, 30, -8); put("read", c); attach("book", c, "l", (rx(38), (0., .93, -.44)))
+    up = np.clip(np.sin(tt(n) * 2) * 1.6 + .2, 0, 1); up = up * up * (3 - 2 * up); c = lean(s0.copy(), ["spine_01", "spine_02"], [rx(-6), rx(-6)])
+    hd = c.pos()[:, BI["head"]]; bowl = V3(.10, .84, -.42); mouth = hd + V3(.075, -.045, -.20); c = hand_to(c, "r", bowl * (1 - up)[:, None] + mouth * up[:, None], V3(.55, .7, .0), qmix(np.broadcast_to(palm("r", (-.5, -.45, -.8), (-.6, -.6, .1)), (n, 3, 3)), np.broadcast_to(palm("r", (-.75, .25, .1), (-.2, -.7, .7)), (n, 3, 3)), up)); c = hand_to(c, "l", V3(-.19, .82, -.38), V3(-.55, .6, .1), palm("l", (.45, -.1, -1), (.2, -1, 0))); c = look(c, 26. - 12. * up); curl(c, "r", 50, 60, 30); put("eat", c); attach("spoon", c, "r", (ry(65) , c.pos()[0, BI["hand_r"]] + np.array([-.07, .0, -.06])), 0)
+    q = np.sin(tt(n) * 9); c = s0.copy(); c = hand_to(c, "r", V3(.055 + .02 * q, .83 + .012 * np.cos(tt(n) * 9), -.33), V3(.5, .6, .15), palm("r", (-.75, .1, -.7), (-.4, -1, 0))); c = hand_to(c, "l", V3(-.055 - .006 * q, .825, -.33), V3(-.5, .6, .15), palm("l", (.75, .1, -.7), (.4, -1, 0))); curl(c, "l", 40, 55, 25); curl(c, "r", 40, 55, 25); put("knit", look(c, 34.))
+    c = lean(s0.copy(), ["spine_01", "spine_02"], [rx(-3 + 0), rx(-4)]); e = lambda k, p: np.sin(tt(n) * k + p)
+    for s, sg in (("l", -1), ("r", 1)): c = hand_to(c, s, V3(sg * (.20 + .07 * e(1, sg) + .05 * e(3, sg * 2)), .80 + .018 * np.abs(e(11, sg)) , -.46), V3(sg * .55, .62, .1), palm(s, (-sg * .08, -.12, -1), (0, -1, 0)))
+    for s, sg in (("l", -1), ("r", 1)):
+        L = c.local(); h = BI["fingers_a_" + s]; L[:, h] = L[:, h] @ np.stack([rx(x) for x in -10 * e(11, sg)]); c = Clip.of(L, c.root)
+    put("piano", look(c, 22. + 6 * e(1, 0), 8 * e(1, 1)))
+    c = lean(s0.copy(), ["spine_01", "spine_02"], [rx(-9), rx(-9)]); c = hand_to(c, "r", V3(.10 + .05 * np.abs(((tt(n) / math.pi) % 1) * 2 - 1) + .006 * e(17, 0), .815 + .004 * e(13, 0), -.42), V3(.55, .7, .0), palm("r", (-.55, -.3, -.8), (-.5, -.8, 0))); c = hand_to(c, "l", V3(-.16, .81, -.36), V3(-.5, .7, .1), palm("l", (.6, -.1, -.8), (0, -1, 0))); curl(c, "r", 45, 55, 30); put("write", look(c, 32.))
+    c = look(lean(s0.copy(), ["spine_01", "spine_02"], [rx(4), rx(3)]), 30., 8.)      # somnole
+    for s, sg in (("l", -1), ("r", 1)): c = hand_to(c, s, V3(sg * .05, .67 + wob(n, 1, .004), -.17), V3(sg * .5, .7, .2), palm(s, (-sg * .9, -.1, -.4), (0, -.5, .8)))
+    put("doze", c)
+    # --- Peur ---
+    c = smooth(load("77_09", 2.2, 2.75), 2); c = pingpong(c); n = c.n; c = Clip(np.repeat(c.G, 2, 0), np.repeat(c.root, 2, 0)); c = smooth(loop(c), 2); n = c.n; c = ground(center(stay(c)), "clip"); hd = c.pos()[:, BI["head"]]; F = c.G[:, BI["head"]]
+    for s, sg in (("l", -1), ("r", 1)): c = hand_to(c, s, hd + np.einsum("nij,j->ni", F, np.array([sg * .12, .03, -.06])), hd + np.einsum("nij,j->ni", F, np.array([sg * .4, -.35, -.25])), F @ palm(s, (-sg * .45, .8, .35), (-sg, -.2, .3)))
+    put("cower", look(c, 24.))
+    c = stay(held("80_45", 2., 4.)); put("cry", ground(center(c), "clip"))
+    c = resample(base, np.linspace(0, 20, 30)); n = c.n; x = np.arange(n) / FPS; e_ = np.minimum(1, x / .13) * np.exp(-np.maximum(0, x - .25) * 2.2); c = lean(c, ["spine_01", "spine_02", "spine_03"], [np.stack([rx(a * q) for q in e_]) for a in (6, 7, 6)]); h = c.pos()[:, BI["spine_03"]]
+    for s, sg in (("l", -1), ("r", 1)): c = hand_to(c, s, h + V3(sg * .20, .10, -.30), h + V3(sg * .55, -.35, -.05), palm(s, (-sg * .1, 1, -.35), (0, -.3, -1)), e_)
+    put("startle", look(c, -8. * e_), False)
+    b0 = A["worry"]["clip"]; c = lean(resample(b0, np.linspace(0, b0.n / 2, 40)), ["spine_01", "spine_02", "spine_03"], [rx(5), rx(4), rx(3)]); n = c.n; e_ = np.clip(np.linspace(0, 6, n), 0, 1); hd = c.pos()[:, BI["head"]]
+    for s, sg in (("l", -1), ("r", 1)): c = hand_to(c, s, hd + V3(sg * .17, .0 + .012 * np.sin(np.arange(n) * 1.3), -.13), hd + V3(sg * .5, -.4, -.1), palm(s, (-sg * .2, 1, .1), (-sg, 0, .3)), e_)
+    put("scream", look(c, -10.), False)
+    # --- Fusil et lanterne ---
+    st = ground(center(stay(held("79_96", 2., 2.6))), "clip"); st = resample(st, np.linspace(0, st.n - 1, 60)); n = st.n; c = st.copy(); turn = 0.
+    p = c.pos(); sh = p[:, BI["upperarm_r"]].mean(0); hd = p[:, BI["head"]].mean(0)
+    # Tête droite dans l'axe de tir, joue contre la crosse.
+    for b, m in (("neck_01", rz(4)), ("head", rz(9) @ rx(-7))): c.G[:, BI[b]] = m
+    eye = c.pos()[:, BI["head"]].mean(0) + np.array([.030, .055, -.10]); grip = np.array([min(sh[0] - .035, .13), eye[1] - .085, eye[2] - .10]); B, g = rifle_at(c, grip + V3(wob(n, 1, .003), wob(n, 2, .003), 0), (-.012, 0., -1.)); attach("rifle", c, "r", (B[0], g[0])); put("aim", c); print("   visée : épaule", sh.round(2), "oeil", eye.round(2), "poignée", grip.round(2))
+    m = 14; k = np.exp(-np.arange(m) / 3.) * np.minimum(1, np.arange(m) / 1.); c = resample(st, np.zeros(m)); 
+    for b, x in (("neck_01", rz(4)), ("head", rz(9) @ rx(-7))): c.G[:, BI[b]] = x
+    c = lean(c, ["spine_01", "spine_02"], [np.stack([rx(5 * q) for q in k])] * 2); d = V3(0 * k, .14 * k, -1. + 0 * k); rifle_at(c, grip + V3(0 * k, .02 * k, .06 * k), d); put("fire", c, False)
+    c = base.copy(); n = c.n; B, g = rifle_at(c, V3(.13, 1.04 + wob(n, 1, .004), -.24), (-.62, .55, -.42), .34); put("carry_rifle", c)
+    w = A["walk"]["clip"]; c = w.copy(); q = c.pos()[:, BI["spine_03"]]; B, g = rifle_at(c, V3(.13, q[:, 1] - .20, q[:, 2] - .26), (-.62, .55, -.42), .34); put("walk_rifle", c, True, A["walk"]["speed"])
+    r = A["run"]["clip"]; c = r.copy(); q = c.pos()[:, BI["spine_03"]]; B, g = rifle_at(c, V3(.12, q[:, 1] - .20, q[:, 2] - .27), (-.72, .5, -.36), .34); put("run_rifle", c, True, A["run"]["speed"])
+    c = base.copy(); n = c.n; q = c.pos()[0, BI["spine_03"]]; c = hand_to(c, "r", V3(.33, q[1] - .24, -.36), V3(.62, .8, .1), palm("r", (-.15, .12, -1), (-.25, -1, 0))); curl(c, "r", 62, 70, 35); put("hold_lantern", c.cut(0, 2)); attach("lantern", c, "r", (np.eye(3), c.pos()[0, BI["hand_r"]] + np.array([-.01, -.02, -.085])))
+    # --- Couché : tête vers -Z, pieds à l'origine ---
+    def lying(name, c, face=0.):
+        c = on_floor(head_to(c, face)); P = c.pos(); f = (P[:, BI["foot_l"]] + P[:, BI["foot_r"]]).mean((0)) / 2; hz = P[:, BI["head"], 2].min(); c.root[:, 0] -= P[:, BI["spine_02"], 0].mean(); c.root[:, 2] += -1.52 - hz; put(name, c)
+    def bed(side):
+        c = base.copy(); n = c.n; br = wob(n, 2, 1.)
+        for b in BONES: c.G[:, BI[b]] = np.eye(3)
+        for b, a in (("spine_01", 2.), ("spine_02", 3.), ("spine_03", 4.)): c.G[:, BI[b]] = np.stack([rx((-a * 3 if side else 0) + q * .5) for q in br])
+        for s, sg in (("l", -1), ("r", 1)):
+            th = (62. if s == "l" else 40.) if side else 3.; kn = (84. if s == "l" else 62.) if side else 5.; yw = 0. if side else -sg * 14.; al = lambda q: align(TAIL[BI[q + "_" + s]] - HEAD[BI[q + "_" + s]], np.array([sg * (.02 if side else .06), -1., 0]))
+            c.G[:, BI["thigh_" + s]] = ry(yw) @ rx(th) @ al("thigh"); c.G[:, BI["calf_" + s]] = ry(yw) @ rx(th - kn) @ al("calf"); c.G[:, BI["foot_" + s]] = ry(yw * 1.6) @ rx((th - kn) - 38.); c.G[:, BI["ball_" + s]] = c.G[:, BI["foot_" + s]]; c.G[:, BI["clavicle_" + s]] = c.G[:, BI["spine_03"]]
+        c.G[:, BI["neck_01"]] = rx(-14.); c.G[:, BI["head"]] = rx(-16. if side else -8.) @ ry(0 if side else 16.); h = c.pos()[:, BI["head"]]; q = c.pos()[:, BI["pelvis"]]
+        if side:
+            c = hand_to(c, "r", h + V3(.10, -.02, -.19), h + V3(.25, -.5, -.3), palm("r", (-.2, 1, -.1), (-1, 0, .2))); c = hand_to(c, "l", h + V3(-.02, -.30, -.30), h + V3(-.35, -.55, -.1), palm("l", (.5, -.1, -.9), (.8, -.3, .3)))
+            R = np.array([[0, 0, 1.], [-1, 0, 0], [0, -1, 0]])
+        else:
+            c = hand_to(c, "r", q + V3(.06, .22 , -.15 - .004 * br), q + V3(.6, .25, .1), palm("r", (-1, .15, 0), (0, 0, 1))); c = hand_to(c, "l", q + V3(-.36, -.02, .02), q + V3(-.7, .3, .1), palm("l", (-.1, -1, 0), (0, 0, 1))); R = np.array([[-1., 0, 0], [0, 0, -1], [0, -1, 0]])
+        relax(c); c.G = R @ c.G; c.root = c.root @ R.T; return c
+    lying("sleep_back", bed(False)); lying("sleep_side", bed(True))
+    for name, src, a, b, sec in (("death_side", "140_03", .3, 6.3, 1.5), ("death_back", "140_08", .3, 5.9, 1.4), ("death_front", "77_16", .1, 3.7, 1.25)):
+        c = rev(smooth(load(src, a, b), 3), sec); c = on_floor(head_to(c, 0.), 3); P = c.pos(); f = P[0, [BI["foot_l"], BI["foot_r"]]].mean(0); e = np.linspace(0, 1, c.n)[:, None]; e = e * e * (3 - 2 * e); d0 = -f * [1, 0, 1]; d1 = np.array([-P[-1, BI["spine_02"], 0], 0, -.62 - P[-1, 0, 2]]); c.root += d0 * (1 - e) + d1 * e; put(name, c, False); print("   départ-arrivée du bassin", (P[0, 0] + d0).round(2), (P[-1, 0] + d1).round(2), "glissement", np.linalg.norm(d1 - d0).round(2))
+    # Corps dans la gueule : pris à la taille, en travers (tête vers +X), membres pendants.
+    c = resample(base, np.zeros(3))
+    for b, g in (("pelvis", 6), ("spine_01", -4), ("spine_02", -12), ("spine_03", -22), ("neck_01", -48), ("head", -70)): c.G[:, BI[b]] = rx(-g)
+    for s, sg in (("l", -1), ("r", 1)):
+        al = lambda q, v: align(TAIL[BI[q + "_" + s]] - HEAD[BI[q + "_" + s]], np.array(v, float)); k = 8 * sg
+        c.G[:, BI["clavicle_" + s]] = c.G[:, BI["spine_03"]]; c.G[:, BI["thigh_" + s]] = al("thigh", (sg * .12, -.80 + .06 * sg, .6)); c.G[:, BI["calf_" + s]] = al("calf", (sg * .05, -.25 - .05 * sg, 1.)); c.G[:, BI["foot_" + s]] = rx(-62 + k); c.G[:, BI["ball_" + s]] = rx(-66 + k)
+        c.G[:, BI["upperarm_" + s]] = al("upperarm", (sg * .5, .35, 1.)); c.G[:, BI["lowerarm_" + s]] = al("lowerarm", (sg * .12, .15 * sg, 1.)); c.G[:, BI["hand_" + s]] = al("hand", (sg * .05, 0, 1.))
+    # Repère : visage vers le haut (-Z -> +Y), tête (+Y) vers +X.
+    relax(c); R = np.array([[0, 1., 0], [0, 0, -1.], [-1., 0, 0]]); c.root[:] = [0, 0, 0]; q = c.pos()[:, BI["spine_02"]]; c.root -= q; c.G = R @ c.G; c.root = c.root @ R.T; put("carried", c)
+    return A
+
+def export(A, path):
+    out = dict(fps=FPS, bones=BONES, hip=[round(float(x), 5) for x in HEAD[0]], grips=R_, clips={})
+    for k, a in A.items():
+        c = a["clip"]; fps = FPS
+        if not a["speed"] and a["loop"] and c.n > 60 and k not in ("wash", "piano", "knit", "sweep"): m = round((c.n - 1) / 3); fps = m / ((c.n - 1) / FPS); c = resample(c, np.linspace(0, c.n - 1, m + 1))      # gestes lents : 10 images/s suffisent
+        q = Ro.from_matrix(c.local().reshape(-1, 3, 3)).as_quat().reshape(c.n, -1, 4)
+        for i in range(1, c.n): q[i] *= np.where((q[i] * q[i - 1]).sum(-1, keepdims=True) < 0, -1, 1)
+        out["clips"][k] = dict(fps=fps, loop=a["loop"], speed=round(float(a["speed"]), 4), root=c.root.round(5).ravel().tolist(), rot=q.round(5).reshape(c.n, -1).tolist())
+    json.dump(out, open(path, "w"), separators=(",", ":"))
+
+def sheet(A, path, N=12):
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (N * 128, len(A) * 120), "white"); d = ImageDraw.Draw(im)
+    for r, (k, a) in enumerate(A.items()):
+        c = a["clip"]; H_, T_ = c.pos(), c.pos(True); M = ry(35)
+        for j in range(N):
+            i = min(c.n - 1, int(j * c.n / N)); o = np.array([0, 0, 0]) if True else c.root[i]; f = lambda p: ((p - o) @ M.T)
+            for b in range(len(BONES)):
+                h, t = f(H_[i, b]), f(T_[i, b]); col = "red" if BONES[b].endswith("_l") else "blue" if BONES[b].endswith("_r") else "black"; X = lambda p: (j * 128 + 64 + p[0] * 56, r * 120 + 112 - p[1] * 56 + p[2] * 12); d.line([X(h), X(t)], fill=col, width=2)
+            d.line([j * 128, r * 120 + 112, j * 128 + 127, r * 120 + 112], fill="#ccc")
+        d.text((2, r * 120 + 1), k, fill="green")
+    im.save(path)
+
+if __name__ == "__main__":
+    CMU = sys.argv[1]; A = build(); export(A, sys.argv[2])
+    if len(sys.argv) > 3: sheet(A, sys.argv[3])

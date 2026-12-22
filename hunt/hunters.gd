@@ -42,20 +42,14 @@ func _ready() -> void:
 	for i in NAMES.size():
 		var m = Avatar.new()
 		m.variant = 60 + i * 3
+		m.role = ["anselme", "chasseuse", "chasseur"][i]
 		add_child(m)
-		_dress(m, i)
-		var torch := Node3D.new()
-		torch.position = Vector3(-0.36, 1.0, -0.25)
-		m.add_child(torch)
-		var st := R.begin()
-		R.rod(st, Vector3(0, -0.35, 0), Vector3(0, 0.25, 0), 0.03, 0.035, Color("3a2a1e"), 5)
-		R.part(torch, st)
-		var fst := R.begin()
-		R.rod(fst, Vector3(0, 0.22, 0), Vector3(0, 0.5, 0), 0.07, 0.01, Color.WHITE, 6)
-		var flame := R.part(torch, fst, Vector3.ZERO, R.glow(Color("ff8a2a"), 4.0))
-		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_dress(m)
+		var torch := Node3D.new()      # lanterne à la ceinture : les deux mains restent au fusil
+		m.human.hold(torch, "belt")
+		torch.add_child(Avatar.Human.prop("lantern"))
 		var light := OmniLight3D.new()
-		light.position = Vector3(0, 0.4, 0)
+		light.position = Vector3(0, -0.1, -0.1)
 		light.light_color = Color("ff9a40")
 		light.light_energy = 1.7
 		light.omni_range = 9.0
@@ -71,21 +65,9 @@ func _ready() -> void:
 			"found": false, "blood": null, "carried": false, "leg": 0, "target": Vector3.ZERO, "lost": 0.0, "aim": 0.0, "reload": 0.0})
 	reset()
 
-func _dress(m: Node3D, i: int) -> void:
-	## Chapeau noir à large bord, écharpe rouge de l'Ordre, fusil en bandoulière, croix sur la poitrine.
-	var st := R.begin()
-	R.rod(st, Vector3(0, 1.80, 0), Vector3(0, 1.83, 0), 0.32, 0.32, Color("151318"), 12)
-	R.rod(st, Vector3(0, 1.83, 0), Vector3(0, 2.05, 0), 0.15, 0.13, Color("151318"), 10)
-	R.rod(st, Vector3(-0.2, 1.42, -0.1), Vector3(0.2, 1.0, 0.12), 0.05, 0.05, Color("7a0c10"), 5, 0.4)
-	R.rod(st, Vector3(0, 1.35, -0.17), Vector3(0, 1.1, -0.17), 0.02, 0.02, Color("d8c39a"), 4)
-	R.rod(st, Vector3(-0.08, 1.28, -0.17), Vector3(0.08, 1.28, -0.17), 0.02, 0.02, Color("d8c39a"), 4)
-	# Le fusil : canon long, crosse de bois, tenu à l'épaule droite.
-	R.rod(st, Vector3(0.28, 1.25, 0.25), Vector3(0.28, 1.3, -0.85), 0.025, 0.02, Color("1c1c20"), 6)
-	R.rod(st, Vector3(0.28, 1.2, 0.45), Vector3(0.28, 1.25, 0.15), 0.06, 0.045, Color("4a3020"), 6, 0.6)
-	if i == 0:
-		# Frère Anselme : soutane longue jusqu'aux chevilles.
-		R.rod(st, Vector3(0, 1.0, 0), Vector3(0, 0.1, 0), 0.24, 0.36, Color("1a1820"), 10)
-	R.part(m, st)
+func _dress(m: Node3D) -> void:
+	## Le corps porte déjà chapeau, écharpe rouge et manteau (kit/human) ; il ne manque que le fusil.
+	m.human.hold(Avatar.Human.prop("rifle"), "rifle")
 
 func reset() -> void:
 	for w in list:
@@ -109,6 +91,7 @@ func reset() -> void:
 func _put(w: Dictionary, pos: Vector3, yaw: float) -> void:
 	w["pos"] = pos
 	w["yaw"] = yaw
+	w["model"].pose = "auto"
 	w["model"].transform = Transform3D(Basis(Vector3.UP, yaw), pos)
 
 func alive() -> int:
@@ -148,6 +131,7 @@ func tick(dt: float) -> void:
 			continue
 		w["light"].visible = night
 		w["flash"].light_energy = move_toward(w["flash"].light_energy, 0.0, dt * 30.0)
+		w["model"].human.aiming = w["aim"] > 0.0
 		w["reload"] = maxf(0.0, w["reload"] - dt)
 		if not night and w["state"] in ["beat", "hunt"]:
 			w["state"] = "home"
@@ -265,6 +249,7 @@ func fire(w: Dictionary, d: float, point_blank := false) -> void:
 	w["aim"] = 0.0
 	w["reload"] = 2.6
 	w["flash"].light_energy = 6.0
+	w["model"].human.shoot()
 	var chance := 1.0 if point_blank else clampf(1.05 - d / SIGHT * 0.65, 0.25, 0.95)
 	var hit := _rng.randf() < chance
 	if hunt:

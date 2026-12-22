@@ -16,6 +16,9 @@ const HOME_SPOTS = [[Vector3(2.5, 0, -0.75), 0.0, "range la vaisselle"], [Vector
 	[Vector3(-2.6, 0, 3.35), PI, "regarde dehors"], [Vector3(2.6, 0, 3.35), PI, "regarde dehors"],
 	[Vector3(0.2, 0, 1.2), 2.4, "fait les cent pas"], [Vector3(-1.3, 0, -0.55), PI * 0.5, "prépare son lit"],
 	[Vector3(0.0, 0, 3.0), PI, "vérifie la porte"]]
+## Geste de l'habitant pour chaque occupation (animations de kit/human).
+const ACTS = {"range la vaisselle": "shelf", "mange un morceau": "stir", "prépare son lit": "wash", "vérifie la porte": "look",
+	"regarde dehors": "look", "guette par la fenêtre": "look", "cherche d'où vient le bruit": "look", "se terre au fond de la pièce": "cower"}
 const HUB = Vector3(0.3, 0, 0.6)
 const FOLK_WALK = 1.2
 const FOLK_RUN = 3.3
@@ -132,6 +135,7 @@ func _ready() -> void:
 func _resident(id: int, h: int, k: int) -> Dictionary:
 	var m = Avatar.new()
 	m.variant = id + 1
+	m.role = manor.FAMILY[k] if is_manor(h) else ("f" if id % 2 == 0 else "m")
 	add_child(m)
 	var r := {"id": id, "name": FIRST[id] if id < FIRST.size() else "", "house": h, "slot": k, "model": m, "state": "home",
 		"fear": 0.0, "sus": 0.0, "cower": 0.0, "insomniac": false, "found": false,
@@ -229,8 +233,9 @@ func _place(r: Dictionary) -> void:
 	var m: Node3D = r["model"]
 	match r["state"]:
 		"sleep":
-			var feet := Vector3(-2.55, 1.02, BED_Z[k] + 0.85)
-			m.transform = f * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), feet)
+			var feet := Vector3(-2.55, 0.90, BED_Z[k] + 0.85)
+			m.pose = "sleep"
+			m.transform = f * Transform3D(Basis.IDENTITY, feet)
 		"out":
 			r["path"] = []
 			r["fled"] = false
@@ -251,6 +256,11 @@ func _place(r: Dictionary) -> void:
 func _stand(r: Dictionary, pos: Vector3, yaw: float) -> void:
 	var m: Node3D = r["model"]
 	m.transform = Transform3D(Basis(Vector3.UP, yaw), pos)
+	if m.pose != "auto":
+		m.pose = "auto"
+	var act: String = ACTS.get(r["act"], "") if (r["path"] as Array).is_empty() else ""
+	if m.act != act:
+		m.act = act
 	r["yaw"] = yaw
 	r["pos"] = pos
 
@@ -346,7 +356,12 @@ func investigate(r: Dictionary, at: Vector3) -> void:
 
 func _lay_dead(r: Dictionary) -> void:
 	var m: Node3D = r["model"]
-	m.transform = Transform3D(Basis(Vector3.UP, r["yaw"]) * Basis(Vector3.RIGHT, -PI * 0.5), r["pos"] + Vector3.UP * 0.14)
+	# Allongé : pieds à r.pos, tête vers l'avant (cap r.yaw). Au-dessus du sol = dans son lit, il garde la pose du sommeil.
+	var level: float = manor.level_of(r["pos"].y) if manor else 0.0
+	var turned: bool = m.is_inside_tree() and (-m.global_basis.z).dot(Basis(Vector3.UP, r["yaw"]) * Vector3.FORWARD) > 0.2
+	r["from_behind"] = turned
+	m.transform = Transform3D(Basis(Vector3.UP, r["yaw"]), r["pos"])
+	m.pose = "bed" if r["pos"].y - level > 0.35 else "dead"
 	m.fright = 0.0
 	m.bloody(1.0)
 	m.set_process(false)
@@ -374,6 +389,7 @@ func _lamps() -> void:
 func _process(dt: float) -> void:
 	if player == null:
 		return
+	Avatar.Human.focus = player
 	_t += dt
 	for d in doors:
 		var target := DOOR_OPEN if d["open"] else 0.0
@@ -698,6 +714,8 @@ func _bleed(r: Dictionary, fresh: bool) -> void:
 	# Sol de l'étage du corps : cave, rez-de-chaussée, étage ou grenier du manoir.
 	var ground: float = manor.level_of(lift) if manor else 0.0
 	add_child(root)
+	if fresh:
+		r["model"].fall(r.get("from_behind", false))
 	var pool := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = 1.05
@@ -829,7 +847,8 @@ func _carry_step(r: Dictionary) -> void:
 	var t: Transform3D = player.model.global_transform
 	var hold := t * Vector3(0, 0.55, -0.85)
 	var m: Node3D = r["model"]
-	m.global_transform = Transform3D(t.basis * Basis(Vector3.FORWARD, PI * 0.5) * Basis(Vector3.UP, PI * 0.5), hold)
+	m.pose = "carried"
+	m.global_transform = Transform3D(t.basis.orthonormalized(), hold)
 	r["pos"] = Vector3(hold.x, player.global_position.y, hold.z)
 
 static func hidden_spot(pos: Vector3) -> bool:
@@ -1032,6 +1051,7 @@ func reset() -> void:
 		r["insomniac"] = false
 		r["model"].set_process(true)
 		r["model"].sitting = 0.0
+		r["model"].pose = "auto"
 		r["model"].bloody(0.0)
 		r["path"] = []
 		r["fled"] = false
