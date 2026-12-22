@@ -2,33 +2,15 @@ extends RefCounted
 ## Gore de la chasse (Claude Inter, demande de Julien du 2026-12-06 : « plus gore »).
 ## Fonctions sans état : giclée de sang (particules), éclaboussures sur les murs, morceaux au sol,
 ## traces de pattes sanglantes. Violence graphique voulue par Julien (DECISIONS.md, chasse libre).
-## Sang et chair texturés (tools/assets/make_gore_textures.py) ; membres découpés dans le corps même de la victime.
+## Taches : kit/blood.gdshader ; chair texturée (tools/assets/make_gore_textures.py) ; membres découpés dans le corps même de la victime.
 
 const DARK := Color("3a0306")
-const FRESH := Color("ffffff")
+const FRESH := Color("6a070c")
+const FLESH := Color("8a3a3c")
 const DIR := "res://kit/human/"
 const HUMAN = preload("res://kit/human/human.gd")
-## Cases de la planche de sang (blood_a.webp) : coin et taille, en fraction de la planche.
-const CELLS := {"pool0": Rect2(0, 0, .5, .5), "pool1": Rect2(.5, 0, .5, .5), "splat0": Rect2(0, .5, .25, .25), "splat1": Rect2(.25, .5, .25, .25),
-	"splat2": Rect2(.5, .5, .25, .25), "splat3": Rect2(.75, .5, .25, .25), "paw": Rect2(0, .75, .25, .25), "run": Rect2(.25, .75, .25, .25),
-	"smear": Rect2(.5, .75, .25, .25), "pool2": Rect2(.75, .75, .25, .25)}
-
 static var _mats := {}
 static var _meshes := {}
-
-static func blood_mat(col := FRESH) -> StandardMaterial3D:
-	var key := "blood" + col.to_html()
-	if not _mats.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = load(DIR + "blood_a.webp")
-		m.albedo_color = col
-		m.normal_enabled = true
-		m.normal_texture = load(DIR + "blood_n.jpg")
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.roughness = 0.14
-		m.metallic_specular = 0.6
-		_mats[key] = m
-	return _mats[key]
 
 static func flesh_mat(col := Color.WHITE, scale := 1.0) -> StandardMaterial3D:
 	var key := "flesh" + col.to_html() + str(scale)
@@ -54,39 +36,43 @@ static func mat(col: Color, wet := true) -> StandardMaterial3D:
 		_mats[key] = m
 	return _mats[key]
 
-## Tache de sang : un carré de 1 m posé à plat (normale +Y), découpé dans la planche.
-static func decal(cell: String, size: Vector2, col := FRESH) -> MeshInstance3D:
-	if not _meshes.has(cell):
-		var r: Rect2 = CELLS[cell]
-		var a := []
-		a.resize(Mesh.ARRAY_MAX)
-		a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-.5, 0, -.5), Vector3(.5, 0, -.5), Vector3(.5, 0, .5), Vector3(-.5, 0, .5)])
-		a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
-		a[Mesh.ARRAY_TANGENT] = PackedFloat32Array([1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1])
-		a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
-		a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
-		var q := ArrayMesh.new()
-		q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		_meshes[cell] = q
+enum { SPLAT, POOL, RUN, PAW, SMEAR }
+static var _stains := {}
+static var _drop: SphereMesh
+
+static func stain_mat(col: Color, forme := SPLAT) -> ShaderMaterial:
+	## Sang à contour irrégulier (kit/blood.gdshader).
+	var key := col.to_html() + str(forme)
+	if not _stains.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://kit/blood.gdshader")
+		m.set_shader_parameter("teinte", col)
+		m.set_shader_parameter("forme", forme)
+		_stains[key] = m
+	return _stains[key]
+
+static func flat(size: Vector2, col: Color, forme := SPLAT) -> MeshInstance3D:
+	## Tache à plat (plan XZ, face vers le haut), à poser à un ou deux centimètres du sol.
 	var m := MeshInstance3D.new()
-	m.mesh = _meshes[cell]
-	m.material_override = blood_mat(col)
+	var q := PlaneMesh.new()
+	q.size = size
+	m.mesh = q
+	m.material_override = stain_mat(col, forme)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.scale = Vector3(size.x, 1, size.y)
-	m.visibility_range_end = 55.0
 	return m
 
-## Goutte pour les particules : ovale lisse, étirée dans le sens du vol.
-static func _drop(size: float) -> SphereMesh:
-	var s := SphereMesh.new()
-	s.radius = size * 0.5
-	s.height = size * 1.9
-	s.radial_segments = 6
-	s.rings = 3
-	return s
+static func drop_mesh() -> SphereMesh:
+	if _drop == null:
+		_drop = SphereMesh.new()
+		_drop.radius = 0.024
+		_drop.height = 0.062
+		_drop.radial_segments = 6
+		_drop.rings = 3
+	return _drop
 
-## Morceau de chair : boule bosselée, trois modèles gardés en mémoire.
-static func _chunk(k: int) -> ArrayMesh:
+static func lump(i: int) -> Mesh:
+	## Trois lambeaux de chair bosselés, partagés par tous les corps.
+	var k := i % 3
 	var key := "chunk%d" % k
 	if not _meshes.has(key):
 		var s := SphereMesh.new()
@@ -99,9 +85,9 @@ static func _chunk(k: int) -> ArrayMesh:
 		n.seed = 11 + k
 		n.frequency = 1.1
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		for i in v.size():
-			var d := v[i].normalized()
-			v[i] = d * (0.5 + 0.34 * n.get_noise_3dv(d) + 0.12 * n.get_noise_3dv(d * 3.0)) * Vector3(1.0, 0.55, 0.75)
+		for q in v.size():
+			var d := v[q].normalized()
+			v[q] = d * (0.5 + 0.34 * n.get_noise_3dv(d) + 0.12 * n.get_noise_3dv(d * 3.0))
 		a[Mesh.ARRAY_VERTEX] = v
 		var st := SurfaceTool.new()
 		st.create_from_arrays(a)
@@ -141,9 +127,9 @@ static func burst(parent: Node3D, pos: Vector3, toward: Vector3) -> CPUParticles
 	p.explosiveness = 0.92
 	p.amount = 80
 	p.lifetime = 1.3
-	p.mesh = _drop(0.045)
+	p.mesh = drop_mesh()
 	p.particle_flag_align_y = true
-	p.material_override = mat(WET)
+	p.material_override = mat(FRESH)
 	var dir := (toward.normalized() + Vector3.UP * 1.3).normalized() if toward.length() > 0.01 else Vector3.UP
 	p.direction = dir
 	p.spread = 55.0
@@ -165,7 +151,7 @@ static func chunks(root: Node3D, ground: Vector3, salt: int) -> void:
 	for i in 7:
 		var m := MeshInstance3D.new()
 		var size := rng.randf_range(0.05, 0.13)
-		m.mesh = _chunk(i % 3)
+		m.mesh = lump(i)
 		m.material_override = flesh_mat(Color.WHITE if i % 3 == 0 else Color(0.6, 0.5, 0.5))
 		m.visibility_range_end = 30.0
 		var a := rng.randf() * TAU
@@ -173,8 +159,8 @@ static func chunks(root: Node3D, ground: Vector3, salt: int) -> void:
 		root.add_child(m)
 		m.global_position = ground + Vector3(cos(a) * d, size * 0.2 + 0.01, sin(a) * d)
 		m.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))
-		m.scale = Vector3.ONE * size
-		var ring := decal("splat%d" % (i % 4), Vector2.ONE * size * 3.5)
+		m.scale = Vector3(1.0, 0.55, 0.75) * size
+		var ring := flat(Vector2.ONE * size * 3.5, DARK)
 		root.add_child(ring)
 		ring.global_position = ground + Vector3(cos(a) * d, 0.012 + 0.001 * i, sin(a) * d)
 
@@ -194,35 +180,38 @@ static func walls(root: Node3D, center: Vector3, salt: int, exclude: Array = [])
 		if hit.is_empty() or absf(hit.normal.y) > 0.6:
 			continue
 		var n: Vector3 = hit.normal
-		var w := rng.randf_range(0.5, 1.15)
-		_stain(root, hit.position + n * 0.012, n, Vector2(w, w * rng.randf_range(0.8, 1.2)), rng.randf() * TAU, "splat%d" % (i % 4))
-		# Coulures qui descendent sous la tache.
-		var run := rng.randf_range(0.3, 0.9)
-		_stain(root, hit.position + n * 0.014 + Vector3.DOWN * run * 0.48, n, Vector2(rng.randf_range(0.16, 0.34), run), 0.0, "run")
+		var w := rng.randf_range(0.25, 0.8)
+		var t := rng.randf_range(0.18, 0.6)
+		_stain(root, hit.position + n * 0.012, n, Vector2(maxf(w, t), maxf(w, t)) * 1.5, rng.randf() * TAU, DARK if i % 2 else FRESH)
+		# Coulure qui descend sous la tache.
+		var run := rng.randf_range(0.25, 0.9)
+		_stain(root, hit.position + n * 0.013 + Vector3.DOWN * run * 0.5, n, Vector2(0.09, run), 0.0, DARK, RUN)
 		made += 1
 	return made
 
-static func _stain(root: Node3D, pos: Vector3, normal: Vector3, size: Vector2, spin: float, cell: String) -> void:
-	var m := decal(cell, size)
+static func _stain(root: Node3D, pos: Vector3, normal: Vector3, size: Vector2, spin: float, col: Color, forme := SPLAT) -> void:
+	var m := flat(size, col, forme)
 	root.add_child(m)
-	# Le carré est dans le plan XZ : +Y suit la normale du mur, +Z descend.
-	var y := normal.normalized()
-	var x := Vector3.UP.cross(y).normalized()
+	var z := normal.normalized()
+	var x := Vector3.UP.cross(z).normalized()
 	if x.length() < 0.1:
 		x = Vector3.RIGHT
-	m.global_transform = Transform3D(Basis(x, y, x.cross(y)) * Basis(Vector3.UP, spin) * Basis.from_scale(Vector3(size.x, 1, size.y)), pos)
+	var y := z.cross(x)
+	m.global_transform = Transform3D(Basis(x, z, -y) * Basis(Vector3.UP, spin), pos)
 
 static func footprint(parent: Node3D, pos: Vector3, yaw: float, left: bool, strength: float) -> MeshInstance3D:
 	## Empreinte de patte sanglante, plus pâle à mesure que le sang sèche sur la créature.
-	var m := decal("paw", Vector2.ONE, Color(1, 1, 1, snappedf(clampf(0.35 + 0.65 * strength, 0.0, 1.0), 0.1)))
+	var c := DARK.lerp(Color("2a1a18"), 1.0 - strength)
+	c.a = lerpf(0.35, 1.0, strength)
+	var m := flat(Vector2(0.3, 0.36), Color(snappedf(c.r, 0.02), snappedf(c.g, 0.02), snappedf(c.b, 0.02), snappedf(c.a, 0.1)), PAW)
 	parent.add_child(m)
 	var side := Basis(Vector3.UP, yaw) * Vector3(0.22 if left else -0.22, 0, 0)
-	m.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(0.34 if left else -0.34, 1, 0.38)), pos + side + Vector3.UP * 0.02)
+	m.global_transform = Transform3D(Basis(Vector3.UP, yaw), pos + side + Vector3.UP * 0.02)
 	return m
 
 static func pool(root: Node3D, at: Vector3, width: float, salt: int) -> MeshInstance3D:
-	## Mare de sang, de forme et d'orientation propres à chaque corps.
-	var m := decal("pool%d" % (salt % 3), Vector2.ONE * width)
+	## Mare de sang, d'orientation propre à chaque corps.
+	var m := flat(Vector2.ONE * width, DARK, POOL)
 	root.add_child(m)
 	m.position = at
 	m.rotation.y = salt * 1.7
@@ -231,7 +220,7 @@ static func pool(root: Node3D, at: Vector3, width: float, salt: int) -> MeshInst
 # --- v9 (Claude Inter, demande de Julien du 2026-12-07 : « encore plus gore ») ---------------------------------
 
 const BONE := Color("e8dcc0")
-const WET := Color("4d0406")
+const GUT := Color("a8545a")
 
 static func geyser(parent: Node3D, pos: Vector3, seconds := 2.6) -> CPUParticles3D:
 	## Jet de sang qui gicle par saccades de la plaie (au rythme d'un cœur qui lâche), puis s'arrête.
@@ -245,9 +234,9 @@ static func geyser(parent: Node3D, pos: Vector3, seconds := 2.6) -> CPUParticles
 	p.gravity = Vector3(0, -12, 0)
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.6
-	p.mesh = _drop(0.04)
+	p.mesh = drop_mesh()
 	p.particle_flag_align_y = true
-	p.material_override = mat(WET)
+	p.material_override = mat(FRESH)
 	parent.add_child(p)
 	p.global_position = pos
 	p.emitting = true
@@ -296,9 +285,9 @@ static func _limb(parent: Node3D, pos: Vector3, piece: Dictionary, rng: RandomNu
 	trail.initial_velocity_min = 0.2
 	trail.initial_velocity_max = 0.8
 	trail.spread = 40.0
-	trail.mesh = _drop(0.03)
+	trail.mesh = drop_mesh()
 	trail.particle_flag_align_y = true
-	trail.material_override = mat(WET)
+	trail.material_override = mat(FRESH)
 	trail.local_coords = false
 	trail.position.z = -length * 0.5
 	b.add_child(trail)

@@ -5,6 +5,8 @@ extends Node3D
 var rng := RandomNumberGenerator.new()
 var frame := Transform3D.IDENTITY
 var parts := {}
+## Matières scannées posées par bake() : couche de kit/surface.gd -> nombre de pièces.
+var matters := {}
 var primitives := {}
 var body := StaticBody3D.new()
 ## Vitres (Claude Inter, HUNT-002) : couche 4. Le joueur s'y cogne (masque 1|4), mais les regards
@@ -48,7 +50,9 @@ var manor_site := false
 ## `extra` est appelé avant la fusion des maillages pour y ajouter les décors (hunt/outskirts.gd).
 var wide := false
 var extra := Callable()
-const WIDE_EDGE := 236.0
+const WIDE_EDGE := 372.0
+## Bord du monde d'avant le tournant réaliste : la forêt y garde ses tirages, au-delà commencent les terres lointaines.
+const OLD_EDGE := 236.0
 ## Anneau de forêt de la v8 (58 à 116 m), conservé à l'identique ; au-delà, le monde sauvage de la v9.
 const RING := 116.0
 ## Monde sauvage (Claude Inter, v9) : la ville de Saint-Gral à l'est, la rivière à l'ouest, prairies au nord.
@@ -64,6 +68,15 @@ const ZONES := {
 	"Moulin noyé": [Vector3(-82, 0, -24), 12.0, Vector3(-82, 0, 0)],
 	"Fosse du Noyé": [Vector3(-74, 0, 82), 16.0, Vector3(-74, 0, 0)],
 	"Cendres-le-Bas": [Vector3(26, 0, 90), 18.0, Vector3(0, 0, 90)],
+	# Terres lointaines (hunt/farlands.gd) ; quatrième valeur : cap du lieu.
+	"Abbaye de Roc-Noir": [Vector3(-262, 0, -286), 26.0, Vector3(-262, 0, 0), 0.3],
+	"Sanatorium Sainte-Agathe": [Vector3(52, 0, -312), 26.0, Vector3(0, 0, -312), -PI * 0.5 + 0.12],
+	"Ferme des Aubrac": [Vector3(292, 0, -236), 28.0, Vector3(292, 0, 0), 0.0],
+	"Halte de Saint-Gral": [Vector3(316, 0, 52), 30.0, Vector3(338, 0, 0), 0.0],
+	"Foire Barnave": [Vector3(262, 0, 272), 26.0, Vector3(262, 0, 0), PI - 0.1],
+	"Mine du Fer-Rouge": [Vector3(-46, 0, 318), 27.0, Vector3(0, 0, 318), PI * 0.5],
+	"Marais des Pendus": [Vector3(-272, 0, 250), 24.0, Vector3(-272, 0, 0), PI],
+	"Maison du Passeur": [Vector3(-190, 0, -62), 15.0, Vector3(-190, 0, 0), 0.0],
 }
 
 static func in_town(pt: Vector3, margin := 0.0) -> bool:
@@ -83,6 +96,10 @@ static func wild_clearing(pt: Vector3) -> bool:
 		return true
 	for k in ZONES:
 		var z: Array = ZONES[k]
+		var near: float = 3.0 + z[1]
+		if (pt.x < minf(z[0].x, z[2].x) - near or pt.x > maxf(z[0].x, z[2].x) + near
+				or pt.z < minf(z[0].z, z[2].z) - near or pt.z > maxf(z[0].z, z[2].z) + near):
+			continue
 		if Vector2(pt.x, pt.z).distance_to(Vector2(z[0].x, z[0].z)) < z[1]:
 			return true
 		var a := Vector2(z[2].x, z[2].z)
@@ -115,6 +132,15 @@ var skin: GDScript
 func p(k:String, pos:Vector3, size3:Vector3, tint:String, rot:=Vector3.ZERO, solid:=false):
 	# Cailloux plats du premier rendu : la matière du sol les remplace.
 	if skin!=null and tint=="766d62": return
+	if skin!=null and k=="stone" and not (Color(tint).g>Color(tint).r*1.12): k="rock"
+	# Flaques et traînées peintes : vraies taches à contour irrégulier.
+	if skin!=null and k=="box" and size3.y<.035 and tint in ["4a0508","3a0a0e"]:
+		k="blood" if maxf(size3.x,size3.z)<2.6*minf(size3.x,size3.z) else "smear"
+		size3=Vector3(size3.x*1.45,1.0,size3.z*(1.45 if k=="blood" else 1.9))
+		pos.y+=.012
+	if skin!=null and tint=="1d3540":
+		k="water"
+		pos.y+=size3.y*.5
 	var base := frame * Transform3D(Basis.from_euler(rot),pos)
 	var cell := 48.0 if wide else 32.0
 	var bucket := k+":"+str(floori((base.origin.x+13)/cell))+":"+str(floori((base.origin.z+13)/cell))
@@ -334,17 +360,63 @@ func cottage(title:String,n:int):
 	sign.visibility_range_end=23
 	sign.transform=frame*Transform3D(Basis.IDENTITY,Vector3(0,3.29,4.34))
 	add_child(sign)
-	for bz in [-2.1,1.0]:
-		block(-2.55,.42,bz,1.6,.8,2.7,TIMBER,true)
-		block(-2.55,.88,bz,1.58,.18,2.65,"74656a" if bz<0 else "6a5f72")
-		p("stone",Vector3(-2.55,1.04,bz-.9),Vector3(1.07,.26,.52),"c3b79f")
-	block(2.5,.91,-2,1.8,.13,1.35,EDGE)
-	for a in [-.76,.76]:
-		for b in [-.54,.54]:block(2.5+a,.45,-2+b,.11,.9,.11,TIMBER)
-	wall(frame*Transform3D(Basis.IDENTITY,Vector3(2.5,.45,-2)),Vector3(1.8,.9,1.35))
-	glow(2.4,1.16,-2,.08,.34,.08)
+	if skin!=null: _cosy(n)
+	else:
+		for bz in [-2.1,1.0]:
+			block(-2.55,.42,bz,1.6,.8,2.7,TIMBER,true)
+			block(-2.55,.88,bz,1.58,.18,2.65,"74656a" if bz<0 else "6a5f72")
+			p("stone",Vector3(-2.55,1.04,bz-.9),Vector3(1.07,.26,.52),"c3b79f")
+		block(2.5,.91,-2,1.8,.13,1.35,EDGE)
+		for a in [-.76,.76]:
+			for b in [-.54,.54]:block(2.5+a,.45,-2+b,.11,.9,.11,TIMBER)
+		wall(frame*Transform3D(Basis.IDENTITY,Vector3(2.5,.45,-2)),Vector3(1.8,.9,1.35))
+		glow(2.4,1.16,-2,.08,.34,.08)
 	block(0,.031,-.6,2.5,.013,3.8,"834945")
 	for j in [-2.27,-2.09,1.04,1.18]:block(0,.040,j,2.4,.005,.05,"dbad7c")
+
+static func _sheltered(homes:Array,at:Vector3)->bool:
+	for inv:Transform3D in homes:
+		if inv.origin.distance_squared_to(-(inv.basis*at))>60.0: continue
+		var l:Vector3=inv*at
+		if absf(l.x)<3.9 and absf(l.z)<3.9 and l.y<3.7: return true
+	return false
+
+func _cosy(n:int):
+	## Intérieur de chaumière en meubles scannés, différent d'une maison à l'autre.
+	const PROPS=preload("res://kit/props/props.gd")
+	var goods:=[]
+	var put:=func(nom:String,at:Vector3,yaw:=0.0,sc:=Vector3.ONE,solid:=true):
+		goods.append([nom,frame*Transform3D(Basis(Vector3.UP,yaw)*Basis.from_scale(sc),at),solid])
+	for bz in [-2.1,1.0]: put.call("lit_gothique",Vector3(-2.75,.02,bz-.02),0.0,Vector3(.78,1,1))
+	put.call("table_manger",Vector3(2.5,.02,-2),0.0,Vector3(.78,.95,.92))
+	put.call("chaise",Vector3(2.5,.02,-2.95),0.0,Vector3.ONE,false)
+	put.call("chaise",Vector3(3.55,.02,-2.0),-PI*.5,Vector3.ONE,false)
+	var top:=.79
+	put.call("lampe_huile",Vector3(2.4,top,-2.05),n*1.1,Vector3.ONE,false)
+	var small:Array=["assiette","bol","tasse","cruche","bouteille_a","panier","theiere"]
+	for k in 4: put.call(small[(n*3+k*2)%7],Vector3(1.95+k*.36,top,-2.0+(.28 if k%2 else -.26)),k*1.7+n,Vector3.ONE,false)
+	put.call("poele",Vector3(-.75,.02,-3.42),0.0,Vector3.ONE*1.1)
+	block(-.75,2.3,-3.6,.15,2.7,.15,"2a2628")
+	put.call("marmite",Vector3(-.75,.96,-3.42),.4,Vector3.ONE,false)
+	put.call(["buffet","vitrine","bibliotheque","buffet"][n%4],Vector3(1.0,.02,-3.52),0.0,Vector3(.8,1,1))
+	put.call(["rouet","malle","tonneau_a","fauteuil_bascule"][(n/2)%4],Vector3(3.3,.02,.9),-PI*.5-.3)
+	put.call(["horloge","chevet","fauteuil","commode_gothique"][(n*5+1)%4],Vector3(3.42,.02,2.35),-PI*.5)
+	put.call(["seau","valise_a","panier","caisse"][n%4],Vector3(-3.5,.02,2.7),.6,Vector3.ONE,false)
+	put.call(["cadre_a","cadre_b","cadre_c","miroir"][n%4],Vector3(-3.86,1.5,-.55),PI*.5,Vector3.ONE,false)
+	put.call(["cadre_c","miroir","cadre_a","cadre_b"][n%4],Vector3(3.86,1.45,-.5),-PI*.5,Vector3.ONE,false)
+	# Murs intérieurs tapissés : des gens vivent là.
+	var paper:String=["7c6a5a","5f6a5c","6a5f6c","77684c"][n%4]
+	block(0,1.82,-3.855,7.76,3.6,.03,paper)
+	for side in [-1,1]:
+		block(side*3.875,1.82,0,.03,3.6,7.72,paper)
+		for seg in [[.62,2.6-WIN_W*.5],[2.6+WIN_W*.5,3.86]]: block(side*(seg[0]+seg[1])*.5,1.82,3.865,seg[1]-seg[0],3.6,.03,paper)
+		block(side*2.6,(1.85-WIN_H*.5)*.5,3.865,WIN_W,1.85-WIN_H*.5,.03,paper)
+		block(side*2.6,(1.85+WIN_H*.5+3.62)*.5,3.865,WIN_W,3.62-1.85-WIN_H*.5,.03,paper)
+		block(side*3.85,.1,0,.04,.18,7.7,TIMBER)
+	block(0,.1,-3.83,7.7,.18,.04,TIMBER)
+	for bz in [-2.6,0.0,2.6]: block(0,3.5,bz,7.8,.2,.18,TIMBER)
+	for mi in PROPS.fuse(self,goods,true,24.0): mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for f:Vector3 in PROPS.fires("lampe_huile",Transform3D(Basis(Vector3.UP,n*1.1),Vector3(2.4,top,-2.05))): glow(f.x,f.y+.03,f.z,.03,.07,.03)
 
 func lantern(x:float,z:float):
 	block(x,1.8,z,.16,3.6,.16,TIMBER,true)
@@ -435,7 +507,7 @@ func wilderness():
 	var r := RandomNumberGenerator.new()
 	r.seed = 99173
 	var step := 6.2
-	var n := int(WIDE_EDGE / step)
+	var n := int(OLD_EDGE / step)
 	for a in range(-n, n + 1):
 		for b in range(-n, n + 1):
 			var x := a * step + r.randf_range(-2.4, 2.4)
@@ -445,7 +517,7 @@ func wilderness():
 			var kind := r.randi() % 9
 			var spin := r.randf() * TAU
 			var m := maxf(absf(x), absf(z))
-			if m < RING + 1.0 or m > WIDE_EDGE - 1.5:
+			if m < RING + 1.0 or m > OLD_EDGE - 1.5:
 				continue
 			var pt := Vector3(x, 0, z)
 			if minf(absf(x), absf(z)) < 5.3 or wild_clearing(pt):
@@ -487,7 +559,10 @@ func wilderness():
 		var z1 := z0 + 4.0
 		var a0 := river_x(z0)
 		var a1 := river_x(z1)
+		var side := 0
 		for v in [Vector3(a0 - 5, .04, z0), Vector3(a1 - 5, .04, z1), Vector3(a1 + 5, .04, z1), Vector3(a0 - 5, .04, z0), Vector3(a1 + 5, .04, z1), Vector3(a0 + 5, .04, z0)]:
+			st.set_uv(Vector2([0, 0, 1, 0, 1, 1][side], 0))
+			side += 1
 			st.add_vertex(v)
 		if int(z0) % 12 == 0:
 			p("stone", Vector3(a0 - 5.6, .05, z0), Vector3(.9, .4, .6), "676660")
@@ -508,7 +583,7 @@ ROUGHNESS=.2;
 	wm.shader = sh
 	var river := MeshInstance3D.new()
 	river.mesh = st.commit()
-	river.material_override = wm
+	river.material_override = wm if skin == null else skin.water(2)
 	river.name = "LaVive"
 	add_child(river)
 	var bx := river_x(0.0)
@@ -517,12 +592,50 @@ ROUGHNESS=.2;
 		p("box", Vector3(bx, .95, side * 2.2), Vector3(14, .12, .12), "4a3428", Vector3.ZERO, true)
 		for k in 5:
 			p("box", Vector3(bx - 6 + k * 3, .65, side * 2.2), Vector3(.18, .7, .18), "4a3428")
+	if skin != null:
+		farlands()
+		return
 	# Collines à l'horizon, au-delà du mur.
 	for i in 44:
 		var ang := TAU * i / 44.0 + r.randf_range(-.04, .04)
 		var rad := r.randf_range(262, 300)
 		var hh := r.randf_range(30, 75)
 		p("cone", Vector3(cos(ang) * rad, hh * .5 - 4, sin(ang) * rad), Vector3(r.randf_range(70, 120), hh, r.randf_range(70, 120)), ["24342e","2b3b33","1f2d2a"][i % 3])
+
+func farlands():
+	## Forêt des terres lointaines (236 à 372 m) : clairières, bosquets serrés, arbres tombés. Tirage à part.
+	var r := RandomNumberGenerator.new()
+	r.seed = 71187
+	var thick := FastNoiseLite.new()
+	thick.seed = 71
+	thick.frequency = 0.017
+	var step := 7.4
+	var n := int(WIDE_EDGE / step) + 3
+	for a in range(-n, n + 1):
+		for b in range(-n, n + 1):
+			var x := a * step + r.randf_range(-3.2, 3.2)
+			var z := b * step + r.randf_range(-3.2, 3.2)
+			var roll := r.randf()
+			var h := r.randf_range(9, 25)
+			var spin := r.randf() * TAU
+			var kind := r.randi() % 8
+			var m := maxf(absf(x), absf(z))
+			if m < OLD_EDGE or m > WIDE_EDGE + 20.0 or minf(absf(x), absf(z)) < 5.3:
+				continue
+			var pt := Vector3(x, 0, z)
+			if wild_clearing(pt):
+				continue
+			var keep := 0.62 + 0.55 * thick.get_noise_2d(x, z)
+			if z < MEADOW_Z: keep -= 0.34
+			if z > DEEP_Z: keep += 0.2
+			if m > WIDE_EDGE - 6.0: keep = 1.0
+			if roll < keep:
+				p("spruce", pt, Vector3(h * .8, h, h * .8), ["263b38","2b3a33","1f302b","304841"][kind % 4], Vector3(0, spin, 0))
+				p("cone", pt + Vector3.UP * h * .29, Vector3(.64, h * .6, .64), TIMBER, Vector3.ZERO, m < WIDE_EDGE)
+			elif kind == 0:
+				p("stone", pt + Vector3(0, .4, 0), Vector3(2.8, 1.6, 2.2), "5d605a", Vector3(0, spin, 0), true)
+			elif kind == 1:
+				p("cone", pt + Vector3(0, .3, 0), Vector3(.6, 7.0, .6), "4a3a30", Vector3(PI * .5, spin, 0))
 
 static func lair_clearing(pt:Vector3)->bool:
 	var l:=Basis(Vector3.UP,-LAIR_YAW)*(pt-LAIR)
@@ -566,6 +679,7 @@ ROUGHNESS=.27;
 	mesh.material=mat
 	var mi:=MeshInstance3D.new()
 	mi.mesh=mesh
+	if skin!=null: mi.material_override=skin.water(1)
 	mi.position=LAKE
 	add_child(mi)
 	var col:=CollisionShape3D.new()
@@ -580,24 +694,46 @@ ROUGHNESS=.27;
 		p("stone",LAKE+Vector3(cos(theta),0,sin(theta))*9,Vector3(.83,.4,.57),"676660")
 
 func bake():
+	if skin!=null:
+		var sheet:=PlaneMesh.new()
+		sheet.size=Vector2.ONE
+		primitives["water"]=sheet
+		primitives["mound"]=skin.mound()
+		primitives["rock"]=skin.rock()
+		primitives["blood"]=PlaneMesh.new()
+		primitives["blood"].size=Vector2.ONE
+		primitives["smear"]=primitives["blood"]
+	var homes:Array=[]
+	if skin!=null:
+		for f:Transform3D in house_frames(): homes.append(f.affine_inverse())
 	for id:String in parts:
 		var k:=id.get_slice(":",0)
 		var mm:=MultiMesh.new()
 		mm.mesh=primitives[k]
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		mm.use_colors=true
-		var dressed:bool=skin!=null and k in ["box","roof","masonry","prism","drum","barrel","cone"]
+		var dressed:bool=skin!=null and k in ["box","roof","masonry","prism","drum","barrel","cone","mound","rock"]
 		mm.use_custom_data=dressed
 		mm.instance_count=parts[id].size()
 		for idx in mm.instance_count:
 			mm.set_instance_transform(idx,parts[id][idx][0])
 			mm.set_instance_color(idx,parts[id][idx][1])
-			if dressed: mm.set_instance_custom_data(idx,skin.custom(k,parts[id][idx][1],parts[id][idx][0].basis))
+			if dressed:
+				var data: Color = skin.custom(k,parts[id][idx][1],parts[id][idx][0].basis,false,_sheltered(homes,parts[id][idx][0].origin))
+				matters[int(data.r)] = int(matters.get(int(data.r),0))+1
+				mm.set_instance_custom_data(idx,data)
 		var inst:=MultiMeshInstance3D.new()
 		inst.multimesh=mm
 		inst.material_override=amber if k=="light" else glass if k=="glass" else paint
 		if skin!=null and k=="light": inst.material_override=skin.window()
 		if dressed: inst.material_override=skin.material(skin.shape_of(k))
+		if k in ["blood","smear"]:
+			var gore:=load("res://hunt/gore.gd") as GDScript
+			inst.material_override=gore.stain_mat(gore.DARK,1 if k=="blood" else 4)
+			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if k=="water":
+			inst.material_override=skin.water(0)
+			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if k=="glass":inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if k=="spruce" or k=="stone":inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Grande carte (chasse) : un lot de décor au-delà de 130 m n'est pas dessiné, il est noyé dans la brume.

@@ -220,7 +220,7 @@ func run() -> void:
 	check(bastien.get("eaten", false) and g.story.eaten_men == 1, "devouring a body")
 	var guts := 0
 	for n in (bastien["blood"] as Node3D).get_children():
-		if n is MeshInstance3D and n.mesh is SphereMesh:
+		if n is MeshInstance3D and n.mesh is ArrayMesh:   # boyau, côtes, lambeaux
 			guts += 1
 	check(guts >= 10, "entrails spilled on the ground (%d)" % guts)
 	g._poll = 0.0
@@ -296,6 +296,18 @@ func run() -> void:
 	check(g.story.finished and g.ui.page == "ending" and g.ui.end_title == STORY.ENDING_TITLE, "chapter VI: the drowned giant lies down, the story ends")
 	g.ui.dispatch("play")
 	g.refresh()
+	check(g.story.chapter == 6 and g.ui.objective.begins_with("VII"), "act two opens after the giant lies down")
+	for e in g.lore.ECHOES:
+		g.lore.echoes[e[0]] = true
+	g.air.clock = 60.0
+	v.update_routine(true)
+	g.player.position = WORLD.ZONES["Maison du Passeur"][0] + Vector3(0.5, 0.2, 0.5)
+	await physics_frame
+	g._poll = 0.0
+	g._process(0.016)
+	check(g.ui.page == "ending" and g.ui.end_title == STORY.LAST_TITLE, "chapter VIII: the ferryman gets his name back")
+	g.ui.dispatch("play")
+	g.refresh()
 	check(g.ui.objective.begins_with("Épilogue"), "free hunt after the ending")
 	# Sauvegarde : chapitre, faim, morts de la ville.
 	g.hunger = 42.0
@@ -308,6 +320,7 @@ func run() -> void:
 	for i in 3:
 		await physics_frame
 	check(g.story.finished and g.story.chapter == STORY.CHAPTERS.size(), "story progress restored")
+	check(g.lore.echoes.size() == g.lore.ECHOES.size(), "echoes restored")
 	check(is_equal_approx(g.hunger, 42.0), "hunger restored")
 	check(g.town.list[1]["state"] == "dead" and g.town.list[2]["state"] == "dead", "Saint-Gral's dead stay dead")
 	g.ready_to_save = false

@@ -5,6 +5,7 @@ extends Node
 ## lâche des bruits lointains (coups à une porte, sanglots, glas, souffle), fait vaciller les lumières du
 ## manoir et assombrit les bords de l'écran (vignette, grain, rougeur qui bat avec le cœur).
 
+const SON = preload("res://kit/son/banque.gd")
 const Trace = preload("res://common/trace.gd")
 const RATE := 12000
 const PAD_FRAMES := 64  # silence de fin de tampon, voir CRASH-001
@@ -47,7 +48,7 @@ void fragment(){
 	vec2 q = UV - 0.5;
 	float r = dot(q, q) * 2.2;
 	float edge = smoothstep(0.18, 1.0, r);
-	float a = edge * (0.35 + 0.55 * dark) + pulse * edge * 0.35;
+	float a = edge * (0.24 + 0.34 * dark) + pulse * edge * 0.35;
 	vec3 col = mix(vec3(0.0), vec3(0.35, 0.0, 0.02), pulse * 0.8 + dark * 0.15);
 	float n = grain(floor(FRAGCOORD.xy * 0.5) + floor(t * 24.0)) - 0.5;
 	// Giclée : taches rondes aux bords, qui coulent vers le bas en s'effaçant.
@@ -76,7 +77,7 @@ func _ready() -> void:
 	far.max_distance = 80.0
 	far.max_db = 0.0
 	add_child(far)
-	for i in 4:
+	for i in 7:
 		var a := AudioStreamPlayer3D.new()
 		a.unit_size = 12.0
 		a.max_distance = 110.0
@@ -109,9 +110,9 @@ func _process(dt: float) -> void:
 		return
 	if bank.is_empty() and _synth.is_started() and not _synth.is_alive():
 		bank = _synth.wait_to_finish()
-		bed.stream = bank["drone"]
+		bed.stream = SON.pick("drone") if SON.pick("drone") else bank["drone"]
 		bed.play()
-		heart.stream = bank["heart"]
+		heart.stream = SON.pick("heart") if SON.pick("heart") else bank["heart"]
 		Trace.once("son : ambiance d'horreur")
 	var n := night()
 	hunt.air.dread = 1.0
@@ -151,7 +152,7 @@ func _process(dt: float) -> void:
 	_next_sting -= dt * (0.3 + n)
 	if _next_sting <= 0.0 and not bank.is_empty():
 		_next_sting = _rng.randf_range(20.0, 45.0)
-		var kind: String = ["knock", "sob", "bell", "breath", "sting"][_rng.randi() % 5]
+		var kind: String = ["knock", "sob", "bell", "breath", "whisper", "branch", "branch", "sob"][_rng.randi() % 8]
 		var away := Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)).normalized() * _rng.randf_range(9.0, 22.0)
 		if kind == "bell":
 			away = Vector3(0, 12, -45) - player.global_position  # le clocher de Sainte-Cendre
@@ -167,12 +168,14 @@ func _process(dt: float) -> void:
 	_next_life -= dt
 	if _next_life <= 0.0 and not bank.is_empty():
 		_next_life = _rng.randf_range(8.0, 18.0)
-		var kinds: Array = ["wind", "crow", "crow"] if n < 0.5 else ["owl", "owl", "wind", "crow"]
+		var kinds: Array = ["branch", "crow", "crow"] if n < 0.5 else ["owl", "owl", "branch", "wolf", "frog"]
 		if n >= 0.5 and player.monster and village.inside(player.global_position) < 0 and player.global_position.length() < 50.0:
 			kinds.append("dog")
 			kinds.append("dog")
 		var kind: String = kinds[_rng.randi() % kinds.size()]
 		var away := Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)).normalized() * _rng.randf_range(14.0, 40.0)
+		if kind == "wolf":
+			away = away.normalized() * 70.0
 		if kind == "dog":
 			away = (Vector3(_rng.randf_range(-30, 30), 0, _rng.randf_range(-30, 30)) - player.global_position)
 		play_at(kind, player.global_position + away + Vector3.UP * (6.0 if kind in ["owl", "crow"] else 1.0), -2.0)
@@ -186,24 +189,26 @@ func _process(dt: float) -> void:
 		hunt.manor.dim = 0.12 if _flicker > 0.0 and fmod(_flicker, 0.22) < 0.12 else 1.0
 
 func play_far(kind: String, pos: Vector3) -> void:
-	if not bank.has(kind):
+	var clip := SON.pick(kind)
+	if clip == null and not bank.has(kind):
 		return
 	far.global_position = pos
-	far.stream = bank[kind]
+	far.stream = clip if clip else bank[kind]
 	far.pitch_scale = _rng.randf_range(0.92, 1.05)
-	far.volume_db = -4.0 if kind in ["breath", "sting"] else -1.0
+	far.volume_db = (-4.0 if kind in ["breath", "sting"] else -1.0) + SON.gain(kind)
 	Trace.once("son : " + kind)
 	far.play()
 
 func play_at(kind: String, pos: Vector3, db := 0.0) -> void:
-	if not bank.has(kind) or pool.is_empty():
+	var clip := SON.pick(kind)
+	if (clip == null and not bank.has(kind)) or pool.is_empty():
 		return
 	var a: AudioStreamPlayer3D = pool[_pool_i]
 	_pool_i = (_pool_i + 1) % pool.size()
 	a.global_position = pos
-	a.stream = bank[kind]
+	a.stream = clip if clip else bank[kind]
 	a.pitch_scale = _rng.randf_range(0.9, 1.06)
-	a.volume_db = db
+	a.volume_db = db + SON.gain(kind)
 	Trace.once("son : " + kind)
 	a.play()
 
@@ -211,10 +216,23 @@ func rattle() -> void:
 	if not bank.has("rattle"):
 		return
 	voice.global_position = hunt.player.global_position + Vector3.UP * 1.3
-	voice.stream = bank["rattle"]
-	voice.pitch_scale = _rng.randf_range(0.8, 1.0) / maxf(0.7, float(hunt.player.model.SPECIES[hunt.player.model.species]["speed"]))
+	var clip := SON.pick("rale%d" % hunt.player.model.species)
+	voice.stream = clip if clip else bank["rattle"]
+	voice.pitch_scale = _rng.randf_range(0.93, 1.05) if clip else _rng.randf_range(0.8, 1.0)
 	voice.volume_db = -3.0
 	Trace.once("son : rattle")
+	voice.play()
+
+func snarl() -> void:
+	## Cri d'attaque propre à chaque créature.
+	var clip := SON.pick("attaque%d" % hunt.player.model.species)
+	if clip == null:
+		return
+	voice.global_position = hunt.player.global_position + Vector3.UP * 1.3
+	voice.stream = clip
+	voice.pitch_scale = _rng.randf_range(0.92, 1.06)
+	voice.volume_db = 0.0
+	Trace.once("son : attaque")
 	voice.play()
 
 func sting() -> void:

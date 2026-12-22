@@ -228,7 +228,7 @@ func _place(r: Dictionary) -> void:
 	var m: Node3D = r["model"]
 	match r["state"]:
 		"sleep":
-			var feet := Vector3(-2.55, 0.90, BED_Z[k] + 0.85)
+			var feet := Vector3(-2.75, 0.49, BED_Z[k] + 0.8)
 			m.pose = "sleep"
 			m.transform = f * Transform3D(Basis.IDENTITY, feet)
 		"out":
@@ -713,19 +713,20 @@ func _bleed(r: Dictionary, fresh: bool) -> void:
 		r["model"].fall(r.get("from_behind", false))
 	# Sous le torse : le corps est étendu devant r.pos, dans son cap.
 	var under: Vector3 = Basis(Vector3.UP, r["yaw"]) * Vector3(0, 0, -0.85)
-	var pool := GORE.pool(root, under + Vector3(0, lift + 0.03, 0), 2.1, 900 + int(r["id"]))
+	var pool := GORE.pool(root, under + Vector3(0, lift + 0.03, 0), 2.5, 900 + int(r["id"]))
 	if fresh:
-		pool.scale = Vector3(0.3, 1, 0.3)
+		pool.scale = Vector3(0.15, 1, 0.15)
 		var t := create_tween()
-		t.tween_property(pool, "scale", Vector3(2.1, 1, 2.3), 5.0).set_ease(Tween.EASE_OUT)
+		t.tween_property(pool, "scale", Vector3(1.0, 1, 1.1), 5.0).set_ease(Tween.EASE_OUT)
 	var spray := RandomNumberGenerator.new()
 	spray.seed = 900 + r["id"]
 	for i in 7:
-		var drop := GORE.decal("splat%d" % (i % 4), Vector2.ONE * spray.randf_range(0.25, 0.7))
+		var s := spray.randf_range(0.35, 1.0)
+		var drop := GORE.flat(Vector2(s, s), GORE.FRESH if i % 3 == 0 else GORE.DARK)
 		var a := spray.randf() * TAU
 		var dist := spray.randf_range(0.9, 1.9)
 		root.add_child(drop)
-		drop.position = Vector3(cos(a) * dist, ground + 0.02 + 0.001 * i, sin(a) * dist)
+		drop.position = Vector3(cos(a) * dist, ground + 0.028 + i * 0.0012, sin(a) * dist)
 		drop.rotation.y = a
 	r["blood"] = root
 	GORE.chunks(root, Vector3(r["pos"].x, ground, r["pos"].z), 1300 + r["id"])
@@ -860,7 +861,7 @@ func _trail(dt: float) -> void:
 		_left = not _left
 		mark = GORE.footprint(self, at, player.model.global_rotation.y, _left, clampf(bloody_steps / 25.0, 0.2, 1.0))
 	else:
-		mark = GORE.decal("smear", Vector2(_rng.randf_range(0.35, 0.6), 1.3))
+		mark = GORE.flat(Vector2(_rng.randf_range(0.35, 0.6), 1.3), GORE.DARK, GORE.SMEAR)
 		add_child(mark)
 		mark.global_position = at + Vector3(_rng.randf_range(-0.1, 0.1), 0.02 + 0.0005 * (_marks.size() % 12), _rng.randf_range(-0.1, 0.1))
 		mark.rotation.y = player.model.global_rotation.y

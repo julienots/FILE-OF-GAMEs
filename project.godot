@@ -15,6 +15,10 @@ renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
+ciel={
+"type": "color",
+"value": Color(0.5, 0.55, 0.58, 1)
+}
 wet={
 "type": "float",
 "value": 0.0

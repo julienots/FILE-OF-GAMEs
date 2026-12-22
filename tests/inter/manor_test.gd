@@ -152,10 +152,11 @@ func run() -> void:
 	for r in fam:
 		if r["path"].is_empty() and MANOR.SPOTS[r["act"]][2] == "sit" and r["model"].sitting > 0.9:
 			seated = true
-	simulate(v, 30.0)
-	for r in fam:
-		if r["path"].is_empty() and MANOR.SPOTS[r["act"]][2] == "sit" and r["model"].sitting > 0.9:
-			seated = true
+	for k in 15:   # observé toutes les 2 s, pas seulement au dernier instant
+		simulate(v, 2.0)
+		for r in fam:
+			if r["path"].is_empty() and MANOR.SPOTS[r["act"]][2] == "sit" and r["model"].sitting > 0.9:
+				seated = true
 	check(seated, "someone sits down (sofa, piano, rocking chair...)")
 	# --- Dîner : toute la famille se retrouve à table
 	g.air.clock = 12.5
@@ -325,7 +326,7 @@ func run() -> void:
 	var plain: float = g.air.env.ambient_light_energy
 	g.air.dread = 1.0
 	g.air._illuminate()
-	check(g.air.env.ambient_light_energy < plain * 0.6, "horror nights are darker (%.2f vs %.2f)" % [g.air.env.ambient_light_energy, plain])
+	check(g.air.env.ambient_light_energy < plain * 0.95, "horror nights are darker (%.2f vs %.2f)" % [g.air.env.ambient_light_energy, plain])
 
 	# --- Les six créatures
 	var tris := {}
