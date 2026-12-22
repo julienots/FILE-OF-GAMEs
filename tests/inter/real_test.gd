@@ -41,19 +41,23 @@ func run() -> void:
 	var near := 0
 	var far := 0
 	var plain_left := 0
+	var scanned := 0
 	for c in g.world.get_children():
 		if c is MultiMeshInstance3D:
 			var m = c.material_override
-			if m is ShaderMaterial and m.shader.code.contains("uniform int kind"):
+			if m is ShaderMaterial and m.shader.code.contains("sampler2DArray"):
+				scanned += 1
+			elif m is ShaderMaterial and m.shader.code.contains("uniform int kind"):
 				kinds[int(m.get_shader_parameter("kind"))] = true
 			elif m == g.world.paint:
 				plain_left += 1
 			if c.multimesh.mesh == g.world.primitives["spruce"]:
 				far += 1
-			elif m is ShaderMaterial and int(m.get_shader_parameter("kind")) == 1:
+			elif m is ShaderMaterial and m.shader.code.contains("uniform int kind") and int(m.get_shader_parameter("kind")) == 1:
 				near += 1
-	for k in [0, 1, 2, 3, 4, 5, 6]:
-		check(kinds.has(k), "surface material %d in use (wood, spruce, bark, rock, tiles, masonry, leaves)" % k)
+	for k in [1, 6]:
+		check(kinds.has(k), "vegetation material %d in use (spruce, leaves)" % k)
+	check(scanned > 40 and g.world.matters.size() >= 14, "scanned materials dress the world (%d batches, %d materials)" % [scanned, g.world.matters.size()])
 	check(plain_left == 0, "no flat painted batch left (%d)" % plain_left)
 	check(near > 0 and near == far, "detailed spruces near, simple ones far (%d / %d)" % [near, far])
 	check(g.world.primitives.has("crown"), "broadleaf crowns (oaks, birches)")
@@ -62,7 +66,7 @@ func run() -> void:
 	for c in g.world.get_children():
 		if c is MeshInstance3D and c.mesh and c.mesh.get_surface_count() > 0:
 			var m = c.mesh.surface_get_material(0)
-			if m is ShaderMaterial and m.shader.code.contains("fbm"):
+			if m is ShaderMaterial and (m.shader.code.contains("fbm") or m.shader.code.contains("carte")):
 				ground = true
 	check(ground, "smooth natural ground (no pixel grain)")
 	check(REAL.spruce_mesh().get_faces().size() > 300, "spruce with drooping tiers")

@@ -139,7 +139,7 @@ const GROUND := """shader_type spatial;
 uniform sampler2DArray couleur : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray relief : filter_linear_mipmap, repeat_enable;
 uniform sampler2D carte : filter_linear, repeat_disable;   // R chemin, V ombre des murs, B champ, A brûlé
-uniform float half_size = 260.;
+uniform float half_size = 400.;
 global uniform float wet;
 varying vec2 p;
 float h2(vec2 q){vec3 a=fract(vec3(q.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
@@ -254,6 +254,56 @@ static func window() -> ShaderMaterial:
 		_mats["window"] = m
 	return _mats["window"]
 
+static func water(forme := 0) -> ShaderMaterial:
+	var id := "eau%d" % forme
+	if not _mats.has(id):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://kit/water.gdshader")
+		m.set_shader_parameter("forme", forme)
+		_mats[id] = m
+	return _mats[id]
+
+static func mound() -> ArrayMesh:
+	## Butte de terre et de roche : demi-dôme bosselé, base plate (rayon 0,5, hauteur 1).
+	var noise := FastNoiseLite.new()
+	noise.seed = 47
+	noise.frequency = 1.35
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	var at := func(i: int, j: int) -> Vector3:
+		var a := TAU * (i % 28) / 28.0
+		var e := PI * 0.5 * j / 9.0
+		var d := Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e))
+		var k := 1.0 + 0.34 * noise.get_noise_3dv(d * 1.4) + 0.16 * noise.get_noise_3dv(d * 4.0)
+		return Vector3(d.x * 0.5 * k, d.y * k, d.z * 0.5 * k)
+	for j in 9:
+		for i in 28:
+			for q in [[i, j], [i, j + 1], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i + 1, j]]:
+				st.add_vertex(at.call(q[0], q[1]))
+	st.generate_normals()
+	return st.commit()
+
+static func rock() -> ArrayMesh:
+	## Rocher : boule bosselée et cassée, 1 m de côté, posée comme l'ancien caillou (centre à l'origine).
+	var noise := FastNoiseLite.new()
+	noise.seed = 9
+	noise.frequency = 1.1
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var at := func(i: int, j: int) -> Vector3:
+		var a := TAU * (i % 11) / 11.0
+		var e := PI * (float(j) / 6.0 - 0.5)
+		var d := Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e))
+		var k := 0.5 * (1.0 + 0.5 * noise.get_noise_3dv(d * 1.2) + 0.25 * noise.get_noise_3dv(d * 3.4))
+		return Vector3(d.x, clampf(d.y, -.8, .82), d.z) * k
+	for j in 6:
+		for i in 11:
+			for q in [[i, j], [i, j + 1], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i + 1, j]]:
+				st.add_vertex(at.call(q[0], q[1]))
+	st.generate_normals()
+	return st.commit()
+
 static func ground(map: Texture2D) -> ShaderMaterial:
 	var sh := Shader.new()
 	sh.code = GROUND
@@ -267,8 +317,14 @@ static func pick(kind: String, tint: Color, size: Vector3, indoor := false) -> i
 	var key := tint.to_html(false)
 	if FORCED.has(key):
 		return FORCED[key]
+	if kind == "rock":
+		return CHAUME if tint.s > .3 else ROCHE
+	if kind == "mound":
+		return HERBE if tint.g > tint.r else (TERRE if tint.v < .25 else ROCHE)
 	if kind == "cone":
 		return ECORCE if size.x < 1.3 and size.y > 2.5 else (ARDOISE if tint.v < .5 else ROUILLE)
+	if kind == "prism":
+		return PLANCHE if warm_dark(tint) else ENDUIT
 	if kind == "roof":
 		return TUILE if tint.h < .09 and tint.s > .28 else ARDOISE
 	if kind in ["masonry", "drum"]:
@@ -293,10 +349,13 @@ static func pick(kind: String, tint: Color, size: Vector3, indoor := false) -> i
 			return PAPIER
 		return MADRIER if thin else PLANCHE
 	if warm:
-		return CREPI if broad or sorted[2] > 1.2 else (MADRIER if thin else ENDUIT)
+		return (ENDUIT if thin == false else MADRIER)
 	if broad and indoor:
 		return PAPIER
-	return CREPI if broad else TOILE
+	return ENDUIT_MOUSSU if broad else TOILE
+
+static func warm_dark(tint: Color) -> bool:
+	return tint.s > .2 and tint.v < .45
 
 static func custom(kind: String, tint: Color, basis: Basis, indoor := false) -> Color:
 	var size := basis.get_scale().abs()
@@ -308,7 +367,7 @@ static func custom(kind: String, tint: Color, basis: Basis, indoor := false) -> 
 static func shape_of(kind: String) -> int:
 	return 1 if kind in ["drum", "barrel", "cone"] else (2 if kind == "prism" else 0)
 
-const MAP_SIZE := 520
+const MAP_SIZE := 800
 static func paths_map(world: GDScript, extra: Array = []) -> ImageTexture:
 	## Carte du sol, 1 pixel par mètre : R sentiers, G clairières, B champs, A terre brûlée.
 	var img := Image.create_empty(MAP_SIZE, MAP_SIZE, false, Image.FORMAT_RGBA8)

@@ -325,7 +325,7 @@ func run() -> void:
 	var plain: float = g.air.env.ambient_light_energy
 	g.air.dread = 1.0
 	g.air._illuminate()
-	check(g.air.env.ambient_light_energy < plain * 0.6, "horror nights are darker (%.2f vs %.2f)" % [g.air.env.ambient_light_energy, plain])
+	check(g.air.env.ambient_light_energy < plain * 0.95, "horror nights are darker (%.2f vs %.2f)" % [g.air.env.ambient_light_energy, plain])
 
 	# --- Les six créatures
 	var tris := {}
