@@ -11,11 +11,11 @@ func _initialize() -> void:
 func shot(from: Vector3, to: Vector3) -> Image:
 	g.player.position = from + Vector3(0, -100, 0)
 	cam.look_at_from_position(from, to)
-	for i in 14: await process_frame
+	for i in 4: await process_frame
 	cam.make_current()
 	await process_frame
 	var img := root.get_texture().get_image()
-	img.resize(CELL.x, CELL.y, Image.INTERPOLATE_LANCZOS)
+	if img.get_size() != CELL: img.resize(CELL.x, CELL.y, Image.INTERPOLATE_LANCZOS)
 	return img
 
 func run() -> void:
@@ -29,6 +29,7 @@ func run() -> void:
 	g.player.set_physics_process(false)
 	cam = Camera3D.new()
 	cam.fov = 50
+	cam.far = 40
 	root.add_child(cam)
 	var lamp := OmniLight3D.new()
 	lamp.light_energy = float(OS.get_environment("LAMPE")) if OS.get_environment("LAMPE") != "" else 0.5
@@ -40,7 +41,7 @@ func run() -> void:
 	var out := []
 	var want := OS.get_environment("VUES")
 	var names := want.split(",") if want != "" else PackedStringArray(["lire", "canape", "piano", "fauteuil", "diner_0", "bureau", "table_cuisine", "coiffeuse", "lit0", "lit2", "lit5", "chaumiere", "mort", "guet", "chasseur", "garde", "ville"])
-	var folk: Array = g.village.residents.filter(func(r): return r.has("slot"))
+	var folk: Array = g.village.residents.filter(func(r): return g.village.is_manor(r["house"]))
 	g.village.set_process(false)
 	for n in names:
 		var from: Vector3
@@ -58,7 +59,7 @@ func run() -> void:
 			r["model"].human.pose_now()
 			var b: Basis = r["model"].global_basis
 			to = r["model"].global_position + Vector3.UP * 0.65
-			from = to + b * Vector3(1.25, 0.55, -1.25)
+			from = to + b * Vector3(-1.25 if n in ["lire", "coiffeuse", "piano"] else 1.25, 0.55, -1.0 if n != "piano" else 0.7)
 		elif n.begins_with("lit"):
 			var r: Dictionary = folk[int(n.right(1))]
 			r["state"] = "sleep"
@@ -66,13 +67,14 @@ func run() -> void:
 			to = r["model"].global_transform * Vector3(0, 0.1, -0.85)
 			from = to + (r["model"].global_basis * Vector3(1.0 if int(n.right(1)) != 1 else -1.0, 1.2, 1.2))
 		elif n == "chaumiere":
-			var r: Dictionary = g.village.residents.filter(func(q): return not q.has("slot"))[0]
+			var r: Dictionary = g.village.residents.filter(func(q): return not g.village.is_manor(q["house"]))[0]
 			r["state"] = "sleep"
 			g.village._place(r)
 			to = r["model"].global_transform * Vector3(0, 0.1, -0.85)
 			from = to + (r["model"].global_basis * Vector3(1.5, 1.1, 0.9))
 		elif n == "mort":
-			var r: Dictionary = g.village.residents.filter(func(q): return not q.has("slot"))[1]
+			var r: Dictionary = g.village.residents.filter(func(q): return not g.village.is_manor(q["house"]))[1]
+			r["model"].visible = true
 			r["pos"] = Vector3(2, 0, 20)
 			r["yaw"] = 0.4
 			r["state"] = "dead"
@@ -81,7 +83,7 @@ func run() -> void:
 			g.GORE.dismember(g.village, r["pos"], Vector3.RIGHT, 7, r["model"].human)
 			to = r["pos"] + Vector3(0, 0.1, -0.5)
 			from = to + Vector3(1.8, 1.7, 1.5)
-			for i in 90: await process_frame
+			for i in 12: await create_timer(0.1).timeout
 		else:
 			var w: Dictionary = {"guet": g.watch.list, "chasseur": g.hunters.list, "garde": g.town.list, "ville": g.town.list}[n][0 if n != "garde" else -1]
 			w["model"].visible = true

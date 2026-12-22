@@ -3,6 +3,7 @@ extends RefCounted
 const BODIES := {
 	"paysan": {"sex": "m", "scale": 0.9858, "lift": -0, "height": 1.72, "eye": Vector3(-0.0291, 1.6162, -0.1265), "tris": 5836, "far": 1350},
 	"paysanne": {"sex": "f", "scale": 0.88254, "lift": 0.00958, "height": 1.62, "eye": Vector3(-0.0292, 1.5137, -0.1265), "tris": 5943, "far": 1349},
+	"veilleur": {"sex": "m", "scale": 1.01636, "lift": 0.00478, "height": 1.78, "eye": Vector3(-0.0302, 1.6672, -0.1292), "tris": 5832, "far": 1350},
 }
 ## Accessoires : position dans la main (repère de repos des os, commun à tous les corps).
 const GRIPS := {

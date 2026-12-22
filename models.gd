@@ -378,9 +378,9 @@ func fall(from_behind := false) -> void:
 
 func bloody(amount: float) -> void:
 	gore = clampf(amount, 0.0, 1.0)
-	if human: human.gore = gore
+	if human: human.bloody(gore)
 	for f in forms:
-		(f.material_override as ShaderMaterial).set_shader_parameter("gore", gore)
+		if f != human: (f.material_override as ShaderMaterial).set_shader_parameter("gore", gore)
 
 func _process(dt):
 	var diff = global_position - prev
@@ -506,8 +506,7 @@ func _draw_pose():
 			human.speed = speed
 			human.fright = fright
 			human.sitting = sitting
-			human.gore = gore
-			mat.set_shader_parameter("gore",gore)
+			human.bloody(gore)
 			mat.set_shader_parameter("dissolve",d)
 			mat.set_shader_parameter("edge_color",edge)
 			mat.set_shader_parameter("rise",1. if mine else 0.)

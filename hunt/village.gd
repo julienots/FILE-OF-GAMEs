@@ -713,7 +713,7 @@ func _bleed(r: Dictionary, fresh: bool) -> void:
 		r["model"].fall(r.get("from_behind", false))
 	# Sous le torse : le corps est étendu devant r.pos, dans son cap.
 	var under: Vector3 = Basis(Vector3.UP, r["yaw"]) * Vector3(0, 0, -0.85)
-	var pool := GORE.pool(root, under + Vector3(0, lift + 0.03, 0), 2.5, 900 + int(r["id"]))
+	var pool := GORE.pool(root, under + Vector3(0, lift + 0.03, 0), 1.9, 900 + int(r["id"]))
 	if fresh:
 		pool.scale = Vector3(0.15, 1, 0.15)
 		var t := create_tween()

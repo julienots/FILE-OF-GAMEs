@@ -115,8 +115,8 @@ const ACTS := {"cuisiner": "stir", "laver": "wash", "table_cuisine": "knit", "di
 	"lire": "read", "bureau": "write", "rayons": "shelf", "horloge": "shelf", "porte": "look", "jouer2": "warm", "fenetre_enfants": "look", "armoire": "shelf",
 	"fenetre_maitre": "look", "lavabo": "wash", "baignoire": "wash", "prier": "pray", "couloir_fenetre": "look", "vin": "shelf", "charbon": "warm",
 	"conserves": "shelf", "etabli": "wash", "malle": "wash", "linge": "shelf", "lucarne": "look", "enquete": "look"}
-## Écart entre l'assise du meuble et celle des animations (0,45 m).
-const SEATS := {"lire": 0.04, "canape": -0.05, "piano": -0.02, "fauteuil": -0.02}
+## Assise du meuble, comparée à celle des animations (0,45 m) : [hauteur, recul au fond du siège].
+const SEATS := {"lire": [0.04, 0.14], "canape": [-0.05, 0.20], "piano": [-0.02, 0.0], "fauteuil": [-0.02, 0.14]}
 ## Lit de chaque habitant : [pieds, cap de la tête, hauteur du matelas].
 const BEDS := [
 	[Vector3(5.92, FLOOR, -2.42), -PI * 0.5, FLOOR + 0.46],
@@ -1249,7 +1249,9 @@ func _apply(r: Dictionary) -> void:
 	var m: Node3D = r["model"]
 	var lp: Vector3 = r["lp"]
 	m.sitting = r.get("sit", 0.0)
-	m.transform = FRAME * Transform3D(Basis(Vector3.UP, r["ly"]), lp + Vector3(0, ground(lp) + SEATS.get(r.get("act", ""), 0.0) * m.sitting, 0))
+	var seat: Array = SEATS.get(r.get("act", ""), [0.0, 0.0])
+	var turn := Basis(Vector3.UP, r["ly"])
+	m.transform = FRAME * Transform3D(turn, lp + Vector3(0, ground(lp), 0) + turn * Vector3(0, seat[0], seat[1]) * m.sitting)
 	if m.pose != "auto":
 		m.pose = "auto"
 	var act: String = ACTS.get(r.get("act", ""), "") if r.get("path", []).is_empty() else ""

@@ -75,6 +75,8 @@ var _swing := Vector2.ZERO
 var _last := Vector3.ZERO
 static var _count := 0
 var _torn := false
+var _red := -1.0
+var _cover: MeshInstance3D
 
 static func body_for(r: String, v: int) -> String:
 	var l: Array = ROLES.get(r, ROLES["m"] if v % 2 == 0 else ROLES["f"])
@@ -194,8 +196,9 @@ func _part(m: Mesh, s: Skin) -> MeshInstance3D:
 
 func bloody(amount: float) -> void:
 	gore = clampf(amount, 0.0, 1.0)
-	if material:
-		material.set_shader_parameter("gore", gore * 0.6)
+	if material and not is_equal_approx(_red, gore):
+		_red = gore
+		material.set_shader_parameter("gore", gore * 0.55)
 
 const LIMBS := {"upperarm": ["upperarm", "lowerarm", "hand", "fingers_a", "fingers_b", "thumb"], "lowerarm": ["lowerarm", "hand", "fingers_a", "fingers_b", "thumb"]}
 
@@ -370,12 +373,91 @@ func pose_now() -> void:
 	elif anim.current_animation != "":
 		anim.seek(fposmod(_t, maxf(anim.current_animation_length, 0.01)), true)
 	_overlay(0.0)
+	_blanket(pose in ["sleep", "bed"])
 
 func _book(on: bool) -> void:
 	if on and not _props.has("book"):
 		hold(prop("book"), "book")
 	if _props.has("book"):
 		_props["book"].visible = on
+
+## Couverture de laine : une nappe posée sur le corps endormi, relevée d'après sa forme (calculée une fois par corps et par pose).
+const DOWN := 24
+const WIDE := 16
+func _blanket(on: bool) -> void:
+	# Couché sur le côté, les genoux ramenés : le corps recule pour rester au milieu du lit.
+	(skeleton.get_parent() as Node3D).position.x = 0.14 if on and clip == "sleep_side" else 0.0
+	if not on:
+		if _cover: _cover.visible = false
+		return
+	var key := "blanket_%s_%s" % [body, clip]
+	if not _cache.has(key): _cache[key] = _drape()
+	if _cover == null:
+		_cover = MeshInstance3D.new()
+		var m := ShaderMaterial.new()
+		m.shader = SHADER
+		m.set_shader_parameter("albedo_tex", load(DIR + "blanket_a.jpg"))
+		m.set_shader_parameter("normal_tex", load(DIR + "blanket_n.jpg"))
+		m.set_shader_parameter("tint", [Color("a58a78"), Color("8a93a8"), Color("9a9a80"), Color("b39a7c"), Color("8c6f68")][posmod(variant, 5)])
+		m.set_shader_parameter("flesh", 0.0)
+		_cover.material_override = m
+		_cover.visibility_range_end = 40.0
+		add_child(_cover)
+	_cover.mesh = _cache[key]
+	_cover.visible = true
+	(_cover.material_override as ShaderMaterial).set_shader_parameter("gore", gore * 0.7)
+
+func _drape() -> ArrayMesh:
+	var a: Array = near.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var per := b.size() / v.size()
+	var xf := []
+	var base := (skeleton.get_parent() as Node3D).transform
+	for i in near.skin.get_bind_count():
+		var bone := near.skin.get_bind_bone(i)
+		if bone < 0: bone = skeleton.find_bone(near.skin.get_bind_name(i))
+		xf.append(base * skeleton.get_bone_global_pose(bone) * near.skin.get_bind_pose(i))
+	var h := PackedFloat32Array()
+	h.resize((DOWN + 1) * (WIDE + 1))
+	var size := Vector2(0.90 / WIDE, 1.42 / DOWN)
+	var chest: float = (base * skeleton.get_bone_global_pose(_b["spine_03"])).origin.z
+	var mid: float = ((base * skeleton.get_bone_global_pose(_b["pelvis"])).origin.x + (base * skeleton.get_bone_global_pose(_b["calf_l"])).origin.x) * 0.5
+	var from := Vector2(mid - 0.45, chest - 0.02)
+	for i in range(0, v.size(), 2):
+		var best := 0
+		for k in per:
+			if w[i * per + k] > w[i * per + best]: best = k
+		var p: Vector3 = xf[b[i * per + best]] * v[i]
+		var g := (Vector2(p.x, p.z) - from) / size
+		for y in [floori(g.y), ceili(g.y)]:
+			for x in [floori(g.x), ceili(g.x)]:
+				if x > 0 and y >= 0 and x < WIDE and y < DOWN: h[y * (WIDE + 1) + x] = maxf(h[y * (WIDE + 1) + x], p.y + 0.032)
+	# La laine se tend entre les bosses : lissages qui ne descendent jamais sous le corps.
+	var low := h.duplicate()
+	for n in 10:
+		var q := h.duplicate()
+		for y in range(0, DOWN):
+			for x in range(1, WIDE):
+				var o := y * (WIDE + 1) + x
+				h[o] = maxf(low[o], (q[o - 1] + q[o + 1] + q[maxi(o - WIDE - 1, x)] + q[o + WIDE + 1]) * 0.25)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for y in DOWN + 1:
+		for x in WIDE + 1:
+			var c := from + Vector2(x, y) * size
+			var y_ := h[y * (WIDE + 1) + x] + 0.006 + 0.007 * sin(x * 1.3 + 2.0 * sin(y * 0.45)) * sin(y * 0.21 + 1.0)
+			if x == 0 or x == WIDE or y == DOWN: y_ = -0.03
+			st.set_uv(c * 2.2)
+			st.add_vertex(Vector3(c.x + 0.012 * sin(y * 0.9), y_, c.y + 0.015 * sin(x * 0.8)))
+	for y in DOWN:
+		for x in WIDE:
+			var o := y * (WIDE + 1) + x
+			for i in [o, o + 1, o + WIDE + 1, o + 1, o + WIDE + 2, o + WIDE + 1]: st.add_index(i)
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
 
 func _wake() -> void:
 	_still = false
@@ -402,7 +484,7 @@ func _choose(dt: float) -> void:
 	if pose != "auto":
 		var l: Array = POSES.get(pose, [pose])
 		var c: String = l[variant % l.size()]
-		_play(c if anim.has_animation(c) else "idle", 0.35)
+		_play(c if anim.has_animation(c) else "idle", 0.0 if pose in ["sleep", "bed", "carried"] else 0.35)
 		return
 	if aiming and _rifle:
 		if clip != "fire" or not _busy():
@@ -448,6 +530,7 @@ func _process(dt: float) -> void:
 	anim.advance(step)
 	_overlay(step)
 	_book(clip == "read")
+	_blanket(pose in ["sleep", "bed"])
 	if pose == "bed" or pose == "dead" and (not anim.is_playing() or anim.current_animation_position >= anim.current_animation_length - 0.001):
 		_still = true
 		set_process(false)
