@@ -42,8 +42,8 @@ def bourgeoise(w):
 def heritier(w):
     w.trousers(C(WOOL, "4a4640", .3, .1, ground=.1), leg=.020, bottom=.06); w.boots(L("1a1310", .3, .1, .1), .14, tris=240)
     w.shirt(C(COTTON, "d8d0c2", .3, .05, ground=0, tint=0), sleeve=.022); g = w.bodice(C(SATIN, "3c4438", .35, .1, ground=0), neck_v=.18, points=.03); w.buttons(g, "b39a55", 6, w.T.waist - .01, w.T.waist + .20, r=.006)
-    j = w.bodice(C(WOOL, "3a322c", .3, .15, ground=0), "veste", ample=.028, over_arm=True, opening=.06, bottom=w.T.hip - .04, tris=1050, sleeve=.012); w.lapels(j, C(WOOL, "352d28", .3, .1, ground=0), opening=.06); w.collar(C(WOOL, "352d28", .3, .1, ground=0), .040, .032, gap=.022, open_=.75)
-    w.scarf(C(SATIN, "28323c", .3, .05, ground=0), tails=False, tris=170, fat=.011, r=.055)
+    j = w.bodice(C(WOOL, "3a322c", .3, .15, ground=0), "veste", ample=.028, over_arm=True, opening=.06, bottom=w.T.hip - .04, tris=1050, sleeve=.012); w.lapels(j, C(WOOL, "352d28", .3, .1, ground=0), opening=.06)
+    w.scarf(C(SATIN, "28323c", .3, .05, ground=0), tails=False, tris=260, fat=.015, r=.062)
 def heritiere(w):
     w.boots(L("2a1c16", .35, .1, .1), .36, tris=300); w.skirt(C(COTTON, "8b8a86", .3, .1, ground=.2), flare=.24, pleats=30, depth=.013, tris=1500, bottom=.04, mass=.2)
     b = w.bodice(C(COTTON, "8b8a86", .3, .1, ground=0), "corsage", ample=.014, over_arm=True, sleeve=.022, bottom=w.T.waist - .03, tris=820); w.buttons(b, "cfc6b2", 10, w.T.waist - .01, w.T.neck - .05, r=.0045)

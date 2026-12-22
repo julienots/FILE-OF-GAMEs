@@ -32,6 +32,7 @@ var manor = MANOR.new()
 var dread = preload("res://hunt/dread.gd").new()
 ## Veilleurs à lanterne (rondes, fouilles, tocsin).
 var watch = preload("res://hunt/watch.gd").new()
+var lumieres = preload("res://kit/lumieres.gd").new()
 var hunters = preload("res://hunt/hunters.gd").new()
 var giant = preload("res://hunt/giant.gd").new()
 var fireflies: CPUParticles3D
@@ -125,6 +126,9 @@ func _ready() -> void:
 	giant.hunt = self
 	add_child(giant)
 	_make_fireflies()
+	lumieres.name = "Lumieres"
+	add_child(lumieres)
+	lumieres.gather(self)
 	ui.player = player
 	ui.controls = [["Agir", "interact", false], ["Muer", "transform", false], ["Effrayer", "power", false], ["Attaquer", "attack", true], ["Sauter", "jump", false]]
 	ui.texts = {

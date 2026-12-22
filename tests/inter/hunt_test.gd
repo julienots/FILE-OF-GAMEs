@@ -73,6 +73,12 @@ func run() -> void:
 	# --- Routine
 	check(v.phase() == "evening" and v.residents[0]["state"] == "home" and v.lamps[0].visible, "evening: at home, lamp lit")
 	check(not v.doors[0]["open"] and not v.doors[0]["locked"], "evening: door closed, not locked")
+	# Le moteur jette les lumières au-delà de huit par maillage : chaque foyer doit garder la sienne.
+	var dark := []
+	for h in 16:
+		var kept: Array = g.lumieres.keep(v.frames[h] * Vector3(3.2, 1.7, 3.2))
+		if not v.lamps[h] in kept or kept.size() > 7: dark.append(h)
+	check(dark.is_empty(), "every home is lit by its own lamp %s" % [dark])
 	set_clock(g, 60.0)
 	var asleep := 0
 	for r in v.residents:

@@ -92,8 +92,9 @@ func _ready() -> void:
 		lamp.light_energy = 3.4
 		lamp.omni_range = 7.0
 		lamp.distance_fade_enabled = true
-		lamp.distance_fade_begin = 30
-		lamp.distance_fade_length = 12
+		# Au-delà, la lueur des vitres suffit ; sinon les seize lampes dépassent les huit lumières permises par maillage.
+		lamp.distance_fade_begin = 13
+		lamp.distance_fade_length = 5
 		add_child(lamp)
 		lamps.append(lamp)
 		if manor and h == frames.size() - 1:
