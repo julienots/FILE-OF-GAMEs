@@ -57,14 +57,14 @@ def lowpoly(b, hd, sk, hr, w, budget=5850):
     def occluders(me):
         V, F, n = [], [], 0
         for l, (P, Q) in zip(L, geo):
-            if moves(l) and l is not me: continue
+            if moves(l) and l is not me and not (me and me.name == "skirt" and l.name == "apron"): continue
             V += [tuple(v) for v in P]; F += [tuple(i + n for i in q) for q in Q]; n += len(P)
         return BVHTree.FromPolygons(V, F)
     still = occluders(None)
     for l in L:
         if l.name.startswith("eye") or l.name.startswith("teeth"):
             y = verts(l.ob)[:, 1].mean(); cut(l.ob, lambda C: C[:, 1] > y + .004, 0); continue
-        k0 = len(l.ob.data.polygons); strip_hidden(l.ob, occluders(l) if moves(l) else still, 2 if l.name != "hair" else 1, 1)
+        k0 = len(l.ob.data.polygons); strip_hidden(l.ob, occluders(l) if moves(l) else still, 2 if l.name != "hair" else 1, 4 if l.name == "skirt" else 1)      # sous le tablier, la jupe garde une large marge
         if l.name == "skin":
             arm = b.W[:, [BI[x + s] for s in ("_l", "_r") for x in ("lowerarm", "hand", "fingers_a", "fingers_b", "thumb")]].sum(1); nb, _ = body_weights(b); C0 = np.array([p.center for p in l.ob.data.polygons]); wa = nb(C0)[:, [BI[x + s] for s in ("_l", "_r") for x in ("upperarm", "lowerarm", "hand", "fingers_a", "fingers_b", "thumb")]].sum(1)
             cut(l.ob, lambda C: (C[:, 2] < T.sh - .16) & (wa < .5), 0)
@@ -86,7 +86,7 @@ def lowpoly(b, hd, sk, hr, w, budget=5850):
         if l.name == "trousers" and shaft > .33:      # jambières rentrées dans la botte
             me = l.ob.data; V = verts(l.ob); N = np.array([v.normal[:] for v in me.vertices]); set_verts(l.ob, V - N * np.where(V[:, 2] < shaft + .01, .014, 0)[:, None]); me.update()
     for l in L:
-        d = .004 if l in hats[1:] else dict(band=.003, baldric=.003, coif=.006, bonnet=.006, apron=.007, shawl=.005).get(l.name, -.006 if l.name == "hair" and covered else 0)
+        d = .004 if l in hats[1:] else dict(band=.003, baldric=.003, coif=.006, bonnet=.006, apron=.010, shawl=.005).get(l.name, -.006 if l.name == "hair" and covered else 0)
         if d: me = l.ob.data; V = verts(l.ob); N = np.array([v.normal[:] for v in me.vertices]); set_verts(l.ob, V + N * d); me.update()
     return L
 
