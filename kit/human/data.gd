@@ -2,7 +2,7 @@ extends RefCounted
 ## Fichier produit par tools/assets/make_humans.py : ne pas modifier à la main.
 const BODIES := {
 	"paysan": {"sex": "m", "scale": 0.9858, "lift": -0, "height": 1.72, "eye": Vector3(-0.0291, 1.6162, -0.1265), "tris": 5836, "far": 1350},
-	"paysanne": {"sex": "f", "scale": 0.88254, "lift": 0.00958, "height": 1.62, "eye": Vector3(-0.0292, 1.5137, -0.1265), "tris": 5979, "far": 1350},
+	"paysanne": {"sex": "f", "scale": 0.88254, "lift": 0.00958, "height": 1.62, "eye": Vector3(-0.0292, 1.5137, -0.1265), "tris": 5943, "far": 1349},
 }
 ## Accessoires : position dans la main (repère de repos des os, commun à tous les corps).
 const GRIPS := {

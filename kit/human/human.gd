@@ -317,6 +317,9 @@ func triangles() -> Vector2i:
 
 ## Fixe un objet au corps. grip : « rifle », « lantern », « book », « spoon » (DATA.GRIPS) ou « belt » (hanche gauche).
 func hold(node: Node3D, grip: String) -> void:
+	if skeleton == null:
+		ready.connect(hold.bind(node, grip), CONNECT_ONE_SHOT)
+		return
 	var at := BoneAttachment3D.new()
 	at.bone_name = "pelvis" if grip == "belt" else DATA.GRIPS[grip]["bone"]
 	skeleton.add_child(at)

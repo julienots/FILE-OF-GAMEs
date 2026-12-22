@@ -48,7 +48,7 @@ def lowpoly(b, hd, sk, hr, w, budget=5850):
     L += [Low("teeth%d" % i, [o], 40, "head" if i == 0 else "jaw", .6, .003, uv=True, mask=False) for i, o in enumerate(sk[3:])]
     nh = {"hair": 460, "beard": 260, "bun": 90}
     L += [Low(o.name.split(".")[0], [o], nh.get(o.name.split(".")[0], 200), "skin" if o.name.startswith("beard") else "head", 1.35, .010, uv=False, mask=False) for o in hr]
-    for p in w.pieces: L.append(Low(p.ob.name.split(".")[0], [p.ob] + getattr(p, "extra", []), p.tris, p.weight, .9 if p.ob.name.startswith("boots") else 1., .010, lining=p.lining if p.weight in ("skirt", "coat") else 0))
+    for p in w.pieces: L.append(Low(p.ob.name.split(".")[0], [p.ob] + getattr(p, "extra", []), p.tris, p.weight, .9 if p.ob.name.startswith("boots") else 1., .022 if p.ob.name.split(".")[0] in ("shawl", "coif", "apron", "skirt", "robe", "bonnet") else .013, lining=p.lining if p.weight in ("skirt", "coat") else 0))
     # Étape 1 : copies moyennes, triangulées, arbre commun d'occultation.
     for l in L:
         l.ob = copy(l.hds[0], "low_" + l.name); l.ob.data.materials.clear(); decimate(l.ob, 7000 if l.name == "skin" else min(3600, max(l.tris * 5, 600)))
