@@ -3,6 +3,7 @@ extends Node3D
 ## Aucun objectif guidé : 28 habitants dans 16 maisons, nuits plus longues, alerte du village.
 const WORLD = preload("res://world.gd")
 const REAL = preload("res://hunt/real.gd")
+const SURFACE = preload("res://kit/surface.gd")
 const OUTSKIRTS = preload("res://hunt/outskirts.gd")
 const VILLAGE = preload("res://hunt/village.gd")
 const MANOR = preload("res://hunt/manor.gd")
@@ -69,9 +70,11 @@ var _flash: ColorRect
 func _ready() -> void:
 	world.manor_site = true
 	world.wide = true
+	world.skin = SURFACE
 	world.extra = func(w): OUTSKIRTS.build(w); TOWN.build(w); REAL.groves(w)
 	add_child(world)
 	REAL.apply(world)
+	SURFACE.dress_ground(world)
 	manor.name = "Manoir"
 	add_child(manor)
 	lair.name = "Lair"

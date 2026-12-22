@@ -29,6 +29,7 @@ var step_meter := 0.0
 var bird_wait := 5.0
 var thunder_wait := 3.0
 var delay := -1.0
+var _wet := 0.2
 var flash := 0.0
 var pipes: Array[AudioStreamPlayer3D] = []
 var beds: Dictionary = {}
@@ -151,13 +152,17 @@ func _ready():
 	field.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(field)
 	if real:
+		# Ciel photographié et image froide, peu saturée (tournant réaliste, 2026-12-21).
+		sky_mat.shader = preload("res://kit/sky/sky.gdshader")
+		for n in ["jour","crepuscule","nuit","orage"]:
+			sky_mat.set_shader_parameter(n,load("res://kit/sky/%s.jpg" % n))
 		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-		env.tonemap_exposure = 1.05
-		env.tonemap_white = 5.0
+		env.tonemap_exposure = 1.12
+		env.tonemap_white = 4.0
 		env.adjustment_enabled = true
-		env.adjustment_contrast = 1.12
-		env.adjustment_saturation = 1.1
-		env.fog_light_energy = 0.85
+		env.adjustment_contrast = 1.1
+		env.adjustment_saturation = 0.86
+		env.fog_light_energy = 1.0
 		key.directional_shadow_max_distance = 45.0
 		key.shadow_blur = 1.4
 	set_quality(quality)
@@ -360,13 +365,19 @@ static func _synthesize() -> Dictionary:
 	return result
 
 func _realize(day: float, twilight: float, gloom: float) -> void:
-	## Lumière réaliste (chasse) : air plus transparent le jour, ciel bleu profond, ombres moins bouchées par la brume.
-	var fog := Color("26323c").lerp(Color("93a7b0"),day).lerp(Color("d79a72"),twilight*0.7)
-	fog = fog.lerp(Color("6f7c86"),rainfall*0.5).lerp(Color("100c0e"),0.6*gloom)
+	## Lumière réaliste (chasse) : jour couvert et froid, crépuscule cuivré, nuit de lune bleue où l'on devine tout
+	## sans rien voir net. La pluie mouille le sol et les murs, qui sèchent lentement ensuite.
+	var fog := Color("1f2a36").lerp(Color("8d989c"),day).lerp(Color("80695c"),twilight*0.6)
+	fog = fog.lerp(Color("59646b"),rainfall*0.5*day).lerp(Color("10151c"),0.4*gloom)
 	env.fog_light_color = fog
-	env.fog_density = 0.0085+mist*0.034+night*0.012+rainfall*0.006+0.014*gloom
-	env.ambient_light_color = Color("7d8ea8").lerp(Color("b9c8d8"),day).lerp(Color("5a5f74"),0.5*gloom)
-	env.ambient_light_energy = (0.36+day*0.2)*(1.0-0.55*gloom)+flash*0.25
-	key.light_color = Color("9fc2e8").lerp(Color("fff0d8"),day).lerp(Color("ffb878"),twilight*0.7)
-	key.light_energy = (0.42+1.05*day)*(1.0-rainfall*0.35)*(1.0-0.5*gloom)+flash
+	env.fog_density = 0.0075+mist*0.036+night*0.009+rainfall*0.007+0.01*gloom
+	env.ambient_light_color = Color("6f86a6").lerp(Color("c3ccd2"),day).lerp(Color("a08c86"),twilight*0.4)
+	env.ambient_light_energy = (0.62+day*0.1)*(1.0-0.12*gloom)+flash*0.35
+	key.light_color = Color("a9c6ea").lerp(Color("fff3e2"),day).lerp(Color("ffb987"),twilight*0.65)
+	key.light_energy = (0.95+0.4*day)*(1.0-rainfall*0.55)*(1.0-0.08*gloom)*(1.0-mist*0.35)+flash*1.6
 	sky_mat.set_shader_parameter("haze",Vector3(fog.r,fog.g,fog.b))
+	sky_mat.set_shader_parameter("flash",flash)
+	sky_mat.set_shader_parameter("dread",gloom)
+	_wet = maxf(move_toward(_wet,0.12,0.0009),rainfall*0.95)
+	RenderingServer.global_shader_parameter_set("wet",_wet)
+	RenderingServer.global_shader_parameter_set("wind",0.15+0.85*gale)
