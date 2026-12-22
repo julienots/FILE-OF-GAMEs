@@ -85,13 +85,13 @@ def disp(h):
 def shade(c):
     P = c.P0; M = c.M; g = lambda k: M.get(k, np.zeros(len(P))); n = len(P); cav = np.clip(c.cav, 0, 1); hi = np.clip(-c.cav, 0, 1)
     f1 = lic(P, c.F, .0042, .06, 15, 3); f2 = lic(P, c.F, .0022, .03, 11, 13); big = fbm(P, 7, 31, 4); mid = fbm(P, 28, 32, 4)
-    mus = lerp(srgb('3d0b0d')[None], srgb('8a2a22')[None], ss(.3, .75, f1 * .6 + f2 * .25 + mid * .25)); mus = lerp(mus, srgb('561016')[None], ss(.45, .7, big) * .7)
-    fas = ss(.60, .80, f1 * .55 + f2 * .35 + fbm(P, 15, 40, 3) * .35 - .12); mus = lerp(mus, srgb('b3897a')[None], fas * .55)                 # aponévrose
+    mus = lerp(srgb('2a090b')[None], srgb('6e221d')[None], ss(.3, .75, f1 * .6 + f2 * .25 + mid * .25)); mus = lerp(mus, srgb('3a0c12')[None], ss(.45, .7, big) * .7)
+    fas = ss(.60, .80, f1 * .55 + f2 * .35 + fbm(P, 15, 40, 3) * .35 - .12); mus = lerp(mus, srgb('8f6a5e')[None], fas * .5)                 # aponévrose
     ten = np.maximum(ss(.20, .05, c.T), ss(.76, .94, c.T)) * ss(.35, .6, f2 * .5 + mid * .6); tc = lerp(srgb('94735f')[None], srgb('d2bea2')[None], f1)
     mus = lerp(mus, tc, ten * .85)
     fat = ss(.60, .72, fbm(P, 17, 50, 4)) * ss(.0, .45, c.cav2 + .25); mus = lerp(mus, lerp(srgb('a5824a')[None], srgb('d3b67c')[None], mid), fat * .55)
     v = ridge(P, (26, 26, 17), 5, 1); mus = lerp(mus, srgb('2a0c1c')[None], ss(.91, .98, v) * .75)
-    bone = lerp(srgb('8f7a58')[None], srgb('d8c9a6')[None], ss(.25, .75, mid * .6 + big * .4)); bone = lerp(bone, srgb('4a2a1c')[None], ss(.05, .7, cav + .25 * (fbm(P, 60, 61, 3) - .45)) * .85)
+    bone = lerp(srgb('766347')[None], srgb('bfae8b')[None], ss(.25, .75, mid * .6 + big * .4)); bone = lerp(bone, srgb('4a2a1c')[None], ss(.05, .7, cav + .25 * (fbm(P, 60, 61, 3) - .45)) * .85)
     bone = lerp(bone, srgb('5c1512')[None], ss(.52, .68, fbm(P, 11, 62, 4)) * .55); bone = lerp(bone, srgb('efe4c8')[None], hi * .35)
     crack = ss(.955, .99, ridge(P, 21, 63, 2)); bone = lerp(bone, srgb('30180f')[None], crack * .7)
     tooth = lerp(srgb('cdbb8a')[None], srgb('efe6cb')[None], hi * .6 + .3 * mid); tooth = lerp(tooth, srgb('3e1c10')[None], ss(0, .6, cav) * .9); tooth = lerp(tooth, srgb('6a1512')[None], ss(.55, .7, fbm(P, 40, 64, 3)) * .5)
@@ -117,10 +117,10 @@ def shade(c):
 SC = 1.95
 def pose(v):
     """Échelle, dos voûté, encolure tendue."""
-    q = v * SC; z = q[:, 2]; q[:, 1] += .10 * np.exp(-((z - .10) / .42) ** 2) * ss(.55, 1.2, q[:, 1]) ; return q
+    q = v * SC; z = q[:, 2]; u = ss(.55, 1.2, q[:, 1]); q[:, 1] += (.09 * np.exp(-((z - .12) / .40) ** 2) + .10 * np.exp(-((z + .45) / .30) ** 2)) * u; return q
 
 def make(out, tex=1024):
-    S = Sculpt(); body(S, J, True); neck(S, J, True); tail(S)
+    S = Sculpt(); S.slim = .88; body(S, J, True); neck(S, J, True); tail(S)
     # boyaux qui pendent du flanc ouvert
     rng = np.random.RandomState(2)
     for i in range(5):

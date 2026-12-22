@@ -6,9 +6,9 @@ J = dict(pelvis=(0, 1.170, .470), lumbar=(0, 1.200, .160), thorax=(0, 1.170, -.1
     fem=(.105, 1.080, .480), tib=(.158, .840, .290), met=(.128, .545, .600), hpaw=(.126, .128, .545), htip=(.126, 0, .485),
     tail1=(0, 1.170, .660), tail2=(0, 1.130, .850), tail3=(0, .980, 1.030), tail4=(0, .770, 1.170), tail5=(0, .540, 1.300), tail6=(0, .330, 1.460))
 def T(p): return V((p[0] * 1.38, .835 + (p[1] - .49) * 1.70, .013 + p[2] * 1.44))
-HK = 1.30; H = Head(J['head'], -30, HK)
+HK = 1.50; H = Head(J['head'], -30, HK)
 J['jaw'] = tuple(H(0, -.030, -.040))
-EYES = [((.0440, .0160, -.1160), .0200), ((.0365, .0130, -.1700), .0150), ((.0290, .0060, -.2130), .0118)]
+EYES = [((.0400, .0170, -.1160), .0190), ((.0320, .0125, -.1660), .0142), ((.0245, .0050, -.2070), .0110)]
 
 def skull(S, bois=True):
     k = HK; rc = lambda a, c, ra, rb, **kw: S.rc(H(*a), H(*c), ra * k, rb * k, **{'bone': 'head', 'mat': 'bone', 'k': .014, **kw})
@@ -22,13 +22,14 @@ def skull(S, bois=True):
         tube([q(.0135, -.022, -.235), q(.0145, -.026, -.290), q(.0135, -.027, -.335), q(.004, -.026, -.352)], [.0085, .0065, .0062, .0052])                 # prémaxillaire en fourche
         tube([q(.034, -.006, -.045), q(.052, -.004, -.075), q(.055, -.006, -.115), q(.038, -.016, -.160), q(.026, -.022, -.200)], [.0075, .0080, .0090, .0100, .0075], n=(0, 1, 0), f=1.3)  # arcade
         tube([q(.030, -.030, -.085), q(.030, -.034, -.150), q(.0215, -.034, -.215)], [.0085, .0100, .0080], n=(1, 0, 0), f=.8)                          # rangée dentaire
+        rc(q(.021, .010, -.095), q(.0135, .000, -.225), .0280, .0165, k=.022)
         for (c, r) in EYES:                                                                                                                       # trois orbites cerclées
             c = V(c); o = V((c[0] * 1.02 * s, c[1], c[2] - .001)); a = np.linspace(0, 2 * np.pi, 13); d = V((.86 * s, .16, -.48)); d /= np.linalg.norm(d); u = np.cross(d, (0, 1, 0)); u /= np.linalg.norm(u); w = np.cross(u, d)
-            S.tube([H(*(o + d * r * .35 + (u * np.cos(t) + w * np.sin(t)) * r * 1.12)) for t in a], [r * k * .34] * 2, 2, k=.010, mat='bone', bone='head')
+            S.tube([H(*(o + d * r * .02 + (u * np.cos(t) + w * np.sin(t)) * r * 1.10)) for t in a], [r * k * .30] * 2, 2, k=.016, mat='bone', bone='head')
         for (c, r) in EYES:
             c = V(c); o = V((c[0] * s, c[1], c[2])); d = V((.86 * s, .16, -.48)); d /= np.linalg.norm(d)
             S.rc(H(*(o + d * r * 1.6)), H(*(o - d * r * .1)), r * k * 1.05, r * k * .92, k=.004, op=-1, bone='head')
-            S.rc(H(*(o + d * r * .10)), H(*(o + d * r * .11)), r * k * .74, r * k * .74, k=.0008, mat='eye', bone='head')
+            S.rc(H(*(o - d * r * .15)), H(*(o - d * r * .14)), r * k * .80, r * k * .80, k=.0008, mat='eye', bone='head')
         rc(q(.030, .060, -.048), q(.036, .088, -.044), .0190, .0175, k=.014)                                                                     # pivot du bois
         rc(q(.016, -.004, -.200), q(.0165, -.006, -.204), .0045, .0035, k=.003, op=-1)
         for i in range(6):                                                                                                                       # molaires usées
@@ -77,7 +78,7 @@ def bodies():
     I, O = out; Q = Sculpt(); Q.mat = 'x'
     e = lambda a, b, ra, rb, k=.03, **kw: Q.rc(a, b, ra, rb, k=k, **kw)
     # déchirures : les deux flancs, le poitrail, la croupe, le cou, une cuisse, un genou
-    e((.25, 1.03, -.13), (.25, .98, .08), .105, .075); e((-.25, 1.07, -.05), (-.25, 1.00, .16), .095, .10); e((-.24, .90, -.10), (-.22, .86, .02), .06, .05)
+    e((.26, 1.05, -.12), (.26, .98, .13), .135, .115); e((-.26, 1.08, -.08), (-.26, 1.00, .17), .125, .125); e((-.24, .90, -.10), (-.22, .86, .02), .06, .05)
     e((0, .80, -.12), (0, .84, .14), .10, .09); e((0, .92, -.60), (0, .98, -.52), .05, .05)
     e((.14, 1.21, .40), (.17, 1.13, .52), .035, .05); e((-.06, 1.30, .10), (-.05, 1.31, -.08), .035, .03); e((-.08, 1.21, -.60), (-.07, 1.20, -.74), .042, .035); e((.07, 1.14, -.80), (.05, 1.12, -.92), .05, .06); e((0, 1.10, -.985), (0, 1.05, -1.02), .085, .085)
     e((.24, .98, .38), (.21, .90, .34), .035, .05); e((-.20, .66, -.40), (-.19, .56, -.38), .030, .035); e((.19, .56, .50), (.19, .48, .60), .03, .04); e((-.12, .26, .62), (-.12, .20, .60), .03, .03)
@@ -105,8 +106,8 @@ def shade(c):
     tooth = lerp(C('9a8758'), C('ddd0a8'), hi * .5 + .35 * mid); tooth = lerp(tooth, C('2e1c10'), ss(0, .55, cav) * .9)
     # peau noyée : gris violacé, marbrures, poil brun collé par mèches
     fl = np.broadcast_to(V((0, -.75, .45)), P.shape); fl = fl - c.N * (fl * c.N).sum(1, keepdims=True); fl = fl / (np.linalg.norm(fl, axis=1, keepdims=True) + 1e-6)
-    w = lic(P, fl, .016, .16, 13, 6); hair = lic(P, fl, .0045, .08, 15, 7); mat = ss(.40, .60, fbm(P, 6, 41, 3) + .10 * c.N[:, 1])
-    skin = lerp(C('4d4844'), C('8a8378'), ss(.3, .7, big * .5 + mid * .5)); skin = lerp(skin, C('5a4450'), ss(.5, .68, fbm(P, 9, 46, 4)) * .6); skin = lerp(skin, C('2b2630'), ss(.88, .98, ridge(P, 13, 47, 2)) * .65); skin = lerp(skin, C('55603c'), ss(.55, .7, fbm(P, 5, 48, 4)) * .45)
+    w = lic(P, fl, .016, .16, 13, 6); hair = lic(P, fl, .0045, .08, 15, 7); mat = .25 + .75 * ss(.36, .60, fbm(P, 6, 41, 3) + .12 * c.N[:, 1])
+    skin = lerp(C('3a3633'), C('6f685d'), ss(.3, .7, big * .5 + mid * .5)); skin = lerp(skin, C('43363c'), ss(.5, .68, fbm(P, 9, 46, 4)) * .5); skin = lerp(skin, C('2b2630'), ss(.88, .98, ridge(P, 13, 47, 2)) * .65); skin = lerp(skin, C('3f472c'), ss(.5, .7, fbm(P, 5, 48, 4)) * .6)
     fur = lerp(C('16110d'), C('4a3a2b'), ss(.25, .85, hair * .7 + w * .3)); fur = lerp(fur, C('6b5a45'), ss(.72, .95, hair) * .5); hid = lerp(skin, fur, mat)
     Q = edge = ss(.05, .5, hd) * (1 - ss(.55, .98, hd)); hid = lerp(hid, C('7a3a36'), np.clip(edge * 1.3, 0, 1)); 
     base = sum(g(k)[:, None] * x for k, x in (('bone', bone), ('antler', ant), ('muscle', mus), ('flesh', mus), ('tendon', ten), ('organ', org), ('deep', org), ('tooth', tooth), ('eye', np.tile(srgb('e8d9b0'), (n, 1))), ('tongue', lerp(C('3b2a30'), C('6d5058'), mid)), ('hoof', bone)))
@@ -119,7 +120,7 @@ def shade(c):
         for s in (-1, 1):
             d = V((.86 * s, .16, -.48)); d /= np.linalg.norm(d)
             for (e, r) in EYES:
-                q = L - V((e[0] * s, e[1], e[2])) - d * r * .10; l = np.linalg.norm(q, axis=1); m = (l < r * 1.05) * g('eye'); a = (q @ d) / (l + 1e-6)
+                q = L - V((e[0] * s, e[1], e[2])) + d * r * .15; l = np.linalg.norm(q, axis=1); m = (l < r * 1.05) * g('eye'); a = (q @ d) / (l + 1e-6)
                 iris = ss(.35, .75, a) * m; pup = ss(.93, .965, a) * m; col = lerp(col, C('3a1206'), m); col = lerp(col, C('ff8a2a'), iris); col = lerp(col, C('ffe2a0'), ss(.7, .92, a) * m); col = lerp(col, C('120402'), pup); glow = np.maximum(glow, (iris * .9 + m * .1) * (1 - pup * .9))
     mud = ss(.42, .0, P[:, 1] + .22 * (mid - .5)); col = lerp(col, C('1b160f'), mud * .75); rough = rough + mud * .12
     ao = c.ao; col = col * (.45 + .55 * ao[:, None]) * (1 - .45 * cav[:, None])
@@ -132,8 +133,8 @@ def pose(v): return v * SC
 if __name__ == '__main__':
     out = sys.argv[1]; tex = int(sys.argv[2]) if len(sys.argv) > 2 else 1024
     from cards_echo import cards, card_img
-    I = bodies(); K = Sculpt(); skull(K); tips = antlers(K, H, 1.24, .012, 5, .0175, 3)
+    I = bodies(); K = Sculpt(); skull(K); tips = antlers(K, Head(J['head'], -14, HK), 1.12, .012, 5, .0170, 3)
     B = bones(J)
     foc = [((s * .125, .03, z), .10, 1.35) for s in (-1, 1) for z in (-.38, .52)]
     parts = [Part('corps', I, .0040, 6900, foc, disp), Part('crane', K, .0026, 5200, [(tuple(H(0, 0, -.17)), .26, 1.45)], disp, boost=1.35)]
-    assemble('echo', parts, B, shade, out, tex, place=Place(pose), aores=.016, aoreach=.24, tm=.0035, tb=.03, card_h=.125, card_img=card_img, cards=lambda h, bi: cards(h, bi, tips, len(B)))
+    assemble('echo', parts, B, shade, out, tex, place=Place(pose), aores=.016, aoreach=.24, tm=.0035, tb=.03, card_h=.15625, card_img=card_img, cards=lambda h, bi: cards(h, bi, tips, len(B)))

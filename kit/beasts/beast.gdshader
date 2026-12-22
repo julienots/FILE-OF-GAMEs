@@ -19,13 +19,23 @@ uniform float dissolve = 0.0;        // 0 entier, 1 disparu (métamorphose)
 uniform vec4 edge_color : source_color = vec4(1.0, 0.45, 0.15, 1.0);
 uniform vec3 rest_size = vec3(2.0);  // étendue du corps au repos (m), pour garder l'échelle du bruit
 uniform vec3 gore_dir = vec3(0.0, -0.35, -0.8); // le sang se concentre vers la gueule et le bas
+uniform vec3 drift = vec3(0.0);     // traîne des algues, plumes et mèches (repère du corps)
 varying vec3 op;
 varying float card;
 float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x);vec3 f=fract(x);f=f*f*(3.-2.*f);
 return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
 mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
-void vertex(){ op = COLOR.rgb; card = COLOR.a; }
+void vertex(){
+	op = COLOR.rgb;
+	card = COLOR.a;
+	if (card > 0.5) {
+		// UV2.x : distance à la racine (m) ; UV2.y : phase propre à la mèche.
+		float d = UV2.x;
+		float t = TIME * 1.7 + UV2.y * 6.2832;
+		VERTEX += vec3(sin(t) * 0.09, 0.02 * sin(t * 1.7), cos(t * 0.83) * 0.07) * d + drift * d * (0.35 + d);
+	}
+}
 void fragment(){
 	vec4 a = texture(albedo_tex, UV);
 	if (card > 0.5 && a.a < 0.42) discard;
