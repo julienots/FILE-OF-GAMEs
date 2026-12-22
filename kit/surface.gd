@@ -270,6 +270,64 @@ void fragment(){
 	NORMAL_MAP_DEPTH=1.3;
 }"""
 
+## Matière d'un maillage libre (repaire, lieux étranges) : projection sur trois plans, donc sans UV.
+const DRAPE := """shader_type spatial;
+render_mode CULL_MODE;
+uniform sampler2DArray couleur : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray relief : filter_linear_mipmap, repeat_enable;
+uniform float layer=0.;
+uniform vec3 tint : source_color=vec3(.2);
+uniform float hold=.4;
+uniform float tile=1.5;
+uniform float moss=0.;
+uniform float metal=0.;
+uniform float fray=0.;                 // rayon où un disque de sol se défait en lambeaux (0 : aucun)
+uniform vec3 emission : source_color=vec3(0.);
+uniform float emission_energy=0.;
+global uniform float wet;
+varying vec3 wp;
+varying vec3 wn;
+varying vec3 lp;
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x);vec3 f=fract(x);f=f*f*(3.-2.*f);
+return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void vertex(){lp=VERTEX;wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;wn=normalize(mat3(MODEL_MATRIX)*NORMAL);}
+void fragment(){
+	vec3 n=normalize(wn)*(FRONT_FACING?1.:-1.);
+	float big=n3(wp*.6);
+	float fine=n3(wp*4.2);
+	if(fray>0.&&length(lp.xz)>fray-1.3*n3(wp*1.4)-.35*n3(wp*7.)-.12*h3(floor(wp*60.)))discard;
+	vec3 w=pow(abs(n),vec3(4.));
+	w/=w.x+w.y+w.z;
+	vec3 q=wp/tile;
+	vec3 a=texture(couleur,vec3(q.zy,layer)).rgb*w.x+texture(couleur,vec3(q.xz,layer)).rgb*w.y+texture(couleur,vec3(q.xy,layer)).rgb*w.z;
+	vec3 rx=texture(relief,vec3(q.zy,layer)).rgb;
+	vec3 ry=texture(relief,vec3(q.xz,layer)).rgb;
+	vec3 rz=texture(relief,vec3(q.xy,layer)).rgb;
+	vec2 tx=rx.rg*2.-1.;vec2 ty=ry.rg*2.-1.;vec2 tz=rz.rg*2.-1.;
+	n=normalize(n+1.1*(vec3(0.,tx.y,tx.x)*w.x+vec3(ty.x,0.,ty.y)*w.y+vec3(tz.x,tz.y,0.)*w.z));
+	vec3 mean=max(textureLod(couleur,vec3(.5,.5,layer),12.).rgb,vec3(.01));   // moyenne lue dans la photo : même espace de couleur que a et tint
+	vec3 grain=a/mean;
+	grain=mix(vec3(dot(grain,vec3(.3,.59,.11))),grain,.4);      // le motif compte plus que ses écarts de teinte
+	vec3 base=mix(mean,tint,hold);
+	float lum=dot(base,vec3(.3,.59,.11));
+	base=mix(vec3(lum),base,.75);
+	vec3 c=grain*base;
+	c*=.66+.5*big+.18*fine;
+	float rough=rx.b*w.x+ry.b*w.y+rz.b*w.z;
+	float m=smoothstep(.1,.75,wn.y)*smoothstep(.36,.66,n3(wp*1.3+4.))*moss;
+	c=mix(c,vec3(.03,.045,.014)*(.5+1.1*fine),m*.85);
+	rough=mix(rough,1.,m);
+	float damp=wet*smoothstep(-.2,.5,wn.y+.35);
+	ALBEDO=c*(1.-.4*damp);
+	ROUGHNESS=clamp(mix(rough,.34,damp*.7*(1.-m)),.12,1.);
+	METALLIC=metal;
+	SPECULAR=mix(.16,.35,max(metal,damp*.5));      // sombre et mat : le reflet du ciel ne doit pas blanchir l'écorce
+	NORMAL=normalize((VIEW_MATRIX*vec4(n,0.)).xyz);
+	EMISSION=emission*emission_energy;
+}"""
+
 static var _mats := {}
 
 static func _setup(m: ShaderMaterial) -> ShaderMaterial:
@@ -290,6 +348,50 @@ static func material(shape := 0, outside := true) -> ShaderMaterial:
 		m.set_shader_parameter("forme", shape)
 		_mats[id] = m
 	return _mats[id]
+
+static func drape(layer: int, tint: String, moss := 0.0, tile := 0.0, two_sided := false) -> ShaderMaterial:
+	## Matière sans UV pour un maillage libre. Chaque appel rend une matière distincte (MeshMerge regroupe par matière).
+	var id := "drape%s" % two_sided
+	if not _mats.has(id):
+		var sh := Shader.new()
+		sh.code = DRAPE.replace("CULL_MODE", "cull_disabled" if two_sided else "cull_back")
+		_mats[id] = sh
+	var m := _setup(ShaderMaterial.new())
+	m.shader = _mats[id]
+	m.set_shader_parameter("layer", float(layer))
+	m.set_shader_parameter("tint", Color(tint))
+	m.set_shader_parameter("hold", maxf(HOLD[layer], .8))
+	m.set_shader_parameter("tile", tile if tile > 0.0 else TILE[layer])
+	m.set_shader_parameter("moss", moss)
+	return m
+
+static func boulder(seed_value: int, size: Vector3, sides := 16) -> ArrayMesh:
+	## Pierre brute, bosselée et cassée net par endroits ; size = demi-dimensions.
+	var noise := FastNoiseLite.new()
+	noise.seed = seed_value
+	noise.frequency = .9
+	var cuts: Array[Vector3] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	for i in 5:
+		cuts.append(Vector3(rng.randfn(), rng.randfn() * .6, rng.randfn()).normalized())
+	var rows := sides * 5 / 8
+	var at := func(i: int, j: int) -> Vector3:
+		var a := TAU * (i % sides) / sides
+		var e := PI * (float(j) / rows - .5)
+		var d := Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e))
+		var k := 1.0 + .42 * noise.get_noise_3dv(d * 1.1) + .16 * noise.get_noise_3dv(d * 4.0)
+		for c in cuts:
+			k = minf(k, .86 / maxf(d.dot(c), .01))      # pans plats
+		return d * k * size
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in rows:
+		for i in sides:
+			for q in [[i, j], [i + 1, j + 1], [i, j + 1], [i, j], [i + 1, j], [i + 1, j + 1]]:
+				st.add_vertex(at.call(q[0], q[1]))
+	st.generate_normals()
+	return st.commit()
 
 static func window() -> ShaderMaterial:
 	if not _mats.has("window"):

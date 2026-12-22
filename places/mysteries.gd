@@ -17,6 +17,7 @@ extends Node3D
 signal changed
 signal solved(site: String, text: String)
 
+const SURFACE = preload("res://kit/surface.gd")
 const VERSION := 1
 const MeshMerge = preload("res://common/mesh_merge.gd")
 const SITES := ["Puits", "Bornes", "Barque"]
@@ -38,23 +39,17 @@ var stones_lit := 0
 var boat_done := false
 var _solved := {"Puits": false, "Bornes": false, "Barque": false}
 
-var _stone_mat: Array[StandardMaterial3D] = []
+var _stone_mat: Array[ShaderMaterial] = []
 var _well_glow := StandardMaterial3D.new()
 var _boat_lantern := StandardMaterial3D.new()
 var _boat_root: Node3D
-var _bark := StandardMaterial3D.new()
-var _rock := StandardMaterial3D.new()
-var _moss := StandardMaterial3D.new()
-var _wood := StandardMaterial3D.new()
+var _bark: ShaderMaterial = SURFACE.drape(SURFACE.PLANCHE, "4b3a2e", 1.0)
+var _rock: ShaderMaterial = SURFACE.drape(SURFACE.ROCHE, "53514a", .9)
+var _moss: ShaderMaterial = SURFACE.drape(SURFACE.HERBE, "2c3a22", 1.0, .9)
+var _wood: ShaderMaterial = SURFACE.drape(SURFACE.MADRIER, "5a4433", .35)
 var _built := false
 
 func _ready() -> void:
-	_bark.albedo_color = Color("3b2c25")
-	_rock.albedo_color = Color("5e605a")
-	_rock.roughness = 0.92
-	_moss.albedo_color = Color("3f5a3c")
-	_wood.albedo_color = Color("5a4433")
-	_wood.roughness = 0.85
 	_well_glow.albedo_color = Color("0c1416")
 	_well_glow.emission_enabled = true
 	_boat_lantern.albedo_color = Color("3a3428")
@@ -229,9 +224,8 @@ static func _int(x, lo: int, hi: int) -> int:
 func _refresh() -> void:
 	for i in _stone_mat.size():
 		var on: bool = _solved["Bornes"] or i < stones_lit
-		_stone_mat[i].emission_enabled = on
-		_stone_mat[i].emission = Color("8fd8c6")
-		_stone_mat[i].emission_energy_multiplier = 1.4 if on else 0.0
+		_stone_mat[i].set_shader_parameter("emission", Color("8fd8c6"))
+		_stone_mat[i].set_shader_parameter("emission_energy", .55 if on else 0.0)
 	_well_glow.emission = Color("6fb6c8") if _solved["Puits"] else Color("1c3a40")
 	_well_glow.emission_energy_multiplier = 1.5 if _solved["Puits"] else 0.25 * well_nights.size()
 	_boat_lantern.emission = Color("ffc06a")
@@ -269,12 +263,13 @@ func _cyl(top: float, bottom: float, h: float, seg := 10) -> CylinderMesh:
 
 func _build_well(root: Node3D) -> void:
 	# Margelle en pierres taillées
-	var block := BoxMesh.new()
-	block.size = Vector3(0.55, 0.32, 0.3)
+	var blocks: Array[ArrayMesh] = []
+	for i in 4:
+		blocks.append(SURFACE.boulder(40 + i, Vector3(.33, .20, .20), 10))
 	for layer in 3:
 		for i in 12:
 			var a := TAU * (i + 0.5 * layer) / 12
-			_mi(block, _rock, root, Vector3(sin(a) * 1.0, 0.16 + layer * 0.31, cos(a) * 1.0),
+			_mi(blocks[(i * 5 + layer) % 4], _rock, root, Vector3(sin(a) * 1.0, 0.16 + layer * 0.31, cos(a) * 1.0),
 				Vector3(0, a, 0), Vector3(1, 1, 1) * (0.97 + 0.06 * ((i * 7 + layer) % 3)))
 	_mi(_cyl(0.85, 0.85, 0.02, 20), _well_glow, root, Vector3(0, 0.55, 0))
 	# Toit de bois sur deux poteaux, treuil, seau
@@ -296,19 +291,12 @@ func _cyl_shape(r: float, h: float) -> CylinderShape3D:
 	return s
 
 func _build_stones(root: Node3D) -> void:
-	var stone := SphereMesh.new()
-	stone.radius = 0.4
-	stone.height = 0.8
-	stone.radial_segments = 8
-	stone.rings = 5
 	for i in STONES:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color("6a6a62")
-		mat.roughness = 0.9
+		var mat: ShaderMaterial = SURFACE.drape(SURFACE.ROCHE, "5b5850", .7)
 		_stone_mat.append(mat)
 		var p := _stone_pos(i)
 		var h := 1.3 + 0.15 * (i % 3)
-		_mi(stone, mat, root, p + Vector3.UP * h * 0.5, Vector3(0, i * 1.3, 0.04 * (i - 2)), Vector3(0.9, h / 0.8, 0.6))
+		_mi(SURFACE.boulder(70 + i, Vector3(.43, .44, .43), 18), mat, root, p + Vector3.UP * h * 0.5, Vector3(0, i * 1.3, 0.04 * (i - 2)), Vector3(0.9, h / 0.8, 0.6))
 		var cap := SphereMesh.new()
 		cap.radius = 0.32
 		cap.height = 0.18
@@ -333,8 +321,8 @@ func _build_boat(root: Node3D) -> void:
 	# Coque : demi-sections en arc le long de l'axe Z, pointes effilées.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sections := 9
-	var arc := 7
+	var sections := 17
+	var arc := 13
 	var rings: Array = []
 	for i in sections:
 		var t := float(i) / (sections - 1)
@@ -355,12 +343,11 @@ func _build_boat(root: Node3D) -> void:
 				st.add_vertex(v)
 	st.generate_normals()
 	var hull := st.commit()
-	var hull_mat := _wood.duplicate() as StandardMaterial3D
-	hull_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var hull_mat: ShaderMaterial = SURFACE.drape(SURFACE.PLANCHE, "5a4433", .5, 0.0, true)
 	_mi(hull, hull_mat, _boat_root, Vector3.ZERO, Vector3(0, 0, 0.18))
 	var bench := BoxMesh.new()
 	bench.size = Vector3(1.2, 0.05, 0.3)
-	_mi(bench, _bark, _boat_root, Vector3(0, 0.42, 0.3), Vector3(0, 0, 0.18))
+	_mi(bench, _wood, _boat_root, Vector3(0, 0.42, 0.3), Vector3(0, 0, 0.18))
 	for s in [-1, 1]:
 		_mi(_cyl(0.03, 0.03, 2.2, 5), _wood, _boat_root, Vector3(s * 0.9, 0.2, -0.3), Vector3(0.12, 0, PI / 2 - s * 0.2))
 	# Lanterne de proue

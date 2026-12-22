@@ -95,3 +95,6 @@ BUILD-001 résolu dans 07fa65c. Export ARM64 et apksigner verify réussis.
 - FAUNA-002 mineure, ouvert (Claude, 2026-12-22) : les bois du cerf frôlent le sol quand il broute ; peu de bêtes dans les lieux lointains.
 - PERF-007 à mesurer (Claude, 2026-12-22) : aucune mesure sur téléphone depuis la refonte ; environ 100 000 à 325 000 triangles à l'écran selon la vue, 135 à 270 appels de dessin.
 - SOUND-001 à vérifier (Claude, 2026-12-22) : niveaux des sons contrôlés par le calcul, jamais à l'oreille.
+- START-001 → **résolu** (Claude, 2026-12-22, vu sur l'émulateur Android) : la partie commençait avec les racines du repaire devant la caméra ; départ avancé de 5,6 m. Repaire et lieux étranges passés aux matières scannées (`SURFACE.drape`).
+- UI-007 → **résolu** (Claude, 2026-12-22) : « Faim » passait à la ligne et chevauchait l'objectif en forme de créature.
+- BOOT-003 → **résolu** (Claude, 2026-12-22) : le logo Godot s'affichait avant l'intro du studio ; fond noir à la place.

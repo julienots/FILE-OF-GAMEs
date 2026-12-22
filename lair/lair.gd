@@ -15,6 +15,7 @@ extends Node3D
 
 signal changed
 
+const SURFACE = preload("res://kit/surface.gd")
 const VERSION := 1
 const MeshMerge = preload("res://common/mesh_merge.gd")
 const RADIUS := 5.2
@@ -47,21 +48,15 @@ var visits := 0
 
 var _deco: Array[Node3D] = [null, null]
 var _water_mat := StandardMaterial3D.new()
-var _bark := StandardMaterial3D.new()
-var _moss := StandardMaterial3D.new()
-var _stone := StandardMaterial3D.new()
 var _glow := StandardMaterial3D.new()
+var _bark: ShaderMaterial = SURFACE.drape(SURFACE.ECORCE, "35281f", .9)
+var _moss: ShaderMaterial = SURFACE.drape(SURFACE.HERBE, "2c3a22", 1.0, .9)
+var _stone: ShaderMaterial = SURFACE.drape(SURFACE.ROCHE, "504e47", .8)
 var _body := StaticBody3D.new()
 var _inside_last := false
 var _t := 0.0
 
 func _ready() -> void:
-	_bark.albedo_color = Color("3b2c25")
-	_bark.roughness = 0.95
-	_moss.albedo_color = Color("3f5a3c")
-	_moss.roughness = 1.0
-	_stone.albedo_color = Color("5c5f5a")
-	_stone.roughness = 0.9
 	_glow.albedo_color = Color("9fe8d8")
 	_glow.emission_enabled = true
 	_glow.emission = Color("6fd6c2")
@@ -84,7 +79,7 @@ func _ready() -> void:
 	light.name = "Lueur"
 	light.position = Vector3(0, 2.2, -1.0)
 	light.light_color = Color("7fd9c8")
-	light.light_energy = 0.9
+	light.light_energy = 2.0
 	light.omni_range = 7.5
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 20.0
@@ -221,31 +216,9 @@ func _ring_point(angle: float, r: float) -> Vector3:
 	return Vector3(sin(angle) * r, 0, cos(angle) * r)
 
 func _rock(seed_value: int, size: float) -> ArrayMesh:
-	## Rocher : sphère déformée par un bruit déterministe.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
-	var sphere := SphereMesh.new()
-	sphere.radial_segments = 10
-	sphere.rings = 6
-	sphere.radius = size
-	sphere.height = size * 1.3
-	var arrays := sphere.get_mesh_arrays()
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var offsets := {}
-	for i in verts.size():
-		var key := Vector3i(roundi(verts[i].x * 100), roundi(verts[i].y * 100), roundi(verts[i].z * 100))
-		if not offsets.has(key):
-			offsets[key] = rng.randf_range(0.82, 1.15)
-		verts[i] = verts[i] * offsets[key]
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	var st := SurfaceTool.new()
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	st.create_from(mesh, 0)
-	st.generate_normals()
-	return st.commit()
+	return SURFACE.boulder(seed_value, Vector3(size, size * .72, size))
 
-func _tube(points: Array, r0: float, r1: float, sides := 6) -> ArrayMesh:
+func _tube(points: Array, r0: float, r1: float, sides := 10) -> ArrayMesh:
 	## Tube effilé le long d'une polyligne (racines, branches).
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -263,7 +236,9 @@ func _tube(points: Array, r0: float, r1: float, sides := 6) -> ArrayMesh:
 		var ring: Array[Vector3] = []
 		for k in sides:
 			var th := TAU * k / sides
-			ring.append(a + (side * cos(th) + up * sin(th)) * r)
+			# Côtes et nœuds du bois : la section n'est jamais un cercle.
+			var knot := 1.0 + .13 * sin(th * 3.0 + i * .7) + .07 * sin(th * 5.0 - i * 1.1) + .10 * sin(i * 1.9 + a.x * 3.0)
+			ring.append(a + (side * cos(th) + up * sin(th)) * r * knot)
 		rings.append(ring)
 	for i in n - 1:
 		for k in sides:
@@ -287,33 +262,27 @@ func _bezier(p0: Vector3, p1: Vector3, p2: Vector3, steps: int) -> Array:
 
 func _build_floor() -> void:
 	var disc := CylinderMesh.new()
-	disc.top_radius = RADIUS + 0.6
+	disc.top_radius = RADIUS + 0.7
 	disc.bottom_radius = RADIUS + 0.8
 	disc.height = 0.06
 	disc.radial_segments = 28
-	var earth := StandardMaterial3D.new()
-	earth.albedo_color = Color("2a2420")
-	earth.roughness = 1.0
+	var earth: ShaderMaterial = SURFACE.drape(SURFACE.FEUILLES_MORTES, "2a2420")
+	earth.set_shader_parameter("fray", RADIUS + 1.0)      # la litière se perd dans l'herbe
 	_mesh(disc, earth, Vector3(0, 0.02, 0))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4417
-	var patch := SphereMesh.new()
-	patch.radius = 0.6
-	patch.height = 0.2
-	patch.radial_segments = 8
-	patch.rings = 3
 	for i in 9:
 		var a := rng.randf() * TAU
 		var r := rng.randf_range(1.0, RADIUS - 0.5)
-		_mesh(patch, _moss, _ring_point(a, r) + Vector3.UP * 0.03, Vector3(0, rng.randf() * TAU, 0),
-			Vector3(rng.randf_range(0.8, 1.8), 0.4, rng.randf_range(0.6, 1.3)))
+		_mesh(SURFACE.boulder(500 + i, Vector3(.62, .16, .62), 18), _moss, _ring_point(a, r) + Vector3.UP * 0.03, Vector3(0, rng.randf() * TAU, 0),
+			Vector3(rng.randf_range(0.8, 1.6), 0.6, rng.randf_range(0.6, 1.3)))
 
 func _build_trunk() -> void:
 	## Le chêne renversé : tronc couché derrière la clairière, dont les racines forment la voûte.
 	var a := Vector3(TRUNK_XZ[0].x, TRUNK_Y[0], TRUNK_XZ[0].y)
 	var b := Vector3(TRUNK_XZ[1].x, TRUNK_Y[1], TRUNK_XZ[1].y)
 	var mid := Vector3(4.5, 1.1, -RADIUS - 2.2)
-	var trunk := _tube(_bezier(a, mid, b, 8), TRUNK_R[0], TRUNK_R[1], 10)
+	var trunk := _tube(_bezier(a, mid, b, 22), TRUNK_R[0], TRUNK_R[1], 26)
 	_mesh(trunk, _bark, Vector3.ZERO)
 	# Collision le long du tronc (le tube visuel n'en a pas) : sphères qui se chevauchent.
 	var pts := _bezier(a, mid, b, 12)
@@ -330,9 +299,7 @@ func _build_trunk() -> void:
 	col.shape = box
 	col.position = Vector3(0, 1.4, -RADIUS - 0.6)
 	_body.add_child(col)
-	var cap := SphereMesh.new()
-	cap.radius = 1.5
-	cap.height = 2.6
+	var cap := SURFACE.boulder(77, Vector3(1.55, 1.35, 1.5), 26)      # galette de terre et de racines arrachées
 	_mesh(cap, _bark, Vector3(0, 1.3, -RADIUS - 0.3), Vector3.ZERO, Vector3(1.0, 1.0, 0.45))
 
 func _build_roots() -> void:
@@ -346,9 +313,9 @@ func _build_roots() -> void:
 		var foot := _ring_point(a, RADIUS + rng.randf_range(0.1, 0.5))
 		if _in_entrance(a):
 			# Au-dessus de l'entrée : racines hautes seulement, pas de pied au sol.
-			foot.y = 3.0
+			foot.y = 2.55
 		var mid := foot * 0.7 + Vector3(0, rng.randf_range(3.6, 4.6), 0)
-		_mesh(_tube(_bezier(foot, mid, top, 9), rng.randf_range(0.18, 0.3), 0.08), _bark, Vector3.ZERO)
+		_mesh(_tube(_bezier(foot, mid, top, 16), .025 if _in_entrance(a) else rng.randf_range(0.18, 0.3), 0.08), _bark, Vector3.ZERO)      # à l'entrée : des bouts de racines qui pendent
 	# Collision : piliers chevauchants (espacement < diamètre), entrée libre.
 	var pillar_r := 0.55
 	var step := (pillar_r * 1.6) / RADIUS
@@ -439,13 +406,9 @@ func _rebuild_slot(i: int) -> void:
 func _build_bed(v: int, root: Node3D) -> void:
 	match v:
 		0:
-			var bed := SphereMesh.new()
-			bed.radius = 1.0
-			bed.height = 0.5
+			var bed := SURFACE.boulder(91, Vector3(1.0, .3, 1.0), 22)
 			_mesh(bed, _moss, Vector3.UP * 0.12, Vector3.ZERO, Vector3(1.2, 0.6, 0.9), root)
-			var tuft := SphereMesh.new()
-			tuft.radius = 0.25
-			tuft.height = 0.3
+			var tuft := SURFACE.boulder(92, Vector3(.27, .17, .25), 12)
 			for k in 6:
 				_mesh(tuft, _moss, Vector3(cos(k * 1.1) * 0.9, 0.18, sin(k * 1.1) * 0.6), Vector3.ZERO, Vector3.ONE, root)
 		1:
@@ -454,8 +417,7 @@ func _build_bed(v: int, root: Node3D) -> void:
 			nest.outer_radius = 1.05
 			nest.rings = 18
 			nest.ring_segments = 8
-			var straw := StandardMaterial3D.new()
-			straw.albedo_color = Color("6b5236")
+			var straw: ShaderMaterial = SURFACE.drape(SURFACE.CHAUME, "6b5236", 0.0, .5)
 			_mesh(nest, straw, Vector3.UP * 0.2, Vector3.ZERO, Vector3(1.1, 0.8, 0.9), root)
 			var feather := CylinderMesh.new()
 			feather.top_radius = 0.005
@@ -471,8 +433,7 @@ func _build_bed(v: int, root: Node3D) -> void:
 			var mattress := CapsuleMesh.new()
 			mattress.radius = 0.45
 			mattress.height = 2.0
-			var cloth := StandardMaterial3D.new()
-			cloth.albedo_color = Color("8a7a56")
+			var cloth: ShaderMaterial = SURFACE.drape(SURFACE.TOILE, "8a7a56", .3)
 			_mesh(mattress, cloth, Vector3.UP * 0.18, Vector3(0, 0.3, PI / 2), Vector3(1, 1, 0.45), root)
 			var stripe := TorusMesh.new()
 			stripe.inner_radius = 0.44
@@ -496,10 +457,7 @@ func _build_trophy(v: int, root: Node3D) -> void:
 			body.bottom_radius = 0.16
 			body.height = 0.36
 			body.radial_segments = 8
-			var iron := StandardMaterial3D.new()
-			iron.albedo_color = Color("2e2d2b")
-			iron.metallic = 0.7
-			iron.roughness = 0.5
+			var iron: ShaderMaterial = SURFACE.drape(SURFACE.ROUILLE, "2e2d2b", 0.0, .5)
 			var glass := StandardMaterial3D.new()
 			glass.albedo_color = Color("3a3428")
 			glass.roughness = 0.1
@@ -520,10 +478,7 @@ func _build_trophy(v: int, root: Node3D) -> void:
 			bell.bottom_radius = 0.34
 			bell.height = 0.45
 			bell.radial_segments = 14
-			var bronze := StandardMaterial3D.new()
-			bronze.albedo_color = Color("7d6234")
-			bronze.metallic = 0.85
-			bronze.roughness = 0.45
+			var bronze: ShaderMaterial = SURFACE.drape(SURFACE.ROUILLE, "7d6234", 0.0, .7)
 			_mesh(bell, bronze, Vector3(0, 0.95, 0), Vector3(0, 0, 0.35), Vector3.ONE, root)
 			var crown := SphereMesh.new()
 			crown.radius = 0.16

@@ -205,7 +205,7 @@ func footing(p: Vector3) -> String:
 	return "heavy" if player.monster and species in [3, 4, 7] else "step"
 
 func lair_door() -> Vector3:
-	return WORLD.LAIR + Basis(Vector3.UP, WORLD.LAIR_YAW) * Vector3(0, 0.2, WORLD.LAIR_CLEAR - 2.0)
+	return WORLD.LAIR + Basis(Vector3.UP, WORLD.LAIR_YAW) * Vector3(0, 0.2, WORLD.LAIR_CLEAR + 3.6)      # assez loin pour que la caméra soit sortie des racines
 
 func clock_text() -> String:
 	var h := fposmod(18.0 + air.clock / 10.0, 24.0)

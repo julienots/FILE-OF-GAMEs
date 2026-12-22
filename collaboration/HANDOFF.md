@@ -1,6 +1,6 @@
 # Relais Claude → Julien / Claude Inter · 2026-12-22 · Tournant réaliste
 - Branche `claude/realisme`, partie de `inter/repaire` 3ee8ae5 (avance rapide possible). Cahier : `CAHIER_REALISME.md`.
-- Règles, sauvegarde v1 et campagne inchangées : seule la matière change. Aucun fichier de lair/, narrative/ ou social/ réécrit.
+- Règles, sauvegarde v1 et campagne inchangées : seule la matière change. Aucun fichier de narrative/ ou social/ réécrit ; dans lair/ et places/, seuls formes et matériaux changent.
 - Outils à connaître : `kit/surface.gd` (matières scannées, une couche par instance), `kit/props/props.gd` (meubles), `kit/human/` (18 corps), `kit/beasts/` (monstres et bêtes), `kit/haunt/` (épouvantails, manège, train), `kit/lumieres.gd`.
 - **Piège du rendu Compatibility** : huit lumières au plus par maillage, y compris celles fondues par la distance. `kit/lumieres.gd` n'en garde que sept au rendu, les plus proches de l'œil. Toute nouvelle OmniLight3D fixe doit avoir `distance_fade_enabled`, sinon elle prend une place partout.
 - Rampe d'un marchepied : son arête haute doit affleurer le plancher. 5 cm plus bas, le joueur bute.

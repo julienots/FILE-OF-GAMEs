@@ -85,7 +85,12 @@ func status(o:String,s:String,j:String):
 	stats=s
 	journal=j
 	if is_instance_valid(mission): mission.text=o
-	if is_instance_valid(metrics): metrics.text=s
+	if is_instance_valid(metrics): metrics.text=short_stats()
+
+func short_stats()->String:
+	## En jeu, la forme se voit à l'écran : sans elle, la ligne tient toujours sur sa hauteur.
+	var i:=stats.find(" · ")
+	return stats.substr(i+3) if i>0 else stats
 
 func track(h:Vector3,w:Array,lair=null,places:=[]):
 	## places : [[position, résolu], ...] pour les lieux déjà découverts.
@@ -261,7 +266,7 @@ func redraw():
 	if page=="play":
 		panel(23,18,406,112,0.06)
 		slab(23,18,4,112,PAPER)
-		metrics=label_at(stats,39,22,375,23,14,COPPER)
+		metrics=label_at(short_stats(),39,22,375,23,13,COPPER)
 		mission=label_at(objective,39,46,373,78,15)
 		mission.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 		btn("Plan","map",w-184,18,74,48)
