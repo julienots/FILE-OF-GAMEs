@@ -363,7 +363,7 @@ def flesh_paint(b, base="a89e8f", kind="m", tones=(), joints=(), dirt=.55, cloth
         for i, n in enumerate(b.names):
             m = np.abs(knd - i - 1) < .5
             if n == "dent":
-                q = lerp(np.tile(rgb("4a2c1a"), (len(P), 1)), rgb("cbbb93"), ss(.05, .6, t)) * (.85 + .3 * noise(P, .006 * k, 3)[:, None])
+                q = lerp(np.tile(rgb("4a2c1a"), (len(P), 1)), rgb("cbbb93"), ss(.0, .38, t)) * (.85 + .3 * noise(P, .006 * k, 3)[:, None])
                 c[m], ro[m], gl[m] = q[m], .3, 0
             if n == "griffe":
                 q = lerp(np.tile(rgb("6b5a44"), (len(P), 1)), rgb("1d1613"), ss(.2, .9, t))

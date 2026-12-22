@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://45s5hypw25ml"
-path="res://.godot/imported/gorge_nor.png-80e3b93adb56a08402bade2569bad941.ctex"
+path.s3tc="res://.godot/imported/gorge_nor.png-80e3b93adb56a08402bade2569bad941.s3tc.ctex"
+path.etc2="res://.godot/imported/gorge_nor.png-80e3b93adb56a08402bade2569bad941.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://kit/beasts/gorge_nor.png"
-dest_files=["res://.godot/imported/gorge_nor.png-80e3b93adb56a08402bade2569bad941.ctex"]
+dest_files=["res://.godot/imported/gorge_nor.png-80e3b93adb56a08402bade2569bad941.s3tc.ctex", "res://.godot/imported/gorge_nor.png-80e3b93adb56a08402bade2569bad941.etc2.ctex"]
 
 [params]
 

@@ -62,7 +62,7 @@ func go(seconds: float, speed: float) -> void:
 	for i in n:
 		var dt := 1.0 / 60.0
 		beast.position.z -= speed * dt
-		phase = fmod(phase + dt * (3.0 + speed * 1.9), TAU)
+		phase = fmod(phase + dt * beast._omega(speed), TAU)
 		clock += dt
 		beast.animate(dt, speed, phase, clock, 0.0, clampf(-speed * 0.012, -0.14, 0.0), 0.0)
 
@@ -131,7 +131,7 @@ func shots(n: String, what: Array) -> void:
 	if all or "profil" in what:
 		var im := []
 		for i in 6:
-			go(0.13 if k < 2.0 else 0.75, v)
+			go(0.13 if k < 2.0 else 0.6, v)
 			view(Vector3(5.2, 1.5, 0), Vector3(0, 1.1, 0), 36)
 			im.append(await grab())
 		strip(n + "_profil", im)

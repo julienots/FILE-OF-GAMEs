@@ -115,7 +115,7 @@ def finish(b, vs):
     d, i = cKDTree(c).query(V, workers=S.WK)
     deep = ss(1.55, 1.05, d / np.maximum(rr[i], .05) + .12 * noise(V, .05, 3))
     inn = deep * (V[:, 2] < -.35)
-    wound = sores(b, (1 - b.tr) * b.sac, .63, .13)
+    wound = sores(b, (1 - b.tr) * b.sac, .70, .11)
     ins = np.maximum(inn, wound)
     b.push(-wound * .010 + inn * ridge(V, .06, 3, 41) * .010, 1)
     ey = np.max([ss(.0150, .0136, np.linalg.norm(V - e, axis=1)) for e in b.eye], 0)
@@ -154,12 +154,18 @@ def finish(b, vs):
         c = lerp(c, c * .25, ss(-.72, -.50, P[:, 2]) * A[:, 3] * (np.abs(P[:, 0]) < .3) * (P[:, 2] < -.2))
         gl = .5 * e
         return c, lerp(ro, .15, e), gl, ao
-    det, col = flesh_paint(b, base="8d7a6c", joints=joints, dirt=.45, cloth="4a3d30", mould="241d16", post=post, scale=1.6, tones=(("9a8f86", .6, .5, -.2, .6), ("7d4f52", .35, .60, .0, .55), ("8c8a5a", .3, .35, .15, .6)))
+    det, col = flesh_paint(b, base="7c6c60", joints=joints, dirt=.45, cloth="4a3d30", mould="241d16", post=post, scale=1.6, tones=(("9a8f86", .6, .5, -.2, .6), ("7d4f52", .35, .60, .0, .55), ("8c8a5a", .3, .35, .15, .6)))
     b.bake(A, col, det, S.Occ(b.F))
     r, mp = human_rig(b, [("bassin", "root", .20), ("ventre", "spine04", .20), ("torse", "spine03", .2), ("epaules", "spine01", .2), ("cou", "neck01", .07), ("cou2", "neck03", .06)])
     r.add("sac", C + A_([0, 0, .1]), "ventre", to=C + A_([0, -.25, -.2]), r=.42)
     for x, n in ((1, "D"), (-1, "G")):
         r.add("levre" + n, MAW[2] + A_([x * .34, 0, .22]), "sac", to=MAW[2] + A_([x * .22, 0, .0]), r=.13)
+    # Membres épais : sans cela l'os du sac, très large, capterait coudes et genoux.
+    for i, n in enumerate(r.names):
+        for k, v in (("avantbras", .14), ("bras", .15), ("cuisse", .19), ("tibia", .16), ("main", .10), ("pied", .11)):
+            if n.startswith(k):
+                r.rad[i] = v
+                break
     r.finish()
     nm = r.names
 
@@ -169,11 +175,8 @@ def finish(b, vs):
     mp = [m for m in mp if m[1] not in ("bassin", "ventre", "torse", "epaules")]
     w = Wardrobe(b.V, b.N, r)
     for x in (-1, 1):
-        q = [b.fl.surf(C, (x * .9, y, z), .05) if False else surf(b, (x * a, y, z)) for a, y, z in ((.9, .35, -.35), (1., .30, .05), (.9, .32, .45), (.55, .35, .8))]
-        w.panel(q, .62, "toile", "5a5142", nu=12, nv=7, gather=1.15, fall=(x * .4, -1, .1), seed=2 + x, gap=.02, soft=.8, part=(0, 1) if x > 0 else (1, 0))
-    for x in (-1, 1):
         q = [surf(b, (x * a, y, z)) for a, y, z in ((.15, .75, .25), (.5, .7, .1), (.8, .45, -.15))]
-        w.panel(q, .40, "toile", "51493b", nu=7, nv=5, gather=1.2, fall=(x * .4, -.6, -.5), seed=6 + x, gap=.02, soft=.8, part=(.1, .7))
+        w.panel(q, .62, "toile", "51493b", nu=10, nv=8, gather=1.6, taper=.7, fall=(x * .5, -.7, .3), seed=6 + x, gap=.02, soft=.8, part=(.1, .7))
     # Bave et glaires en fils dans la gueule.
     rng = np.random.default_rng(3)
     for i in range(6):

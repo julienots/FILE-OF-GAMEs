@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bwdhqb3j6l5ld"
-path="res://.godot/imported/mariee_diff.png-a3eff34d96cc62c5c5d8c7162c87c747.ctex"
+path.s3tc="res://.godot/imported/mariee_diff.png-a3eff34d96cc62c5c5d8c7162c87c747.s3tc.ctex"
+path.etc2="res://.godot/imported/mariee_diff.png-a3eff34d96cc62c5c5d8c7162c87c747.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://kit/beasts/mariee_diff.png"
-dest_files=["res://.godot/imported/mariee_diff.png-a3eff34d96cc62c5c5d8c7162c87c747.ctex"]
+dest_files=["res://.godot/imported/mariee_diff.png-a3eff34d96cc62c5c5d8c7162c87c747.s3tc.ctex", "res://.godot/imported/mariee_diff.png-a3eff34d96cc62c5c5d8c7162c87c747.etc2.ctex"]
 
 [params]
 

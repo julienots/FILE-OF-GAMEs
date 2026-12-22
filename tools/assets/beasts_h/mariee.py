@@ -62,6 +62,13 @@ def build():
     # Corsage : du bassin aux aisselles, manches arrachées, bas en lambeaux.
     bod = b.grp("spine*", "root", "pelvis*", "breast*", "clavicle*", "shoulder*", "upperleg01*")
     b.tr = wrap(b, bod, t - .93, 0, 2., (.012, .007))
+    # Corset baleiné : bourrelets verticaux, taille étranglée, laçage au milieu du ventre.
+    tors = ss(.04, .10, t) * ss(.90, .84, t) * b.tr * b.grp("spine*", "root", "pelvis*", "breast*", "clavicle*", "shoulder*")
+    an = np.arctan2(V[:, 0] - 0, dv)
+    b.bone = tors * np.abs(np.cos(an * 7)) ** 6
+    b.lace = tors * ss(.16, .10, np.abs(an)) * ss(.25, .6, np.abs(np.cos(t * 62 + np.sign(an) * an * 9)))
+    b.push(b.bone * .0075 + b.lace * .006 - tors * .016 * np.exp(-((t - .34) / .16) ** 2), 1)
+    b.cors = tors
     for s, c in ((".R", .55), (".L", .15)):
         a = limbc(V, H["upperarm01" + s], H["lowerarm01" + s])[0]
         b.tr = np.maximum(b.tr, wrap(b, b.grp("upperarm*" if s == ".R" else "upperarm01.L", "clavicle" + s, "shoulder01" + s), a - c, 11, .74, (.008, .008)))
@@ -98,7 +105,7 @@ def finish(b, vs):
             b.tag[len(b.spikes)] = own
             b.spikes.append(B.spike(p, e, rng.uniform(.0032, .0048), n=5, rings=2, tip=.3) + ("dent",))
     claws(b, .040, .0075)
-    A = np.stack([vein, b.tr, b.curv(14), ins, np.zeros(len(V)), ey], 1)
+    A = np.stack([vein, b.tr, b.curv(14), ins, np.zeros(len(V)), ey, b.cors, b.bone, b.lace], 1)
     head = b.grp(*HEAD)
     keep = np.clip(.2 + .8 * head + .5 * b.grp("wrist*", "metacarpal*", "finger*", "toe*"), 0, 1)
     hc = on(h, "head", hp(h, [0, 1.6, -.05]))
@@ -106,7 +113,12 @@ def finish(b, vs):
     joints = [(H[k + s], r) for s in (".R", ".L") for k, r in (("lowerarm01", .14), ("wrist", .12), ("foot", .12), ("lowerleg01", .15))]
 
     def post(P, N, A, c, ro, gl, ao):
-        e = A[:, 5]
+        e, cs, bn, lc = A[:, 5:9].T
+        # Satin jauni du corset : sombre entre les baleines, coutures usées, lacet noir.
+        c = lerp(c, c * [.58, .56, .56], cs * (1 - bn) * .8)
+        c = lerp(c, rgb("4b1815"), cs * .75 * ss(.18, .5, fbm(P * [1, .6, 1], .16, 4, 81)))
+        c = lerp(c, rgb("17120f"), ss(.25, .6, lc))
+        ro = lerp(ro, .62, cs)
         d = np.min([np.linalg.norm(P - q, axis=1) for q in b.eye], 0)
         c = lerp(c, lerp(np.tile(rgb("c9c8b4"), (len(P), 1)), rgb("70211b"), .5 * ss(.3, .8, ridge(P, .006, 2, 3))), e)
         f = h.pR["head"] @ A_([0, 0, -1])
@@ -120,7 +132,7 @@ def finish(b, vs):
         hd = ss(.17, .11, np.linalg.norm(P - hc, axis=1))
         c = lerp(c, rgb("17100f"), np.clip(run, 0, 1) * .85 * (1 - e) * hd * (1 - A[:, 3]))
         return c, lerp(ro, .12, e), .55 * e, ao
-    det, col = flesh_paint(b, base="8c8a7e", kind="f", joints=joints, dirt=.42, cloth="b0a68e", mould="4a4230", post=post)
+    det, col = flesh_paint(b, base="8c8a7e", kind="f", joints=joints, dirt=.42, cloth="9b9484", mould="4a4230", post=post)
     b.bake(A, col, det, S.Occ(b.F))
     r, mp = human_rig(b, [("bassin", "root", .13), ("ventre", "spine04", .11), ("torse", "spine03", .12), ("epaules", "spine01", .12), ("cou", "neck01", .07), ("cou2", "neck03", .055)])
     # Traîne et voile : deux chaînes qui raclent le sol.

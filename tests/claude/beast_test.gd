@@ -79,7 +79,7 @@ func run() -> void:
 		for v in [1.2, 2.8, top]:
 			b.position = Vector3.ZERO
 			var s := slide(b, v, 0.5, func(x): return 3.0 + x * 1.9)
-			check(s < 0.03 and stance > 150 and moved > 0.04, "%s à %.1f m/s : glissement %.2f cm sur %d images d'appui, pied levé %.0f cm/image" % [n, v, s * 100.0, stance, moved * 100.0])
+			check(s < 0.03 and stance > 150 and moved > 0.04 and moved < 0.45, "%s à %.1f m/s : glissement %.2f cm sur %d images d'appui, pied levé %.0f cm/image" % [n, v, s * 100.0, stance, moved * 100.0])
 		# Attaque : anticipation, coup, retour ; quelque chose doit avancer nettement.
 		b.position = Vector3(50, 0, 50)
 		for i in 90:
@@ -142,7 +142,7 @@ func giant() -> void:
 	for v in [0.8, 1.7, 3.7]:
 		b.position = Vector3.ZERO
 		var s := slide(b, v, 0.15, func(x): return maxf(x, 0.9))
-		check(s < 0.03 and stance > 150 and moved > 0.04, "grand_noye à %.1f m/s : glissement %.2f cm sur %d images d'appui, pied levé %.0f cm/image" % [v, s * 100.0, stance, moved * 100.0])
+		check(s < 0.03 and stance > 150 and moved > 0.04 and moved < 0.45, "grand_noye à %.1f m/s : glissement %.2f cm sur %d images d'appui, pied levé %.0f cm/image" % [v, s * 100.0, stance, moved * 100.0])
 	b.strike()
 	b.cry()
 	b.crouch = 1.4

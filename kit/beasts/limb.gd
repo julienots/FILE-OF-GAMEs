@@ -443,10 +443,16 @@ func _gait(dt: float, speed: float) -> void:
 		var f := fposmod(cyc + lerpf(l.walk, l.run, run_k), 1.0)
 		var home := l.foot0.rotated(Vector3.UP, clampf(yaw_rate * 0.10, -0.35, 0.35))
 		if l.swing:
-			var go := maxf((f - duty) / (1.0 - duty), 0.0) if f >= duty else 1.0
-			# À l'arrêt le cycle est lent : le pas se termine à son propre rythme.
-			l.s = maxf(l.s + dt / maxf((1.0 - duty) * period, 0.16) * (0.9 if mov > 0.5 else 1.5), go if mov > 0.5 and go < 1.0 else 0.0)
-			if mov > 0.5 and f < duty and l.s > 0.55:
+			var span := (1.0 - duty) * period
+			if mov > 0.5:
+				# Le pied arrive quand la phase boucle ; parti en retard ou hors phase, il se hâte sans jamais sauter.
+				var left := (1.0 - f) * period if f >= duty else (1.0 - l.s) * span * 0.6
+				left = maxf(left, (1.0 - l.s) * maxf(0.12, span * 0.45))
+				l.s += (1.0 - l.s) * dt / maxf(left, dt)
+			else:
+				# À l'arrêt le cycle est lent : le pas se termine à son propre rythme.
+				l.s += dt * 1.5 / clampf(span, 0.16, 1.2)
+			if l.s > 0.985:
 				l.s = 1.0
 			if l.s >= 1.0:
 				l.s = 1.0

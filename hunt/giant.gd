@@ -47,13 +47,34 @@ var eye_light: OmniLight3D
 var voice := AudioStreamPlayer3D.new()
 var steps := AudioStreamPlayer3D.new()
 
+## Corps sculpté (kit/beasts/grand_noye) ; absent, l'ancien corps assemblé reste en place.
+const BODY := "res://kit/beasts/grand_noye"
+var beast: Node3D
+
 func _ready() -> void:
-	_build()
+	if ResourceLoader.exists(BODY + ".gd") and ResourceLoader.exists(BODY + ".glb"): _embody()
+	else: _build()
 	for p in [voice, steps]:
 		p.unit_size = 14.0
 		p.max_distance = 90.0
 		add_child(p)
 	_place()
+
+## Le corps sculpté porte l'image ; hips, torso, head et jaw restent les repères que lit et écrit le comportement.
+func _embody() -> void:
+	beast = load(BODY + ".gd").new()
+	add_child(beast)
+	hips = Node3D.new()
+	hips.position = Vector3(0, 4.6, 0)
+	add_child(hips)
+	torso = Node3D.new()
+	hips.add_child(torso)
+	head = Node3D.new()
+	head.position = Vector3(0, 3.1, -1.7)
+	torso.add_child(head)
+	jaw = Node3D.new()
+	head.add_child(jaw)
+	_eye_light()
 
 func _build() -> void:
 	hips = Node3D.new()
@@ -164,6 +185,9 @@ func _build() -> void:
 		R.rod(jt, Vector3(x, -0.38, -0.62), Vector3(x, -0.18, -0.66), 0.03, 0.004, BONE, 4)
 	R.rod(jt, Vector3(0, -0.4, -0.5), Vector3(0.05, -1.5, -0.6), 0.06, 0.02, Color("6a1a22"), 5)
 	R.part(jaw, jt)
+	_eye_light()
+
+func _eye_light() -> void:
 	eye_light = OmniLight3D.new()
 	eye_light.position = Vector3(0, 0.6, -1.6)
 	eye_light.light_color = Color("9fffc8")
@@ -302,11 +326,13 @@ func _grab(player: Node3D) -> void:
 	away.y = 0.0
 	if player is CharacterBody3D:
 		player.velocity += away.normalized() * 9.0 + Vector3.UP * 5.0
+	if beast: beast.strike()
 	hunt.hurt(GRAB, "Le Grand Noyé t'écrase dans sa main.")
 
 func _roar(level: float) -> void:
 	_roar_t = 7.0
 	jaw.rotation.x = 0.8
+	if beast: beast.cry()
 	if hunt.dread.bank.has("roar"):
 		voice.stream = hunt.dread.bank["roar"]
 		voice.volume_db = linear_to_db(level) + 2.0
@@ -316,17 +342,27 @@ func _roar(level: float) -> void:
 	hunt.player.shake = maxf(hunt.player.shake, 0.3 * level * clampf(1.0 - d / 45.0, 0.0, 1.0))
 
 func _animate(speed: float, dt: float) -> void:
-	_phase += dt * speed * 0.75
-	var swing := sin(_phase) * minf(1.0, speed / WALK)
-	legs[0].rotation.x = 0.42 * swing
-	legs[1].rotation.x = -0.42 * swing
-	arms[0].rotation.x = -0.3 * swing + 0.08 * sin(_phase * 0.5)
-	arms[1].rotation.x = 0.3 * swing
+	_phase += dt * speed * (beast.RATE if beast else 0.75)
+	if not beast:
+		var swing := sin(_phase) * minf(1.0, speed / WALK)
+		legs[0].rotation.x = 0.42 * swing
+		legs[1].rotation.x = -0.42 * swing
+		arms[0].rotation.x = -0.3 * swing + 0.08 * sin(_phase * 0.5)
+		arms[1].rotation.x = 0.3 * swing
 	if state != "sleep":
 		hips.position.y = 4.6 - 0.18 * absf(cos(_phase)) * minf(1.0, speed / WALK)
 	torso.rotation.x = 0.12 + 0.04 * sin(_phase * 2.0) + (0.25 if state == "sleep" else 0.0)
 	head.rotation.z = 0.12 * sin(Time.get_ticks_msec() * 0.0007) + (0.35 if state == "peer" else 0.0)
 	jaw.rotation.x = move_toward(jaw.rotation.x, 0.12 + 0.05 * sin(_phase * 3.0), dt * 0.8)
+	if beast:
+		beast.crouch = maxf(0.0, 4.4 - hips.position.y)
+		beast.gape = jaw.rotation.x
+		beast.peer = 1.0 if state == "peer" else 0.0
+		beast.sleep = 1.0 if state == "sleep" else 0.0
+		beast.set_fx(0.0, 0.0, 0.55, eye_light.light_energy * 1.6)
+		beast.animate(dt, speed, _phase, 0.0)
+		# La lueur suit les orbites.
+		head.global_transform = beast.global_transform * beast.pose[beast.ix["tete"]]
 	# Un pas lourd à chaque demi-foulée : la terre tremble, on l'entend de loin.
 	var step := int(floor(_phase / PI))
 	if step != _last_step and speed > 0.0:

@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxmijhs8px6y0"
-path="res://.godot/imported/gorge_diff.png-e38afaa5849e21bed1655bb384a4341f.ctex"
+path.s3tc="res://.godot/imported/gorge_diff.png-e38afaa5849e21bed1655bb384a4341f.s3tc.ctex"
+path.etc2="res://.godot/imported/gorge_diff.png-e38afaa5849e21bed1655bb384a4341f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://kit/beasts/gorge_diff.png"
-dest_files=["res://.godot/imported/gorge_diff.png-e38afaa5849e21bed1655bb384a4341f.ctex"]
+dest_files=["res://.godot/imported/gorge_diff.png-e38afaa5849e21bed1655bb384a4341f.s3tc.ctex", "res://.godot/imported/gorge_diff.png-e38afaa5849e21bed1655bb384a4341f.etc2.ctex"]
 
 [params]
 

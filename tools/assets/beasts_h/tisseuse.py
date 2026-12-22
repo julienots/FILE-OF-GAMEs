@@ -158,6 +158,8 @@ def finish(b, vs):
             o = np.cross(tg, rng.normal(size=3))
             o /= np.linalg.norm(o)
             rr = np.interp(t[k], np.linspace(0, 1, 6), [.08, .060, .046, .036, .022, .010]) * .8
+            nm = "%s%s" % ("AB"[i], "D" if x > 0 else "G")
+            b.tag[len(b.spikes)] = ("hanche" if t[k] < .40 else "tige" if t[k] < .84 else "crochet") + nm
             b.spikes.append(B.spike(c[k] + o * rr, c[k] + o * (rr + rng.uniform(.06, .13)) + tg * .06, .0065, n=3, rings=2, tip=.05) + ("epine",))
     A = np.stack([vein, tr, b.curv(16), ins, np.zeros(len(V)), ey, b.legm, b.ab, seam], 1)
     head = b.grp(*HEAD)
@@ -180,8 +182,8 @@ def finish(b, vs):
         ro = lerp(ro, .36 + .12 * noise(P, .02, 53), k)
         # Abdomen : peau translucide, violacée, tachée de plaques sombres symétriques.
         sy = P * [0, 1, 1] + np.abs(P[:, :1]) * [1, 0, 0]
-        c = lerp(c, lerp(np.tile(rgb("8f7f7a"), (len(P), 1)), rgb("54343f"), ss(-.4, .5, fbm(P, .30, 4, 54))), ab * .65)
-        c = lerp(c, rgb("1d1417"), ab * .88 * ss(.12, .34, fbm(sy, .24, 3, 55) + .25 * ss(1.6, 2.1, P[:, 1])))
+        c = lerp(c, lerp(np.tile(rgb("6b645d"), (len(P), 1)), rgb("3b2e33"), ss(-.4, .5, fbm(P, .30, 4, 54))), ab * .88)
+        c = lerp(c, rgb("1d1417"), ab * .62 * ss(.02, .50, fbm(sy, .24, 3, 55) + .25 * ss(1.6, 2.1, P[:, 1])))
         c = lerp(c, rgb("2f3553"), ab * .7 * ss(.3, .9, A[:, 0]))
         ro = lerp(ro, .34, ab * .8)
         c = lerp(c, rgb("a9a493"), e)
@@ -229,11 +231,14 @@ def finish(b, vs):
         fr = np.cos(a)
         o = on(h, "head", hp(h, [.028 * np.sin(a), 1.715, -.035 - .030 * fr]))
         q = b.fl.surf(o, R @ A_([np.sin(a), .85, -fr]), .03)
-        L = rng.uniform(.50, .80) if fr < .3 else rng.uniform(.34, .60)
+        if abs(a) < .55 and i % 2:
+            continue                                                    # la gueule doit se voir entre les mèches
+        L = rng.uniform(.50, .80) if fr < .3 else rng.uniform(.30, .58)
+        nar = .55 if abs(a) < .6 else 1.
         out = A_([np.sin(a), 0, -fr])
         side = A_([np.cos(a), 0, np.sin(a)]) * rng.normal() * .03
         w.ribbon([q + A_([0, .006, 0]), q + out * .062 + A_([0, -.08, 0]), q + out * .078 + side + A_([0, -L * .5, 0]), q + out * .055 + side * 2 + A_([0, -L, 0])],
-                 [.026, .036, .034, .018], tint=["4a392e", "5c4838", "3d3028"][i % 3], n=6, part=(i % 5 * .2, i % 5 * .2 + .2), face=out, seed=i, soft=.8, gap=.010, stick=True)
+                 A_([.026, .036, .034, .018]) * nar, tint=["4a392e", "5c4838", "3d3028"][i % 3], n=6, part=(i % 5 * .2, i % 5 * .2 + .2), face=out, seed=i, soft=.8, gap=.010, stick=True)
     nm = r.names
     nh = 11
     off = np.cumsum([0] + [len(p[0]) for p in w.p])
