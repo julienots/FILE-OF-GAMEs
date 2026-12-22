@@ -7,6 +7,7 @@ extends Node3D
 ## Repère local : façade et porte d'entrée en z = +4 (comme les maisons), fond en z = -8, x de -8 à 8.
 ## Rez-de-chaussée y = 0, étage y = FLOOR. Les modèles regardent vers -Z (cap 0).
 
+const PROPS = preload("res://kit/props/props.gd")
 const FRAME := Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 44))
 const NAME := "LE MANOIR"
 const FLOOR := 3.4
@@ -82,20 +83,20 @@ const SPOTS := {
 	"fauteuil": [Vector3(6.3, 0, -1.75), PI, "sit", "salon_mid", "tricote"],
 	"piano": [Vector3(3.5, 0, -1.75), 0.0, "sit", "salon_mid", "joue du piano"],
 	"fenetre_salon": [Vector3(5.0, 0, 3.35), PI, "stand", "salon", "regarde dehors"],
-	"lire": [Vector3(6.3, 0, -4.1), PI, "sit", "library", "lit"],
+	"lire": [Vector3(6.2, 0, -4.1), PI, "sit", "library", "lit"],
 	"bureau": [Vector3(3.8, 0, -6.55), 0.0, "sit", "library", "écrit une lettre"],
-	"rayons": [Vector3(7.05, 0, -5.8), -PI * 0.5, "stand", "library", "cherche un livre"],
+	"rayons": [Vector3(6.75, 0, -5.8), -PI * 0.5, "stand", "library", "cherche un livre"],
 	"horloge": [Vector3(-1.55, 0, 3.0), PI * 0.5, "stand", "hall", "remonte l'horloge"],
 	"porte": [Vector3(0, 0, 3.35), PI, "stand", "entree", "vérifie la porte"],
-	"jouer": [Vector3(-4.6, FLOOR, 0.4), -PI * 0.5, "stand", "enfants", "fait une réussite"],
-	"jouer2": [Vector3(-5.6, FLOOR, -0.9), 0.4, "stand", "enfants", "huile le mécanisme d'une boîte à musique"],
+	"jouer": [Vector3(-5.2, FLOOR, 0.85), 0.0, "stand", "enfants", "fait une réussite"],
+	"jouer2": [Vector3(-4.75, FLOOR, -1.95), 0.0, "stand", "enfants", "huile le mécanisme d'une boîte à musique"],
 	"fenetre_enfants": [Vector3(-5.0, FLOOR, 3.35), PI, "stand", "enfants", "guette la grand-rue à la vitre"],
-	"coiffeuse": [Vector3(3.6, FLOOR, 3.0), PI, "sit", "maitre_mid", "se coiffe"],
-	"armoire": [Vector3(3.3, FLOOR, 0.0), PI * 0.5, "stand", "maitre_mid", "range le linge"],
+	"coiffeuse": [Vector3(3.5, FLOOR, 2.62), PI, "sit", "maitre_mid", "se coiffe"],
+	"armoire": [Vector3(4.05, FLOOR, 0.0), PI * 0.5, "stand", "maitre_mid", "range le linge"],
 	"fenetre_maitre": [Vector3(7.3, FLOOR, 1.5), -PI * 0.5, "stand", "maitre_mid", "guette la forêt"],
 	"lavabo": [Vector3(4.0, FLOOR, -7.15), 0.0, "stand", "bain", "se lave le visage"],
 	"baignoire": [Vector3(5.6, FLOOR, -5.2), -PI * 0.5, "stand", "bain", "fait couler un bain"],
-	"bascule": [Vector3(-6.6, FLOOR, -4.4), PI * 0.5, "sit", "grandmere", "se balance en fredonnant"],
+	"bascule": [Vector3(-6.6, FLOOR, -4.4), -PI * 0.5, "sit", "grandmere", "se balance en fredonnant"],
 	"prier": [Vector3(-3.6, FLOOR, -7.3), 0.0, "stand", "grandmere", "prie"],
 	"couloir_fenetre": [Vector3(0, FLOOR, 3.35), PI, "stand", "couloir_av", "regarde la grand-rue"],
 	# Cave : seul, loin des autres, personne n'entend rien.
@@ -111,12 +112,12 @@ const SPOTS := {
 }
 ## Lit de chaque habitant : [pieds, cap de la tête, hauteur du matelas].
 const BEDS := [
-	[Vector3(6.05, FLOOR, -2.45), -PI * 0.5, FLOOR + 0.62],
-	[Vector3(6.05, FLOOR, -1.55), -PI * 0.5, FLOOR + 0.62],
-	[Vector3(-6.15, FLOOR, 2.7), PI * 0.5, FLOOR + 0.55],
-	[Vector3(-6.15, FLOOR, -1.6), PI * 0.5, FLOOR + 0.55],
-	[Vector3(-6.15, FLOOR, -7.0), PI * 0.5, FLOOR + 0.55],
-	[Vector3(5.6, 0, -7.3), -PI * 0.5, 0.5],
+	[Vector3(5.92, FLOOR, -2.42), -PI * 0.5, FLOOR + 0.46],
+	[Vector3(5.92, FLOOR, -1.58), -PI * 0.5, FLOOR + 0.46],
+	[Vector3(-5.92, FLOOR, 2.75), PI * 0.5, FLOOR + 0.46],
+	[Vector3(-5.92, FLOOR, -2.2), PI * 0.5, FLOOR + 0.46],
+	[Vector3(-5.92, FLOOR, -7.0), PI * 0.5, FLOOR + 0.46],
+	[Vector3(4.8, 0, -7.25), -PI * 0.5, 0.62],
 ]
 ## Où chacun court se cacher quand il a vu la créature.
 ## Les cadets se terrent au grenier et à la cave : des cachettes qui deviennent des pièges.
@@ -150,6 +151,7 @@ var level := ""
 ## Multiplicateur des lumières principales (hunt/dread.gd les fait vaciller la nuit).
 var dim := 1.0
 var _fire: OmniLight3D
+var _small: Array[OmniLight3D] = []
 var _rng := RandomNumberGenerator.new()
 var _t := 0.0
 var _adj := {}
@@ -168,6 +170,13 @@ func _ready() -> void:
 	_build()
 
 # --- Construction ----------------------------------------------------------------
+
+var _props := {}
+var _pieces := 0
+var _flame_mat: ShaderMaterial
+## [maillage, étage (-1 cave, 0, 1, 2 grenier)] : un étage qu'on ne peut pas voir n'est pas dessiné.
+var _storeys: Array = []
+var _here := -9
 
 func box(c: Vector3, size: Vector3, col: String, solid := false, rot := Vector3.ZERO) -> void:
 	var t := FRAME * Transform3D(Basis.from_euler(rot), c)
@@ -303,6 +312,20 @@ func _build() -> void:
 	for s in [-1.0, 1.0]:
 		var side := [[1.5, 1.2, 1.0, 2.4, true], [-5.5, 1.2, 1.0, 2.4, true], [1.5, 1.2, FLOOR + 1.0, FLOOR + 2.4, true], [-5.5, 1.2, FLOOR + 1.0, FLOOR + 2.4, true]]
 		wall(false, s * 7.875, -7.75, 3.75, 0.0, TOP, 0.25, PLASTER, side, s)
+	# Doublage intérieur des murs extérieurs, au ton de chaque pièce (sinon on verrait le crépi du dehors).
+	for lin in [[-7.75, -2.575, -2.925, 3.75, 0.0, "5c3b3c"], [2.575, 7.75, -2.925, 3.75, 0.0, "3f4f4b"], [-7.75, -2.575, -7.75, -3.075, 0.0, "8a8071"], [2.575, 7.75, -7.75, -3.075, 0.0, "4a3a2d"],
+			[-7.75, -2.575, -2.925, 3.75, FLOOR, "6d7a8b"], [2.575, 7.75, -4.425, 3.75, FLOOR, "6a5848"], [-7.75, -2.575, -7.75, -3.075, FLOOR, "7a6a51"], [2.575, 7.75, -7.75, -4.575, FLOOR, "8a9a9b"],
+			[-2.425, 2.425, -7.75, 3.75, 0.0, "6a5a4b"], [-2.425, 2.425, -7.75, 3.75, FLOOR, "5a4a3f"]]:
+		var y1: float = FLOOR - 0.2 if lin[4] == 0.0 else TOP
+		var pick := func(list: Array, a: float, b: float) -> Array:
+			return list.filter(func(h): return h[0] > a and h[0] < b and h[2] >= lin[4] - 0.01 and h[2] < y1).map(func(h): return [h[0], h[1], h[2], h[3], false])
+		var sides := [[1.5, 1.2, 1.0, 2.4, true], [-5.5, 1.2, 1.0, 2.4, true], [1.5, 1.2, FLOOR + 1.0, FLOOR + 2.4, true], [-5.5, 1.2, FLOOR + 1.0, FLOOR + 2.4, true]]
+		if lin[3] > 3.0:
+			wall(true, 3.735, lin[0], lin[1], lin[4], y1, 0.03, lin[5], pick.call(front, lin[0], lin[1]))
+		if lin[2] < -7.0:
+			wall(true, -7.735, lin[0], lin[1], lin[4], y1, 0.03, lin[5], pick.call(back, lin[0], lin[1]))
+		if absf(lin[0]) > 7.0 or lin[1] > 7.0:
+			wall(false, -7.735 if lin[0] < -7.0 else 7.735, lin[2], lin[3], lin[4], y1, 0.03, lin[5], pick.call(sides, lin[2], lin[3]))
 	# Colombages sombres sur la façade.
 	for x in [-7.9, -2.6, 2.6, 7.9]:
 		box(Vector3(x, TOP * 0.5, 4.02), Vector3(0.22, TOP, 0.06), "3b2a24")
@@ -318,14 +341,14 @@ func _build() -> void:
 	wall(false, -2.5, -7.75, 3.75, FLOOR, TOP, 0.15, "5a4a3e", [[1.0, 1.1, FLOOR, FLOOR + 2.3, false], [-5.5, 1.1, FLOOR, FLOOR + 2.3, false]])
 	wall(false, 2.5, -7.75, 3.75, FLOOR, TOP, 0.15, "5a4a3e", [[-3.8, 1.1, FLOOR, FLOOR + 2.3, false], [-5.9, 1.0, FLOOR, FLOOR + 2.3, false]])
 	wall(true, -3.0, -7.75, -2.575, FLOOR, TOP, 0.15, "6d7a8a")
-	wall(true, -4.5, 2.575, 7.75, FLOOR, TOP, 0.15, "6b4f5f")
+	wall(true, -4.5, 2.575, 7.75, FLOOR, TOP, 0.15, "6a5848")
 	# Papiers peints : un ton par pièce, en panneaux posés contre les murs.
 	_paper(Vector3(-5.25, 0, 0.5), 5.2, 6.7, 0.0, "5c3b3b")
 	_paper(Vector3(5.25, 0, 0.5), 5.2, 6.7, 0.0, "3f4f4a")
 	_paper(Vector3(-5.25, 0, -5.5), 5.2, 4.7, 0.0, "8a8070")
 	_paper(Vector3(5.25, 0, -5.5), 5.2, 4.7, 0.0, "4a3a2c")
 	_paper(Vector3(-5.25, 0, 0.5), 5.2, 6.7, FLOOR, "6d7a8a")
-	_paper(Vector3(5.25, 0, -0.25), 5.2, 8.2, FLOOR, "6b4f5f")
+	_paper(Vector3(5.25, 0, -0.25), 5.2, 8.2, FLOOR, "6a5848")
 	_paper(Vector3(-5.25, 0, -5.5), 5.2, 4.7, FLOOR, "7a6a50")
 	_paper(Vector3(5.25, 0, -6.25), 5.2, 3.2, FLOOR, "8a9a9a")
 	_stairs()
@@ -419,38 +442,51 @@ func _cellar() -> void:
 		box(Vector3(x, -0.32, -5.3), Vector3(0.22, 0.22, 4.9), "2a1f1c")
 	# Casiers à vin et tonneaux (est).
 	for k in 4:
-		box(Vector3(4.4 + k * 0.85, 1.0 + CELLAR, -7.55), Vector3(0.75, 2.0, 0.35), "3b2a1f", true)
-		for row in 5:
+		box(Vector3(4.4 + k * 0.85, 1.0 + CELLAR, -7.68), Vector3(0.75, 2.0, 0.08), "3b2a1f", true)
+		for q in [-0.36, -0.12, 0.12, 0.36]:
+			box(Vector3(4.4 + k * 0.85 + q, 1.0 + CELLAR, -7.52), Vector3(0.03, 2.0, 0.3), "3b2a1f")
+		for row in 6:
+			box(Vector3(4.4 + k * 0.85, CELLAR + 0.06 + row * 0.38, -7.52), Vector3(0.75, 0.03, 0.3), "3b2a1f")
 			for c in 3:
-				box(Vector3(4.17 + k * 0.85 + c * 0.23, CELLAR + 0.3 + row * 0.38, -7.42), Vector3(0.09, 0.09, 0.12), ["1e2a1c", "3a1418", "1e2a1c"][(c + row + k) % 3])
-	for b in [Vector3(7.1, 0, -4.0), Vector3(7.1, 0, -5.1), Vector3(6.2, 0, -3.5)]:
-		box(b + Vector3(0, CELLAR + 0.5, 0), Vector3(0.8, 1.0, 0.8), "5a3d2a", true)
-		for hy in [0.18, 0.82]:
-			box(b + Vector3(0, CELLAR + hy, 0), Vector3(0.84, 0.05, 0.84), "2a2628")
+				if row < 5 and (row * 7 + c * 5 + k * 3) % 6:
+					prop(["bouteille_a", "bouteille_b", "bouteille_c"][(c + row + k) % 3], Vector3(4.16 + k * 0.85 + c * 0.24, CELLAR + 0.12 + row * 0.38, -7.62), 0.0, Vector3.ONE, false, Vector3(PI * 0.5, 0, 0))
+	for b in [[Vector3(7.1, 0, -4.0), "tonneau_vin"], [Vector3(7.1, 0, -5.1), "tonneau_a"], [Vector3(6.2, 0, -3.5), "tonneau_vin"]]:
+		prop(b[1], b[0] + Vector3(0, CELLAR, 0), b[0].z, Vector3.ONE * 1.08)
+	prop("tonneau_brise", Vector3(6.1, CELLAR, -5.6), 0.8, Vector3.ONE, false)
 	# Établi, couteaux, scie (contre le mur de devant).
-	box(Vector3(4.6, CELLAR + 0.45, -3.15), Vector3(1.8, 0.9, 0.5), "4a3626", true)
-	for k in 4:
-		box(Vector3(4.0 + k * 0.4, CELLAR + 1.5, -2.98), Vector3(0.05, 0.35, 0.02), "9aa0a0")
-	box(Vector3(5.1, CELLAR + 0.92, -3.15), Vector3(0.5, 0.02, 0.3), "5a1418")
+	for sx in [-0.8, 0.8]:
+		for sz in [-0.18, 0.18]:
+			box(Vector3(4.6 + sx, CELLAR + 0.42, -3.2 + sz), Vector3(0.1, 0.84, 0.1), "4a3626")
+	box(Vector3(4.6, CELLAR + 0.87, -3.2), Vector3(1.9, 0.08, 0.6), "4a3626")
+	box(Vector3(4.6, CELLAR + 0.25, -3.2), Vector3(1.7, 0.04, 0.45), "3b2a1f")
+	_solid(FRAME * Transform3D(Basis.IDENTITY, Vector3(4.6, CELLAR + 0.45, -3.2)), Vector3(1.9, 0.9, 0.6))
+	prop("caisse", Vector3(4.3, CELLAR + 0.27, -3.2), 0.0, Vector3.ONE * 0.8, false)
+	prop("machette", Vector3(4.1, CELLAR + 1.25, -3.03), PI * 0.5, Vector3.ONE, false)
+	prop("hache", Vector3(4.55, CELLAR + 1.25, -3.05), PI * 0.5, Vector3.ONE, false)
+	prop("machette", Vector3(5.0, CELLAR + 0.93, -3.2), 0.0, Vector3.ONE, false, Vector3(0, 0, PI * 0.5))
+	prop("lanterne_laiton", Vector3(3.85, CELLAR + 0.91, -3.25), 0.4, Vector3.ONE, false)
+	stain(Vector3(5.1, CELLAR + 0.918, -3.2), Vector2(0.7, 0.55), 0.3)
 	# Poêle et tas de charbon (ouest).
-	box(Vector3(-7.3, CELLAR + 0.6, -4.2), Vector3(0.8, 1.2, 0.9), "1c1a1c", true)
+	prop("poele", Vector3(-7.25, CELLAR, -4.2), PI * 0.5, Vector3.ONE * 1.35)
 	box(Vector3(-7.3, CELLAR + 2.0, -4.2), Vector3(0.25, 1.6, 0.25), "2a2628")
-	shine(Vector3(-6.88, CELLAR + 0.45, -4.2), Vector3(0.03, 0.25, 0.45), "ff5a1a")
-	box(Vector3(-7.0, CELLAR + 0.25, -6.6), Vector3(1.4, 0.5, 1.6), "141214", true, Vector3(0, 0.3, 0))
-	box(Vector3(-6.6, CELLAR + 0.2, -5.6), Vector3(0.12, 0.05, 0.9), "6a5a4a", false, Vector3(0.4, 0.2, 0))
+	turned(Vector3(-7.0, CELLAR - 0.02, -6.7), [[0.0, 0.95], [0.12, 0.8], [0.3, 0.52], [0.45, 0.25], [0.5, 0.0]], "121113", 1.0, 1.0, 2.0, 0.2, 5)
+	_solid(FRAME * Transform3D(Basis.IDENTITY, Vector3(-7.0, CELLAR + 0.2, -6.7)), Vector3(1.4, 0.4, 1.4))
+	prop("pelle", Vector3(-6.0, CELLAR, -7.55), 0.2, Vector3.ONE, false, Vector3(-0.14, 0, 0))
+	prop("seau", Vector3(-6.0, CELLAR, -6.1), 0.9, Vector3.ONE, false)
 	# Étagères de conserves.
 	for row in 4:
 		box(Vector3(-3.4, CELLAR + 0.4 + row * 0.5, -7.6), Vector3(2.2, 0.04, 0.3), "3b2a1f")
 		for c in 7:
-			box(Vector3(-4.3 + c * 0.3, CELLAR + 0.52 + row * 0.5, -7.6), Vector3(0.14, 0.2, 0.14), ["7a3a2a", "8a7a3a", "4a6a3a", "6a1418"][(c + row) % 4])
+			prop(["cruche", "vase", "bouteille_b", "bol", "marmite"][(c * 3 + row) % 5], Vector3(-4.3 + c * 0.3, CELLAR + 0.42 + row * 0.5, -7.6), c * 1.7, Vector3.ONE * 0.8, false)
 	# Ce que la famille cache : crochets à viande, chaînes, une cage, un billot taché.
 	for k in 3:
 		var hx := -1.0 + k * 1.1
 		box(Vector3(hx, -0.75, -4.0), Vector3(0.03, 0.7, 0.03), "4a4a50")
 		box(Vector3(hx, -1.2, -4.0), Vector3(0.12, 0.2, 0.03), "6a6a70")
-	box(Vector3(0.1, -1.95, -4.0), Vector3(0.45, 1.25, 0.3), "6a2a2a")
-	box(Vector3(0.1, -1.35, -4.0), Vector3(0.5, 0.25, 0.34), "8a4a44")
-	box(Vector3(0.1, -2.62, -4.0), Vector3(0.6, 0.02, 0.6), "3a0a0e")
+	# Une demi-carcasse au croc : cage thoracique évasée, jarrets liés.
+	turned(Vector3(0.1, -2.42, -4.0), [[0.0, 0.03], [0.05, 0.12], [0.18, 0.19], [0.36, 0.23], [0.52, 0.22], [0.66, 0.16], [0.78, 0.15], [0.9, 0.13], [1.0, 0.07], [1.12, 0.035], [1.16, 0.0]], "4a1a18", 1.0, 0.62, 2.0, 0.26, 2)
+	turned(Vector3(0.12, -2.36, -3.9), [[0.0, 0.0], [0.06, 0.07], [0.3, 0.13], [0.46, 0.1], [0.56, 0.0]], "7a5a50", 0.9, 0.5, 2.0, 0.3, 7)
+	stain(Vector3(0.1, CELLAR + 0.012, -4.0), Vector2(1.5, 1.3), 0.4, 1)
 	for k in 4:
 		box(Vector3(-5.2 + k * 0.08, -1.2, -3.1), Vector3(0.03, 1.6, 0.03), "3a3a40")
 	box(Vector3(-2.2, CELLAR + 0.75, -3.6), Vector3(1.3, 0.04, 1.0), "2a2a30")
@@ -461,14 +497,18 @@ func _cellar() -> void:
 		box(Vector3(gx, CELLAR + 0.38, -4.1), Vector3(0.03, 0.75, 0.03), "3a3a40")
 	_solid(FRAME * Transform3D(Basis.IDENTITY, Vector3(-2.2, CELLAR + 0.4, -3.6)), Vector3(1.3, 0.8, 1.0))
 	box(Vector3(-2.3, CELLAR + 0.07, -3.6), Vector3(0.5, 0.06, 0.25), "d8d0c0")
-	box(Vector3(1.6, CELLAR + 0.4, -5.7), Vector3(0.7, 0.8, 0.7), "4a3020", true)
-	box(Vector3(1.6, CELLAR + 0.81, -5.7), Vector3(0.72, 0.02, 0.72), "4a0a10")
-	box(Vector3(1.75, CELLAR + 0.86, -5.6), Vector3(0.04, 0.04, 0.4), "9aa0a0", false, Vector3(0, 0.5, 0))
+	# Billot : une souche, son couperet, ce qui a coulé.
+	turned(Vector3(1.6, CELLAR, -5.7), [[0.0, 0.44], [0.08, 0.4], [0.4, 0.36], [0.7, 0.37], [0.74, 0.35], [0.745, 0.0]], "4a3220", 1.0, 0.95, 2.0, 0.05, 3)
+	_solid(FRAME * Transform3D(Basis.IDENTITY, Vector3(1.6, CELLAR + 0.4, -5.7)), Vector3(0.7, 0.8, 0.7))
+	stain(Vector3(1.6, CELLAR + 0.752, -5.7), Vector2(0.62, 0.62))
+	prop("hache", Vector3(1.66, CELLAR + 0.68, -5.68), 0.7, Vector3.ONE, false, Vector3(0.5, 0, PI))
 	for st in [Vector3(1.0, 0, -4.6), Vector3(2.3, 0, -5.9), Vector3(0.4, 0, -6.0), Vector3(-0.8, 0, -5.0)]:
-		box(st + Vector3(0, CELLAR + 0.012, 0), Vector3(0.9, 0.01, 0.6), "3a0a0e", false, Vector3(0, st.x, 0))
+		stain(st + Vector3(0, CELLAR + 0.014, 0), Vector2(1.3, 1.1), st.x * 2.0)
+	stain(Vector3(0.9, CELLAR + 0.016, -5.0), Vector2(1.9, 0.6), 0.9, 4)
 	# Ampoule nue au bout de son fil.
 	box(Vector3(0.0, -0.55, -5.4), Vector3(0.01, 0.5, 0.01), "1a1618")
-	shine(Vector3(0.0, -0.85, -5.4), Vector3(0.08, 0.1, 0.08), "ffe0a0")
+	turned(Vector3(0.0, -0.93, -5.4), [[0.0, 0.0], [0.01, 0.025], [0.04, 0.042], [0.08, 0.036], [0.11, 0.018], [0.13, 0.016]], "ffe6b0")
+	(get_child(-1) as MeshInstance3D).material_override = _glowing()
 
 func _attic() -> void:
 	## Grenier sous les combles : malles, draps sur les meubles, mannequin, berceau... et une corde.
@@ -492,39 +532,41 @@ func _attic() -> void:
 		box(Vector3(x, (ATTIC + TOP + EAVE + 2.9) * 0.5, -2.0), Vector3(0.16, TOP + EAVE + 2.9 - ATTIC, 0.16), "2a1f1c")
 	# Malles et coffres.
 	for m in [[Vector3(-5.6, 0, -1.2), "5a3a2a"], [Vector3(-5.8, 0, 0.4), "3a3a4a"], [Vector3(-6.4, 0, -3.6), "4a2a1a"]]:
-		box(m[0] + Vector3(0, ATTIC + 0.3, 0), Vector3(0.7, 0.6, 1.1), m[1], true)
-		box(m[0] + Vector3(0, ATTIC + 0.62, 0), Vector3(0.72, 0.05, 1.12), "2a1f1c")
+		prop("malle", m[0] + Vector3(0, ATTIC + 0.02, 0), PI * 0.5 + m[0].z * 0.05, Vector3.ONE * 1.08)
+	prop("valise_b", Vector3(-6.7, ATTIC + 0.02, -1.0), 1.4, Vector3.ONE, false)
+	prop("caisse_longue", Vector3(6.6, ATTIC + 0.02, -3.4), 0.3)
+	prop("cadre_b", Vector3(-6.9, ATTIC + 0.02, -5.6), 1.1, Vector3.ONE, false, Vector3(-0.2, 0, 0))
 	# Meubles sous des draps blancs : on dirait des silhouettes.
 	for d in [[Vector3(5.6, 0, -0.6), Vector3(0.9, 1.6, 0.7)], [Vector3(6.0, 0, 2.1), Vector3(1.4, 0.9, 0.8)], [Vector3(-3.4, 0, -4.8), Vector3(0.7, 1.75, 0.6)]]:
-		box(d[0] + Vector3(0, ATTIC + d[1].y * 0.5, 0), d[1], "c8c2b4", true)
-		box(d[0] + Vector3(0, ATTIC + d[1].y + 0.05, 0), d[1] * Vector3(0.6, 0.0, 0.6) + Vector3(0, 0.1, 0), "c8c2b4")
+		var hh: float = d[1].y
+		turned(d[0] + Vector3(0, ATTIC + 0.02, 0), [[0.0, 0.62], [hh * 0.3, 0.55], [hh * 0.62, 0.5], [hh * 0.82, 0.46], [hh * 0.94, 0.34], [hh, 0.16], [hh + 0.02, 0.0]], "b8b2a4", d[1].x, d[1].z, 2.6, 0.13, int(d[0].x * 3.0))
+		_solid(FRAME * Transform3D(Basis.IDENTITY, d[0] + Vector3(0, ATTIC + hh * 0.5, 0)), d[1])
 	# Mannequin de couture, berceau, cheval à bascule, poupée.
 	box(Vector3(-1.0, ATTIC + 0.6, 1.8), Vector3(0.05, 1.2, 0.05), "2a1f1c")
-	box(Vector3(-1.0, ATTIC + 1.35, 1.8), Vector3(0.42, 0.55, 0.28), "8a7a6a")
-	box(Vector3(-1.0, ATTIC + 1.7, 1.8), Vector3(0.12, 0.14, 0.12), "6a5a4a")
-	box(Vector3(3.6, ATTIC + 0.35, 1.6), Vector3(0.9, 0.4, 0.5), "6a5040", true)
-	box(Vector3(3.6, ATTIC + 0.1, 1.6), Vector3(1.0, 0.05, 0.15), "4a3020", false, Vector3(0.3, 0, 0))
-	box(Vector3(-2.2, ATTIC + 0.05, 1.3), Vector3(0.5, 0.06, 0.4), "6a4a3a")
-	box(Vector3(-2.2, ATTIC + 0.25, 1.4), Vector3(0.14, 0.3, 0.08), "d8c8b8")
-	box(Vector3(-2.2, ATTIC + 0.45, 1.4), Vector3(0.12, 0.12, 0.1), "e8d8c8")
-	shine(Vector3(-2.17, ATTIC + 0.46, 1.36), Vector3(0.02, 0.02, 0.02), "201010")
-	box(Vector3(2.2, ATTIC + 0.4, 0.4), Vector3(0.18, 0.5, 0.9), "9a6a3a")
-	box(Vector3(2.2, ATTIC + 0.1, 0.4), Vector3(0.1, 0.06, 1.1), "5a3a2a", false, Vector3(0.12, 0, 0))
+	turned(Vector3(-1.0, ATTIC + 0.95, 1.8), [[0.0, 0.0], [0.0, 0.17], [0.12, 0.19], [0.3, 0.14], [0.5, 0.2], [0.62, 0.19], [0.7, 0.08], [0.78, 0.055], [0.8, 0.0]], "7a6a58", 1.0, 0.72, 2.0, 0.02, 1)
+	turned(Vector3(-1.0, ATTIC + 0.02, 1.8), [[0.0, 0.2], [0.03, 0.19], [0.05, 0.03]], "2a1f1c")
+	prop("fauteuil_bascule", Vector3(3.6, ATTIC + 0.02, 1.4), PI + 0.4)
+	prop("rouet", Vector3(2.2, ATTIC + 0.02, 0.4), 0.7)
+	# La poupée, assise dans son panier.
+	prop("panier", Vector3(-2.2, ATTIC + 0.02, 1.35), 0.2, Vector3.ONE * 1.4, false)
+	turned(Vector3(-2.2, ATTIC + 0.1, 1.38), [[0.0, 0.11], [0.12, 0.08], [0.2, 0.06], [0.26, 0.03]], "8a7a72", 1.0, 0.8, 2.0, 0.12, 2)
+	turned(Vector3(-2.2, ATTIC + 0.35, 1.38), [[0.0, 0.0], [0.02, 0.04], [0.07, 0.062], [0.12, 0.05], [0.145, 0.0]], "d8c8b8", 1.0, 0.95)
+	for sx in [-0.022, 0.022]:
+		box(Vector3(-2.2 + sx, ATTIC + 0.425, 1.322), Vector3(0.014, 0.014, 0.01), "080606")
 	# Corde à linge tendue entre deux poinçons, draps qui pendent.
 	box(Vector3(1.5, ATTIC + 1.9, -2.0), Vector3(3.0, 0.02, 0.02), "8a8070")
 	for k in 3:
-		box(Vector3(0.5 + k * 0.9, ATTIC + 1.35, -2.0), Vector3(0.6, 1.1, 0.02), ["d8d0c0", "c0b8a8", "d0c8c0"][k])
+		turned(Vector3(0.5 + k * 0.9, ATTIC + 0.8, -2.0), [[0.0, 0.37], [0.5, 0.35], [1.0, 0.34], [1.11, 0.33], [1.12, 0.0]], ["b8b0a0", "a8a090", "b0a8a0"][k], 1.0, 0.09, 3.0, 0.14, k * 3)
 	# Vieux portrait retourné contre le mur, et la corde nouée qui pend de l'entrait.
 	box(Vector3(-7.6, ATTIC + 0.6, -5.0), Vector3(0.05, 1.0, 0.8), "3b2a1f", false, Vector3(0, 0, 0.15))
 	box(Vector3(0.0, TOP + EAVE + 1.0, -1.0), Vector3(0.04, 1.2, 0.04), "8a7a5a")
 	box(Vector3(0.0, TOP + EAVE + 0.33, -1.0), Vector3(0.22, 0.22, 0.04), "8a7a5a")
-	box(Vector3(0.0, ATTIC + 0.25, -1.0), Vector3(0.4, 0.5, 0.4), "3b2a1f", false, Vector3(0.6, 0, 1.2))
+	prop("tabouret", Vector3(0.1, ATTIC + 0.22, -0.8), 0.4, Vector3.ONE, false, Vector3(0.2, 0, 1.45))
 	# Poussière et toiles.
 	for k in 6:
 		box(Vector3(-6.5 + k * 2.4, ATTIC + 0.02, -0.5 + (k % 3) * 1.4), Vector3(1.2, 0.01, 0.9), DUST)
 	# Bougie posée sur une malle.
-	box(Vector3(-5.6, ATTIC + 0.74, -1.0), Vector3(0.05, 0.16, 0.05), "e8e0c8")
-	shine(Vector3(-5.6, ATTIC + 0.86, -1.0), Vector3(0.035, 0.07, 0.035), "ffc06a")
+	prop("bougeoir", Vector3(-5.6, ATTIC + 0.68, -1.0), 0.0, Vector3.ONE, false)
 
 func _roof() -> void:
 	## Toit relevé de EAVE : murs bas du grenier, pignons en gradins, cheminée, lucarnes sombres.
@@ -567,162 +609,257 @@ func _porch() -> void:
 	for s in [-1.0, 1.0]:
 		box(Vector3(s * 5.0, 0.4, 5.6), Vector3(5.6, 0.8, 0.7), "2f4a3c", true)
 
+func prop(nom: String, at: Vector3, yaw := 0.0, sc := Vector3.ONE, solid := true, tilt := Vector3.ZERO) -> void:
+	## Objet scanné (kit/props), rangé par pièce : chaque pièce est fondue en un à trois maillages par _bake.
+	var b := Basis(Vector3.UP, yaw) * Basis.from_euler(tilt) * Basis.from_scale(sc)
+	var room := "%d_%d" % [roundi(level_of(at.y + 0.3) * 10.0), int(at.x > 2.5) - int(at.x < -2.5)]
+	if not _props.has(room):
+		_props[room] = []
+	_props[room].append([nom, FRAME * Transform3D(b, at), solid])
+	for f: Vector3 in PROPS.fires(nom, Transform3D(b, at)):
+		shine(f + Vector3(0, 0.025, 0), Vector3(0.018, 0.05, 0.018), "ffd27a")
+
+func _glowing() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color("ffe6b0")
+	return m
+
+func stain(at: Vector3, size: Vector2, yaw := 0.0, forme := 0) -> void:
+	var gore := load("res://hunt/gore.gd") as GDScript
+	var mi: MeshInstance3D = gore.flat(size, gore.DARK, forme)
+	mi.visibility_range_end = 26.0
+	mi.transform = FRAME * Transform3D(Basis(Vector3.UP, yaw), at)
+	add_child(mi)
+	_storeys.append([mi, {CELLAR: -1, 0.0: 0, FLOOR: 1}.get(level_of(at.y + 0.3), 2)])
+
+func flame(at: Vector3, wide: float, high: float) -> void:
+	if _flame_mat == null:
+		_flame_mat = ShaderMaterial.new()
+		_flame_mat.shader = preload("res://kit/fire.gdshader")
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	q.center_offset = Vector3(0, 0.5, 0)
+	var mi := MeshInstance3D.new()
+	mi.name = "Feu"
+	mi.mesh = q
+	mi.material_override = _flame_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 40.0
+	mi.transform = FRAME * Transform3D(Basis.from_scale(Vector3(wide, high, wide)), at)
+	add_child(mi)
+
+func turned(at: Vector3, profile: Array, col: String, sx := 1.0, sz := 1.0, square := 2.0, fold := 0.0, seed_ := 0, tilt := Vector3.ZERO) -> void:
+	## Forme tournée [[hauteur, rayon], ...] : baignoire, drap tombant, carcasse. `square` > 2 carre la section, `fold` plisse le bas.
+	const N := 28
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var last := profile.size() - 1
+	var point := func(i: int, j: int) -> Vector3:
+		var a := TAU * (i % N) / float(N)
+		var c := cos(a)
+		var s := sin(a)
+		var r: float = profile[j][1] / pow(pow(absf(c), square) + pow(absf(s), square), 1.0 / square)
+		var low := 1.0 - float(j) / last
+		r *= 1.0 + fold * low * (sin(a * 7.0 + seed_) * 0.6 + sin(a * 11.0 + seed_ * 2.3) * 0.4) + absf(fold) * 0.25 * sin(a * 2.0 + j * 1.3 + seed_)
+		return Vector3(c * r * sx, profile[j][0], s * r * sz)
+	for j in last:
+		for i in N:
+			for q in [[i, j], [i + 1, j + 1], [i, j + 1], [i, j], [i + 1, j], [i + 1, j + 1]]:
+				st.set_uv(Vector2(q[0] / float(N) * 3.0, profile[q[1]][0] * 2.0))
+				st.set_smooth_group(0)
+				st.add_vertex(point.call(q[0], q[1]))
+	st.index()
+	st.generate_normals()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(col)
+	m.roughness = 0.25 if fold == 0.0 else 0.95
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.name = "Forme"
+	mi.mesh = st.commit()
+	mi.material_override = m
+	if col in ["b8b2a4", "b8b0a0", "a8a090", "b0a8a0", "c9c0a0"]:   # draps et linges
+		var cloth := ShaderMaterial.new()
+		cloth.shader = preload("res://kit/cloth.gdshader")
+		cloth.set_shader_parameter("teinte", Color(col))
+		mi.material_override = cloth
+	mi.visibility_range_end = 30.0
+	mi.transform = FRAME * Transform3D(Basis.from_euler(tilt), at)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	_storeys.append([mi, {CELLAR: -1, 0.0: 0, FLOOR: 1}.get(level_of(at.y + 0.3), 2)])
+
 func _furnish() -> void:
-	const WOOD = "5a3d2a"
-	const DARKW = "3b2a1f"
 	const CLOTH = "6a2f35"
+	const G := 0.12
+	const U := FLOOR + 0.01
+	const W := PI * 0.5      # dos au mur ouest, façade vers l'est
+	const E := -PI * 0.5
+	const BACK := PI         # façade vers -Z
 	# --- Hall
-	box(Vector3(-2.15, 1.1, 3.0), Vector3(0.45, 2.2, 0.55), DARKW, true)
-	box(Vector3(-1.92, 1.6, 3.0), Vector3(0.02, 0.32, 0.32), "c9b78a")
+	prop("horloge", Vector3(-2.2, G, 3.0), W)
 	box(Vector3(0, 0.125, 0.2), Vector3(1.2, 0.01, 5.0), CLOTH)
-	box(Vector3(-2.3, 1.7, -1.5), Vector3(0.05, 0.9, 0.7), "2a1f1c")
-	box(Vector3(-2.27, 1.7, -1.5), Vector3(0.02, 0.75, 0.55), "7a5a48")
-	# --- Salle à manger : longue table, six chaises, buffet.
-	box(Vector3(-5.2, 0.76, 0.6), Vector3(1.1, 0.08, 3.2), WOOD, true)
-	for z in [-0.8, 2.0]:
-		for x in [-5.6, -4.8]:
-			box(Vector3(x, 0.36, z), Vector3(0.08, 0.72, 0.08), DARKW)
+	prop("cadre_b", Vector3(-2.37, 1.35, -1.6), W, Vector3.ONE * 1.15, false)
+	prop("gueridon", Vector3(-2.18, G, -0.75), W, Vector3(1, 1.35, 1))
+	prop("vase", Vector3(-2.18, G + 0.72, -0.75), 0.0, Vector3.ONE, false)
+	prop("chaise_haute", Vector3(-2.07, G, -3.3), W, Vector3.ONE * 0.9)
+	prop("lustre_lanternes", Vector3(-0.6, FLOOR - 0.2 - 0.88, -1.6), 0.0, Vector3.ONE, false)
+	# --- Salle à manger
+	prop("table_manger", Vector3(-5.2, G, 0.6), W, Vector3(1.2, 1, 1))
 	for z in [-0.4, 0.6, 1.6]:
 		for s in [-1.0, 1.0]:
-			var cx: float = -5.2 + s * 0.95
-			box(Vector3(cx, 0.45, z), Vector3(0.45, 0.06, 0.45), DARKW)
-			box(Vector3(cx + s * 0.2, 0.85, z), Vector3(0.05, 0.8, 0.45), DARKW)
-			for q in [-0.18, 0.18]:
-				box(Vector3(cx, 0.22, z + q), Vector3(0.05, 0.45, 0.05), DARKW)
-	for z in [-0.3, 0.6, 1.5]:
-		box(Vector3(-5.2, 0.82, z), Vector3(0.22, 0.02, 0.22), "d8d0c0")
-	for z in [0.0, 1.2]:
-		box(Vector3(-5.2, 0.92, z), Vector3(0.05, 0.2, 0.05), "e8e0c8")
-		shine(Vector3(-5.2, 1.06, z), Vector3(0.04, 0.07, 0.04), "ffd27a")
-	box(Vector3(-7.55, 0.5, 0.6), Vector3(0.55, 1.0, 2.4), DARKW, true)
-	for z in [-0.2, 0.3, 0.8, 1.3]:
-		box(Vector3(-7.4, 1.18, z), Vector3(0.05, 0.36, 0.36), "d8d0c0")
+			prop("chaise", Vector3(-5.2 + s * 0.97, G, z), E if s > 0 else W, Vector3.ONE, false)
+			prop("assiette", Vector3(-5.2 + s * 0.46, G + 0.815, z), 0.0, Vector3.ONE * 1.2, false)
+			prop("bol" if z == 0.6 else "tasse", Vector3(-5.2 + s * 0.3, G + 0.815, z + 0.22), z * 3.0, Vector3.ONE * (0.6 if z == 0.6 else 1.0), false)
+	for z in [0.05, 1.2]:
+		prop("chandelier" if z > 1.0 else "bougeoir_double", Vector3(-5.2, G + 0.815, z), W, Vector3.ONE * 0.8, false)
+	prop("bouteille_a", Vector3(-5.35, G + 0.815, 0.75), 0.0, Vector3.ONE, false)
+	prop("cruche", Vector3(-5.1, G + 0.815, 0.5), 0.8, Vector3.ONE, false)
+	prop("vitrine", Vector3(-7.4, G, -0.3), W)
+	for k in 5:
+		prop(["assiette", "theiere", "vase", "assiette", "cruche"][k], Vector3(-7.32, G + 0.92, -1.0 + k * 0.34), W, Vector3.ONE, false)
+	prop("cadre_c", Vector3(-6.0, 1.45, -2.9), 0.0, Vector3.ONE, false)
+	prop("cadre_a", Vector3(-2.61, 1.6, 2.6), E, Vector3.ONE * 1.3, false)
+	prop("plante", Vector3(-7.2, G, 3.2), 0.4, Vector3.ONE, false)
 	box(Vector3(-5.2, 0.125, 0.6), Vector3(3.0, 0.01, 4.4), "4a2a2e")
-	_chandelier(Vector3(-5.2, FLOOR - 0.6, 0.6))
-	# --- Salon : cheminée, canapé, fauteuils, piano, tapis.
-	box(Vector3(7.55, 1.6, 0.5), Vector3(0.5, 3.2, 2.2), "5f5852", true)
-	box(Vector3(7.28, 0.5, 0.5), Vector3(0.1, 1.0, 1.2), "1a1416")
-	box(Vector3(7.25, 1.25, 0.5), Vector3(0.4, 0.12, 2.4), "3b2a24")
-	shine(Vector3(7.3, 0.3, 0.5), Vector3(0.12, 0.35, 0.8), "ff8a3a")
-	shine(Vector3(7.28, 0.18, 0.5), Vector3(0.14, 0.14, 1.0), "ffbf5a")
-	box(Vector3(7.25, 1.75, 0.5), Vector3(0.05, 0.7, 1.0), "7a6a58")
-	box(Vector3(5.0, 0.28, 0.5), Vector3(0.9, 0.42, 2.3), CLOTH, true)
-	box(Vector3(4.6, 0.7, 0.5), Vector3(0.18, 0.6, 2.3), CLOTH)
+	prop("lustre", Vector3(-5.2, FLOOR - 1.0, 0.6), 0.0, Vector3.ONE, false)
+	# --- Salon : cheminée de pierre, canapé, fauteuils, piano droit, tapis.
 	for s in [-1.0, 1.0]:
-		box(Vector3(5.0, 0.55, 0.5 + s * 1.12), Vector3(0.9, 0.3, 0.14), CLOTH)
-	box(Vector3(6.2, 0.38, 0.5), Vector3(0.6, 0.06, 1.0), WOOD)
-	box(Vector3(6.2, 0.18, 0.5), Vector3(0.5, 0.36, 0.08), WOOD)
-	for z in [-1.75, 2.75]:
-		box(Vector3(6.3, 0.3, z), Vector3(0.75, 0.42, 0.75), "4f3a52", true)
-		box(Vector3(6.3, 0.75, z - 0.32 if z < 0 else z + 0.32), Vector3(0.75, 0.6, 0.14), "4f3a52")
-	box(Vector3(3.5, 0.55, -2.55), Vector3(1.5, 1.1, 0.6), "1c1416", true)
-	box(Vector3(3.5, 0.82, -2.2), Vector3(1.3, 0.04, 0.2), "e8e0c8")
-	box(Vector3(3.5, 0.45, -1.85), Vector3(0.8, 0.06, 0.35), "1c1416")
+		box(Vector3(7.5, 0.7, 0.5 + s * 0.88), Vector3(0.6, 1.4, 0.44), "5f5852", true)
+	box(Vector3(7.62, 0.7, 0.5), Vector3(0.36, 1.4, 1.35), "141012", true)
+	box(Vector3(7.5, 1.26, 0.5), Vector3(0.6, 0.28, 2.2), "5f5852")
+	box(Vector3(7.58, 2.35, 0.5), Vector3(0.44, 1.7, 1.7), "5f5852")
+	box(Vector3(7.4, 1.45, 0.5), Vector3(0.75, 0.1, 2.5), "3b2a24")
+	box(Vector3(7.0, 0.15, 0.5), Vector3(0.5, 0.06, 1.9), "4a4642")
+	for k in 4:
+		box(Vector3(7.36, 0.24 + 0.09 * (k / 2), 0.36 + 0.24 * (k % 2)), Vector3(0.14, 0.12, 0.8), "2a1a12", false, Vector3(0, 1.2 + k * 0.5, 0.1 * k))
+	for k in 5:
+		flame(Vector3(7.34 - 0.03 * (k % 2), 0.2, 0.18 + k * 0.16), 0.42, 0.5 + 0.22 * absf(sin(k * 2.1)))
+	prop("miroir", Vector3(7.33, 1.62, 0.5), E, Vector3(1.5, 1.35, 1), false)
+	prop("pendule", Vector3(7.3, 1.5, 0.5), E, Vector3.ONE, false)
+	for s in [-1.0, 1.0]:
+		prop("bougeoir", Vector3(7.3, 1.5, 0.5 + s * 0.8), E, Vector3.ONE, false)
+	prop("canape", Vector3(5.0, G, 0.5), W, Vector3(1.25, 1.12, 1.1))
+	prop("gueridon", Vector3(5.95, G, 0.5), 0.0, Vector3.ONE, false)
+	prop("theiere", Vector3(5.95, G + 0.54, 0.45), 0.6, Vector3.ONE, false)
+	prop("tasse", Vector3(6.05, G + 0.54, 0.62), 0.0, Vector3.ONE, false)
+	prop("fauteuil", Vector3(6.3, G, -1.75), 0.0)
+	prop("fauteuil", Vector3(6.3, G, 2.75), BACK)
+	box(Vector3(3.5, 0.68, -2.62), Vector3(1.5, 1.12, 0.42), "1c1416", true)
+	box(Vector3(3.5, 0.78, -2.3), Vector3(1.5, 0.1, 0.32), "1c1416")
+	box(Vector3(3.5, 1.26, -2.6), Vector3(1.58, 0.05, 0.5), "120c0d")
+	for s in [-1.0, 1.0]:
+		box(Vector3(3.5 + s * 0.71, 0.44, -2.2), Vector3(0.08, 0.64, 0.08), "1c1416")
+	box(Vector3(3.5, 0.84, -2.26), Vector3(1.3, 0.025, 0.17), "e8e0c8")
+	for k in 26:
+		if k % 7 not in [2, 6]:
+			box(Vector3(2.885 + k * 0.049, 0.862, -2.3), Vector3(0.022, 0.025, 0.1), "100c0c")
+	prop("tabouret", Vector3(3.5, G, -1.75), 0.0, Vector3.ONE, false)
+	for s in [-1.0, 1.0]:
+		prop("bougeoir", Vector3(3.5 + s * 0.6, 1.285, -2.62), 0.0, Vector3.ONE, false)
+	prop("buste", Vector3(3.5, 1.285, -2.62), 0.0, Vector3.ONE * 0.8, false)
 	box(Vector3(5.2, 0.125, 0.5), Vector3(3.2, 0.01, 3.6), "3a4a48")
-	box(Vector3(5.2, 2.0, 3.72), Vector3(1.0, 0.7, 0.04), "6a5040")
-	box(Vector3(2.62, 1.8, 0.5), Vector3(0.04, 0.9, 1.3), "2a1f1c")
-	box(Vector3(2.64, 1.8, 0.5), Vector3(0.02, 0.75, 1.15), "8a6a4a")
-	# --- Cuisine : fourneau, plan de travail, évier, table, étagères, marmites.
-	box(Vector3(-7.45, 0.45, -6.4), Vector3(0.7, 0.9, 1.3), "1c1a1c", true)
-	shine(Vector3(-7.08, 0.35, -6.4), Vector3(0.03, 0.2, 0.6), "ff7a2a")
-	box(Vector3(-7.45, 1.8, -6.4), Vector3(0.6, 1.8, 0.5), "2a2628")
-	box(Vector3(-7.3, 1.0, -6.4), Vector3(0.3, 0.25, 0.3), "4a4a50")
-	box(Vector3(-5.0, 0.45, -7.5), Vector3(4.2, 0.9, 0.6), WOOD, true)
-	box(Vector3(-5.0, 0.91, -7.5), Vector3(4.25, 0.04, 0.65), "8a7a68")
-	box(Vector3(-5.0, 0.85, -7.45), Vector3(0.7, 0.1, 0.45), "9aa0a0")
+	prop("cadre_a", Vector3(2.61, 1.5, 0.5), W, Vector3(2.0, 1.9, 1), false)
+	prop("tete_taureau", Vector3(5.2, 1.95, -2.9), 0.0, Vector3.ONE * 1.3, false)
+	prop("plante", Vector3(7.2, G, 3.2), 1.0, Vector3.ONE, false)
+	# --- Cuisine
+	prop("poele", Vector3(-7.32, G, -6.4), W, Vector3(1.3, 1.1, 1.3))
+	box(Vector3(-7.45, 2.1, -6.4), Vector3(0.16, 2.2, 0.16), "2a2628")
+	prop("marmite", Vector3(-7.28, G + 0.93, -6.4), 0.3, Vector3.ONE, false)
+	box(Vector3(-5.0, 0.45, -7.5), Vector3(4.2, 0.9, 0.6), "5a3d2a", true)
+	box(Vector3(-5.0, 0.925, -7.5), Vector3(4.25, 0.05, 0.66), "8a7a68")
+	turned(Vector3(-5.0, 0.8, -7.45), [[0.0, 0.0], [0.0, 0.2], [0.03, 0.26], [0.15, 0.29], [0.165, 0.31], [0.15, 0.32]], "c8c6bc", 1.25, 0.8, 4.0)
+	for k in 7:
+		prop(["bol", "cruche", "bouteille_b", "marmite", "assiette", "bouteille_c", "theiere"][k], Vector3([-6.7, -6.35, -6.0, -4.1, -3.75, -3.5, -3.3][k], 0.95, -7.55 + 0.08 * (k % 3)), k * 1.3, Vector3.ONE * [0.8, 1, 1, 0.8, 1.2, 1, 1][k], false)
 	for x in [-6.6, -5.8, -4.2, -3.4]:
-		box(Vector3(x, 1.75, -7.72), Vector3(0.6, 0.04, 0.25), DARKW)
+		box(Vector3(x, 1.75, -7.66), Vector3(0.7, 0.04, 0.24), "3b2a1f")
 		for k in 3:
-			box(Vector3(x - 0.18 + k * 0.18, 1.86, -7.72), Vector3(0.1, 0.18, 0.1), ["7a5a3a", "8a8a6a", "5a3a2a"][k])
-	box(Vector3(-4.8, 0.74, -5.1), Vector3(1.4, 0.06, 0.9), WOOD, true)
-	for x in [-5.4, -4.2]:
-		for z in [-5.45, -4.75]:
-			box(Vector3(x, 0.36, z), Vector3(0.06, 0.72, 0.06), DARKW)
-	for p in [Vector3(-4.8, 0.45, -4.35), Vector3(-4.0, 0.45, -5.8)]:
-		box(p, Vector3(0.36, 0.06, 0.36), DARKW)
-		box(p - Vector3(0, 0.22, 0), Vector3(0.06, 0.44, 0.06), DARKW)
-	box(Vector3(-4.8, 0.82, -5.1), Vector3(0.3, 0.1, 0.3), "9a8060")
+			prop(["tasse", "bouteille_a", "vase", "cruche", "bol"][(k + int(x * -3.0)) % 5], Vector3(x - 0.22 + k * 0.22, 1.77, -7.65), k * 2.0, Vector3.ONE * 0.75, false)
+	prop("table_longue", Vector3(-4.8, G, -5.15), 0.0, Vector3(0.82, 1.33, 1.2))
+	prop("panier", Vector3(-5.15, G + 0.735, -5.2), 0.4, Vector3.ONE, false)
+	prop("bol", Vector3(-4.65, G + 0.735, -5.05), 0.0, Vector3.ONE, false)
+	prop("tabouret", Vector3(-4.8, G, -4.35), 0.0, Vector3.ONE, false)
+	prop("chaise", Vector3(-3.9, G, -5.95), 0.3, Vector3.ONE, false)
 	for x in [-6.2, -5.7, -5.2]:
-		box(Vector3(x, 2.5, -6.2), Vector3(0.22, 0.2, 0.22), "4a4a50")
-		box(Vector3(x, 2.85, -6.2), Vector3(0.02, 0.5, 0.02), "2a2628")
-	box(Vector3(-3.0, 0.45, -7.4), Vector3(0.55, 0.9, 0.55), "5a4030", true)
-	# --- Bibliothèque : rayonnages pleins, bureau, fauteuil de lecture, lit de Berthe.
-	box(Vector3(7.62, 1.3, -5.5), Vector3(0.45, 2.6, 4.2), DARKW, true)
-	var books := ["6a2f35", "2f4a5a", "5a5a2a", "3a2a4a", "7a5a2a", "2a3a2a", "8a7a5a"]
-	for row in 5:
-		box(Vector3(7.38, 0.3 + row * 0.5, -5.5), Vector3(0.04, 0.04, 4.1), "2a1f1c")
-		for k in 12:
-			box(Vector3(7.45, 0.52 + row * 0.5, -7.35 + k * 0.33), Vector3(0.22, 0.36 - 0.04 * (k % 3), 0.28), books[(k + row * 3) % books.size()])
-	box(Vector3(3.8, 0.76, -7.2), Vector3(1.4, 0.06, 0.7), WOOD, true)
-	box(Vector3(3.8, 0.38, -7.45), Vector3(1.3, 0.76, 0.1), DARKW)
-	box(Vector3(3.8, 0.81, -7.1), Vector3(0.32, 0.02, 0.24), "e8e0c8")
-	box(Vector3(3.3, 0.88, -7.3), Vector3(0.08, 0.14, 0.08), "c9b78a")
-	shine(Vector3(3.3, 1.0, -7.3), Vector3(0.05, 0.08, 0.05), "ffd27a")
-	box(Vector3(3.8, 0.45, -6.55), Vector3(0.45, 0.06, 0.45), DARKW)
-	box(Vector3(3.8, 0.8, -6.32), Vector3(0.45, 0.7, 0.05), DARKW)
-	box(Vector3(6.3, 0.3, -4.1), Vector3(0.75, 0.42, 0.75), "5a3a2a", true)
-	box(Vector3(6.3, 0.75, -4.42), Vector3(0.75, 0.6, 0.14), "5a3a2a")
-	_bed(Vector3(6.45, 0.0, -7.3), true, 1.9, 0.85, 0.5, "7a7060")
-	# --- Chambre des parents : grand lit, armoire, coiffeuse, fauteuil.
-	_bed(Vector3(6.85, FLOOR, -2.0), true, 2.0, 1.8, 0.62, "4a2a3a")
-	box(Vector3(7.75, FLOOR + 1.1, -2.0), Vector3(0.1, 1.2, 1.9), DARKW)
-	box(Vector3(2.9, FLOOR + 1.1, 0.0), Vector3(0.6, 2.2, 1.4), DARKW, true)
-	box(Vector3(3.6, FLOOR + 0.42, 3.55), Vector3(1.0, 0.84, 0.45), WOOD, true)
-	box(Vector3(3.6, FLOOR + 1.35, 3.74), Vector3(0.6, 0.8, 0.03), "b8c4cc")
-	box(Vector3(3.6, FLOOR + 0.45, 3.0), Vector3(0.4, 0.06, 0.4), DARKW)
-	box(Vector3(5.2, FLOOR + 0.025, -0.2), Vector3(2.6, 0.01, 3.0), "5a3a4a")
-	# --- Chambre des cadets (adultes) : deux lits, coffre, cheval de bois d'autrefois.
-	_bed(Vector3(-6.9, FLOOR, 2.7), false, 1.9, 0.9, 0.55, "3a5a7a")
-	_bed(Vector3(-6.9, FLOOR, -1.6), false, 1.9, 0.9, 0.55, "7a3a3a")
-	box(Vector3(-3.4, FLOOR + 0.3, -2.4), Vector3(1.0, 0.6, 0.55), "8a5a3a", true)
-	box(Vector3(-5.6, FLOOR + 0.55, -1.5), Vector3(0.25, 0.45, 0.9), "c9a070")
-	box(Vector3(-5.6, FLOOR + 0.9, -1.85), Vector3(0.2, 0.35, 0.25), "c9a070")
-	box(Vector3(-5.6, FLOOR + 0.12, -1.5), Vector3(0.12, 0.08, 1.2), "6a4a2a", false, Vector3(0.15, 0, 0))
-	for k in 6:
-		box(Vector3(-4.9 + 0.13 * k, FLOOR + 0.04, 0.3 + 0.08 * (k % 2)), Vector3(0.05, 0.05, 0.05), ["c43a3a", "3a8ac4", "e8c43a"][k % 3])
-	box(Vector3(-4.8, FLOOR + 0.025, 0.5), Vector3(2.2, 0.01, 2.2), "4a5a6a")
-	# --- Chambre de la grand-mère : lit, fauteuil à bascule, table de chevet, crucifix.
-	_bed(Vector3(-6.9, FLOOR, -7.0), false, 1.9, 0.9, 0.55, "5a5a3a")
-	box(Vector3(-6.6, FLOOR + 0.45, -4.4), Vector3(0.5, 0.06, 0.5), WOOD)
-	box(Vector3(-6.85, FLOOR + 0.85, -4.4), Vector3(0.06, 0.8, 0.5), WOOD)
-	box(Vector3(-6.6, FLOOR + 0.06, -4.4), Vector3(0.6, 0.04, 0.08), WOOD, false, Vector3(0, 0, 0.2))
-	box(Vector3(-5.6, FLOOR + 0.3, -7.5), Vector3(0.5, 0.6, 0.4), DARKW, true)
-	box(Vector3(-5.6, FLOOR + 0.7, -7.5), Vector3(0.08, 0.2, 0.08), "e8e0c8")
-	shine(Vector3(-5.6, FLOOR + 0.85, -7.5), Vector3(0.04, 0.08, 0.04), "ffd27a")
+		prop("marmite", Vector3(x, 2.3, -6.2), x, Vector3.ONE * (0.7 + 0.12 * fposmod(x * 3.0, 2.0)), false)
+		box(Vector3(x, 2.88, -6.2), Vector3(0.015, 0.68, 0.015), "2a2628")
+	prop("tonneau_a", Vector3(-3.0, G, -7.3), 0.5, Vector3.ONE * 0.85)
+	prop("seau", Vector3(-6.7, G, -3.5), 0.7, Vector3.ONE, false)
+	prop("buffet", Vector3(-6.0, G, -3.4), BACK)
+	prop("lanterne", Vector3(-6.2, G + 1.18, -3.45), 2.6, Vector3.ONE, false)
+	# --- Bibliothèque
+	for k in 3:
+		var sz := -4.1 - k * 1.42
+		prop("bibliotheque", Vector3(7.44, G, sz), E, Vector3(1, 1.15, 1))
+		for row in 6:
+			for c in 2:
+				if (k * 5 + row * 3 + c) % 7 != 3:
+					prop("livres", Vector3(7.4, G + [0.11, 0.39, 0.67, 0.96, 1.27, 1.66][row] * 1.15, sz - 0.3 + c * 0.6), E, Vector3(1.0, 0.92 + 0.12 * ((row + c) % 2), 1.0), false)
+				else:
+					prop("cheval_bronze" if row % 2 else "livre", Vector3(7.4, G + [0.11, 0.39, 0.67, 0.96, 1.27, 1.66][row] * 1.15, sz - 0.3 + c * 0.6), E, Vector3.ONE, false)
+	prop("table_longue", Vector3(3.8, G, -7.25), 0.0, Vector3(0.85, 1.36, 1.15))
+	prop("bougeoir", Vector3(3.3, G + 0.75, -7.35), 0.0, Vector3.ONE, false)
+	prop("livres", Vector3(4.2, G + 0.75, -7.42), 0.1, Vector3(0.7, 1, 1), false)
+	prop("livre", Vector3(3.75, G + 0.79, -7.2), 0.2, Vector3.ONE, false, Vector3(0, 0, PI * 0.5))
+	prop("chaise", Vector3(3.8, G, -6.5), BACK, Vector3.ONE, false)
+	prop("fauteuil", Vector3(6.2, G, -4.1), 0.0)
+	prop("gueridon", Vector3(5.45, G, -4.0), 0.0, Vector3.ONE, false)
+	prop("lampe_huile", Vector3(5.45, G + 0.54, -4.0), 0.0, Vector3.ONE, false)
+	prop("banquette", Vector3(5.6, G, -7.28), 0.0)
+	prop("cadre_c", Vector3(3.6, 1.4, -3.1), BACK, Vector3.ONE, false)
+	# --- Chambre des parents
+	prop("lit_gothique", Vector3(6.68, U, -2.0), E, Vector3(1.32, 1, 1))
+	for z in [-3.35, -0.65]:
+		prop("chevet", Vector3(7.5, U, z), E)
+	prop("lampe_huile", Vector3(7.5, U + 0.7, -0.65), 0.0, Vector3.ONE, false)
+	prop("livre", Vector3(7.45, U + 0.74, -3.35), 0.5, Vector3.ONE, false, Vector3(0, 0, PI * 0.5))
+	prop("armoire_gothique", Vector3(3.12, U, 0.0), W)
+	prop("commode_gothique", Vector3(3.5, U, 3.42), BACK)
+	prop("tabouret", Vector3(3.5, U, 2.62), 0.0, Vector3.ONE, false)
+	prop("miroir", Vector3(5.6, FLOOR + 1.25, -4.4), 0.0, Vector3.ONE * 1.2, false)
+	prop("fauteuil", Vector3(3.1, U, -1.95), W)
+	box(Vector3(5.0, FLOOR + 0.025, -0.2), Vector3(2.6, 0.01, 3.0), "4a2a26")
+	# --- Chambre des cadets (adultes)
+	for z in [2.75, -2.2]:
+		prop("lit_gothique", Vector3(-6.68, U, z), W, Vector3(0.72, 1, 1))
+	prop("chevet", Vector3(-7.5, U, 1.75), W)
+	prop("bougeoir_double", Vector3(-7.5, U + 0.7, 1.75), W, Vector3.ONE, false)
+	prop("malle", Vector3(-3.35, U, -2.6), 0.0)
+	prop("buffet", Vector3(-4.75, U, -2.6), 0.0)
+	prop("pendule", Vector3(-4.75, U + 1.18, -2.6), 0.0, Vector3.ONE, false)
+	prop("gueridon", Vector3(-5.2, U, 0.2), 0.0, Vector3(1.2, 1.3, 1.2), false)
+	for k in 9:
+		box(Vector3(-5.38 + 0.09 * (k % 5), U + 0.703, 0.12 + 0.13 * (k / 5)), Vector3(0.06, 0.003, 0.09), "e8e0c8" if k % 3 else "8a2a2a", false, Vector3(0, 0.06 * (k % 3), 0))
+	prop("valise_a", Vector3(-7.5, U, 0.3), W, Vector3.ONE, false)
+	box(Vector3(-4.9, FLOOR + 0.025, 0.6), Vector3(2.2, 0.01, 2.2), "4a5a6a")
+	# --- Chambre d'Odile, la grand-mère
+	prop("lit_gothique", Vector3(-6.68, U, -7.0), W, Vector3(0.72, 1, 1))
+	prop("fauteuil_bascule", Vector3(-6.6, U, -4.4), W, Vector3.ONE, false)
+	prop("chevet", Vector3(-7.5, U, -6.1), W)
+	prop("bougeoir", Vector3(-7.5, U + 0.7, -6.1), 0.0, Vector3.ONE, false)
+	prop("rouet", Vector3(-4.6, U, -3.75), 2.4)
+	prop("cadre_b", Vector3(-7.7, FLOOR + 1.3, -3.7), W, Vector3.ONE * 0.8, false)
 	box(Vector3(-3.6, FLOOR + 1.8, -7.73), Vector3(0.06, 0.7, 0.04), "2a1f1c")
 	box(Vector3(-3.6, FLOOR + 1.95, -7.73), Vector3(0.4, 0.06, 0.04), "2a1f1c")
-	# --- Salle de bains : baignoire à pieds, lavabo, miroir, serviettes.
-	box(Vector3(6.8, FLOOR + 0.35, -6.4), Vector3(1.7, 0.6, 0.8), "d8d8d0", true)
-	box(Vector3(6.8, FLOOR + 0.62, -6.4), Vector3(1.5, 0.04, 0.6), "6a8a9a")
-	box(Vector3(4.0, FLOOR + 0.8, -7.65), Vector3(0.6, 0.15, 0.4), "d8d8d0", true)
-	box(Vector3(4.0, FLOOR + 0.4, -7.7), Vector3(0.15, 0.8, 0.15), "d8d8d0")
-	box(Vector3(4.0, FLOOR + 1.6, -7.76), Vector3(0.5, 0.6, 0.02), "b8c4cc")
-	box(Vector3(5.2, FLOOR + 1.2, -7.75), Vector3(0.5, 0.7, 0.03), "c9c0a0")
-	# --- Couloir de l'étage : tapis, console, portraits.
+	# --- Salle de bains : baignoire d'émail à pieds, lavabo, miroir.
+	turned(Vector3(6.8, U + 0.12, -6.4), [[0.06, 0.0], [0.06, 0.24], [0.12, 0.31], [0.46, 0.38], [0.5, 0.4], [0.49, 0.43], [0.44, 0.415], [0.1, 0.34], [0.0, 0.25], [0.0, 0.0]], "d8d6cc", 2.0, 1.0, 2.6)
+	turned(Vector3(6.8, U + 0.48, -6.4), [[0.0, 0.372], [0.001, 0.0]], "2c3a38", 2.0, 1.0, 2.6)
+	_solid(FRAME * Transform3D(Basis.IDENTITY, Vector3(6.8, U + 0.32, -6.4)), Vector3(1.7, 0.62, 0.84))
+	for sx in [-0.58, 0.58]:
+		for sz in [-0.24, 0.24]:
+			turned(Vector3(6.8 + sx, U, -6.4 + sz), [[0.0, 0.0], [0.0, 0.045], [0.05, 0.05], [0.09, 0.03], [0.16, 0.05]], "8a6a3a")
+	turned(Vector3(4.0, U + 0.66, -7.5), [[0.08, 0.0], [0.08, 0.12], [0.2, 0.22], [0.22, 0.25], [0.19, 0.26], [0.0, 0.1], [-0.6, 0.07], [-0.66, 0.13]], "d8d6cc", 1.15, 0.9, 2.4)
+	prop("miroir", Vector3(4.0, FLOOR + 1.25, -7.74), 0.0, Vector3.ONE, false)
+	turned(Vector3(5.2, FLOOR + 0.85, -7.7), [[0.0, 0.2], [0.35, 0.18], [0.7, 0.19], [0.72, 0.0]], "c9c0a0", 1.1, 0.16, 3.0, 0.12, 3)
+	prop("tabouret", Vector3(5.6, U, -7.3), 0.0, Vector3.ONE, false)
+	# --- Couloir de l'étage
 	box(Vector3(-0.6, FLOOR + 0.025, -2.0), Vector3(1.0, 0.01, 9.0), CLOTH)
-	for z in [1.8, -1.2]:
-		box(Vector3(-2.4, FLOOR + 1.8, z), Vector3(0.04, 0.8, 0.6), "2a1f1c")
-		box(Vector3(-2.38, FLOOR + 1.8, z), Vector3(0.02, 0.65, 0.45), "6a5a4a")
-	_chandelier(Vector3(0, TOP - 0.5, -1.0))
-
-func _bed(head: Vector3, head_east: bool, length: float, width: float, top: float, cover: String) -> void:
-	## head : milieu du bord de la tête de lit contre le mur ; le lit s'étend vers l'intérieur.
-	var dir := -1.0 if head_east else 1.0
-	var c := head + Vector3(dir * length * 0.5 + (-0.05 if head_east else 0.05), 0, 0)
-	box(c + Vector3(0, top * 0.5 - 0.1, 0), Vector3(length, top - 0.2, width), "3b2a1f", true)
-	box(c + Vector3(0, top - 0.08, 0), Vector3(length - 0.05, 0.16, width - 0.05), "d8d0c0")
-	box(c + Vector3(dir * 0.25, top + 0.02, 0), Vector3(length - 0.55, 0.1, width + 0.04), cover)
-	box(head + Vector3(dir * 0.3, top + 0.06, 0), Vector3(0.35, 0.12, width - 0.2), "ece4d4")
-	box(head + Vector3(dir * 0.04, top + 0.3, 0), Vector3(0.08, top + 0.6, width + 0.05), "3b2a1f")
-
-func _chandelier(c: Vector3) -> void:
-	box(c + Vector3(0, 0.3, 0), Vector3(0.03, 0.6, 0.03), "2a2628")
-	box(c, Vector3(0.7, 0.05, 0.7), "3a3034")
-	for k in 6:
-		var a := TAU * k / 6.0
-		var p := c + Vector3(cos(a) * 0.34, 0.08, sin(a) * 0.34)
-		box(p, Vector3(0.04, 0.12, 0.04), "e8e0c8")
-		shine(p + Vector3(0, 0.1, 0), Vector3(0.035, 0.06, 0.035), "ffd27a")
+	for z in [2.35, -1.3, -3.0]:
+		prop("cadre_b" if z > -2.0 else "cadre_c", Vector3(-2.37, FLOOR + 1.35, z), W, Vector3.ONE, false)
+	prop("gueridon", Vector3(-2.18, U, -2.2), W, Vector3(1, 1.35, 1))
+	prop("bougeoir_double", Vector3(-2.18, U + 0.72, -2.2), W, Vector3.ONE, false)
+	prop("lustre_lanternes", Vector3(0, TOP - 0.88, -1.0), 0.0, Vector3.ONE, false)
 
 func _lights() -> void:
 	for spec in [[Vector3(5.6, 2.2, 0.5), 6.5], [Vector3(-5.2, 2.5, 0.6), 6.0], [Vector3(0, TOP - 0.9, -1.0), 8.0]]:
@@ -737,6 +874,20 @@ func _lights() -> void:
 		add_child(l)
 		lights.append(l)
 	_fire = lights[0]
+	# Petites lampes des autres pièces, allumées seulement au même étage que la caméra et tout près (4 au plus à la fois).
+	for spec in [[Vector3(-5.0, 1.9, -5.6), 5.2, 0.9], [Vector3(5.2, 1.6, -5.6), 5.2, 0.9], [Vector3(-0.6, 2.3, -1.6), 5.0, 0.8],
+			[Vector3(5.6, FLOOR + 1.7, -0.6), 5.6, 0.8], [Vector3(-6.0, FLOOR + 1.6, 1.4), 5.2, 0.75], [Vector3(-6.0, FLOOR + 1.6, -5.6), 4.6, 0.75], [Vector3(4.8, FLOOR + 1.9, -6.4), 4.2, 0.7]]:
+		var l := OmniLight3D.new()
+		l.transform = FRAME * Transform3D(Basis.IDENTITY, spec[0])
+		l.light_color = Color("ffb067")
+		l.light_energy = spec[2]
+		l.omni_range = spec[1]
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = 6.5
+		l.distance_fade_length = 3.0
+		l.visible = false
+		add_child(l)
+		_small.append(l)
 	cellar_light = OmniLight3D.new()
 	cellar_light.transform = FRAME * Transform3D(Basis.IDENTITY, Vector3(0.0, -1.0, -5.4))
 	cellar_light.light_color = Color("ffd59a")
@@ -747,8 +898,8 @@ func _lights() -> void:
 	attic_light = OmniLight3D.new()
 	attic_light.transform = FRAME * Transform3D(Basis.IDENTITY, Vector3(-5.6, ATTIC + 1.0, -1.0))
 	attic_light.light_color = Color("ffae5a")
-	attic_light.light_energy = 0.8
-	attic_light.omni_range = 6.5
+	attic_light.light_energy = 1.5
+	attic_light.omni_range = 9.5
 	attic_light.visible = false
 	add_child(attic_light)
 
@@ -784,6 +935,13 @@ func _bake() -> void:
 		if not built:
 			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(inst)
+	for room: String in _props:
+		_pieces += _props[room].size()
+		var storey: int = {-28: -1, 0: 0, 34: 1}.get(int(room.split("_")[0]), 2)
+		for mi in PROPS.fuse(self, _props[room], true, 34.0):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # à l'abri du toit : aucune ombre du soleil
+			_storeys.append([mi, storey])
+	_props.clear()
 	_boxes.clear()
 	_shine.clear()
 	_glass.clear()
@@ -812,7 +970,7 @@ func _light_levels() -> void:
 		attic_light.visible = level == "grenier"
 
 func box_count() -> int:
-	var n := 0
+	var n := _pieces
 	for c in get_children():
 		if c is MultiMeshInstance3D:
 			n += c.multimesh.instance_count
@@ -831,6 +989,19 @@ func _process(dt: float) -> void:
 		var l := FRAME.affine_inverse() * cam.global_position
 		if inside_local(l):
 			now = "cave" if l.y < 0.05 else ("grenier" if l.y > TOP + 0.15 else "maison")
+	var here := 9
+	if now != "":
+		var y: float = (FRAME.affine_inverse() * cam.global_position).y
+		here = -1 if y < 0.05 else (0 if y < FLOOR + 0.3 else (1 if y < ATTIC + 0.3 else 2))
+		if absf((FRAME.affine_inverse() * cam.global_position).x) < 3.2:
+			here = 8   # hall, paliers, escaliers : on voit d'un étage à l'autre
+	if here != _here:
+		_here = here
+		for s in _storeys:
+			s[0].visible = here == 8 or s[1] == here or (here == 9 and s[1] in [0, 1])
+	for k in _small.size():
+		var sp: Vector3 = _small[k].global_position
+		_small[k].visible = lit and now == "maison" and cam.global_position.distance_to(sp) < 9.5 and absf(cam.global_position.y - sp.y) < 2.4
 	if now != level:
 		level = now
 		_light_levels()
@@ -1062,11 +1233,15 @@ func tick(r: Dictionary, dt: float) -> void:
 		r["sit"] = move_toward(r["sit"], want_sit, dt * 2.0)
 	_apply(r)
 
+static func ground(l: Vector3) -> float:
+	## Épaisseur du plancher : 12 cm au rez-de-chaussée, à fleur ailleurs.
+	return 0.12 if l.y >= 0.0 and l.y < 0.12 and inside_local(l) else 0.0
+
 func _apply(r: Dictionary) -> void:
 	var m: Node3D = r["model"]
 	var lp: Vector3 = r["lp"]
 	m.sitting = r.get("sit", 0.0)
-	m.transform = FRAME * Transform3D(Basis(Vector3.UP, r["ly"]), lp - Vector3(0, SIT_DROP * m.sitting, 0))
+	m.transform = FRAME * Transform3D(Basis(Vector3.UP, r["ly"]), lp + Vector3(0, ground(lp) - SIT_DROP * m.sitting, 0))
 	r["pos"] = FRAME * lp
 	r["yaw"] = _world_yaw(r["ly"])
 

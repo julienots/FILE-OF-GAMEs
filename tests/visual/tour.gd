@@ -17,7 +17,7 @@ const VIEWS := {
 	"repaire": [Vector3(-26, 1.7, 30), Vector3(-38, 1.5, 36), 150.0], "lac": [Vector3(20, 1.7, -24), Vector3(34, 0, -28), 150.0],
 	"prairie": [Vector3(3, 1.7, -160), Vector3(20, 1, -190), 150.0], "bois_profonds": [Vector3(20, 1.7, 160), Vector3(35, 1, 180), 150.0],
 	"abbaye": [Vector3(-256, 1.8, -266), Vector3(-263, 4, -290), 150.0], "abbaye_nuit": [Vector3(-264, 1.8, -279), Vector3(-260, 3, -298), 60.0],
-	"sanatorium": [Vector3(30, 2.0, -306), Vector3(52, 4, -312), 150.0], "sana_dedans": [Vector3(52, 1.7, -300), Vector3(51, 1.2, -320), 150.0],
+	"sanatorium": [Vector3(30, 2.0, -306), Vector3(52, 4, -312), 150.0], "sana_dedans": [Vector3(53, 1.7, -311), Vector3(43, 1.2, -320), 150.0],
 	"ferme": [Vector3(292, 2.4, -206), Vector3(290, 1, -236), 150.0], "grange": [Vector3(301, 1.7, -238), Vector3(301, 1.4, -247), 150.0],
 	"halte": [Vector3(330, 2.6, 36), Vector3(312, 1.5, 56), 150.0], "wagon": [Vector3(317.4, 2.3, 51.5), Vector3(316.6, 1.8, 44), 150.0],
 	"foire": [Vector3(262, 2.2, 250), Vector3(262, 5, 276), 150.0], "foire_nuit": [Vector3(262, 2.2, 250), Vector3(262, 5, 276), 60.0],

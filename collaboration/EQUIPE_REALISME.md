@@ -3,13 +3,13 @@
 Lire aussi : `CAHIER_REALISME.md`, `../AGENTS.md`, `../models.gd` (ancien rendu, à remplacer).
 
 ## Environnement
-- Godot : `/tmp/claude-0/s/406207233336/scratchpad/godot/Godot_v4.5.1-stable_linux.x86_64`
-- Blender en module Python : `/tmp/claude-0/s/406207233336/scratchpad/bl/bin/python` (bpy 5.1.2, numpy, scipy, pillow)
-- MPFB (humains MakeHuman) : sources `/tmp/claude-0/s/406207233336/scratchpad/mh/mpfb2`, exemple qui marche `/tmp/claude-0/s/406207233336/scratchpad/mhtest/t.py` (extension `bl_ext.user_default.mpfb`). Paquets CC0 : `/tmp/claude-0/s/406207233336/scratchpad/mh/packs/*.zip` (certains finissent de se télécharger : vérifier l'intégrité du zip avant usage).
-- Captures de mouvement CMU : `/tmp/claude-0/s/406207233336/scratchpad/mocap/cmu` (dépôt partiel : `git show HEAD:data/016/16_15.bvh > fichier`, index dans `cmu-mocap-index-text.txt`).
-- Matières et modèles Poly Haven CC0 : `/tmp/claude-0/s/406207233336/scratchpad/ph/tex/NOM/{diff,nor,rough,ao}.jpg`, `/tmp/claude-0/s/406207233336/scratchpad/ph/models/NOM/NOM.gltf`.
+- Godot : `$OUTILS/godot/Godot_v4.5.1-stable_linux.x86_64`
+- Blender en module Python : `$OUTILS/bl/bin/python` (bpy 5.1.2, numpy, scipy, pillow)
+- MPFB (humains MakeHuman) : sources `$OUTILS/mh/mpfb2`, exemple qui marche `$OUTILS/mhtest/t.py` (extension `bl_ext.user_default.mpfb`). Paquets CC0 : `$OUTILS/mh/packs/*.zip` (certains finissent de se télécharger : vérifier l'intégrité du zip avant usage).
+- Captures de mouvement CMU : `$OUTILS/mocap/cmu` (dépôt partiel : `git show HEAD:data/016/16_15.bvh > fichier`, index dans `cmu-mocap-index-text.txt`).
+- Matières et modèles Poly Haven CC0 : `$OUTILS/ph/tex/NOM/{diff,nor,rough,ao}.jpg`, `$OUTILS/ph/models/NOM/NOM.gltf`.
 - Rendu réel : `xvfb-run -a -s "-screen 0 1280x720x24" GODOT --path . --rendering-driver opengl3 --audio-driver Dummy --resolution 960x540 -s script.gd`
-- Machine partagée (4 cœurs, 15 Go, pas de GPU) : `nice -n 10`, deux fils au plus par tâche, une seule tâche lourde à la fois. Fichiers temporaires dans un sous-dossier à ton nom de `/tmp/claude-0/s/406207233336/scratchpad`. Ne pas toucher aux fichiers des autres, ne tuer que ses propres processus.
+- Machine partagée (4 cœurs, 15 Go, pas de GPU) : `nice -n 10`, deux fils au plus par tâche, une seule tâche lourde à la fois. Fichiers temporaires dans un sous-dossier à ton nom de `$OUTILS`. Ne pas toucher aux fichiers des autres, ne tuer que ses propres processus.
 
 ## Règles
 - Travailler dans sa copie de travail git, commits descriptifs, **sans pousser** : l'intégration est faite par le chef de chantier.
