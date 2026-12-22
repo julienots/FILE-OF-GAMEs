@@ -229,7 +229,7 @@ func _place(r: Dictionary) -> void:
 	var m: Node3D = r["model"]
 	match r["state"]:
 		"sleep":
-			var feet := Vector3(-2.55, 1.02, BED_Z[k] + 0.85)
+			var feet := Vector3(-2.75, 0.62, BED_Z[k] + 0.8)
 			m.transform = f * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), feet)
 		"out":
 			r["path"] = []
@@ -698,15 +698,7 @@ func _bleed(r: Dictionary, fresh: bool) -> void:
 	# Sol de l'étage du corps : cave, rez-de-chaussée, étage ou grenier du manoir.
 	var ground: float = manor.level_of(lift) if manor else 0.0
 	add_child(root)
-	var pool := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = 1.05
-	disc.bottom_radius = 1.05
-	disc.height = 0.012
-	disc.radial_segments = 14
-	disc.rings = 1
-	pool.mesh = disc
-	pool.material_override = _blood
+	var pool := GORE.flat(Vector2(2.7, 2.7), GORE.DARK, GORE.POOL)
 	pool.position = Vector3(0, lift + 0.035, 0)
 	pool.scale = Vector3(0.15, 1, 0.15) if fresh else Vector3.ONE
 	root.add_child(pool)
@@ -716,19 +708,11 @@ func _bleed(r: Dictionary, fresh: bool) -> void:
 	var spray := RandomNumberGenerator.new()
 	spray.seed = 900 + r["id"]
 	for i in 7:
-		var drop := MeshInstance3D.new()
-		var q := CylinderMesh.new()
-		var s := spray.randf_range(0.06, 0.2)
-		q.top_radius = s
-		q.bottom_radius = s
-		q.height = 0.01
-		q.radial_segments = 7
-		q.rings = 1
-		drop.mesh = q
-		drop.material_override = _blood
+		var s := spray.randf_range(0.35, 1.0)
+		var drop := GORE.flat(Vector2(s, s), GORE.FRESH if i % 3 == 0 else GORE.DARK)
 		var a := spray.randf() * TAU
 		var dist := spray.randf_range(0.9, 1.9)
-		drop.position = Vector3(cos(a) * dist, ground + 0.03, sin(a) * dist)
+		drop.position = Vector3(cos(a) * dist, ground + 0.028 + i * 0.0012, sin(a) * dist)
 		root.add_child(drop)
 	r["blood"] = root
 	GORE.chunks(root, Vector3(r["pos"].x, ground, r["pos"].z), 1300 + r["id"])

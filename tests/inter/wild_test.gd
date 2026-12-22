@@ -220,7 +220,7 @@ func run() -> void:
 	check(bastien.get("eaten", false) and g.story.eaten_men == 1, "devouring a body")
 	var guts := 0
 	for n in (bastien["blood"] as Node3D).get_children():
-		if n is MeshInstance3D and n.mesh is SphereMesh:
+		if n is MeshInstance3D and n.mesh is ArrayMesh:   # boyau, côtes, lambeaux
 			guts += 1
 	check(guts >= 10, "entrails spilled on the ground (%d)" % guts)
 	g._poll = 0.0

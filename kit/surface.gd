@@ -28,7 +28,9 @@ const HOLD := [.55, .55, .5, .5, .85, .6, .85, .5, .5, .4, .4, .4, .5, .8, 1., .
 	.3, .3, .3, .3, .3, .3, .3, .45, .5, .3, .5, .45]
 
 ## Teintes dont la matière est fixée à la main (le reste est deviné par pick).
-const FORCED := {"ae8566": ENDUIT, "998478": ENDUIT_MOUSSU, "938170": ENDUIT, "78908b": ENDUIT_MOUSSU, "543d3a": TUILE, "384351": ARDOISE, "5a4440": CHAUME, "475555": CHAUME, "736762": MURET, "694c44": BRIQUE, "413536": DALLE,
+const FORCED := {
+	# Doublages intérieurs : tapisserie quelle que soit la taille du morceau.
+	"5c3b3c": PAPIER, "3f4f4b": PAPIER, "8a8071": PAPIER, "4a3a2d": PAPIER, "6d7a8b": PAPIER, "6a5848": PAPIER, "7a6a51": PAPIER, "8a9a9b": PAPIER, "6a5a4b": PAPIER, "5a4a3f": PAPIER, "7c6a5a": PAPIER, "5f6a5c": PAPIER, "6a5f6c": PAPIER, "77684c": PAPIER,"ae8566": ENDUIT, "998478": ENDUIT_MOUSSU, "938170": ENDUIT, "78908b": ENDUIT_MOUSSU, "543d3a": TUILE, "384351": ARDOISE, "5a4440": CHAUME, "475555": CHAUME, "736762": MURET, "694c44": BRIQUE, "413536": DALLE,
 	"766d62": CAILLOUX, "383942": ARDOISE, "3e3c42": ARDOISE, "1a1a1c": ROUILLE, "2a2a2e": ROUILLE, "2c2a2e": ROUILLE, "2c2a30": ROUILLE,
 	"333235": ROUILLE, "3a3a40": ROUILLE, "4a4a50": ROUILLE, "6a6a70": ROUILLE, "9aa0a0": ROUILLE, "343038": ROUILLE, "2a2628": ROUILLE,
 	"d8cbb0": ENDUIT, "7a6a50": TOILE, "4a0508": CUIR, "3a0a0e": CUIR, "6b6862": MURET, "4d5a48": ENDUIT_MOUSSU, "2e2724": ECORCE,
@@ -56,7 +58,9 @@ float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y
 float n3(vec3 x){vec3 i=floor(x);vec3 f=fract(x);f=f*f*(3.-2.*f);
 return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
 mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+varying flat float dry;
 void vertex(){
+	dry=INSTANCE_CUSTOM.z;
 	mat3 m=mat3(MODEL_MATRIX);
 	vec3 s=max(vec3(length(m[0]),length(m[1]),length(m[2])),vec3(1e-4));
 	mat3 r=mat3(m[0]/s.x,m[1]/s.y,m[2]/s.z);
@@ -113,7 +117,7 @@ void fragment(){
 	float streak=n3(vec3(wp.x*6.,wp.y*.35,wp.z*6.));
 	c*=mix(1.,.66,smoothstep(.62,.9,streak)*(1.-abs(up))*.8);
 	// Mousse sur les faces tournées vers le ciel, dehors et près du sol.
-	float moss=smoothstep(.45,.9,up)*smoothstep(.56,.8,n3(wp*1.3+4.))*INSTANCE_DATA_MOSS;
+	float moss=smoothstep(.45,.9,up)*smoothstep(.56,.8,n3(wp*1.3+4.))*INSTANCE_DATA_MOSS*(1.-dry);
 	c=mix(c,vec3(.03,.045,.014)*(.6+.9*fine),moss*.75);
 	if(forme==0){
 		// Arêtes usées : jamais une boîte parfaite.
@@ -124,7 +128,7 @@ void fragment(){
 		c*=1.+edge*(metal?.5:.28);
 		c*=mix(1.,.8,(1.-smoothstep(.02,.16,e))*small*(1.-edge));
 	}
-	float damp=wet*smoothstep(-.2,.5,up+.35);
+	float damp=(1.-dry)*wet*smoothstep(-.2,.5,up+.35);
 	c*=1.-.42*damp;
 	rough=mix(rough,.24,damp*.8);
 	ALBEDO=c;
@@ -279,7 +283,7 @@ static func mound() -> ArrayMesh:
 		return Vector3(d.x * 0.5 * k, d.y * k, d.z * 0.5 * k)
 	for j in 9:
 		for i in 28:
-			for q in [[i, j], [i, j + 1], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i + 1, j]]:
+			for q in [[i, j], [i + 1, j + 1], [i, j + 1], [i, j], [i + 1, j], [i + 1, j + 1]]:
 				st.add_vertex(at.call(q[0], q[1]))
 	st.generate_normals()
 	return st.commit()
@@ -299,7 +303,7 @@ static func rock() -> ArrayMesh:
 		return Vector3(d.x, clampf(d.y, -.8, .82), d.z) * k
 	for j in 6:
 		for i in 11:
-			for q in [[i, j], [i, j + 1], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i + 1, j]]:
+			for q in [[i, j], [i + 1, j + 1], [i, j + 1], [i, j], [i + 1, j], [i + 1, j + 1]]:
 				st.add_vertex(at.call(q[0], q[1]))
 	st.generate_normals()
 	return st.commit()
@@ -357,12 +361,12 @@ static func pick(kind: String, tint: Color, size: Vector3, indoor := false) -> i
 static func warm_dark(tint: Color) -> bool:
 	return tint.s > .2 and tint.v < .45
 
-static func custom(kind: String, tint: Color, basis: Basis, indoor := false) -> Color:
+static func custom(kind: String, tint: Color, basis: Basis, indoor := false, dry := false) -> Color:
 	var size := basis.get_scale().abs()
 	var layer := pick(kind, tint, size, indoor)
 	# y : le grand pan de toit descend selon x (1) ou z (0).
 	var slope := 1.0 if absf(basis.x.y) > absf(basis.z.y) else 0.0
-	return Color(layer, slope, 0, 0)
+	return Color(layer, slope, 1.0 if dry or indoor else 0.0, 0)   # b : à l'abri, ni mousse ni pluie
 
 static func shape_of(kind: String) -> int:
 	return 1 if kind in ["drum", "barrel", "cone"] else (2 if kind == "prism" else 0)

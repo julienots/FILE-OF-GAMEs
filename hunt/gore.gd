@@ -19,6 +19,64 @@ static func mat(col: Color, wet := true) -> StandardMaterial3D:
 		_mats[key] = m
 	return _mats[key]
 
+enum { SPLAT, POOL, RUN, PAW, SMEAR }
+static var _stains := {}
+static var _lumps: Array[Mesh] = []
+static var _drop: SphereMesh
+
+static func stain_mat(col: Color, forme := SPLAT) -> ShaderMaterial:
+	## Sang à contour irrégulier (kit/blood.gdshader).
+	var key := col.to_html() + str(forme)
+	if not _stains.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://kit/blood.gdshader")
+		m.set_shader_parameter("teinte", col)
+		m.set_shader_parameter("forme", forme)
+		_stains[key] = m
+	return _stains[key]
+
+static func flat(size: Vector2, col: Color, forme := SPLAT) -> MeshInstance3D:
+	## Tache à plat (plan XZ, face vers le haut), à poser à un ou deux centimètres du sol.
+	var m := MeshInstance3D.new()
+	var q := PlaneMesh.new()
+	q.size = size
+	m.mesh = q
+	m.material_override = stain_mat(col, forme)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return m
+
+static func lump(i: int) -> Mesh:
+	## Trois lambeaux de chair bosselés, partagés par tous les corps.
+	if _lumps.is_empty():
+		var noise := FastNoiseLite.new()
+		noise.frequency = 0.9
+		for k in 3:
+			noise.seed = 40 + k
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var at := func(a: int, b: int) -> Vector3:
+				var u := TAU * (a % 9) / 9.0
+				var v := PI * (b / 5.0 - 0.5)
+				var d := Vector3(cos(u) * cos(v), sin(v), sin(u) * cos(v))
+				return d * (0.36 + 0.42 * absf(noise.get_noise_3dv(d * 1.6)) + 0.14 * noise.get_noise_3dv(d * 5.0))
+			for b in 5:
+				for a in 9:
+					for q in [[a, b], [a + 1, b + 1], [a, b + 1], [a, b], [a + 1, b], [a + 1, b + 1]]:
+						st.add_vertex(at.call(q[0], q[1]))
+			st.index()
+			st.generate_normals()
+			_lumps.append(st.commit())
+	return _lumps[i % 3]
+
+static func drop_mesh() -> SphereMesh:
+	if _drop == null:
+		_drop = SphereMesh.new()
+		_drop.radius = 0.024
+		_drop.height = 0.062
+		_drop.radial_segments = 6
+		_drop.rings = 3
+	return _drop
+
 static func burst(parent: Node3D, pos: Vector3, toward: Vector3) -> CPUParticles3D:
 	## Giclée au moment de la mise à mort : 80 gouttes qui jaillissent puis retombent. Se libère seule.
 	var p := CPUParticles3D.new()
@@ -26,9 +84,8 @@ static func burst(parent: Node3D, pos: Vector3, toward: Vector3) -> CPUParticles
 	p.explosiveness = 0.92
 	p.amount = 80
 	p.lifetime = 1.3
-	var drop := BoxMesh.new()
-	drop.size = Vector3(0.05, 0.05, 0.05)
-	p.mesh = drop
+	p.mesh = drop_mesh()
+	p.particle_flag_align_y = true
 	p.material_override = mat(FRESH)
 	var dir := (toward.normalized() + Vector3.UP * 1.3).normalized() if toward.length() > 0.01 else Vector3.UP
 	p.direction = dir
@@ -50,15 +107,15 @@ static func chunks(root: Node3D, ground: Vector3, salt: int) -> void:
 	rng.seed = salt
 	for i in 7:
 		var m := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = Vector3(rng.randf_range(0.05, 0.16), rng.randf_range(0.03, 0.08), rng.randf_range(0.05, 0.14))
-		m.mesh = b
+		var size := Vector3(rng.randf_range(0.06, 0.18), rng.randf_range(0.04, 0.09), rng.randf_range(0.06, 0.16))
+		m.mesh = lump(i)
 		m.material_override = mat(FLESH if i % 3 == 0 else DARK)
 		var a := rng.randf() * TAU
 		var d := rng.randf_range(0.4, 1.6)
 		root.add_child(m)
-		m.global_position = ground + Vector3(cos(a) * d, b.size.y * 0.5 + 0.01, sin(a) * d)
+		m.global_position = ground + Vector3(cos(a) * d, size.y * 0.35, sin(a) * d)
 		m.rotation = Vector3(0, rng.randf() * TAU, rng.randf_range(-0.3, 0.3))
+		m.scale = size
 
 static func walls(root: Node3D, center: Vector3, salt: int, exclude: Array = []) -> int:
 	## Éclaboussures sur les murs et meubles proches (rayons horizontaux), avec coulures. Renvoie leur nombre.
@@ -78,37 +135,28 @@ static func walls(root: Node3D, center: Vector3, salt: int, exclude: Array = [])
 		var n: Vector3 = hit.normal
 		var w := rng.randf_range(0.25, 0.8)
 		var t := rng.randf_range(0.18, 0.6)
-		_stain(root, hit.position + n * 0.012, n, Vector2(w, t), rng.randf() * TAU, DARK if i % 2 else FRESH)
+		_stain(root, hit.position + n * 0.012, n, Vector2(maxf(w, t), maxf(w, t)) * 1.5, rng.randf() * TAU, DARK if i % 2 else FRESH)
 		# Coulure qui descend sous la tache.
 		var run := rng.randf_range(0.25, 0.9)
-		_stain(root, hit.position + n * 0.013 + Vector3.DOWN * run * 0.5, n, Vector2(0.04, run), 0.0, DARK)
+		_stain(root, hit.position + n * 0.013 + Vector3.DOWN * run * 0.5, n, Vector2(0.09, run), 0.0, DARK, RUN)
 		made += 1
 	return made
 
-static func _stain(root: Node3D, pos: Vector3, normal: Vector3, size: Vector2, spin: float, col: Color) -> void:
-	var m := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = Vector3(size.x, size.y, 0.006)
-	m.mesh = b
-	m.material_override = mat(col)
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+static func _stain(root: Node3D, pos: Vector3, normal: Vector3, size: Vector2, spin: float, col: Color, forme := SPLAT) -> void:
+	var m := flat(size, col, forme)
 	root.add_child(m)
 	var z := normal.normalized()
 	var x := Vector3.UP.cross(z).normalized()
 	if x.length() < 0.1:
 		x = Vector3.RIGHT
 	var y := z.cross(x)
-	m.global_transform = Transform3D(Basis(x, y, z) * Basis(Vector3.BACK, spin), pos)
+	m.global_transform = Transform3D(Basis(x, z, -y) * Basis(Vector3.UP, spin), pos)
 
 static func footprint(parent: Node3D, pos: Vector3, yaw: float, left: bool, strength: float) -> MeshInstance3D:
 	## Empreinte de patte sanglante, plus pâle à mesure que le sang sèche sur la créature.
-	var m := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = Vector3(0.2, 0.008, 0.3)
-	m.mesh = b
 	var c := DARK.lerp(Color("2a1a18"), 1.0 - strength)
-	m.material_override = mat(Color(c, 1.0))
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	c.a = lerpf(0.35, 1.0, strength)
+	var m := flat(Vector2(0.3, 0.36), Color(snappedf(c.r, 0.02), snappedf(c.g, 0.02), snappedf(c.b, 0.02), snappedf(c.a, 0.1)), PAW)
 	parent.add_child(m)
 	var side := Basis(Vector3.UP, yaw) * Vector3(0.22 if left else -0.22, 0, 0)
 	m.global_transform = Transform3D(Basis(Vector3.UP, yaw), pos + side + Vector3.UP * 0.02)
@@ -131,9 +179,8 @@ static func geyser(parent: Node3D, pos: Vector3, seconds := 2.6) -> CPUParticles
 	p.gravity = Vector3(0, -12, 0)
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.6
-	var drop := BoxMesh.new()
-	drop.size = Vector3(0.045, 0.045, 0.045)
-	p.mesh = drop
+	p.mesh = drop_mesh()
+	p.particle_flag_align_y = true
 	p.material_override = mat(FRESH)
 	parent.add_child(p)
 	p.global_position = pos
@@ -168,7 +215,7 @@ static func _limb(parent: Node3D, pos: Vector3, length: float, radius: float, sk
 		cy.height = part[0]
 		cy.top_radius = part[1]
 		cy.bottom_radius = part[1] * 0.9
-		cy.radial_segments = 7
+		cy.radial_segments = 12
 		cy.rings = 1
 		m.mesh = cy
 		m.material_override = mat(part[2], false)
@@ -176,12 +223,18 @@ static func _limb(parent: Node3D, pos: Vector3, length: float, radius: float, sk
 		m.position.z = z + part[0] * 0.5
 		z += part[0]
 		b.add_child(m)
+	var hand := MeshInstance3D.new()
+	hand.mesh = lump(1)
+	hand.material_override = mat(skin, false)
+	hand.scale = Vector3(radius * 2.4, radius * 1.2, radius * 3.2)
+	hand.position.z = length * 0.5 + radius * 0.9
+	b.add_child(hand)
 	var stump := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.height = 0.04
 	disc.top_radius = radius * 1.1
 	disc.bottom_radius = radius * 1.1
-	disc.radial_segments = 7
+	disc.radial_segments = 12
 	stump.mesh = disc
 	stump.material_override = mat(FRESH)
 	stump.rotation.x = PI * 0.5
@@ -192,7 +245,7 @@ static func _limb(parent: Node3D, pos: Vector3, length: float, radius: float, sk
 	bc.height = 0.12
 	bc.top_radius = radius * 0.3
 	bc.bottom_radius = radius * 0.35
-	bc.radial_segments = 5
+	bc.radial_segments = 8
 	bone.mesh = bc
 	bone.material_override = mat(BONE, false)
 	bone.rotation.x = PI * 0.5
@@ -206,9 +259,7 @@ static func _limb(parent: Node3D, pos: Vector3, length: float, radius: float, sk
 	trail.initial_velocity_min = 0.2
 	trail.initial_velocity_max = 0.8
 	trail.spread = 40.0
-	var dm := BoxMesh.new()
-	dm.size = Vector3(0.035, 0.035, 0.035)
-	trail.mesh = dm
+	trail.mesh = drop_mesh()
 	trail.material_override = mat(FRESH)
 	trail.local_coords = false
 	trail.position.z = -length * 0.5
@@ -239,14 +290,14 @@ static func dismember(parent: Node3D, pos: Vector3, toward: Vector3, salt: int, 
 		out.append(_limb(parent, pos + Vector3.UP * (1.2 - k * 0.3), 0.62 - k * 0.18, 0.07, skin, coat, rng, push))
 	for k in 5:
 		var shard := MeshInstance3D.new()
-		var bx := BoxMesh.new()
-		bx.size = Vector3(0.03, 0.03, rng.randf_range(0.06, 0.14))
+		var bx := PrismMesh.new()
+		bx.size = Vector3(0.028, rng.randf_range(0.07, 0.15), 0.016)
 		shard.mesh = bx
 		shard.material_override = mat(BONE, false)
 		parent.add_child(shard)
 		var a := rng.randf() * TAU
 		shard.global_position = pos + Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.6, 2.0) + Vector3.UP * 0.02
-		shard.rotation.y = rng.randf() * TAU
+		shard.rotation = Vector3(PI * 0.5 + rng.randf_range(-0.2, 0.2), rng.randf() * TAU, 0)
 	return out
 
 static func entrails(root: Node3D, pos: Vector3, salt: int) -> void:
@@ -255,29 +306,56 @@ static func entrails(root: Node3D, pos: Vector3, salt: int) -> void:
 	rng.seed = salt
 	var p := pos + Vector3.UP * 0.06
 	var heading := rng.randf() * TAU
-	for i in 14:
-		heading += rng.randf_range(-0.9, 0.9)
-		var m := MeshInstance3D.new()
-		var s := SphereMesh.new()
-		s.radius = rng.randf_range(0.06, 0.1)
-		s.height = s.radius * 1.6
-		s.radial_segments = 6
-		s.rings = 3
-		m.mesh = s
-		m.material_override = mat(GUT if i % 3 else FRESH)
-		root.add_child(m)
-		m.global_position = p
-		p += Vector3(cos(heading), 0, sin(heading)) * 0.13
+	var way: Array[Vector3] = []
+	for i in 22:
+		heading += rng.randf_range(-1.1, 1.1)
+		way.append(p + Vector3.UP * (0.05 * absf(sin(i * 1.7))))
+		p += Vector3(cos(heading), 0, sin(heading)) * 0.09
+	var gut := MeshInstance3D.new()
+	gut.mesh = _tube(way, 0.045)
+	gut.material_override = mat(GUT)
+	root.add_child(gut)
+	gut.global_transform = Transform3D.IDENTITY
+	var under := flat(Vector2(2.6, 2.2), DARK, POOL)
+	root.add_child(under)
+	under.global_position = pos + Vector3.UP * 0.022
+	# Cage ouverte : côtes courbes plantées de part et d'autre de l'échine.
 	for k in 5:
-		var rib := MeshInstance3D.new()
-		var c := CylinderMesh.new()
-		c.height = 0.45
-		c.top_radius = 0.018
-		c.bottom_radius = 0.022
-		c.radial_segments = 4
-		rib.mesh = c
-		rib.material_override = mat(BONE, false)
-		root.add_child(rib)
-		rib.global_position = pos + Vector3(-0.3 + k * 0.13, 0.22, 0.1)
-		rib.rotation = Vector3(0.6, 0, 0.5)
+		for side in [-1.0, 1.0]:
+			var arc: Array[Vector3] = []
+			for q in 6:
+				var a := q / 5.0 * 1.9
+				arc.append(pos + Vector3(side * sin(a) * (0.17 + 0.015 * k), 0.03 + (1.0 - cos(a)) * 0.17, -0.3 + k * 0.12 + 0.05 * sin(a)))
+			var rib := MeshInstance3D.new()
+			rib.mesh = _tube(arc, 0.012)
+			rib.material_override = mat(BONE, false)
+			root.add_child(rib)
+			rib.global_transform = Transform3D.IDENTITY
 	chunks(root, pos, salt + 7)
+
+static func _tube(way: Array[Vector3], radius: float) -> ArrayMesh:
+	## Boyau continu, renflé par endroits, le long d'une suite de points (repère du monde).
+	var curve := Curve3D.new()
+	for i in way.size():
+		var t: Vector3 = (way[mini(i + 1, way.size() - 1)] - way[maxi(i - 1, 0)]) * 0.25
+		curve.add_point(way[i], -t, t)
+	var rows := way.size() * 3
+	var step := curve.get_baked_length() / rows
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in rows + 1:
+		var c := curve.sample_baked(i * step)
+		var dir := (curve.sample_baked(minf((i + 1) * step, curve.get_baked_length())) - curve.sample_baked(maxf((i - 1) * step, 0.0))).normalized()
+		var x := dir.cross(Vector3.UP).normalized()
+		var y := x.cross(dir)
+		var r := radius * (0.8 + 0.35 * absf(sin(i * 0.9))) * smoothstep(0.0, 2.0, minf(i, rows - i) + 0.3)
+		for k in 9:
+			var a := TAU * k / 8.0
+			st.set_normal(x * cos(a) + y * sin(a))
+			st.add_vertex(c + (x * cos(a) + y * sin(a)) * r)
+	for i in rows:
+		for k in 8:
+			var o := i * 9 + k
+			for v in [o, o + 1, o + 10, o, o + 10, o + 9]:
+				st.add_index(v)
+	return st.commit()

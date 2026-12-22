@@ -2,6 +2,7 @@ extends RefCounted
 ## Terres lointaines (tournant réaliste, demande de Julien du 2026-12-21 : « que la map soit plus grande, qu'il y ait
 ## vraiment de tout »). Huit lieux entre 236 m et 372 m du bourg, ajoutés avant la fusion des maillages comme
 ## hunt/outskirts.gd. Chacun a son décor, son écho à lire (hunt/lore.gd, ECHOES) et sa hantise (hunt/haunts.gd).
+const PROPS = preload("res://kit/props/props.gd")
 const WORLD = preload("res://world.gd")
 const BRICK := "694c44"
 const STONE := "6b6862"
@@ -77,6 +78,10 @@ static func gable(w, x: float, y: float, z: float, wd: float, dp: float, rise: f
 			w.p("roof", Vector3(x + s * half * .5, y + rise * .5 + .1, z), Vector3(slope + .5, .16, length + .7), roof, Vector3(0, 0, -s * ang))
 		else:
 			w.p("roof", Vector3(x, y + rise * .5 + .1, z + s * half * .5), Vector3(length + .7, .16, slope + .5), roof, Vector3(s * ang, 0, 0))
+
+static func item(w, nom: String, at: Vector3, yaw := 0.0, sc := Vector3.ONE, solid := true) -> void:
+	## Objet scanné posé dans le repère du lieu.
+	PROPS.place(w, nom, w.frame * Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(sc), at), solid)
 
 static func dead_tree(w, x: float, z: float, rng: RandomNumberGenerator, h := 7.0) -> void:
 	w.p("cone", Vector3(x, h * .5, z), Vector3(.7, h, .7), DARK, Vector3(rng.randf_range(-.07, .07), 0, rng.randf_range(-.07, .07)), true)
@@ -169,8 +174,8 @@ static func _abbey(w, rng: RandomNumberGenerator) -> void:
 	for r in 4:
 		for s in [-1, 1]:
 			var yaw := rng.randf_range(-.35, .35)
-			b(w, s * 1.6, .45, -5.5 + r * 2.4, 2.0, .08, .42, BOARD, true, Vector3(0, yaw, 0))
-			b(w, s * 1.6, .85, -5.28 + r * 2.4, 2.0, .7, .07, BOARD, false, Vector3(.12, yaw, 0))
+			for q in [-.6, .6]:
+				item(w, "banc", Vector3(s * 1.6, 0, -5.5 + r * 2.4) + Basis(Vector3.UP, yaw) * Vector3(q, 0, 0), yaw + PI, Vector3.ONE, q > 0)
 	# Clocher fendu et cloître.
 	wall(w, -13, 6, -8, 6, 0, 15, .9, STONE, [[1.7, 3.3, 0, 3]], "masonry")
 	wall(w, -13, 11, -8, 11, 0, 11, .9, STONE, [], "masonry")
@@ -270,13 +275,9 @@ static func _asylum(w, rng: RandomNumberGenerator) -> void:
 
 static func _bed(w, x: float, z: float, rng: RandomNumberGenerator, k: int) -> void:
 	var yaw := rng.randf_range(-.25, .25)
-	b(w, x, .5, z, .95, .08, 2.0, IRON, true, Vector3(0, yaw, 0))
-	b(w, x, .62, z, .9, .16, 1.9, "a9a89c" if k % 3 else CLOTH, false, Vector3(0, yaw, rng.randf_range(-.05, .05)))
-	for s in [-1, 1]:
-		b(w, x, .7, z + s * 1.0, .95, .05, .05, IRON, false, Vector3(0, yaw, 0))
-		b(w, x, .95, z + s * 1.0, .95, .05, .05, IRON, false, Vector3(0, yaw, 0))
-		for q in [-.45, 0.0, .45]:
-			b(w, x + q, .55, z + s * 1.0, .04, .95, .04, IRON)
+	item(w, "lit_fer", Vector3(x, 0.06, z), yaw)
+	if k % 4 != 3:
+		b(w, x, .56, z + .05, .82, .13, 1.75, "a9a89c" if k % 3 else CLOTH, false, Vector3(0, yaw, rng.randf_range(-.03, .03)))
 	if k % 3 == 1:
 		b(w, x, .71, z + .3, .6, .02, .8, BLOOD, false, Vector3(0, yaw + .3, 0))
 	if k % 4 == 2:

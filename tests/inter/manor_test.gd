@@ -152,10 +152,11 @@ func run() -> void:
 	for r in fam:
 		if r["path"].is_empty() and MANOR.SPOTS[r["act"]][2] == "sit" and r["model"].sitting > 0.9:
 			seated = true
-	simulate(v, 30.0)
-	for r in fam:
-		if r["path"].is_empty() and MANOR.SPOTS[r["act"]][2] == "sit" and r["model"].sitting > 0.9:
-			seated = true
+	for k in 15:   # observé toutes les 2 s, pas seulement au dernier instant
+		simulate(v, 2.0)
+		for r in fam:
+			if r["path"].is_empty() and MANOR.SPOTS[r["act"]][2] == "sit" and r["model"].sitting > 0.9:
+				seated = true
 	check(seated, "someone sits down (sofa, piano, rocking chair...)")
 	# --- Dîner : toute la famille se retrouve à table
 	g.air.clock = 12.5

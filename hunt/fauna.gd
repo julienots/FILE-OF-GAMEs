@@ -319,16 +319,8 @@ func attack(pos: Vector3, reach: float) -> Dictionary:
 	var blood := Node3D.new()
 	add_child(blood)
 	blood.position = Vector3(a["pos"].x, 0.0, a["pos"].z)
-	var pool := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
 	var s: float = 0.4 + float(KINDS[a["kind"]][2]) * 0.7
-	disc.top_radius = s
-	disc.bottom_radius = s
-	disc.height = 0.012
-	disc.radial_segments = 12
-	disc.rings = 1
-	pool.mesh = disc
-	pool.material_override = GORE.mat(GORE.DARK)
+	var pool := GORE.flat(Vector2.ONE * s * 2.6, GORE.DARK, GORE.POOL)
 	pool.position.y = 0.03
 	pool.scale = Vector3(0.2, 1, 0.2)
 	blood.add_child(pool)
