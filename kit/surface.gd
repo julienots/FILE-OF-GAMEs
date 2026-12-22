@@ -329,12 +329,12 @@ static func _outline(wide: float, top: float) -> PackedVector2Array:
 		out.append(Vector2(-out[k].x, out[k].y))
 	return out
 
-static func ogive(ring := false) -> ArrayMesh:
+static func ogive(ring := false, shape := PackedVector2Array()) -> ArrayMesh:
 	## Baie en arc brisé, 1 x 1 x 1 centrée, façade vers +Z. ring : encadrement seul (voussure), ouvert au pied.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
-	var o := _outline(.5, .5)
+	var o := _outline(.5, .5) if shape.is_empty() else shape
 	var n := o.size()
 	var put := func(p: Vector2, z: float) -> void:
 		st.set_uv(Vector2(p.x + .5, .5 - p.y))
@@ -354,6 +354,72 @@ static func ogive(ring := false) -> ArrayMesh:
 			for v in [Vector2(0, -.5), o[k + 1], o[k]]:
 				put.call(v, .5)
 			quad.call(o[k + 1], o[k], .5, -.5)
+	st.generate_normals()
+	return st.commit()
+
+static func stele() -> ArrayMesh:
+	## Pierre tombale : épaulements, tête ronde, un éclat manquant. 1 x 1 x 1 centrée.
+	var o := PackedVector2Array([Vector2(.47, -.5), Vector2(.5, .16), Vector2(.4, .2), Vector2(.38, .26)])
+	for k in range(1, 12):
+		var a := PI * k / 12.0
+		var r := 1.0 if k != 4 else .9
+		o.append(Vector2(cos(a) * .38 * r, .26 + sin(a) * .24 * r))
+	o.append_array([Vector2(-.38, .26), Vector2(-.4, .2), Vector2(-.5, .15), Vector2(-.48, -.5)])
+	return ogive(false, o)
+
+static func cote() -> ArrayMesh:
+	## Côte : part du sol à x = 0, s'écarte vers +x puis revient en pointe au-dessus de x = 0. Hauteur 1.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	var at := func(i: int, j: int) -> Vector3:
+		var t := j / 12.0
+		var c := Vector3(.42 * sin(PI * minf(t * 1.04, 1.0)) * (1.0 - .15 * t), t - .12 * t * t * t, 0)
+		var out := Vector3(cos(PI * t * .9), 0, 0) + Vector3.UP * -cos(PI * t) * .0
+		var r := (.045 + .018 * sin(t * 9.0)) * (1.0 - .72 * t * t) * (1.35 if j == 0 else 1.0)
+		var a := TAU * (i % 8) / 8.0
+		return c + (Vector3(cos(a), sin(a) * .35 * absf(out.x), 0) * 1.25 + Vector3(0, 0, sin(a) * .8)) * r
+	for j in 12:
+		for i in 8:
+			for q in [[i, j], [i + 1, j + 1], [i, j + 1], [i, j], [i + 1, j], [i + 1, j + 1]]:
+				st.set_uv(Vector2(q[0] / 8.0, q[1] / 12.0))
+				st.add_vertex(at.call(q[0], q[1]))
+	st.generate_normals()
+	return st.commit()
+
+static func tente() -> ArrayMesh:
+	## Tente de toile à faîtage (le long de z), pans qui pendent, pans d'entrée écartés côté +Z. Base y = 0, deux faces.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var side := func(i: int, j: int, s: float) -> Vector3:
+		var u := i / 8.0          # 0 faîte, 1 sol
+		var z := j / 8.0 - .5
+		var sag := sin(PI * u) * .07 * (1.0 - 2.6 * z * z) + .012 * sin(j * 2.3 + i)
+		var ridge := -.05 * (1.0 - 4.0 * z * z)
+		return Vector3(s * (u * .5 - sag * .8), (1.0 + ridge) * (1.0 - u) - sag * .6 * (1.0 - u), z)
+	var flap := func(i: int, j: int, s: float) -> Vector3:
+		var u := i / 8.0
+		var v := j / 4.0          # 0 bord extérieur, 1 bord libre
+		var wide := .5 * u
+		return Vector3(s * wide * (1.0 - v * .55), .99 * (1.0 - u), .49 + v * .16 * u + .02 * sin(j * 2.0 + i))
+	var back := func(i: int, j: int, s: float) -> Vector3:
+		var u := i / 8.0
+		return Vector3(s * .5 * u * (1.0 - j / 4.0), .99 * (1.0 - u), -.49 - .03 * sin(PI * u))
+	var group := 0
+	for sheet in [[side, 8], [flap, 4], [back, 4]]:
+		for s in [-1.0, 1.0]:
+			for face in 2:
+				group += 1
+				st.set_smooth_group(group)
+				for i in 8:
+					for j in sheet[1]:
+						var q := [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]]
+						if face == 1:
+							q.reverse()
+						for k in q:
+							st.set_uv(Vector2(k[1] / float(sheet[1]), k[0] / 8.0))
+							# L'envers est décalé de quelques centimètres : deux faces confondues se feraient de l'ombre en damier.
+							st.add_vertex(sheet[0].call(k[0], k[1], s) - (Vector3(s * .02, .02, 0) if face == 1 else Vector3.ZERO))
 	st.generate_normals()
 	return st.commit()
 
@@ -390,7 +456,7 @@ static func auvent() -> ArrayMesh:
 					q.reverse()
 				for k in q:
 					st.set_uv(Vector2(k[0] / 16.0, k[1] / 7.0))
-					st.add_vertex(at.call(k[0], k[1]))
+					st.add_vertex(at.call(k[0], k[1]) - (Vector3(0, .06, 0) if side == 1 else Vector3.ZERO))
 	st.generate_normals()
 	return st.commit()
 
@@ -455,8 +521,12 @@ static func ground(map: Texture2D) -> ShaderMaterial:
 static func pick(kind: String, tint: Color, size: Vector3, indoor := false) -> int:
 	## Matière d'une pièce d'après sa forme, sa teinte et sa taille.
 	var key := tint.to_html(false)
-	if kind == "auvent":
+	if kind in ["auvent", "tente"]:
 		return TOILE
+	if kind == "cote":
+		return ENDUIT
+	if kind == "stele":
+		return ENDUIT_MOUSSU if tint.g > tint.r else MURET
 	if FORCED.has(key):
 		return FORCED[key]
 	if kind == "rock":
@@ -515,7 +585,7 @@ static func custom(kind: String, tint: Color, basis: Basis, indoor := false, dry
 	return Color(layer, slope, 1.0 if dry or indoor else 0.0, 0)   # b : à l'abri, ni mousse ni pluie
 
 static func shape_of(kind: String) -> int:
-	return 1 if kind in ["drum", "barrel", "cone"] else 3 if kind in ["shroud", "basin"] else (2 if kind in ["prism", "auvent"] else 0)
+	return 1 if kind in ["drum", "barrel", "cone"] else 3 if kind in ["shroud", "basin", "cote"] else (2 if kind in ["prism", "auvent", "tente", "stele"] else 0)
 
 const MAP_SIZE := 800
 static func paths_map(world: GDScript, extra: Array = []) -> ImageTexture:
