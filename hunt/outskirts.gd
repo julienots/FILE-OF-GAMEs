@@ -119,7 +119,7 @@ static func _camp(w, rng: RandomNumberGenerator, c: Vector3) -> void:
 	at(w, c, 5, 2.5, -3, .25, 5, .25, WOOD, 0, true)
 	at(w, c, 4, 4.9, -3, 2.2, .25, .25, WOOD)
 	at(w, c, 3.2, 4.2, -3, .04, 1.2, .04, "6b5a3e")
-	at(w, c, 3.2, 3.0, -3, .4, 1.4, .35, "3a3530")
+	w.p("shroud", c + Vector3(3.2, 2.75, -3), Vector3(1.75, 1.8, 1.75), "5a5853", Vector3(0, .8, .03))
 	# Bannière de l'Ordre.
 	at(w, c, -6, 3, 3, .12, 6, .12, WOOD, 0, true)
 	at(w, c, -6.6, 4.8, 3, 1.1, 1.8, .05, "7a0c10")
@@ -128,7 +128,7 @@ static func _camp(w, rng: RandomNumberGenerator, c: Vector3) -> void:
 	# Charrette.
 	at(w, c, 6, .9, 4, 1.6, .2, 3, WOOD, .3, true)
 	for side in [-1, 1]:
-		at(w, c, 6 + side * .85, .55, 4, .1, 1.1, 1.1, "2a201a", .3)
+		w.p("wheel", c + Vector3(6 + side * .85, .6, 4 - side * .26), Vector3(1.2, .09, 1.2), "4a3626", Vector3(0, .3, PI * 0.5))
 
 static func _mill(w, rng: RandomNumberGenerator, c: Vector3) -> void:
 	# Moulin à demi noyé : tour, roue brisée, bief d'eau noire.

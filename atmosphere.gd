@@ -382,7 +382,7 @@ func _realize(day: float, twilight: float, gloom: float) -> void:
 	env.ambient_light_color = Color("6f86a6").lerp(Color("c3ccd2"),day).lerp(Color("a08c86"),twilight*0.4)
 	env.ambient_light_energy = (0.62+day*0.1)*(1.0-0.12*gloom)+flash*0.35
 	key.light_color = Color("a9c6ea").lerp(Color("fff3e2"),day).lerp(Color("ffb987"),twilight*0.65)
-	key.light_energy = (0.95+0.4*day)*(1.0-rainfall*0.55)*(1.0-0.08*gloom)*(1.0-mist*0.35)+flash*1.6
+	key.light_energy = (0.95+0.12*day)*(1.0-rainfall*0.55)*(1.0-0.08*gloom)*(1.0-mist*0.35)+flash*1.6
 	sky_mat.set_shader_parameter("haze",Vector3(fog.r,fog.g,fog.b))
 	sky_mat.set_shader_parameter("flash",flash)
 	sky_mat.set_shader_parameter("dread",gloom)

@@ -23,6 +23,7 @@ const VIEWS := {
 	"foire": [Vector3(262, 2.2, 250), Vector3(262, 5, 276), 150.0], "foire_nuit": [Vector3(262, 2.2, 250), Vector3(262, 5, 276), 60.0],
 	"mine": [Vector3(-26, 1.8, 318), Vector3(-50, 2, 316), 150.0], "mine_dedans": [Vector3(-66, 1.6, 318), Vector3(-78, 1.5, 318), 60.0],
 	"marais": [Vector3(-273, 1.8, 229), Vector3(-272, 1.5, 252), 150.0], "passeur": [Vector3(-186, 1.8, -48), Vector3(-189, 1.5, -62), 150.0],
+	"place": [Vector3(172, 1.8, 2.5), Vector3(180, 1.4, 6), 150.0], "rosace": [Vector3(178, 7, 14), Vector3(190, 11, 20), 150.0], "gibet": [Vector3(173, 1.8, -3), Vector3(168, 3.0, -7), 150.0],
 	"riviere": [Vector3(-140, 1.8, 4), Vector3(-160, 0, -3), 150.0],
 }
 ## Intérieurs, en repère du manoir ou d'une maison.

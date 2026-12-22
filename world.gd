@@ -700,6 +700,12 @@ func bake():
 		primitives["water"]=sheet
 		primitives["mound"]=skin.mound()
 		primitives["rock"]=skin.rock()
+		primitives["wheel"]=skin.wheel()
+		primitives["shroud"]=skin.shroud()
+		primitives["ogive"]=skin.ogive()
+		primitives["arche"]=skin.ogive(true)
+		primitives["vitrail"]=primitives["ogive"]
+		primitives["basin"]=skin.basin()
 		primitives["blood"]=PlaneMesh.new()
 		primitives["blood"].size=Vector2.ONE
 		primitives["smear"]=primitives["blood"]
@@ -712,7 +718,7 @@ func bake():
 		mm.mesh=primitives[k]
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		mm.use_colors=true
-		var dressed:bool=skin!=null and k in ["box","roof","masonry","prism","drum","barrel","cone","mound","rock"]
+		var dressed:bool=skin!=null and k in ["box","roof","masonry","prism","drum","barrel","cone","mound","rock","wheel","shroud","ogive","arche","basin"]
 		mm.use_custom_data=dressed
 		mm.instance_count=parts[id].size()
 		for idx in mm.instance_count:
@@ -731,6 +737,7 @@ func bake():
 			var gore:=load("res://hunt/gore.gd") as GDScript
 			inst.material_override=gore.stain_mat(gore.DARK,1 if k=="blood" else 4)
 			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if k=="vitrail": inst.material_override=skin.stained(1)
 		if k=="water":
 			inst.material_override=skin.water(0)
 			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
