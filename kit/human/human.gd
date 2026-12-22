@@ -164,10 +164,8 @@ func _ready() -> void:
 	root.add_child(skeleton)
 	near = _part(d["near"], d["skin"])
 	near.visibility_range_end = NEAR
-	near.visibility_range_end_margin = 0.6
 	far = _part(d["far"], d["skin"])
 	far.visibility_range_begin = NEAR
-	far.visibility_range_begin_margin = 0.6
 	far.visibility_range_end = FAR
 	if _lib == null:
 		_lib = load(DIR + "anims.res")
@@ -197,7 +195,7 @@ func _part(m: Mesh, s: Skin) -> MeshInstance3D:
 func bloody(amount: float) -> void:
 	gore = clampf(amount, 0.0, 1.0)
 	if material:
-		material.set_shader_parameter("gore", gore)
+		material.set_shader_parameter("gore", gore * 0.6)
 
 const LIMBS := {"upperarm": ["upperarm", "lowerarm", "hand", "fingers_a", "fingers_b", "thumb"], "lowerarm": ["lowerarm", "hand", "fingers_a", "fingers_b", "thumb"]}
 

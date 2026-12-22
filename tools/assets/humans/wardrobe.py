@@ -175,8 +175,13 @@ class Wardrobe:
         """Châle ou pèlerine posé sur les épaules, pointe devant et derrière."""
         T = s.T; nz = T.neck - .02; zb = T.sh - low
         ob = T.body_part("shawl", lambda C, a, t: (C[:, 2] < nz) & (t < arm) & ((C[:, 2] > zb - .26 * np.clip(1 - np.abs(C[:, 0]) / .2, 0, 1)) | (a > .4)) & (C[:, 2] > T.waist - .02) & ~((np.abs(C[:, 0]) < front * smooth(nz - .25, nz, C[:, 2])) & (C[:, 1] < -.02)), lambda V, a, t, N: ample + .015 * smooth(.1, .4, t), 2)
-        push_out(ob, bvh(s.layers[-1]), .008); V = verts(ob); pin = smooth(nz - .04, nz - .01, V[:, 2]) * (np.abs(V[:, 0]) < .2)
-        s.sim(ob, pin, bend=.5, mass=.35, shrink=-.06); smooth_it(ob, 1, .4); setmat(ob, mat); modify(ob, "SOLIDIFY", thickness=.005, offset=1.); s.solid(ob); return s.add(ob, tris, "body")
+        # Drapé calculé : lissages et repoussages sur toutes les épaisseurs, puis plis qui s'ouvrent vers le bas (une simulation y diverge).
+        L = [bvh(l) for l in s.layers[1:]]
+        for k in range(14):
+            smooth_it(ob, 3, .5)
+            for t in L: push_out(ob, t, .007)
+        V = verts(ob); N = normals(ob); g = np.arctan2(V[:, 0], -(V[:, 1] - s.b.head["neck_01"][1])); d = np.clip((nz - V[:, 2]) / max(.05, nz - zb), 0, 1.4)
+        set_verts(ob, V + N * ((.5 + .5 * np.sin(g * 13 + 2.2 * np.sin(g * 3) + V[:, 2] * 9)) * .011 * smooth(.15, .9, d))[:, None]); smooth_it(ob, 1, .4); setmat(ob, mat); modify(ob, "SOLIDIFY", thickness=.005, offset=1.); s.solid(ob); return s.add(ob, tris, "body")
     def scarf(s, mat, tails=True, tris=300, fat=.020, r=.062):
         T = s.T; z = T.neck - .012; cy = s.b.head["neck_01"][1] - .005; L = []
         for k, (dz, rr, tilt) in enumerate(((0, r, .25), (.018, r - .004, -.12))):

@@ -27,7 +27,7 @@ func _init() -> void:
 	root.add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-38, 35, 0)
-	sun.light_energy = 0.12 if night else 1.5
+	sun.light_energy = 0.12 if night else 0.95
 	sun.light_color = Color("9fb6e0") if night else Color("fff0dc")
 	sun.shadow_enabled = true
 	root.add_child(sun)
@@ -58,6 +58,9 @@ func _init() -> void:
 		h.rotation.y = PI if not "dos" in mode else 0.0
 		h.rotation.y += 0.45
 		root.add_child(h)
+		var pz := p[1] if p.size() > 1 else ""
+		if pz.contains("rifle") or pz in ["aim", "fire"]: h.hold(HUMAN.prop("rifle"), "rifle")
+		if pz.contains("lantern"): h.hold(HUMAN.prop("lantern"), "lantern")
 		h.position = Vector3((i % per - (per - 1) * 0.5) * gap, 0, -(i / per) * 3.0)
 		people.append(h)
 		if night and i % 2 == 0:
@@ -82,7 +85,7 @@ func _camera() -> void:
 		c.position = Vector3(0, 2.0, 16)
 		c.rotation.x = -0.06
 	else:
-		var dist := maxf(wide / w, 2.1 * (1.35 if rows > 1 else 1.0)) / 0.536
+		var dist := maxf(wide / w, (0.6 if "couche" in mode else 2.1) * (1.35 if rows > 1 else 1.0)) / 0.536
 		c.look_at_from_position(Vector3(0, 1.0 + dist * (0.25 if "couche" in mode or rows > 1 else 0.05), dist + 0.5), Vector3(0, 0.9 if rows == 1 else 0.6, 0))
 
 func _process(_dt: float) -> bool:

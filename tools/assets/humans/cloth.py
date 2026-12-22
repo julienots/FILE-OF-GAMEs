@@ -136,10 +136,11 @@ class Tailor:
                 uv.append([g(j, i), g(j, i + 1), g(j + 1, i + 1), g(j + 1, i)])
         return new_obj(name, V, F, uv)
 
-def simulate(ob, colliders, pin, frames=45, mass=.25, tension=12., bend=.6, thick=.004, shrink=0., self_col=False, quality=6, wind=None, damp=.0):
+def simulate(ob, colliders, pin, frames=45, mass=.25, tension=12., bend=.6, thick=.004, shrink=0., self_col=False, quality=6, wind=None, damp=.0, tries=0):
     """Tissu : pin = poids 0..1 par sommet (1 = cousu)."""
     sc = bpy.context.scene; sc.frame_start = 1; sc.frame_end = frames; sc.frame_set(1)
     g = ob.vertex_groups.new(name="pin")
+    V0 = verts(ob).copy(); E = np.array([e.vertices[:] for e in ob.data.edges]); l0 = np.linalg.norm(V0[E[:, 0]] - V0[E[:, 1]], axis=1) + 1e-6
     for i, w in enumerate(pin):
         if w > .001: g.add([i], float(w), "REPLACE")
     for c in colliders:
@@ -157,5 +158,10 @@ def simulate(ob, colliders, pin, frames=45, mass=.25, tension=12., bend=.6, thic
     dg = bpy.context.evaluated_depsgraph_get(); me = ob.evaluated_get(dg).data
     V = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", V); V = V.reshape(-1, 3).copy()
     ob.modifiers.remove(m); sc.frame_set(1)
-    if not np.isfinite(V).all(): raise RuntimeError("tissu divergent : " + ob.name)
+    # Garde-fou : un tissu qui explose est repris avec plus de sous-pas et moins de raideur, puis laissé tel que coupé.
+    bad = not np.isfinite(V).all() or np.abs(V - V0).max() > .6 or (np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1) - l0).max() > .08
+    if bad:
+        print("tissu divergent :", ob.name, "essai", tries, "écart %.2f" % np.nanmax(np.abs(V - V0)), flush=True); ob.vertex_groups.remove(ob.vertex_groups["pin"])
+        if tries < 2: return simulate(ob, colliders, pin, frames, mass, tension * (.5 if tries == 0 else .3), bend * .5, thick, shrink * .5, False, quality * 2 + 2, wind, damp, tries + 1)
+        V = V0
     set_verts(ob, V); return ob
