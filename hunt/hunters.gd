@@ -88,6 +88,17 @@ func reset() -> void:
 		var a := TAU * i / 3.0 + 0.4
 		_put(w, CAMP + Vector3(cos(a) * 2.2, 0, sin(a) * 2.2), atan2(cos(a), sin(a)))
 
+func gather() -> void:
+	## Tous les vivants autour du feu (prologue).
+	for i in list.size():
+		var w: Dictionary = list[i]
+		if w["state"] == "dead" or w["carried"]:
+			continue
+		w["state"] = "camp"
+		w["path"] = []
+		var a := TAU * i / 3.0 + .4
+		_put(w, CAMP + Vector3(cos(a), 0, sin(a)) * 2.2, atan2(cos(a), sin(a)))
+
 func _put(w: Dictionary, pos: Vector3, yaw: float) -> void:
 	w["pos"] = pos
 	w["yaw"] = yaw

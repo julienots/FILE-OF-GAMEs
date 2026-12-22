@@ -13,6 +13,7 @@ const BODIES := {
 	"garde": {"sex": "m", "scale": 1.02635, "lift": -0.00313, "height": 1.79, "eye": Vector3(-0.0303, 1.6818, -0.1324), "tris": 5837, "far": 1350},
 	"grandmere": {"sex": "f", "scale": 0.83714, "lift": 0.01744, "height": 1.55, "eye": Vector3(-0.028, 1.4454, -0.1387), "tris": 5908, "far": 1350},
 	"heritier": {"sex": "m", "scale": 1.02476, "lift": -0.00593, "height": 1.79, "eye": Vector3(-0.0301, 1.679, -0.1326), "tris": 5837, "far": 1350},
+	"heritiere": {"sex": "f", "scale": 0.90442, "lift": 0.00592, "height": 1.66, "eye": Vector3(-0.0298, 1.5489, -0.1203), "tris": 5953, "far": 1350},
 	"jeune": {"sex": "m", "scale": 1.0127, "lift": -0.00495, "height": 1.77, "eye": Vector3(-0.0298, 1.6588, -0.1308), "tris": 5236, "far": 1349},
 	"paysan": {"sex": "m", "scale": 0.9858, "lift": -0, "height": 1.72, "eye": Vector3(-0.0291, 1.6162, -0.1265), "tris": 5836, "far": 1350},
 	"paysanne": {"sex": "f", "scale": 0.88254, "lift": 0.00958, "height": 1.62, "eye": Vector3(-0.0292, 1.5137, -0.1265), "tris": 5943, "far": 1349},

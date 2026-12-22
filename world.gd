@@ -208,7 +208,7 @@ func _ready():
 	rock.height=1
 	glass.vertex_color_use_as_albedo=true
 	glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.albedo_color=Color(1,1,1,.22)
+	glass.albedo_color=Color(.55,.6,.62,.11)
 	glass.roughness=0.08
 	glass.metallic_specular=0.9
 	glass.cull_mode=BaseMaterial3D.CULL_DISABLED
@@ -399,6 +399,11 @@ func _cosy(n:int):
 	put.call("lampe_huile",Vector3(2.4,top,-2.05),n*1.1,Vector3.ONE,false)
 	var small:Array=["assiette","bol","tasse","cruche","bouteille_a","panier","theiere"]
 	for k in 4: put.call(small[(n*3+k*2)%7],Vector3(1.95+k*.36,top,-2.0+(.28 if k%2 else -.26)),k*1.7+n,Vector3.ONE,false)
+	# La lanterne pendue à la poutre : c'est elle qui éclaire la pièce (hunt/village.gd).
+	put.call("lanterne",Vector3(.8,2.42,-.6),n*.7,Vector3.ONE*.8,false)
+	block(.8,3.2,-.6,.015,.72,.015,TIMBER)
+	glow(.8,2.6,-.6,.05,.09,.05)
+	block(.8,3.5,-.6,.12,.1,1.4,TIMBER)
 	put.call("poele",Vector3(-.75,.02,-3.42),0.0,Vector3.ONE*1.1)
 	block(-.75,2.3,-3.6,.15,2.7,.15,"2a2628")
 	put.call("marmite",Vector3(-.75,.96,-3.42),.4,Vector3.ONE,false)

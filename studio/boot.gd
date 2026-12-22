@@ -10,6 +10,7 @@ const Trace = preload("res://common/trace.gd")
 const TraceWatch = preload("res://common/trace_watch.gd")
 ## Chasse libre (choix de Julien) ; l'histoire « Les quatre voix » reste dans main.tscn.
 const GAME_SCENE := "res://hunt/hunt.tscn"
+const COLUMN := 0.29
 const LORE := [
 	"Pour sauver le village, on a noyé le vieux bourg.",
 	"Quatre témoins ont gardé une voix sous la langue.",
@@ -31,6 +32,9 @@ var go: Button
 var _lore_t := 0.0
 var _lore_i := 0
 var _intro_over := false
+var _plates: Array[TextureRect] = []
+var _zoom := 0.0
+var _seen := 0.0             # révélation du second tirage
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -52,15 +56,19 @@ func build_screen() -> void:
 	screen.theme = Look.theme()
 	screen.mouse_filter = Control.MOUSE_FILTER_STOP
 	layer.add_child(screen)
-	var bg := ColorRect.new()
-	bg.color = Look.PRUSSE
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	screen.add_child(bg)
-	var grain := ColorRect.new()
-	grain.set_anchors_preset(Control.PRESET_FULL_RECT)
-	grain.material = Look.trame(Color(Look.PAPIER, 0.08), 7.0)
-	grain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	screen.add_child(grain)
+	# Un vrai cyanotype (tools/assets/make_cyanotype.py) : la forêt vide, puis ce qui s'y tenait se révèle.
+	screen.clip_contents = true
+	for nom in ["tirage_vide", "tirage_chose"]:
+		var plate := TextureRect.new()
+		plate.name = nom
+		plate.texture = load("res://studio/%s.jpg" % nom)
+		plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		plate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		plate.set_anchors_preset(Control.PRESET_FULL_RECT)
+		plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		screen.add_child(plate)
+		_plates.append(plate)
+	_plates[1].modulate.a = 0.0
 	var emblem := Control.new()
 	emblem.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	emblem.position = Vector2(0, 92)
@@ -116,11 +124,15 @@ func build_screen() -> void:
 	screen.add_child(go)
 	lore = text(LORE[0], Look.TEXT_FONT, 15, Look.PAPIER)
 	lore.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	lore.offset_left = -400
-	lore.offset_right = 400
+	lore.offset_left = -240
+	lore.offset_right = 240
 	lore.offset_top = -78
 	lore.offset_bottom = -34
 	lore.modulate.a = 0.8
+	# Tout le texte tient dans le tiers gauche, laissé sombre au tirage.
+	for c: Control in [emblem, title, sub, bar, pct, go, lore]:
+		c.anchor_left = COLUMN
+		c.anchor_right = COLUMN
 
 func text(s: String, path: String, size: int, color: Color) -> Label:
 	var l := Label.new()
@@ -163,6 +175,13 @@ func _process(dt: float) -> void:
 		set_process(false)   # l'écran est détruit après le fondu : plus rien à animer
 		return
 	_lore_t += dt
+	# Le bain révélateur : une ombre d'abord, la bête entière quand tout est prêt. Le cadre avance à peine.
+	_seen = move_toward(_seen, 1.0 if state == "ready" else progress * .0022, minf(dt, .05) * .42)
+	_plates[1].modulate.a = _seen * _seen * (3.0 - 2.0 * _seen)
+	_zoom = minf(_zoom + minf(dt, .05) * .0035, .07)
+	for p in _plates:
+		p.pivot_offset = p.size * Vector2(.68, .55)
+		p.scale = Vector2.ONE * (1.0 + _zoom)
 	if _lore_t > 2.6:
 		_lore_t = 0.0
 		_lore_i = (_lore_i + 1) % LORE.size()

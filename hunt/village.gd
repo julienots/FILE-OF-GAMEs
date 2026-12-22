@@ -87,10 +87,10 @@ func _ready() -> void:
 	for h in frames.size():
 		_door(h)
 		var lamp := OmniLight3D.new()
-		lamp.transform = frames[h] * Transform3D(Basis.IDENTITY, Vector3(0.8, 2.4, -1.0))
-		lamp.light_color = Color("ffbf73")
-		lamp.light_energy = 1.4
-		lamp.omni_range = 5.5
+		lamp.transform = frames[h] * Transform3D(Basis.IDENTITY, Vector3(0.8, 2.5, -0.6))
+		lamp.light_color = Color("ffb066")
+		lamp.light_energy = 3.4
+		lamp.omni_range = 7.0
 		lamp.distance_fade_enabled = true
 		lamp.distance_fade_begin = 30
 		lamp.distance_fade_length = 12

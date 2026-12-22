@@ -11,16 +11,19 @@ const WORLD = preload("res://world.gd")
 const SHOT := 6.5
 
 ## [position caméra départ, arrivée, point regardé, texte]
+## [départ, arrivée, cible, texte, heure du jeu (0 = 18 h, 60 = pleine nuit)] ; la salle à manger est en repère du manoir.
 const SHOTS := [
-	[Vector3(-40, 38, 95), Vector3(-10, 26, 55), Vector3(0, 0, 0), "Val-des-Cendres, automne 1891."],
-	[Vector3(60, 14, -40), Vector3(70, 10, -48), Vector3(78, 2, -62), "En 1887, pour sauver le bourg d'en haut, les notables ont ouvert la vanne du déversoir."],
-	[Vector3(5, 12, 70), Vector3(12, 8, 78), Vector3(26, 2, 90), "Cendres-le-Bas a disparu sous l'eau en une nuit. Cinq noms manquent au registre."],
-	[Vector3(-12, 6, -28), Vector3(-6, 9, -32), Vector3(0, 9, -45), "Depuis, la cloche de Sainte-Cendre n'a plus de battant. Pourtant, chaque automne, elle sonne."],
-	[Vector3(-14, 5, 28), Vector3(-7, 6, 30), Vector3(0, 3, 44), "Les Verne ont signé l'ordre. Ils dînent encore aux chandelles, au bout de la grand-rue."],
-	[Vector3(-58, 10, 66), Vector3(-63, 7, 70), Vector3(-74, 4, 82), "Au fond des bois, tous les noyés ne font plus qu'un. Le Grand Noyé dort le jour. La nuit, il marche."],
-	[Vector3(66, 6, 32), Vector3(70, 5, 36), Vector3(80, 1.5, 44), "L'Ordre de Saint-Gral est venu brûler ce qu'il ne comprend pas. Ses chasseurs ont des fusils et pas de pitié."],
-	[Vector3(-30, 6, 26), Vector3(-34, 3.2, 30), Vector3(-38, 1, 36), "Et toi, tu es remonté du lac. Cette nuit, les fenêtres sont allumées."],
+	[Vector3(1.6, 3.4, 37), Vector3(.9, 1.8, 27), Vector3(0, 3.4, -10), "Val-des-Cendres, automne 1891.", 6.0],
+	[Vector3(68.6, 11.0, -46.4), Vector3(71.6, 8.4, -50.4), Vector3(78, 3.0, -62), "En 1887, pour sauver le bourg d'en haut, les notables ont ouvert la vanne du déversoir.", 14.0],
+	[Vector3(17, 4.6, 73), Vector3(19.5, 3.0, 77), Vector3(27, 4.2, 91), "Cendres-le-Bas a disparu sous l'eau en une nuit. Cinq noms manquent au registre.", 9.0],
+	[Vector3(-4.6, 10.5, -38), Vector3(-3.1, 10.8, -40.4), Vector3(0, 11.2, -45), "Depuis, la cloche de Sainte-Cendre n'a plus de battant. Pourtant, chaque automne, elle sonne.", 12.0],
+	[Vector3(-2.6, 1.75, 3.3), Vector3(-3.5, 1.5, 2.3), Vector3(-6.0, .95, -1.2), "Les Verne ont signé l'ordre. Ils dînent encore aux chandelles, au bout de la grand-rue.", 30.0],
+	[Vector3(-63, 1.5, 68), Vector3(-67.5, 1.1, 73.5), Vector3(-74, 3.8, 82), "Au fond des bois, tous les noyés ne font plus qu'un. Le Grand Noyé dort le jour. La nuit, il marche.", 40.0],
+	[Vector3(75.5, 2.7, 37.5), Vector3(77.2, 2.2, 40), Vector3(81.5, 1.0, 45.5), "L'Ordre de Saint-Gral est venu brûler ce qu'il ne comprend pas. Ses chasseurs ont des fusils et pas de pitié.", 236.0],
+	[Vector3(-1.0, .9, 8.4), Vector3(4.7, 1.6, 12.3), Vector3(11.5, 1.35, 11.0), "Et toi, tu es remonté du lac. Cette nuit, les fenêtres sont allumées.", 10.0],
 ]
+const CAMPFIRE := 6   # les chasseurs sont au feu, pas en battue
+const INDOORS := 4   # plan tourné dans la salle à manger des Verne
 
 ## [id, titre, position, texte]
 const PAGES := [
@@ -74,6 +77,7 @@ var seen := false
 var found := {}
 var playing := false
 var _t := 0.0
+var _shot := -1
 var _cam: Camera3D
 var _layer: CanvasLayer
 var _caption: Label
@@ -192,10 +196,9 @@ func play() -> void:
 	playing = true
 	seen = true
 	_t = 0.0
-	hunt.air.clock = 30.0
-	hunt.village.update_routine(true)
+	_shot = -1
 	_cam = Camera3D.new()
-	_cam.fov = 60
+	_cam.fov = 52
 	add_child(_cam)
 	_cam.current = true
 	_layer = CanvasLayer.new()
@@ -257,8 +260,19 @@ func _process(dt: float) -> void:
 	var k := fmod(_t, SHOT) / SHOT
 	var s: Array = SHOTS[i]
 	var e := k * k * (3.0 - 2.0 * k)
-	var from: Vector3 = (s[0] as Vector3).lerp(s[1], e)
-	_cam.look_at_from_position(from, s[2])
+	if i != _shot:      # l'heure ne saute que dans le noir, entre deux plans
+		_shot = i
+		hunt.air.clock = s[4]
+		hunt.village.update_routine(true)
+		if i == CAMPFIRE and hunt.hunters:
+			hunt.hunters.gather()
+	# Tenue à la main : la caméra respire.
+	var from: Vector3 = (s[0] as Vector3).lerp(s[1], e) + Vector3(sin(_t * .9) * .025, sin(_t * 1.35 + 1.0) * .02, 0)
+	var to: Vector3 = s[2] + Vector3(sin(_t * .7 + 2.0), sin(_t * .55), 0) * .05
+	if i == INDOORS:
+		from = hunt.manor.FRAME * from
+		to = hunt.manor.FRAME * to
+	_cam.look_at_from_position(from, to)
 	_caption.text = s[3]
 	# Le texte apparaît, reste, puis s'efface ; un fondu au noir entre deux plans.
 	_caption.modulate.a = clampf(minf(k * 4.0, (1.0 - k) * 5.0), 0.0, 1.0)
@@ -279,5 +293,7 @@ func finish() -> void:
 	hunt.player.set_physics_process(true)
 	hunt.player.pad.visible = hunt.player.enabled and not hunt.get_tree().paused
 	hunt.player.camera.current = true
+	hunt.air.clock = 30.0   # la première nuit commence au crépuscule, intro passée ou non
+	hunt.village.update_routine(true)
 	hunt.ui.toast("Les fenêtres sont allumées. Ils ne savent pas que tu regardes.")
 	hunt.dirty = true

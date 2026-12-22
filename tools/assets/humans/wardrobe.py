@@ -2,6 +2,8 @@
 part de triangles, mode de poids, doublure éventuelle."""
 import bpy, bmesh, numpy as np, math
 from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 from .cloth import *
 from . import mats, hair as H
 
@@ -116,7 +118,12 @@ class Wardrobe:
         smooth_it(ob, 2, .3); subdiv(ob); setmat(ob, mat); s.solid(ob); return s.add(ob, tris, weight, lining=lining)
     def waistband(s, mat, z=None, h=.035, r=.006, tris=90):
         T = s.T; z = z or T.waist; ob = T.skirt("band", z + h / 2, z - h / 2, .0, gap=.0, nth=96, nz=6); V = verts(ob)
-        t = [bvh(l) for l in s.layers[1:]]; c = np.array([0, V[:, 1].mean()])
+        # Les manches frôlent la taille : sans elles, sinon la ceinture s'étire jusqu'au coude.
+        arm = KDTree(len(T.V)); [arm.insert(tuple(p), i) for i, p in enumerate(T.V)]; arm.balance(); t = []
+        for l in s.layers[1:]:
+            F = [tuple(p.vertices) for p in l.data.polygons if T.arm[arm.find(p.center)[1]] < .2]
+            if F: t.append(BVHTree.FromPolygons([tuple(v) for v in verts(l)], F))
+        c = np.array([0, V[:, 1].mean()])
         for i, v in enumerate(V):
             d = Vector((v[0] - c[0], v[1] - c[1], 0)); lim = d.length + .055; d.normalize(); best = 0
             for k in t:
@@ -198,7 +205,7 @@ class Wardrobe:
                         u = j / 8 - .5; x = .03 * sg + u * (.055 + .03 * v) + .012 * v; p, *_ = t.ray_cast(Vector((x, -1, zz)), Vector((0, 1, 0))); y = (p.y if p else -.12) - .012 - .005 * math.cos(u * 14 + v * 3) - .006 * sg
                         W.append((x, y, zz))
                 o = new_obj("tail", W, [(i * 9 + j, i * 9 + j + 1, i * 9 + j + 10, i * 9 + j + 9) for i in range(g - 1) for j in range(8)]); smooth_it(o, 3, .4); modify(o, "SOLIDIFY", thickness=.008, offset=0); L.append(o)
-        [o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons)) for o in L]; o = join(L); setmat(o, mat); return s.add(o, tris, "chest")
+        [o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons)) for o in L]; o = join(L); o.name = "scarf"; setmat(o, mat); return s.add(o, tris, "chest")
     # --- Coiffures ---------------------------------------------------------------------------------------------
     def headband(s, z):
         """Demi-axes de la tête (cheveux compris) à la hauteur z."""

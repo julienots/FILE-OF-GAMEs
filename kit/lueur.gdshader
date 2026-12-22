@@ -2,8 +2,8 @@ shader_type spatial;
 render_mode unshaded, shadows_disabled, blend_mix, depth_draw_never, fog_disabled, cull_disabled;
 // Lueur d'une fenêtre habitée, vue du dehors : fond de pièce chaud, rideaux plissés, une flamme qui vit.
 // De près elle s'efface et laisse voir la vraie pièce derrière la vitre.
-uniform float pres = 3.5;
-uniform float loin = 11.0;
+uniform float pres = 1.6;
+uniform float loin = 6.5;
 varying flat float h;
 varying vec3 vp;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
@@ -29,5 +29,5 @@ void fragment() {
 	vec2 b = smoothstep(vec2(.5), vec2(.38), abs(u));
 	c *= .4 + .6 * b.x * b.y;
 	ALBEDO = c * vie * 1.15;
-	ALPHA = .88 * smoothstep(pres, loin, length(vp));
+	ALPHA = .9 * smoothstep(pres, loin, length(vp));
 }

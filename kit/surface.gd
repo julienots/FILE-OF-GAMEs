@@ -58,6 +58,7 @@ float n3(vec3 x){vec3 i=floor(x);vec3 f=fract(x);f=f*f*(3.-2.*f);
 return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
 mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 varying flat float dry;
+varying float inn;                   // 1 dans une pièce de chaumière : le ciel n'y éclaire presque plus
 void vertex(){
 	dry=INSTANCE_CUSTOM.z;
 	mat3 m=mat3(MODEL_MATRIX);
@@ -103,6 +104,12 @@ void vertex(){
 	TANGENT=u;
 	BINORMAL=v;
 	up=(r*normalize(n)).y;
+	// Les seize maisons du bourg sont symétriques autour des allées : quatre carrés de 8 m suffisent.
+	vec3 w=wp+r*normalize(n)*.3;
+	vec2 h=abs(w.xz);
+	vec2 k1=abs(h-vec2(10.,10.));vec2 k2=abs(h-vec2(10.,24.));vec2 k3=abs(h-vec2(23.,10.));vec2 k4=abs(h-vec2(35.,10.));
+	float near=min(min(max(k1.x,k1.y),max(k2.x,k2.y)),min(max(k3.x,k3.y),max(k4.x,k4.y)));
+	inn=near<4.3&&w.y>-.2&&w.y<3.75?1.:0.;
 }
 void fragment(){
 	vec3 a=texture(couleur,vec3(uv,layer)).rgb;
@@ -166,6 +173,8 @@ void fragment(){
 	ROUGHNESS=clamp(rough,.12,1.);
 	METALLIC=metal?.55:0.;
 	SPECULAR=.42;
+	AO=mix(1.,.42,inn);
+	AO_LIGHT_AFFECT=0.;
 	NORMAL_MAP=vec3(nr.rg,1.);
 	NORMAL_MAP_DEPTH=1.15;
 }"""
