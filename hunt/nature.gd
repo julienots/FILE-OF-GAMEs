@@ -50,6 +50,9 @@ func _process(_dt: float) -> void:
 	if follow:
 		var p := follow.global_position
 		global_position = Vector3(snappedf(p.x, SNAP), 0, snappedf(p.z, SNAP))
+		# Au coeur du bourg et de la ville, toute la grille serait couchée : on ne la dessine pas.
+		var bare: bool = (absf(p.x) < 40.0 and absf(p.z) < 42.0) or WORLD.in_town(p, 0.0)
+		multimesh.visible_instance_count = 0 if bare else -1
 		material_override.set_shader_parameter("walker", p)
 		FLORA.step(p)
 	if field == null and get_parent() and get_parent().get("world") is Node:
