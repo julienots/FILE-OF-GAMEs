@@ -706,6 +706,7 @@ func bake():
 		primitives["arche"]=skin.ogive(true)
 		primitives["vitrail"]=primitives["ogive"]
 		primitives["basin"]=skin.basin()
+		primitives["auvent"]=skin.auvent()
 		primitives["blood"]=PlaneMesh.new()
 		primitives["blood"].size=Vector2.ONE
 		primitives["smear"]=primitives["blood"]
@@ -718,7 +719,7 @@ func bake():
 		mm.mesh=primitives[k]
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		mm.use_colors=true
-		var dressed:bool=skin!=null and k in ["box","roof","masonry","prism","drum","barrel","cone","mound","rock","wheel","shroud","ogive","arche","basin"]
+		var dressed:bool=skin!=null and k in ["box","roof","masonry","prism","drum","barrel","cone","mound","rock","wheel","shroud","ogive","arche","basin","auvent"]
 		mm.use_custom_data=dressed
 		mm.instance_count=parts[id].size()
 		for idx in mm.instance_count:

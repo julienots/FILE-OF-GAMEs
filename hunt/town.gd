@@ -92,16 +92,16 @@ static func _prism() -> ArrayMesh:
 		var o: Vector3 = f * s
 		st.set_normal(Vector3(0, 0, s))
 		if s > 0:
-			for v in [a, b, c]: st.add_vertex(v + o)
+			for v in [a, c, b]: st.add_vertex(v + o)   # faces horaires vues de dehors
 		else:
-			for v in [a, c, b]: st.add_vertex(v + o)
+			for v in [a, b, c]: st.add_vertex(v + o)
 	var quads := [[a, c], [c, b], [b, a]]
 	for q in quads:
 		var p0: Vector3 = q[0]
 		var p1: Vector3 = q[1]
 		var n := (p1 - p0).cross(Vector3(0, 0, 1)).normalized() * -1.0
 		st.set_normal(n)
-		for v in [p0 + f, p1 + f, p1 - f, p0 + f, p1 - f, p0 - f]:
+		for v in [p0 + f, p1 - f, p1 + f, p0 + f, p0 - f, p1 - f]:
 			st.add_vertex(v)
 	return st.commit()
 
@@ -310,7 +310,7 @@ static func _house(w, rng: RandomNumberGenerator, lot: Rect2, floors: int, face:
 	w.p("light" if shop else "box", Vector3(sxp, 1.45, fz), Vector3(minf(wd * 0.36, 2.4), 1.4, .08), "f2b860" if shop else "1e2228")
 	w.p("masonry", Vector3(sxp, .45, fz + face * .08), Vector3(minf(wd * 0.36, 2.4) + .3, .9, .2), stone)
 	if shop:
-		w.p("box", Vector3(sxp, 2.55, fz + face * .55), Vector3(minf(wd * 0.4, 2.7), .08, 1.1), ["7a0c10", "2f4a3a", "3a3a5a", "6a4a20"][rng.randi() % 4], Vector3(face * 0.3, 0, 0))
+		w.p("auvent", Vector3(sxp, 2.6, fz + face * .55), Vector3(minf(wd * 0.4, 2.7), .34, 1.15), ["7a0c10", "2f4a3a", "3a3a5a", "6a4a20"][rng.randi() % 4], Vector3(0.3, 0.0 if face > 0 else PI, 0))
 		if d.randf() < 0.6:
 			var sg := Vector3(lot.position.x + .3 if d.randf() < 0.5 else lot.end.x - .3, 3.6, fu + face * .7)
 			w.p("box", sg + Vector3(0, .3, -face * .35), Vector3(.06, .06, .8), "1a1a1c")
@@ -373,7 +373,7 @@ static func _plaza(w, rng: RandomNumberGenerator) -> void:
 	for i in stalls.size():
 		var s: Vector3 = stalls[i]
 		w.p("box", s + Vector3(0, .5, 0), Vector3(2.4, 1.0, 1.1), "5a4334", Vector3.ZERO, true)
-		w.p("box", s + Vector3(0, 2.2, 0), Vector3(2.8, .08, 1.8), ["8a2a20", "c8b070", "2f5a4a", "6a4a7a", "a06a2a"][i], Vector3(.2, 0, 0))
+		w.p("auvent", s + Vector3(0, 2.3, 0), Vector3(2.9, .4, 1.9), ["8a2a20", "c8b070", "2f5a4a", "6a4a7a", "a06a2a"][i], Vector3(.2, 0, 0))
 		var goods := [["panier", "bol", "panier", "marmite"], ["cruche", "vase", "cruche", "theiere"], ["bouteille_a", "bouteille_b", "caisse", "bouteille_c"], ["lanterne", "marmite", "lampe_huile", "seau"], ["livres", "pendule", "vase", "masque"]]
 		for k in 4:
 			PROPS.place(w, goods[i][k], Transform3D(Basis(Vector3.UP, k * 1.9 + i), s + Vector3(-0.9 + k * 0.58, 1.0, .1 * (k % 2))))
@@ -490,9 +490,17 @@ static func _lamps(w) -> void:
 static func _lamp(w, at: Vector3) -> void:
 	if PLAZA.grow(0.5).has_point(Vector2(at.x, at.z)):
 		return
-	w.p("box", at + Vector3.UP * 1.9, Vector3(.12, 3.8, .12), "2a2a2e", Vector3.ZERO, true)
-	w.p("box", at + Vector3.UP * 3.75, Vector3(.38, .5, .38), "2a2a2e")
-	w.p("light", at + Vector3.UP * 3.75, Vector3(.28, .38, .28), "ffc06a")
+	# Fonte tournée : socle, fût, bague, puis une cage à quatre montants autour de la flamme, chapeau pointu.
+	w.p("drum", at + Vector3.UP * .22, Vector3(.3, .44, .3), "2a2a2e")
+	w.p("drum", at + Vector3.UP * 1.8, Vector3(.1, 3.5, .1), "2a2a2e", Vector3.ZERO, true)
+	w.p("drum", at + Vector3.UP * .5, Vector3(.2, .12, .2), "2a2a2e")
+	w.p("drum", at + Vector3.UP * 3.1, Vector3(.17, .07, .17), "2a2a2e")
+	w.p("drum", at + Vector3.UP * 3.55, Vector3(.3, .05, .3), "2a2a2e")
+	for k in 4:
+		var a := TAU * (k + .5) / 4.0
+		w.p("box", at + Vector3(cos(a) * .15, 3.78, sin(a) * .15), Vector3(.025, .46, .025), "2a2a2e", Vector3(0, -a, 0))
+	w.p("light", at + Vector3.UP * 3.77, Vector3(.17, .36, .17), "ffc06a")
+	w.p("cone", at + Vector3.UP * 4.12, Vector3(.46, .26, .46), "2a2a2e")
 
 # --- Habitants de la ville -------------------------------------------------------------------------------------
 

@@ -371,6 +371,29 @@ static func basin() -> ArrayMesh:
 	st.generate_normals()
 	return st.commit()
 
+static func auvent() -> ArrayMesh:
+	## Toile d'étal tendue entre deux perches : elle pend au milieu, bord avant (+Z) festonné. 1 x 1 x 1, deux faces.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var at := func(i: int, j: int) -> Vector3:
+		var x := i / 16.0 - .5
+		if j == 7:   # lambrequin
+			return Vector3(x, -.42 - .28 * absf(sin(i * PI / 4.0)) - .1 * (1.0 - 4.0 * x * x), .5)
+		var z := j / 6.0 - .5
+		return Vector3(x, .12 * sin(i * 1.9 + j) * .3 - .45 * (1.0 - 4.0 * x * x) * (1.0 - 3.4 * z * z), z)
+	for side in 2:
+		st.set_smooth_group(side + 1)
+		for i in 16:
+			for j in 7:
+				var q := [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]]
+				if side == 1:
+					q.reverse()
+				for k in q:
+					st.set_uv(Vector2(k[0] / 16.0, k[1] / 7.0))
+					st.add_vertex(at.call(k[0], k[1]))
+	st.generate_normals()
+	return st.commit()
+
 static func stained(forme := 0) -> ShaderMaterial:
 	var id := "vitrail%d" % forme
 	if not _mats.has(id):
@@ -432,6 +455,8 @@ static func ground(map: Texture2D) -> ShaderMaterial:
 static func pick(kind: String, tint: Color, size: Vector3, indoor := false) -> int:
 	## Matière d'une pièce d'après sa forme, sa teinte et sa taille.
 	var key := tint.to_html(false)
+	if kind == "auvent":
+		return TOILE
 	if FORCED.has(key):
 		return FORCED[key]
 	if kind == "rock":
@@ -442,7 +467,7 @@ static func pick(kind: String, tint: Color, size: Vector3, indoor := false) -> i
 		return MURET
 	if kind == "ogive":
 		return PLANCHE if tint.s > .2 else CENDRE
-	if kind == "shroud":
+	if kind in ["shroud", "auvent"]:
 		return TOILE
 	if kind == "mound":
 		return HERBE if tint.g > tint.r else (TERRE if tint.v < .25 else ROCHE)
@@ -490,7 +515,7 @@ static func custom(kind: String, tint: Color, basis: Basis, indoor := false, dry
 	return Color(layer, slope, 1.0 if dry or indoor else 0.0, 0)   # b : à l'abri, ni mousse ni pluie
 
 static func shape_of(kind: String) -> int:
-	return 1 if kind in ["drum", "barrel", "cone"] else 3 if kind in ["shroud", "basin"] else (2 if kind == "prism" else 0)
+	return 1 if kind in ["drum", "barrel", "cone"] else 3 if kind in ["shroud", "basin"] else (2 if kind in ["prism", "auvent"] else 0)
 
 const MAP_SIZE := 800
 static func paths_map(world: GDScript, extra: Array = []) -> ImageTexture:
