@@ -9,6 +9,9 @@ const DIR := "res://kit/props/"
 ## Lots séparés par cases de ce côté (m) : un objet lointain n'allonge pas la boîte des autres.
 const CELL := 24.0
 
+## Objets retirés du catalogue (scan inutilisable sans découpe, cadre vide) : le nom reste valable.
+const ALIAS := {"plante": "sellette", "cadre_c": "cadre_b", "boite_medicale": "valise_a"}
+
 static var _cat := {}
 static var _mats := {}
 static var _meshes := {}
@@ -28,10 +31,12 @@ static func catalog() -> Dictionary:
 			_cat[n] = {"mesh": mesh, "taille": Vector3(c["t"][0], c["t"][1], c["t"][2]), "origine": Vector3.ZERO,
 				"aabb": mesh.get_aabb(), "pose": c["pose"], "feux": fires, "triangles": int(c["tri"]), "planche": int(c["p"]), "texte": c["d"]}
 		scene.free()
+		for n: String in ALIAS:
+			_cat[n] = _cat[ALIAS[n]]
 	return _cat
 
 static func names() -> Array:
-	return catalog().keys()
+	return catalog().keys().filter(func(n): return not ALIAS.has(n))
 
 static func has(nom: String) -> bool:
 	return catalog().has(nom)

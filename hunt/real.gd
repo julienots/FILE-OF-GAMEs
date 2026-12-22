@@ -160,8 +160,10 @@ void fragment(){
 
 const KIND := {"box": 0, "spruce": 1, "cone": 2, "stone": 3, "roof": 4, "masonry": 5, "crown": 6, "prism": 0, "drum": 5, "barrel": 0}
 
-## Distance (m, au centre d'un lot de 48 m) au-delà de laquelle les sapins reprennent leur forme simple.
-const LOD := 52.0
+## Végétation scannée : arbres, sous-bois et rochers sont retirés du décor en boîtes avant sa fusion, puis plantés
+## au même endroit (kit/flora/field.gd). Les collisions, posées par world.gd, ne changent pas.
+const FLORA = preload("res://kit/flora/flora.gd")
+const FIELD = preload("res://kit/flora/field.gd")
 
 static var _mats := {}
 
@@ -175,42 +177,8 @@ static func material(k: int) -> ShaderMaterial:
 		_mats[k] = m
 	return _mats[k]
 
-static func spruce_mesh() -> ArrayMesh:
-	## Sapin : neuf étages de branches tombantes et irrégulières, dessous visible, cime en pointe.
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var r := RandomNumberGenerator.new()
-	r.seed = 5150
-	var layers := 7
-	for layer in layers:
-		var t := float(layer) / (layers - 1)
-		var y := .3 + t * .56
-		var radius := lerpf(.23, .05, t) * r.randf_range(.9, 1.08)
-		var seg := 12
-		var top := Vector3(r.randf_range(-.008, .008), y + .2 - t * .06, r.randf_range(-.008, .008))
-		var ring: Array[Vector3] = []
-		for i in seg:
-			var th := i * TAU / seg + layer * .9
-			var rr := radius * (1.0 if i % 2 == 0 else r.randf_range(.55, .75)) * r.randf_range(.85, 1.15)
-			# Les pointes retombent sous leur base : silhouette de vraie branche.
-			ring.append(Vector3(cos(th) * rr, y - (.05 if i % 2 == 0 else .015) * (1.0 - t * .5), sin(th) * rr))
-		var under := Vector3(0, y - .02, 0)
-		for i in seg:
-			var a := ring[i]
-			var b := ring[(i + 1) % seg]
-			st.add_vertex(top)
-			st.add_vertex(a)
-			st.add_vertex(b)
-			st.add_vertex(under)
-			st.add_vertex(b)
-			st.add_vertex(a)
-	st.generate_normals()
-	return st.commit()
-
 static func apply(world: Node3D) -> void:
 	var prims: Dictionary = world.primitives
-	var spruce: Mesh = prims.get("spruce")
-	var tree := spruce_mesh()
 	for child in world.get_children().duplicate():
 		if child is MultiMeshInstance3D:
 			var mmi := child as MultiMeshInstance3D
@@ -224,28 +192,6 @@ static func apply(world: Node3D) -> void:
 				if prims.has(k) and prims[k] == mesh:
 					mmi.material_override = material(KIND[k])
 					break
-			if mesh == spruce:
-				# Niveau de détail : sapin détaillé jusqu'à LOD m du centre du lot, forme simple au-delà (dans la brume).
-				var far := MultiMeshInstance3D.new()
-				var src := mmi.multimesh
-				var mm := MultiMesh.new()
-				mm.transform_format = MultiMesh.TRANSFORM_3D
-				mm.use_colors = true
-				mm.instance_count = src.instance_count
-				mm.mesh = src.mesh
-				for idx in src.instance_count:
-					mm.set_instance_transform(idx, src.get_instance_transform(idx))
-					mm.set_instance_color(idx, src.get_instance_color(idx))
-				far.multimesh = mm
-				far.material_override = mmi.material_override
-				far.cast_shadow = mmi.cast_shadow
-				far.visibility_range_begin = LOD
-				far.visibility_range_end = mmi.visibility_range_end
-				world.add_child(far)
-				mmi.multimesh.mesh = tree
-				mmi.visibility_range_end = LOD
-			if mesh == prims.get("crown"):
-				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif child is MeshInstance3D and child.name != "LaVive":
 			var mi := child as MeshInstance3D
 			if mi.mesh and mi.mesh.get_surface_count() > 0:
@@ -257,44 +203,22 @@ static func apply(world: Node3D) -> void:
 					gm.shader = sh
 					mi.mesh.surface_set_material(0, gm)
 
-static func crown_mesh() -> ArrayMesh:
-	## Houppier de feuillu : grappe de sept boules bosselées (hauteur 0..1, largeur ±0.5).
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var r := RandomNumberGenerator.new()
-	r.seed = 7731
-	var lumps := [Vector3(.2, .48, .12), Vector3(-.2, .5, -.1), Vector3(.02, .44, -.26), Vector3(-.04, .46, .26),
-		Vector3(.04, .72, 0)]
-	for c: Vector3 in lumps:
-		var rad := r.randf_range(.28, .36)
-		var segs := 7
-		var rings := 5
-		var pts: Array = []
-		for i in rings + 1:
-			var v := PI * float(i) / rings
-			var row: Array[Vector3] = []
-			for j in segs + 1:
-				var u := TAU * float(j % segs) / segs
-				var bump := 1.0 + 0.18 * sin(u * 3.0 + c.x * 9.0) * sin(v * 2.0 + c.z * 7.0)
-				row.append(Vector3(sin(v) * cos(u), cos(v) * 0.85, sin(v) * sin(u)) * rad * bump)
-			pts.append(row)
-		for i in rings:
-			for j in segs:
-				var q: Array[Vector3] = [pts[i][j], pts[i + 1][j], pts[i + 1][j + 1], pts[i][j + 1]]
-				for idx in [0, 2, 1, 0, 3, 2]:
-					st.set_normal(q[idx].normalized())
-					st.add_vertex(c + q[idx])
-	return st.commit()
-
 static func groves(w) -> void:
 	## Feuillus (chasse) : chênes et bouleaux entre les sapins de la forêt mêlée et en bosquets dans les prairies.
 	## Appelé depuis world.extra, avant bake() ; tirage à part, rien d'autre ne bouge.
-	if not w.primitives.has("crown"):
-		w.primitives["crown"] = crown_mesh()
+	## Au-delà de l'ancien bord du monde, un second tirage prolonge les bosquets jusqu'au nouveau bord.
+	var old: float = w.get_script().get_script_constant_map().get("OLD_EDGE", w.WIDE_EDGE)
+	var list := []
+	_grove(w, 4417, 62.0, old - 4.0, old - 2.0, list)
+	if w.WIDE_EDGE > old:
+		_grove(w, 90417, old - 4.0, w.WIDE_EDGE - 4.0, w.WIDE_EDGE - 2.0, list)
+	harvest(w, list)
+
+static func _grove(w, salt: int, from: float, to: float, span: float, list: Array) -> void:
 	var r := RandomNumberGenerator.new()
-	r.seed = 4417
+	r.seed = salt
 	var step := 9.0
-	var n := int(234.0 / step)
+	var n := int(span / step)
 	for a in range(-n, n + 1):
 		for b in range(-n, n + 1):
 			var x := a * step + 4.5 + r.randf_range(-2.5, 2.5)
@@ -304,7 +228,7 @@ static func groves(w) -> void:
 			var h := r.randf_range(9.0, 16.0)
 			var spin := r.randf() * TAU
 			var m := maxf(absf(x), absf(z))
-			if m < 62.0 or m > 232.0 or minf(absf(x), absf(z)) < 6.0:
+			if m < from or m > to or minf(absf(x), absf(z)) < 6.0:
 				continue
 			var pt := Vector3(x, 0, z)
 			if w.wild_clearing(pt) or pt.distance_to(w.LAKE) < 12.0:
@@ -315,8 +239,67 @@ static func groves(w) -> void:
 				continue
 			if birch:
 				h *= 0.9
-				w.p("cone", pt + Vector3.UP * h * .5, Vector3(.36, h, .36), "d9d4c6", Vector3.ZERO, true)
-				w.p("crown", pt + Vector3.UP * h * .38, Vector3(h * .38, h * .66, h * .38), ["5f7a34", "6a8338", "57702f"][r.randi() % 3], Vector3(0, spin, 0))
+				r.randi()
+				w.wall(Transform3D(Basis.IDENTITY, pt + Vector3.UP * h * .5), Vector3(.36, h, .36))
+				list.append(["bouleau", pt, h, spin])
 			else:
-				w.p("cone", pt + Vector3.UP * h * .45, Vector3(.95, h * .9, .95), "4a3a2e", Vector3.ZERO, true)
-				w.p("crown", pt + Vector3.UP * h * .28, Vector3(h * .78, h * .72, h * .78), ["35502a", "3d5a2c", "2f4826", "46602f"][r.randi() % 4], Vector3(0, spin, 0))
+				r.randi()
+				w.wall(Transform3D(Basis.IDENTITY, pt + Vector3.UP * h * .45), Vector3(.95, h * .9, .95))
+				list.append(["chene", pt, h * 1.05, spin])
+
+static func harvest(w, list: Array) -> void:
+	## Retire les sapins et leurs troncs des lots à fusionner et plante les arbres scannés à leur place.
+	var field := FIELD.new()
+	var feet := {}
+	for id: String in w.parts.keys():
+		if id.begins_with("spruce:"):
+			for e: Array in w.parts[id]:
+				var t: Transform3D = e[0]
+				var o := t.origin
+				var h := t.basis.y.length()
+				feet[Vector2i(roundi(o.x * 20.0), roundi(o.z * 20.0))] = true
+				field.plant(FLORA.species(o.x, o.z, h, o.z > w.DEEP_Z), Vector3(o.x, o.y, o.z), h, atan2(-t.basis.x.z, t.basis.x.x))
+			w.parts.erase(id)
+	for id: String in w.parts.keys():
+		if id.begins_with("cone:") or id.begins_with("stone:") or id.begins_with("rock:"):
+			var keep := []
+			for e: Array in w.parts[id]:
+				if not _wild(w, field, feet, e[0], (e[1] as Color).to_html(false)):
+					keep.append(e)
+			if keep.is_empty():
+				w.parts.erase(id)
+			else:
+				w.parts[id] = keep
+	for e: Array in list:
+		field.plant(e[0], e[1], e[2], e[3])
+	field.bake()
+	w.add_child(field)
+
+static func _wild(w, field: Node3D, feet: Dictionary, t: Transform3D, tint: String) -> bool:
+	## Reconnaît d'après sa teinte un élément de nature de world.gd et le remplace. Faux : c'est du bâti, à garder.
+	var o := t.origin
+	var ground := Vector3(o.x, 0, o.z)
+	var yaw := FLORA.hash2(o.x, o.z, 12.0) * TAU
+	var size := 0.8 + 0.5 * FLORA.hash2(o.x, o.z, 13.0)
+	match tint:
+		"483535":
+			return feet.has(Vector2i(roundi(o.x * 20.0), roundi(o.z * 20.0)))
+		"545854", "676660":
+			field.stone(Transform3D(Basis(Vector3.UP, yaw) * t.basis * size, o))
+		"5d605a":
+			field.stone(t)
+		"3c5236", "4a5a33", "34492f":
+			field.sow("buisson" if yaw < 3.6 else "ronce", ground, Vector3.ONE * size, yaw)
+		"4f6a3a", "5b743f":
+			field.sow("fougere", ground, Vector3.ONE * size * (1.2 if tint == "4f6a3a" else 0.9), yaw)
+		"4a3a30":
+			var l := t.basis.y.length()
+			if l < 4.0 or t.basis.x.length() > 0.8:
+				return false
+			# Tronc couché : même place, même axe, même longueur.
+			var along := t.basis.y.normalized()
+			var real: Array = FLORA.under()["tronc_a"]["t"]
+			field.sow("tronc_a", ground - Vector3.UP * 0.04, Vector3(l / float(real[0]), 0.55, 0.55), atan2(-along.z, along.x))
+		_:
+			return false
+	return true
