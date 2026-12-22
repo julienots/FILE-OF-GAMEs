@@ -89,7 +89,7 @@ var duty_run := 0.40
 var stride_max := 0.62           # demi-foulée maximale au sol (m)
 var run_at := 4.2
 var slack := 0.16                # écart toléré à l'arrêt avant de replacer un appui
-var weight := 1.0                # inertie du corps
+var tempo := 1.0                 # vitesse des gestes (moins de 1 pour un colosse)
 
 # État commun
 var t := 0.0
@@ -301,6 +301,10 @@ func set_edge(c: Color) -> void:
 
 # --- À préciser par chaque être ------------------------------------------------------------------------
 
+## Vitesse de la phase (rad/s) telle que l'avance l'appelant ; celle de models.gd par défaut.
+func _omega(speed: float) -> float:
+	return 3.0 + speed * 1.9
+
 ## Pose du bassin et rotations de l'échine (rot) ; appelée après _gait.
 func _shape(_dt: float) -> void:
 	pass
@@ -360,11 +364,11 @@ func _measure(dt: float, speed: float) -> void:
 func _moods(dt: float) -> void:
 	breath += dt * (1.5 + 2.6 * run_k + 2.0 * fear)
 	if strike_t >= 0.0:
-		strike_t += dt
+		strike_t += dt * tempo
 		if strike_t > STRIKE:
 			strike_t = -1.0
 	if cry_t >= 0.0:
-		cry_t += dt
+		cry_t += dt * tempo
 		if cry_t > CRY:
 			cry_t = -1.0
 	spasm = move_toward(spasm, 0.0, dt * 3.4)
@@ -423,7 +427,7 @@ func _lift_off(l: Leg) -> void:
 
 func _gait(dt: float, speed: float) -> void:
 	var g := global_transform
-	var omega := 3.0 + speed * 1.9
+	var omega := _omega(speed)
 	var period := TAU / omega
 	var duty := lerpf(duty_walk, duty_run, run_k)
 	if spd > 0.4:

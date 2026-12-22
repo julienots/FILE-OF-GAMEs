@@ -259,7 +259,7 @@ class Build:
             B.save(KIT + "/%s_%s.png" % (self.name, k), im)
         self.D = D
 
-    def export(self, rig, soft=.55, it=3, fix=None, extra=(), mhmap=None, tag=None):
+    def export(self, rig, soft=.55, it=3, fix=None, extra=(), mhmap=None, tag=None, scale=1.):
         """fix(v, pièce) -> os forcé ; mhmap : os MakeHuman (préfixe) -> os du jeu, poids d'origine près du corps ; tag : type de dent -> os."""
         rig.finish()
         fx = np.full(len(self.lv), -1)
@@ -290,6 +290,11 @@ class Build:
             j, w = B.top4(W)
         s = self.lo.src
         m = dict(v=self.lo.v, n=self.lo.n, t=np.concatenate([self.lo.t, self.lo.s[:, None]], 1), uv=self.lo.uv, f=self.lo.f, j=j[s], w=w[s])
+        if scale != 1:
+            m["v"] = m["v"] * scale
+            rig.pos = [q * scale for q in rig.pos]
+            for _, e in extra:
+                e["v"] = e["v"] * scale
         B.glb(KIT + "/%s.glb" % self.name, rig, [("Corps", m)] + list(extra))
         log("GLB écrit :", KIT + "/%s.glb" % self.name, len(rig.names), "os")
 
@@ -560,3 +565,30 @@ def human_rig(b, spine, r=1., hands=True, jaw=True, legs=True, arms=True, head=N
             mp += [("upperleg01" + s, "cuisse" + n), ("upperleg02" + s, "cuisse" + n), ("lowerleg01" + s, "tibia" + n), ("lowerleg02" + s, "tibia" + n), ("foot" + s, "pied" + n)]
             mp += [("toe%d-%d%s" % (i, j, s), "orteils" + n) for i in range(1, 6) for j in range(1, 4)]
     return g, mp
+
+
+def mask(F, q, n, k, tw=0, sex=0, age=.6, mouth=.9, sink=.040, blend=.07, grow=.012, up=(0, 1., 0)):
+    """Visage humain poussé de l'intérieur contre la peau au point q (normale n), taille k, tourné de tw degrés. Rend sa rotation."""
+    h = mh.Human(gender=sex, age=age, muscle=.5, weight=.35, height=.5, scale=k, targets={
+        "expression/units/caucasian/mouth-open": mouth, "head/head-fat-decr": .6})
+    hd = [i for i, b in enumerate(h.order) if b == "head" or b == "jaw" or b.startswith(("oris", "eye", "levator", "orbi", "oculi", "risor", "tempor", "special", "tongue"))]
+    m = np.nonzero(h.W[:, hd].sum(1) > .5)[0]
+    o = A_([0, 1.585, -.06]) * k
+    n = A_(n, float) / np.linalg.norm(n)
+    z = -n
+    u = A_(up, float) - z * (z @ A_(up, float))
+    u /= np.linalg.norm(u)
+    x = np.cross(u, z)
+    a = np.radians(tw)
+    x, u = x * np.cos(a) + u * np.sin(a), u * np.cos(a) - x * np.sin(a)
+    R = np.stack([x, u, z], 1)
+    c = q - n * sink * k
+    P = (h.v - o) @ R.T + c
+    V, f, _ = S.subdiv(P, h.f, h.vt, h.ft, 1)
+    N = S.normals(V, f)
+    ok = np.isin(cKDTree(P).query(V, workers=S.WK)[1], m)
+    F.add(Solid(V[ok], N[ok], grow * k), blend * k)
+    for ex in (-1, 1):
+        F.cut(Ball((A_([.031 * ex, 1.612, -.150]) * k - o) @ R.T + c, .020 * k), .03 * k)
+    F.cut(Ball((A_([0, 1.535, -.158]) * k - o) @ R.T + c, A_([.020, .026, .022]) * k, R), .02 * k)
+    return R
