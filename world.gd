@@ -109,7 +109,12 @@ static func village_clearing(pt:Vector3)->bool:
 		if absf(l.x)<6.5 and l.z>-6.5 and l.z<8.5:return true
 	return false
 
+## Matières scannées (kit/surface.gd) : réglé par la chasse, vide pour l'histoire.
+var skin: GDScript
+
 func p(k:String, pos:Vector3, size3:Vector3, tint:String, rot:=Vector3.ZERO, solid:=false):
+	# Cailloux plats du premier rendu : la matière du sol les remplace.
+	if skin!=null and tint=="766d62": return
 	var base := frame * Transform3D(Basis.from_euler(rot),pos)
 	var cell := 48.0 if wide else 32.0
 	var bucket := k+":"+str(floori((base.origin.x+13)/cell))+":"+str(floori((base.origin.z+13)/cell))
@@ -581,13 +586,18 @@ func bake():
 		mm.mesh=primitives[k]
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		mm.use_colors=true
+		var dressed:bool=skin!=null and k in ["box","roof","masonry","prism","drum","barrel","cone"]
+		mm.use_custom_data=dressed
 		mm.instance_count=parts[id].size()
 		for idx in mm.instance_count:
 			mm.set_instance_transform(idx,parts[id][idx][0])
 			mm.set_instance_color(idx,parts[id][idx][1])
+			if dressed: mm.set_instance_custom_data(idx,skin.custom(k,parts[id][idx][1],parts[id][idx][0].basis))
 		var inst:=MultiMeshInstance3D.new()
 		inst.multimesh=mm
 		inst.material_override=amber if k=="light" else glass if k=="glass" else paint
+		if skin!=null and k=="light": inst.material_override=skin.window()
+		if dressed: inst.material_override=skin.material(skin.shape_of(k))
 		if k=="glass":inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if k=="spruce" or k=="stone":inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Grande carte (chasse) : un lot de décor au-delà de 130 m n'est pas dessiné, il est noyé dans la brume.
