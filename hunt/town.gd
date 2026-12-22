@@ -5,6 +5,7 @@ extends Node3D
 ## et il ne reste que les noctambules et la garde. Ils fuient et crient en voyant la créature ; les gardes tirent.
 ## Même forme de dictionnaire que les chasseurs (hunt/hunters.gd) : corps, traîne, carte et sauvegarde communs.
 
+const PROPS = preload("res://kit/props/props.gd")
 const Avatar = preload("res://models.gd")
 const GORE = preload("res://hunt/gore.gd")
 const R = preload("res://hunt/rigmesh.gd")
@@ -91,16 +92,16 @@ static func _prism() -> ArrayMesh:
 		var o: Vector3 = f * s
 		st.set_normal(Vector3(0, 0, s))
 		if s > 0:
-			for v in [a, b, c]: st.add_vertex(v + o)
+			for v in [a, c, b]: st.add_vertex(v + o)   # faces horaires vues de dehors
 		else:
-			for v in [a, c, b]: st.add_vertex(v + o)
+			for v in [a, b, c]: st.add_vertex(v + o)
 	var quads := [[a, c], [c, b], [b, a]]
 	for q in quads:
 		var p0: Vector3 = q[0]
 		var p1: Vector3 = q[1]
 		var n := (p1 - p0).cross(Vector3(0, 0, 1)).normalized() * -1.0
 		st.set_normal(n)
-		for v in [p0 + f, p1 + f, p1 - f, p0 + f, p1 - f, p0 - f]:
+		for v in [p0 + f, p1 - f, p1 + f, p0 + f, p0 - f, p1 - f]:
 			st.add_vertex(v)
 	return st.commit()
 
@@ -300,7 +301,8 @@ static func _house(w, rng: RandomNumberGenerator, lot: Rect2, floors: int, face:
 			_window(w, d, Vector3(sx, f * 3.0 + 1.55, up.z), 0.0, beam, 1.0, ends)
 	# Rez-de-chaussée : porte sous linteau, marche, échoppe ou fenêtre basse, parfois une enseigne.
 	var dx := lot.position.x + wd * 0.25
-	w.p("box", Vector3(dx, 1.15, fz), Vector3(1.1, 2.3, .1), ["3a2a22", "4a3020", "2e3a2e", "4a2a24"][d.randi() % 4])
+	d.randi()   # tirage conservé : la suite du décor ne change pas
+	PROPS.place(w, "porte_chateau", Transform3D(Basis(Vector3.UP, 0.0 if face > 0 else PI).scaled_local(Vector3(.56, .775, 1)), Vector3(dx, 0.02, fz + face * .02)))
 	w.p("masonry", Vector3(dx, 2.42, fz + face * .05), Vector3(1.5, .3, .16), stone)
 	w.p("masonry", Vector3(dx, .06, fz + face * .22), Vector3(1.3, .12, .4), stone)
 	var shop := rng.randf() < 0.5
@@ -308,7 +310,7 @@ static func _house(w, rng: RandomNumberGenerator, lot: Rect2, floors: int, face:
 	w.p("light" if shop else "box", Vector3(sxp, 1.45, fz), Vector3(minf(wd * 0.36, 2.4), 1.4, .08), "f2b860" if shop else "1e2228")
 	w.p("masonry", Vector3(sxp, .45, fz + face * .08), Vector3(minf(wd * 0.36, 2.4) + .3, .9, .2), stone)
 	if shop:
-		w.p("box", Vector3(sxp, 2.55, fz + face * .55), Vector3(minf(wd * 0.4, 2.7), .08, 1.1), ["7a0c10", "2f4a3a", "3a3a5a", "6a4a20"][rng.randi() % 4], Vector3(face * 0.3, 0, 0))
+		w.p("auvent", Vector3(sxp, 2.6, fz + face * .55), Vector3(minf(wd * 0.4, 2.7), .34, 1.15), ["7a0c10", "2f4a3a", "3a3a5a", "6a4a20"][rng.randi() % 4], Vector3(0.3, 0.0 if face > 0 else PI, 0))
 		if d.randf() < 0.6:
 			var sg := Vector3(lot.position.x + .3 if d.randf() < 0.5 else lot.end.x - .3, 3.6, fu + face * .7)
 			w.p("box", sg + Vector3(0, .3, -face * .35), Vector3(.06, .06, .8), "1a1a1c")
@@ -333,16 +335,16 @@ static func _window(w, d: RandomNumberGenerator, at: Vector3, face: float, frame
 
 static func _plaza(w, rng: RandomNumberGenerator) -> void:
 	## Place du marché : dalles, fontaine à statue, gibet sur son échafaud, halle aux grains, étals, tonneaux, charrette.
-	w.p("masonry", Vector3(PLAZA.get_center().x, .02, PLAZA.get_center().y), Vector3(PLAZA.size.x, .03, PLAZA.size.y), "8a8478")
+	w.p("masonry", Vector3(PLAZA.get_center().x, .02, PLAZA.get_center().y), Vector3(PLAZA.size.x, .03, PLAZA.size.y), "5c574e")
 	var f := Vector3(178, 0, 0)
+	w.p("basin", f + Vector3(0, .45, 0), Vector3(6.2, .9, 6.2), "8a8274")
 	for i in 12:
 		var a := TAU * i / 12.0
-		w.p("masonry", f + Vector3(cos(a) * 2.6, .4, sin(a) * 2.6), Vector3(1.45, .8, .5), "9a9284", Vector3(0, -a, 0), true)
-	w.p("box", f + Vector3(0, .55, 0), Vector3(4.6, .06, 4.6), "2a4a52")
+		w.wall(Transform3D(Basis(Vector3.UP, -a), f + Vector3(cos(a) * 2.8, .45, sin(a) * 2.8)), Vector3(.55, .9, 1.55))
+	w.p("box", f + Vector3(0, .5, 0), Vector3(5.2, .06, 5.2), "1d3540")
 	w.p("drum", f + Vector3(0, 1.3, 0), Vector3(.9, 2.6, .9), "9a9284")
 	w.p("drum", f + Vector3(0, 2.7, 0), Vector3(1.8, .25, 1.8), "8a8478")
-	w.p("box", f + Vector3(0, 3.6, 0), Vector3(.45, 1.5, .35), "6a6a62")
-	w.p("stone", f + Vector3(0, 4.55, 0), Vector3(.32, .38, .32), "6a6a62")
+	PROPS.place(w, "statue_gothique", Transform3D(Basis(Vector3.UP, -PI * .5), f + Vector3(0, 2.8, 0)))
 	# Gibet : échafaud de planches, deux montants, une traverse, un pendu.
 	var g := Vector3(168, 0, -7)
 	w.p("box", g + Vector3(0, .6, 0), Vector3(3.6, 1.2, 3.0), "4a3a2c", Vector3.ZERO, true)
@@ -352,10 +354,7 @@ static func _plaza(w, rng: RandomNumberGenerator) -> void:
 	w.p("box", g + Vector3(1.2, 3.4, 0), Vector3(.25, 4.4, .25), "3a2a20", Vector3.ZERO, true)
 	w.p("box", g + Vector3(0, 5.55, 0), Vector3(2.9, .25, .25), "3a2a20")
 	w.p("box", g + Vector3(0, 5.15, 0), Vector3(.03, .8, .03), "8a7a5a")
-	w.p("box", g + Vector3(0, 3.95, 0), Vector3(.42, 1.0, .26), "2c2a30", Vector3(0, .5, .08))
-	w.p("stone", g + Vector3(0, 4.62, 0), Vector3(.26, .3, .26), "8f7a6e")
-	w.p("box", g + Vector3(.1, 3.05, 0), Vector3(.14, .9, .14), "2c2a30", Vector3(0, 0, .1))
-	w.p("box", g + Vector3(-.1, 3.05, 0), Vector3(.14, .9, .14), "2c2a30", Vector3(0, 0, -.06))
+	w.p("shroud", g + Vector3(0, 3.85, 0), Vector3(1.75, 1.8, 1.75), "5a5853", Vector3(0, .5, .03))
 	# Halle aux grains : poteaux de chêne, grand toit de tuiles, sacs et tonneaux à l'abri.
 	var h := Vector3(168, 0, 8.2)
 	for px in [-4.5, -1.5, 1.5, 4.5]:
@@ -364,26 +363,30 @@ static func _plaza(w, rng: RandomNumberGenerator) -> void:
 	w.p("box", h + Vector3(0, 3.3, 0), Vector3(9.6, .3, 4.4), "3a2a1e")
 	_gable(w, h, 9.8, 4.6, 3.45, 2.2, "8a7a62", "5a3a30", false)
 	for k in 5:
-		w.p("barrel", h + Vector3(-3.6 + k * 1.1, .45, .9), Vector3(.75, .9, .75), "5a4030")
-		w.p("stone", h + Vector3(-3.4 + k * 1.3, .3, -.8), Vector3(.62, .58, .5), "b09a72")
+		PROPS.place(w, ["tonneau_a", "tonneau_vin", "tonneau_b"][k % 3], Transform3D(Basis(Vector3.UP, k * 1.3), h + Vector3(-3.6 + k * 1.1, 0.02, .9)), true)
+		if k % 2 == 0:
+			PROPS.place(w, "caisse_longue", Transform3D(Basis(Vector3.UP, .2 + k), h + Vector3(-3.4 + k * 1.3, 0.02, -.8)), true)
+		else:
+			w.p("stone", h + Vector3(-3.4 + k * 1.3, .3, -.8), Vector3(.62, .58, .5), "b09a72")
 	# Étals du marché aux auvents de couleur.
 	var stalls := [Vector3(186, 0, -8), Vector3(190, 0, -1), Vector3(186, 0, 7), Vector3(175, 0, -9), Vector3(166, 0, -3)]
 	for i in stalls.size():
 		var s: Vector3 = stalls[i]
 		w.p("box", s + Vector3(0, .5, 0), Vector3(2.4, 1.0, 1.1), "5a4334", Vector3.ZERO, true)
-		w.p("box", s + Vector3(0, 2.2, 0), Vector3(2.8, .08, 1.8), ["8a2a20", "c8b070", "2f5a4a", "6a4a7a", "a06a2a"][i], Vector3(.2, 0, 0))
+		w.p("auvent", s + Vector3(0, 2.3, 0), Vector3(2.9, .4, 1.9), ["8a2a20", "c8b070", "2f5a4a", "6a4a7a", "a06a2a"][i], Vector3(.2, 0, 0))
+		var goods := [["panier", "bol", "panier", "marmite"], ["cruche", "vase", "cruche", "theiere"], ["bouteille_a", "bouteille_b", "caisse", "bouteille_c"], ["lanterne", "marmite", "lampe_huile", "seau"], ["livres", "pendule", "vase", "masque"]]
 		for k in 4:
-			w.p("stone", s + Vector3(-0.8 + k * 0.5, 1.12, 0), Vector3(.28, .22, .28), ["c84a2a", "d8b040", "6a8a3a", "8a3a2a"][(i + k) % 4])
+			PROPS.place(w, goods[i][k], Transform3D(Basis(Vector3.UP, k * 1.9 + i), s + Vector3(-0.9 + k * 0.58, 1.0, .1 * (k % 2))))
 		for k in 2:
 			w.p("box", s + Vector3(-1.3 + k * 2.6, 1.1, .5), Vector3(.08, 2.2, .08), "3a2a20")
-		w.p("barrel", s + Vector3(1.6, .45, -.4), Vector3(.7, .9, .7), "5a4030")
+		PROPS.place(w, ["tonneau_b", "caisse", "tonneau_vin", "malle", "caisse_longue"][i], Transform3D(Basis(Vector3.UP, i * .9), s + Vector3(1.75, 0.02, -.4)), true)
 	for i in 7:
 		w.p("stone", Vector3(rng.randf_range(164, 192), .26, rng.randf_range(-11, 11)), Vector3(.62, .6, .5), "8a7556")
 	# Charrette à bras, deux roues.
 	var cart := Vector3(184, 0, 9)
 	w.p("box", cart + Vector3(0, .8, 0), Vector3(1.8, .4, 3.0), "5a4334", Vector3(0, .3, 0), true)
 	for s in [-1.0, 1.0]:
-		w.p("barrel", cart + Vector3(s * 1.0, .55, .2), Vector3(1.1, .1, 1.1), "3a2a1e", Vector3(0, .3, PI * 0.5))
+		w.p("wheel", cart + Vector3(s * 1.0, .62, .2 - s * .3), Vector3(1.24, .09, 1.24), "4a3626", Vector3(0, .3, PI * 0.5))
 
 static func _cathedral(w) -> void:
 	## Cathédrale gothique de Saint-Gral : façade ouest à deux tours et flèches, portail en arc brisé, rosace,
@@ -410,38 +413,48 @@ static func _cathedral(w) -> void:
 			w.p("cone", Vector3(bx, 11.2, outer), Vector3(.8, 2.4, .8), "5e5950")
 			w.p("masonry", Vector3(bx, 11.2, zc + s * 5.3), Vector3(.6, .5, 4.8), "7e786c", Vector3(s * 0.42, 0, 0))
 			# Lancettes des bas-côtés (vitraux allumés) et fenêtres hautes de la nef.
-			w.p("light", Vector3(bx + 1.8, 4.2, zc + s * 7.03), Vector3(1.0, 3.6, .06), "c86a3a")
-			w.p("light", Vector3(bx + 1.8, 6.2, zc + s * 7.03), Vector3(.7, .7, .06), "c86a3a", Vector3(0, 0, PI * 0.25))
-			w.p("light", Vector3(bx + 1.8, 12.4, zc + s * 3.03), Vector3(1.0, 3.0, .06), "d8884a")
+			var turn := 0.0 if s > 0 else PI
+			w.p("vitrail", Vector3(bx + 1.8, 4.7, zc + s * 7.0), Vector3(1.15, 4.6, .1), "ffffff", Vector3(0, turn, 0))
+			w.p("arche", Vector3(bx + 1.8, 4.75, zc + s * 7.06), Vector3(1.5, 5.2, .25), "6e695f", Vector3(0, turn, 0))
+			w.p("vitrail", Vector3(bx + 1.8, 12.4, zc + s * 3.0), Vector3(1.1, 3.4, .1), "ffffff", Vector3(0, turn, 0))
 	# Chevet rond à l'est.
 	w.p("drum", Vector3(x1 - 3.6, 6.5, zc), Vector3(7.0, 13.0, 7.0), stone, Vector3.ZERO, true)
 	w.p("cone", Vector3(x1 - 3.6, 15.0, zc), Vector3(7.6, 4.2, 7.6), "3e3c42")
 	# Façade ouest : mur-pignon entre deux tours, portail, rosace.
 	w.p("masonry", Vector3(x0 + 2.0, 9.0, zc), Vector3(4.0, 18.0, 6.0), stone, Vector3.ZERO, true)
 	w.p("prism", Vector3(x0 + 2.0, 18.0, zc), Vector3(6.0, 3.6, 4.0), stone, Vector3(0, PI * 0.5, 0))
-	w.p("box", Vector3(x0 - .04, 2.5, zc), Vector3(.2, 5.0, 3.0), "2a1e18")
-	w.p("prism", Vector3(x0 - .05, 5.0, zc), Vector3(3.0, 1.8, .2), "2a1e18", Vector3(0, PI * 0.5, 0))
+	# Portail en arc brisé : trois voussures en retrait, vantaux ferrés sous un tympan de pierre.
+	for k in 3:
+		w.p("arche", Vector3(x0 - .5 + k * .2, 3.7 - k * .42, zc), Vector3(4.9 - k * .85, 7.4 - k * .84, .55), ["7e786c", "6e695f", "7e786c"][k], Vector3(0, -PI * .5, 0))
+	w.p("ogive", Vector3(x0 - .06, 2.75, zc), Vector3(2.75, 5.5, .2), "7a746a", Vector3(0, -PI * .5, 0))
+	PROPS.place(w, "porte_chateau", Transform3D(Basis(Vector3.UP, -PI * .5).scaled_local(Vector3(1.25, 1.3, 1)), Vector3(x0 - .22, 0.02, zc)))
 	for s2 in [-1.0, 1.0]:
-		w.p("masonry", Vector3(x0 - .3, 3.3, zc + s2 * 1.85), Vector3(.6, 6.6, .6), "7e786c")
-		w.p("cone", Vector3(x0 - .3, 7.6, zc + s2 * 1.85), Vector3(.5, 2.0, .5), "7e786c")
-	w.p("prism", Vector3(x0 - .3, 6.6, zc), Vector3(4.3, 2.6, .5), "7e786c", Vector3(0, PI * 0.5, 0))
-	w.p("box", Vector3(x0 - .1, 1.3, zc), Vector3(.12, 2.6, .1), "1a1410")
+		w.p("masonry", Vector3(x0 - .45, 3.5, zc + s2 * 2.62), Vector3(.8, 7.0, .5), "7e786c", Vector3.ZERO, true)
+		w.p("cone", Vector3(x0 - .45, 8.0, zc + s2 * 2.62), Vector3(.6, 2.2, .6), "7e786c")
 	# Bandeaux de pierre qui courent sur la façade et les tours.
 	for by in [8.6, 15.6, 21.0]:
 		w.p("masonry", Vector3(x0 - .12, by, zc), Vector3(.3, .35, 14.3), "6e695f")
-	w.p("glowdrum", Vector3(x0 - .32, 11.0, zc), Vector3(3.6, .12, 3.6), "ff9a50", Vector3(0, 0, PI * 0.5))
-	w.p("drum", Vector3(x0 - .4, 11.0, zc), Vector3(.5, .14, .5), "3a3430", Vector3(0, 0, PI * 0.5))
-	for k in 8:
-		var a := TAU * k / 8.0
-		w.p("box", Vector3(x0 - .38, 11.0 + sin(a) * .9, zc + cos(a) * .9), Vector3(.05, .1, 1.7), "3a3430", Vector3(a, 0, 0))
+	w.p("drum", Vector3(x0 - .16, 11.0, zc), Vector3(4.3, .3, 4.3), "7e786c", Vector3(0, 0, PI * 0.5))
+	var rose := MeshInstance3D.new()
+	rose.name = "Rosace"
+	var pane := QuadMesh.new()
+	pane.size = Vector2(3.8, 3.8)
+	rose.mesh = pane
+	var stained := ShaderMaterial.new()
+	stained.shader = preload("res://kit/rosace.gdshader")
+	rose.material_override = stained
+	rose.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(x0 - .33, 11.0, zc))
+	rose.visibility_range_end = 130.0
+	w.add_child(rose)
 	for s in [-1.0, 1.0]:
 		var t := Vector3(x0 + 2.0, 0, zc + s * 5.0)
 		w.p("masonry", t + Vector3.UP * 12.0, Vector3(4.0, 24.0, 4.0), "7e786c", Vector3.ZERO, true)
-		w.p("box", t + Vector3(-2.03, 19.5, 0), Vector3(.06, 3.4, 1.2), "141214")
+		w.p("ogive", t + Vector3(-1.98, 19.5, 0), Vector3(1.3, 3.8, .12), "141214", Vector3(0, -PI * .5, 0))
+		w.p("arche", t + Vector3(-2.05, 19.55, 0), Vector3(1.75, 4.4, .3), "6e695f", Vector3(0, -PI * .5, 0))
 		for ly in [5.0, 12.0]:
-			w.p("box", t + Vector3(-2.03, ly, 0), Vector3(.06, 2.6, .7), "141214")
-			w.p("box", t + Vector3(-2.03, ly + 1.45, 0), Vector3(.06, .5, .5), "141214", Vector3(PI * 0.25, 0, 0))
-		w.p("box", t + Vector3(0, 19.5, s * 2.03), Vector3(1.2, 3.4, .06), "141214")
+			w.p("vitrail", t + Vector3(-1.98, ly, 0), Vector3(.8, 3.1, .1), "ffffff", Vector3(0, -PI * .5, 0))
+			w.p("arche", t + Vector3(-2.05, ly + .05, 0), Vector3(1.1, 3.6, .25), "6e695f", Vector3(0, -PI * .5, 0))
+		w.p("ogive", t + Vector3(0, 19.5, s * 1.98), Vector3(1.3, 3.8, .12), "141214", Vector3(0, 0.0 if s > 0 else PI, 0))
 		w.p("masonry", t + Vector3.UP * 24.3, Vector3(4.4, .6, 4.4), "6e695f")
 		w.p("cone", t + Vector3.UP * 31.5, Vector3(3.6, 14.0, 3.6), "3a3a40")
 		for px in [-1.8, 1.8]:
@@ -453,9 +466,11 @@ static func _cathedral(w) -> void:
 	var nx := x0 + 9.0
 	var nz := r.position.y - .04
 	w.p("masonry", Vector3(nx, 4.0, nz - .25), Vector3(4.4, 8.0, .5), "7e786c")
-	w.p("box", Vector3(nx, 2.2, nz - .52), Vector3(2.4, 4.4, .1), "2a1e18")
-	w.p("prism", Vector3(nx, 4.4, nz - .53), Vector3(2.4, 1.4, .1), "2a1e18")
-	w.p("prism", Vector3(nx, 8.0, nz - .25), Vector3(4.4, 2.2, .5), "7e786c")
+	w.p("prism", Vector3(nx, 9.1, nz - .25), Vector3(4.4, 2.2, .5), "7e786c")
+	w.p("ogive", Vector3(nx, 2.7, nz - .5), Vector3(2.5, 5.4, .1), "7a746a", Vector3(0, PI, 0))
+	for k in 2:
+		w.p("arche", Vector3(nx, 3.3 - k * .3, nz - .62 + k * .1), Vector3(3.7 - k * .7, 6.6 - k * .6, .3), "6e695f", Vector3(0, PI, 0))
+	PROPS.place(w, "porte_chateau", Transform3D(Basis(Vector3.UP, PI).scaled_local(Vector3(1.1, 1.2, 1)), Vector3(nx, 0.02, nz - .6)))
 
 static func _lamps(w) -> void:
 	## Réverbères le long des rues (lumière peinte ; les vraies lumières sont sur la place, voir _ready).
@@ -475,9 +490,17 @@ static func _lamps(w) -> void:
 static func _lamp(w, at: Vector3) -> void:
 	if PLAZA.grow(0.5).has_point(Vector2(at.x, at.z)):
 		return
-	w.p("box", at + Vector3.UP * 1.9, Vector3(.12, 3.8, .12), "2a2a2e", Vector3.ZERO, true)
-	w.p("box", at + Vector3.UP * 3.75, Vector3(.38, .5, .38), "2a2a2e")
-	w.p("light", at + Vector3.UP * 3.75, Vector3(.28, .38, .28), "ffc06a")
+	# Fonte tournée : socle, fût, bague, puis une cage à quatre montants autour de la flamme, chapeau pointu.
+	w.p("drum", at + Vector3.UP * .22, Vector3(.3, .44, .3), "2a2a2e")
+	w.p("drum", at + Vector3.UP * 1.8, Vector3(.1, 3.5, .1), "2a2a2e", Vector3.ZERO, true)
+	w.p("drum", at + Vector3.UP * .5, Vector3(.2, .12, .2), "2a2a2e")
+	w.p("drum", at + Vector3.UP * 3.1, Vector3(.17, .07, .17), "2a2a2e")
+	w.p("drum", at + Vector3.UP * 3.55, Vector3(.3, .05, .3), "2a2a2e")
+	for k in 4:
+		var a := TAU * (k + .5) / 4.0
+		w.p("box", at + Vector3(cos(a) * .15, 3.78, sin(a) * .15), Vector3(.025, .46, .025), "2a2a2e", Vector3(0, -a, 0))
+	w.p("light", at + Vector3.UP * 3.77, Vector3(.17, .36, .17), "ffc06a")
+	w.p("cone", at + Vector3.UP * 4.12, Vector3(.46, .26, .46), "2a2a2e")
 
 # --- Habitants de la ville -------------------------------------------------------------------------------------
 

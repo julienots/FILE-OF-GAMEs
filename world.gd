@@ -402,8 +402,8 @@ func _cosy(n:int):
 	put.call(["rouet","malle","tonneau_a","fauteuil_bascule"][(n/2)%4],Vector3(3.3,.02,.9),-PI*.5-.3)
 	put.call(["horloge","chevet","fauteuil","commode_gothique"][(n*5+1)%4],Vector3(3.42,.02,2.35),-PI*.5)
 	put.call(["seau","valise_a","panier","caisse"][n%4],Vector3(-3.5,.02,2.7),.6,Vector3.ONE,false)
-	put.call(["cadre_a","cadre_b","cadre_c","miroir"][n%4],Vector3(-3.86,1.5,-.55),PI*.5,Vector3.ONE,false)
-	put.call(["cadre_c","miroir","cadre_a","cadre_b"][n%4],Vector3(3.86,1.45,-.5),-PI*.5,Vector3.ONE,false)
+	put.call(["cadre_a","cadre_b","cadre_b","miroir"][n%4],Vector3(-3.86,1.5,-.55),PI*.5,Vector3.ONE,false)
+	put.call(["cadre_b","miroir","cadre_a","cadre_b"][n%4],Vector3(3.86,1.45,-.5),-PI*.5,Vector3.ONE,false)
 	# Murs intérieurs tapissés : des gens vivent là.
 	var paper:String=["7c6a5a","5f6a5c","6a5f6c","77684c"][n%4]
 	block(0,1.82,-3.855,7.76,3.6,.03,paper)
@@ -700,6 +700,14 @@ func bake():
 		primitives["water"]=sheet
 		primitives["mound"]=skin.mound()
 		primitives["rock"]=skin.rock()
+		primitives["wheel"]=skin.wheel()
+		primitives["shroud"]=skin.shroud()
+		primitives["ogive"]=skin.ogive()
+		primitives["arche"]=skin.ogive(true)
+		primitives["vitrail"]=primitives["ogive"]
+		primitives["basin"]=skin.basin()
+		primitives["auvent"]=skin.auvent()
+		for k in ["stele","cote","tente"]: primitives[k]=skin.call(k)
 		primitives["blood"]=PlaneMesh.new()
 		primitives["blood"].size=Vector2.ONE
 		primitives["smear"]=primitives["blood"]
@@ -712,7 +720,7 @@ func bake():
 		mm.mesh=primitives[k]
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		mm.use_colors=true
-		var dressed:bool=skin!=null and k in ["box","roof","masonry","prism","drum","barrel","cone","mound","rock"]
+		var dressed:bool=skin!=null and k in ["box","roof","masonry","prism","drum","barrel","cone","mound","rock","wheel","shroud","ogive","arche","basin","auvent","stele","cote","tente"]
 		mm.use_custom_data=dressed
 		mm.instance_count=parts[id].size()
 		for idx in mm.instance_count:
@@ -731,6 +739,7 @@ func bake():
 			var gore:=load("res://hunt/gore.gd") as GDScript
 			inst.material_override=gore.stain_mat(gore.DARK,1 if k=="blood" else 4)
 			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if k=="vitrail": inst.material_override=skin.stained(1)
 		if k=="water":
 			inst.material_override=skin.water(0)
 			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

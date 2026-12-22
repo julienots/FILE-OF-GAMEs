@@ -84,12 +84,12 @@ static func item(w, nom: String, at: Vector3, yaw := 0.0, sc := Vector3.ONE, sol
 	PROPS.place(w, nom, w.frame * Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(sc), at), solid)
 
 static func dead_tree(w, x: float, z: float, rng: RandomNumberGenerator, h := 7.0) -> void:
-	w.p("cone", Vector3(x, h * .5, z), Vector3(.7, h, .7), DARK, Vector3(rng.randf_range(-.07, .07), 0, rng.randf_range(-.07, .07)), true)
-	for j in 7:
-		var a := rng.randf() * TAU
-		var l := rng.randf_range(1.0, 2.8)
-		var y := h * rng.randf_range(.4, .86)
-		w.p("cone", Vector3(x + cos(a) * l * .45, y + l * .2, z + sin(a) * l * .45), Vector3(.2, l, .2), DARK, Vector3(PI * .5 - .45, -a + PI * .5, 0))
+	## Arbre mort scanné : noté ici, planté par hunt/real.gd avec le reste de la forêt (kit/flora/field.gd).
+	var at: Vector3 = w.frame * Vector3(x, 0, z)
+	w.wall(Transform3D(Basis.IDENTITY, at + Vector3.UP * h * .5), Vector3(.45, h, .45))
+	var list: Array = w.get_meta("morts", [])
+	list.append([["mort_a", "mort_c"][rng.randi() % 2], Vector3(at.x, 0, at.z), h * 1.55, rng.randf() * TAU])
+	w.set_meta("morts", list)
 
 static func rubble(w, x: float, z: float, r: float, n: int, rng: RandomNumberGenerator, col := STONE) -> void:
 	for i in n:

@@ -381,6 +381,7 @@ func action(id: String) -> void:
 				return
 			cooldown = SCARE_COOLDOWN
 			air.effect("whisper", player.global_position)
+			player.model.cry()
 			var hit: Array = village.scare(player.global_position, SPECIES[species]["scare"])
 			var frozen := 0
 			for i in hit:
@@ -406,6 +407,7 @@ func action(id: String) -> void:
 					return
 			if hit.is_empty():
 				if not devour():
+					player.model.pulse()   # le coup part dans le vide
 					ui.toast("Personne à portée.")
 			else:
 				player.model.pulse()
@@ -569,17 +571,35 @@ func _make_fireflies() -> void:
 	var fade := Gradient.new()
 	fade.set_color(0, Color(0.7, 1.0, 0.4, 0.0))
 	fade.set_color(1, Color(0.7, 1.0, 0.4, 0.0))
-	fade.add_point(0.3, Color(0.75, 1.0, 0.45, 1.0))
-	fade.add_point(0.7, Color(0.75, 1.0, 0.45, 0.8))
+	for k in 4:
+		var at := 0.12 + k * 0.22
+		fade.add_point(at, Color(0.72, 1.0, 0.36, 0.05))
+		fade.add_point(at + 0.05, Color(0.78, 1.0, 0.42, 1.0))
+		fade.add_point(at + 0.13, Color(0.7, 0.95, 0.34, 0.35))
 	fireflies.color_ramp = fade
 	var dot := QuadMesh.new()
-	dot.size = Vector2(0.16, 0.16)
+	dot.size = Vector2(0.15, 0.15)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.vertex_color_use_as_albedo = true
-	m.albedo_color = Color(1, 1, 1)
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	# Halo rond : un point vif et sa lueur, jamais un carré.
+	var halo := GradientTexture2D.new()
+	halo.width = 32
+	halo.height = 32
+	halo.fill = GradientTexture2D.FILL_RADIAL
+	halo.fill_from = Vector2(0.5, 0.5)
+	halo.fill_to = Vector2(0.5, 0.02)
+	var ring := Gradient.new()
+	ring.set_color(0, Color(1, 1, 1, 1))
+	ring.set_color(1, Color(1, 1, 1, 0))
+	ring.add_point(0.14, Color(1, 1, 1, 0.9))
+	ring.add_point(0.3, Color(1, 1, 1, 0.22))
+	halo.gradient = ring
+	m.albedo_texture = halo
+	m.disable_receive_shadows = true
 	dot.material = m
 	fireflies.mesh = dot
 	fireflies.position = Vector3(0, 1.0, 0)

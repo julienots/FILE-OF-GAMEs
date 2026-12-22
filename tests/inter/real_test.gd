@@ -3,6 +3,7 @@ extends SceneTree
 ## XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 -s tests/inter/real_test.gd
 const HUNT = preload("res://hunt/hunt.gd")
 const REAL = preload("res://hunt/real.gd")
+const FLORA = preload("res://kit/flora/flora.gd")
 const ATMO = preload("res://atmosphere.gd")
 const FAUNA = preload("res://hunt/fauna.gd")
 var failures := 0
@@ -37,9 +38,7 @@ func run() -> void:
 	g.air.clock = 180.0
 	g.air._illuminate()
 	check(env.fog_density < 0.02, "clear daytime air (fog %.4f)" % env.fog_density)
-	var kinds := {}
-	var near := 0
-	var far := 0
+	var flat := 0
 	var plain_left := 0
 	var scanned := 0
 	for c in g.world.get_children():
@@ -47,20 +46,16 @@ func run() -> void:
 			var m = c.material_override
 			if m is ShaderMaterial and m.shader.code.contains("sampler2DArray"):
 				scanned += 1
-			elif m is ShaderMaterial and m.shader.code.contains("uniform int kind"):
-				kinds[int(m.get_shader_parameter("kind"))] = true
 			elif m == g.world.paint:
 				plain_left += 1
 			if c.multimesh.mesh == g.world.primitives["spruce"]:
-				far += 1
-			elif m is ShaderMaterial and m.shader.code.contains("uniform int kind") and int(m.get_shader_parameter("kind")) == 1:
-				near += 1
-	for k in [1, 6]:
-		check(kinds.has(k), "vegetation material %d in use (spruce, leaves)" % k)
+				flat += 1
 	check(scanned > 40 and g.world.matters.size() >= 14, "scanned materials dress the world (%d batches, %d materials)" % [scanned, g.world.matters.size()])
 	check(plain_left == 0, "no flat painted batch left (%d)" % plain_left)
-	check(near > 0 and near == far, "detailed spruces near, simple ones far (%d / %d)" % [near, far])
-	check(g.world.primitives.has("crown"), "broadleaf crowns (oaks, birches)")
+	# Végétation scannée (kit/flora) : près, moyen, lointain ; plus aucun sapin en cônes.
+	var flora: Node3D = g.world.get_node_or_null("Flore")
+	check(flat == 0 and flora != null and flora.count > 1500, "scanned trees replace the cone spruces (%d left)" % flat)
+	check(flora.find_children("Loin_*", "MultiMeshInstance3D", false, false).size() > 20, "distant tree cards by lots")
 	check(g.world.primitives.has("roof") and g.world.primitives.has("masonry"), "town tiles and masonry")
 	var ground := false
 	for c in g.world.get_children():
@@ -69,7 +64,7 @@ func run() -> void:
 			if m is ShaderMaterial and (m.shader.code.contains("fbm") or m.shader.code.contains("carte")):
 				ground = true
 	check(ground, "smooth natural ground (no pixel grain)")
-	check(REAL.spruce_mesh().get_faces().size() > 300, "spruce with drooping tiers")
+	check(FLORA.mesh("sapin_a_near").get_faces().size() / 3 > 800, "spruce with real branches up close")
 	var a: Dictionary = g.fauna.list[0]
 	check(a["body"].material_override == FAUNA.fur(), "animals wear fur")
 	check(a["body"].mesh.get_faces().size() > 1500, "rounded animal bodies (%d)" % a["body"].mesh.get_faces().size())

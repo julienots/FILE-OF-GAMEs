@@ -8,6 +8,7 @@ signal killed(id: int)
 signal changed
 signal discovered(id: int, body: int)   # un habitant tombe sur un corps encore caché et donne l'alerte
 
+const PROPS = preload("res://kit/props/props.gd")
 const WORLD = preload("res://world.gd")
 const Avatar = preload("res://models.gd")
 const GORE = preload("res://hunt/gore.gd")
@@ -55,6 +56,7 @@ var glows: Array = []        # lueur chaude derrière les deux vitres, visible d
 var frames: Array = []
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
+var _planks: StandardMaterial3D
 ## Veilleurs à lanterne (hunt/watch.gd), créés par hunt.gd ; facultatifs.
 var watch: Node3D
 ## Chasseurs de l'Ordre (hunt/hunters.gd), créés par hunt.gd ; facultatifs. Même forme que les veilleurs.
@@ -78,22 +80,12 @@ func _ready() -> void:
 		manor.village = self
 		frames.append(manor.FRAME)
 		sizes.append(manor.FAMILY.size())
-	var door_mat := StandardMaterial3D.new()
-	door_mat.albedo_color = Color("3b2a26")
-	door_mat.roughness = 0.9
-	var warm := StandardMaterial3D.new()
-	warm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	warm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	warm.albedo_color = Color(1.0, 0.74, 0.40, 0.72)
-	warm.disable_fog = true   # sinon la brume du soir avale la lueur dès 10 m
+	var warm := ShaderMaterial.new()
+	warm.shader = preload("res://kit/lueur.gdshader")
 	# De près, la lueur s'efface pour laisser voir les habitants derrière la vitre.
-	warm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	warm.distance_fade_min_distance = 3.5
-	warm.distance_fade_max_distance = 9.0
-	warm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var id := 0
 	for h in frames.size():
-		_door(h, door_mat)
+		_door(h)
 		var lamp := OmniLight3D.new()
 		lamp.transform = frames[h] * Transform3D(Basis.IDENTITY, Vector3(0.8, 2.4, -1.0))
 		lamp.light_color = Color("ffbf73")
@@ -148,29 +140,38 @@ func is_manor(h: int) -> bool:
 func house_name(h: int) -> String:
 	return manor.NAME if is_manor(h) else WORLD.NAMES[h]
 
-func _door(h: int, mat: Material) -> void:
+func _plank_mat() -> StandardMaterial3D:
+	if _planks == null:
+		_planks = StandardMaterial3D.new()
+		_planks.albedo_color = Color("2a1f18")
+		_planks.roughness = 0.95
+	return _planks
+
+func _door(h: int) -> void:
 	var pivot := Node3D.new()
 	pivot.transform = frames[h] * Transform3D(Basis.IDENTITY, HINGE)
 	add_child(pivot)
 	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(WORLD.DOOR_W, WORLD.DOOR_H, 0.07)
-	mesh.mesh = box
-	mesh.material_override = mat
-	mesh.position = Vector3(WORLD.DOOR_W * 0.5, WORLD.DOOR_H * 0.5, 0)
+	var size := Vector3(WORLD.DOOR_W, WORLD.DOOR_H, 0.09)
+	var scan: Vector3 = PROPS.size("porte_chateau")
+	mesh.mesh = PROPS.mesh("porte_chateau")
+	mesh.scale = Vector3(size.x / scan.x, size.y / scan.y, 0.7)
+	mesh.position = Vector3(WORLD.DOOR_W * 0.5, 0, 0)
 	pivot.add_child(mesh)
-	var knob := MeshInstance3D.new()
-	var kb := BoxMesh.new()
-	kb.size = Vector3(0.07, 0.07, 0.14)
-	knob.mesh = kb
-	knob.position = Vector3(WORLD.DOOR_W - 0.14, 1.05, 0)
-	pivot.add_child(knob)
+	# Doublure de planches : la porte scannée est cintrée, le jour ne doit pas passer dans les coins.
+	var back := MeshInstance3D.new()
+	var plank := BoxMesh.new()
+	plank.size = Vector3(size.x, size.y, 0.03)
+	back.mesh = plank
+	back.material_override = _plank_mat()
+	back.position = Vector3(size.x * 0.5, size.y * 0.5, -0.012)
+	pivot.add_child(back)
 	var body := StaticBody3D.new()
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = box.size
+	shape.size = size
 	col.shape = shape
-	col.position = mesh.position
+	col.position = Vector3(size.x, size.y, 0) * 0.5
 	body.add_child(col)
 	pivot.add_child(body)
 	doors.append({"pivot": pivot, "col": col, "open": false, "locked": false, "broken": false, "angle": 0.0, "base": pivot.rotation.y})

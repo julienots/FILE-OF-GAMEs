@@ -248,6 +248,25 @@ const SPECIES = [
 		"text": "Trop grand, trop maigre, des bras plus longs que lui. Sa tête lisse s'ouvre en quatre lèvres de dents. La pire des terreurs."},
 ]
 
+## Corps sculptés (kit/beasts/<nom>.gd), un par espèce. Fichier absent : l'ancien rendu reste en place.
+const BEASTS = ["echo", "tisseuse", "pendu", "gorge", "ecorche", "corbeau_mere", "mariee", "sans_visage"]
+var creature: Node3D
+
+func _sculpted(node: MeshInstance3D) -> bool:
+	## Fabrique : le corps sculpté vit sous forms[1], qui ne garde que l'échelle, la visibilité et les réglages de mue.
+	var path = "res://kit/beasts/%s" % BEASTS[species]
+	if not (ResourceLoader.exists(path + ".gd") and ResourceLoader.exists(path + ".glb")): return false
+	creature = load(path + ".gd").new()
+	node.add_child(creature)
+	node.layers = 0
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return true
+
+## Gueule ouverte (Effrayer).
+func cry():
+	accent = maxf(accent, .6)
+	if creature: creature.cry()
+
 func set_species(k: int) -> void:
 	## Change de créature : la forme bestiale est reconstruite (maillage mis en cache par espèce).
 	k = posmod(k, SPECIES.size())
@@ -257,6 +276,7 @@ func set_species(k: int) -> void:
 	if forms.size() > 1:
 		var old = forms[1]
 		forms.remove_at(1)
+		creature = null
 		old.queue_free()
 		_add(true)
 		_draw_pose()
@@ -273,14 +293,15 @@ func _add(beast:bool):
 		add_child(human)
 		return
 	var key = -1 - species
-	if not cache.has(key):
+	var node = MeshInstance3D.new()
+	var sculpted = beast and _sculpted(node)
+	if not sculpted and not cache.has(key):
 		st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_build_beast()
 		cache[key] = st.commit()
 		st = null
-	var node = MeshInstance3D.new()
-	node.mesh = cache[key]
+	if not sculpted: node.mesh = cache[key]
 	node.extra_cull_margin = 1.4
 	var mat = ShaderMaterial.new()
 	mat.shader = shader
@@ -291,6 +312,7 @@ func _add(beast:bool):
 	node.material_override = mat
 	forms.append(node)
 	add_child(node)
+	if sculpted: node.mesh = creature.find_children("*", "MeshInstance3D", true, false)[0].mesh
 	if beast:
 		_miasma(node)
 
@@ -371,6 +393,7 @@ func _miasma(node: Node3D) -> void:
 
 func pulse():
 	accent = 1.0
+	if creature: creature.strike()
 
 ## Le corps tombe (mise à mort sous les yeux du joueur) au lieu d'être déjà étendu.
 func fall(from_behind := false) -> void:
@@ -381,6 +404,7 @@ func bloody(amount: float) -> void:
 	if human: human.bloody(gore)
 	for f in forms:
 		if f != human: (f.material_override as ShaderMaterial).set_shader_parameter("gore", gore)
+	if creature: creature.set_fx(gore, 0.0 if monster else 1.0, .2, .6)
 
 func _process(dt):
 	var diff = global_position - prev
@@ -406,6 +430,7 @@ func _process(dt):
 	_body_motion(dt)
 	if dust: _steps(before)
 	_draw_pose()
+	if creature and forms[1].visible: creature.animate(dt,speed,phase,clock,fright,lean,bank)
 
 func _start_morph():
 	morph = 0.
@@ -501,6 +526,10 @@ func _draw_pose():
 		forms[i].scale = Vector3(sc*(2.-squash),sc,sc*(2.-squash)) if squash < 1. else Vector3.ONE*sc
 		forms[i].rotation = Vector3(lean,0.,bank)
 		forms[i].position = Vector3(shiver,0.,0.)
+		if i == 1 and creature:
+			forms[i].rotation = Vector3.ZERO   # l'être se penche lui-même, appuis plantés
+			creature.set_fx(gore,d,.2,.6+charge)
+			if morph >= 0. and creature.has_method("set_edge"): creature.set_edge(edge)
 		var mat = forms[i].material_override as ShaderMaterial
 		if i == 0:
 			human.speed = speed
