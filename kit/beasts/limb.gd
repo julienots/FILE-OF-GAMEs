@@ -44,6 +44,7 @@ class Leg:
 	var goal: Vector3
 	var up := 0.0
 	var grip := 0.0
+	var taut := false            # tendu à bout : l'appui doit être repris
 	var arm := false             # bras libre : ne porte pas, suit toujours goal
 
 ## Une traîne : os qui suivent leur tête comme une chaîne posée au sol (jambes mortes, corde, voile).
@@ -458,7 +459,7 @@ func _gait(dt: float, speed: float) -> void:
 			var off := (_inv * l.plant - home)
 			off.y = 0.0
 			var far := off.length()
-			if (mov > 0.5 and f >= duty and f < duty + (1.0 - duty) * 0.6) or (mov <= 0.5 and far > slack and f >= duty) or far > stride_max * 1.45 + 0.1 \
+			if (mov > 0.5 and f >= duty and f < duty + (1.0 - duty) * 0.6) or (mov <= 0.5 and far > slack and f >= duty) or far > stride_max * 1.45 + 0.1 or l.taut \
 					or (far > slack * 0.6 and absf(wrapf(_yaw - l.pyaw, -PI, PI)) > 0.5 and f >= duty):
 				_lift_off(l)
 		if l.swing:
@@ -537,6 +538,7 @@ func _limb(l: Leg, _dt: float) -> void:
 	var to := c - a
 	var d := to.length()
 	var most := (l.l1 + l.l2) * 0.998
+	l.taut = d > most * 0.985
 	if d > most:
 		to *= most / d
 		c = a + to

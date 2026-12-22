@@ -18,7 +18,7 @@ func _ready() -> void:
 		human_leg(s, "bassin", k + 0.5, 0.50 + k * 0.45, 0.15)
 	duty_walk = 0.74
 	duty_run = 0.50
-	stride_max = 0.52
+	stride_max = 0.40
 	run_at = 3.9
 
 func _shape(dt: float) -> void:
