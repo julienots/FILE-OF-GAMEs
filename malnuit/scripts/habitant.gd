@@ -75,8 +75,8 @@ func dort() -> bool: return etat == "dort"
 func eveille() -> bool: return not dort() and not parti
 func abbe() -> bool: return lanterne != null
 func porte_flamme() -> bool: return abbe() and lum.visible
-func tete() -> Vector3: return global_position + (Vector3(0, 0.35, 0) if dort() else Vector3(0, 1.55, 0))
-func buste() -> Vector3: return global_position + (Vector3(0, 0.25, 0) if dort() else Vector3(0, 1.1, 0))
+func tete() -> Vector3: return global_position + (Vector3(0, 0.35, 0) - global_basis.z * 1.35 if dort() else Vector3(0, 1.55, 0))
+func buste() -> Vector3: return global_position + (Vector3(0, 0.25, 0) - global_basis.z * 0.9 if dort() else Vector3(0, 1.1, 0))
 
 # ------------------------------------------------------------ phases
 
@@ -148,7 +148,7 @@ func _au_lit() -> void:
 	if seul and piece >= 0 and maison.pieces[piece]["lampe"]: maison.pieces[piece]["lampe"].eteindre()
 
 func _lit_xf() -> Transform3D:
-	return maison.global_transform * (lit["xf"] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0.60, 0.02))
+	return maison.global_transform * (lit["xf"] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0.57, 0.74))
 
 func _nid(n: String) -> int: return village.ids["%s:%s" % [maison.d["id"], n]]
 
@@ -352,7 +352,7 @@ func terreur() -> void:
 	dire("terreur")
 	peur = 100.0
 	monde.sur_cri(self)
-	perdre(20.0)
+	perdre(11.0)
 
 func perdre(n: float) -> void:
 	if brise() or parti: return
@@ -420,6 +420,7 @@ func _situer(force := false) -> void:
 		if global_position.distance_to(ici.to_global(ici.noeuds["seuil"])) < 1.2: c |= 1
 		if piece == 0 or piece == 2:
 			if global_position.distance_to(ici.to_global(ici.noeuds["pied"])) < 3.2 or global_position.distance_to(ici.to_global(ici.noeuds["haut"])) < 1.4: c = 2 | 8
+	if h._cover: h._cover.layers = c
 	if c != _couche or force:
 		_couche = c
 		for n in h.find_children("*", "GeometryInstance3D", true, false): n.layers = c

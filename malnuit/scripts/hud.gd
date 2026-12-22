@@ -174,7 +174,7 @@ func _trait(a: Vector2, b: Vector2, k: float, c: Color, h: float) -> void:
 
 func _draw() -> void:
 	if size.y < 10.0: return
-	if monde.joueur and actif:
+	if monde.joueur and actif and monde.joueur._vue <= 0.0:
 		if monde.etat == "jeu" and not reve: _coeurs()
 		_jauges()
 		_boutons()

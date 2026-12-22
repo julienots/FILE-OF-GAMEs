@@ -29,6 +29,7 @@ var _change := false
 var _maison_noeud: Maison
 var _coeur := 0.0
 var _tuto := 0.0
+var _mesure := Vector2(-4.0, 0.0)     # secondes écoulées, images comptées
 static var lancer := ""       # après rechargement de la scène
 
 func duree() -> float: return NUIT if phase == "nuit" else JOUR
@@ -121,6 +122,7 @@ func _partir() -> void:
 	add_child(film)
 	await film.prologue()
 	film.queue_free(); film = null
+	Habitant.Human.focus = joueur
 	commencer("nuit")
 
 func reprendre() -> void:
@@ -164,7 +166,9 @@ func commencer(ph: String, t := 0.0) -> void:
 	fige = false; etat = "jeu"; _change = false
 	for m in village.maisons: m.ranger()
 	_lampes(ph)
-	for h in habitants: h.commencer(ph)
+	for h in habitants:
+		h.fiche = Etat.personne(h.id)      # une nouvelle partie remplace toutes les fiches
+		h.commencer(ph)
 	joueur.visible = true
 	joueur.cam.current = true
 	joueur.essence = joueur.maxi_()
@@ -222,8 +226,21 @@ func _process(dt: float) -> void:
 	if temps >= duree(): _basculer(); return
 	_ambiance(dt)
 	_conseils(dt)
+	_fluidite(dt)
 	_sauve -= dt
 	if _sauve < 0: _sauve = 20.0; Etat.sauver()
+
+func _fluidite(dt: float) -> void:
+	## Tant que la joueuse ou le joueur n'a pas choisi, la qualité descend d'elle-même si le téléphone peine.
+	if not Etat.reglages["auto"] or not OS.has_feature("mobile"): return
+	_mesure.x += dt
+	if _mesure.x > 0.0: _mesure.y += 1.0
+	if _mesure.x < 8.0: return
+	var ips := _mesure.y / _mesure.x
+	_mesure = Vector2(-3.0, 0.0)
+	if ips >= 27.0: return
+	if Etat.reglages["qualite"] > 0: Etat.regler("qualite", int(Etat.reglages["qualite"]) - 1); qualite()
+	elif get_viewport().scaling_3d_scale > 0.5: get_viewport().scaling_3d_scale = 0.5
 
 func _ambiance(dt: float) -> void:
 	var p := 0.0
@@ -277,7 +294,7 @@ func sur_aime(id: String, _o: Objet) -> void:
 		if h.id == id:
 			gain(15, "%s, perdu" % g["aime_nom"])
 			if h.eveille() and h.ici == _o.maison: h.dire("aime"); h.peur = minf(95.0, h.peur + 20.0)
-			h.perdre(40.0 if h.d.get("rose", false) else 30.0)
+			h.perdre(40.0 if h.d.get("rose", false) else 24.0)
 
 func sur_brise(h: Habitant) -> void:
 	gain(30, "%s a cédé" % h.d["nom"])
@@ -330,7 +347,7 @@ func _modele_noeud(n: Node3D) -> void:
 	tw.tween_property(mi, "rotation:y", TAU, 6.0).from(0.0)
 
 func denouer() -> void:
-	if noeud_visible == null: return
+	if noeud_visible == null or etat != "jeu" or fige: return
 	var m := _maison_noeud
 	Etat.noeuds.append(m.d["id"])
 	Son.joue("noeud", null, 2.0)
@@ -360,6 +377,7 @@ func revenir() -> void:
 # ------------------------------------------------------------ rêves
 
 func entrer_reve(h: Habitant) -> bool:
+	if etat != "jeu" or fige or not h.dort(): return false
 	if h.d.get("rose", false) and Etat.noeuds.size() < 6:
 		hud.mot("Pas elle", "Défais d'abord les six autres nœuds."); joueur.recharge["hanter"] = 2.0; return false
 	if h.reve_fait: hud.mot("Son sommeil est vide", "Reviens une autre nuit."); joueur.recharge["hanter"] = 2.0; return false
@@ -402,7 +420,7 @@ func sortir_reve(gagne: bool, prises: int) -> void:
 		Etat.personne(h.id)["reves"] += 1
 		gain(25, "son rêve est mort")
 		h.reveiller(joueur.global_position, h.maison, h.piece, true)
-		h.perdre(60.0 if h.d.get("rose", false) else 40.0)
+		h.perdre(60.0 if h.d.get("rose", false) else 28.0)
 	else:
 		joueur.essence = maxf(12.0, joueur.essence - 35.0)
 		if prises > 0: h.perdre(prises * 4.0)
@@ -427,6 +445,7 @@ func _appeler_rose() -> void:
 	hud.mot("Le septième nœud est défait", "Rose t'attend au puits.")
 
 func parler_rose() -> void:
+	if etat != "jeu" or fige: return
 	etat = "carte"; fige = true; hud.actif = false; hud.lacher_tout()
 	Son.ambiance({"m_film": 0.7, "wind": 0.35})
 	await menus.carte("Rose", "« Je savais que c'était toi. Tous les soirs, j'attendais que tu viennes, et tu ne venais jamais jusqu'à moi. »", 0.72)

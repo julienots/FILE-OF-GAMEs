@@ -42,6 +42,18 @@ func _ready():
 		m.joueur.lacet -= 0.35; print("lampe ", lm.pieces[3]["lampe"].allume, " ", lm.pieces[3]["lampe"].lumiere.visible)
 		await photo("c", 30)
 		lm.pieces[3]["lampe"].eteindre(); await photo("c2", 30)
+	if "s" in q:
+		for id in ["adele", "odile", "honore"]:
+			var x := h(id); x._au_lit()
+			x.maison.pieces[x.lit["piece"]]["lampe"].allumer()
+			var bx: Transform3D = x._lit_xf()
+			m.fige = false
+			for i in 9: await get_tree().process_frame
+			m.fige = true; m.hud.visible = false; m.sans_coupe(); m.joueur.visible = false
+			m.titre_cam.current = true
+			var cote := 1.0 if x.maison.piece_de(bx * Vector3(1.6, 0.5, 0.3)) == x.lit["piece"] else -1.0
+			m.titre_cam.global_position = bx * Vector3(1.5 * cote, 1.25, -0.2); m.titre_cam.look_at(bx * Vector3(0, 0.1, -0.95))
+			await photo("s_" + id, 3)
 	if "d" in q:
 		var x := mettre("armand", 1); mettre("hortense", 1)
 		var n := x.maison

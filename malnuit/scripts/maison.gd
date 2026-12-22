@@ -699,7 +699,7 @@ func _meubler() -> void:
 	# Petite chambre.
 	var p3 := pieces[3]
 	var mx: float = (pu + L / 2 - E) / 2
-	_lit(3, _contre("lit_gothique" if not vide else "lit_fer", 3, "d", 1.35), "pc1")
+	_lit(3, _contre("lit_gothique", 3, "d", 1.35), "pc1")
 	_fixe(3, "chevet", _contre("chevet", 3, "d", 2.7))
 	_lampe(3, T(p3["x1"] - 0.28, Y1 + hc, 2.7), "bougeoir", 0.75)
 	_fixe(3, "commode_gothique", _contre("commode_gothique", 3, "ar", mx + 1.0))
@@ -744,7 +744,7 @@ func _foyer(a: Dictionary) -> void:
 	objets.append(o)
 
 func _lit(i: int, xf: Transform3D, noeud: String) -> void:
-	var nom := "lit_gothique" if d["metier"] != "vide" else "lit_fer"
+	var nom := "lit_gothique"
 	_obj(i, nom, xf, "secouer")
 	lits.append({"piece": i, "xf": xf, "noeud": noeud, "pris": null})
 

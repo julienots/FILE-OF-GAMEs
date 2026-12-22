@@ -387,6 +387,7 @@ const WIDE := 16
 func _blanket(on: bool) -> void:
 	# Couché sur le côté, les genoux ramenés : le corps recule pour rester au milieu du lit.
 	(skeleton.get_parent() as Node3D).position.x = 0.14 if on and clip == "sleep_side" else 0.0
+	tete_nue(on)
 	if not on:
 		if _cover: _cover.visible = false
 		return
@@ -398,14 +399,60 @@ func _blanket(on: bool) -> void:
 		m.shader = SHADER
 		m.set_shader_parameter("albedo_tex", load(DIR + "blanket_a.jpg"))
 		m.set_shader_parameter("normal_tex", load(DIR + "blanket_n.jpg"))
-		m.set_shader_parameter("tint", [Color("a58a78"), Color("8a93a8"), Color("9a9a80"), Color("b39a7c"), Color("8c6f68")][posmod(variant, 5)])
+		m.set_shader_parameter("tint", [Color("d9a184"), Color("b9c4dd"), Color("c9c79c"), Color("e6c391"), Color("cf8f80")][posmod(variant, 5)])
 		m.set_shader_parameter("flesh", 0.0)
 		_cover.material_override = m
 		_cover.visibility_range_end = 40.0
 		add_child(_cover)
 	_cover.mesh = _cache[key]
+	_cover.layers = near.layers
 	_cover.visible = true
 	(_cover.material_override as ShaderMaterial).set_shader_parameter("gore", gore * 0.7)
+
+## Personne ne dort avec son chapeau : le même corps, sans les morceaux de maillage posés sur le haut du crâne.
+var _coiffe: Mesh
+func tete_nue(oui: bool) -> void:
+	if near == null: return
+	if _coiffe == null: _coiffe = near.mesh
+	if not oui: near.mesh = _coiffe; return
+	var key := "nue_" + body
+	if not _cache.has(key): _cache[key] = _sans_chapeau(_coiffe)
+	near.mesh = _cache[key]
+
+func _sans_chapeau(m: Mesh) -> Mesh:
+	var a := m.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var id: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var haut := 0.0
+	for p in v: haut = maxf(haut, p.y)
+	var vus := {}
+	var chef := PackedInt32Array(); chef.resize(v.size())
+	for i in v.size():
+		var k := Vector3i((v[i] * 5000.0).round())
+		if not vus.has(k): vus[k] = i
+		chef[i] = vus[k]
+	for t in range(0, id.size(), 3):
+		var r := _racine(chef, id[t])
+		chef[_racine(chef, id[t + 1])] = r
+		chef[_racine(chef, id[t + 2])] = r
+	var boites := {}
+	for i in v.size():
+		var r := _racine(chef, i)
+		boites[r] = (boites[r] as AABB).expand(v[i]) if boites.has(r) else AABB(v[i], Vector3.ZERO)
+	var garde := PackedInt32Array()
+	for t in range(0, id.size(), 3):
+		var b: AABB = boites[_racine(chef, id[t])]
+		if b.position.y > haut - 0.185 and b.size.x > 0.14: continue
+		garde.append_array([id[t], id[t + 1], id[t + 2]])
+	if garde.size() == id.size(): return m
+	a[Mesh.ARRAY_INDEX] = garde
+	var n := ArrayMesh.new()
+	n.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (m as ArrayMesh).surface_get_format(0) & (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS))
+	return n
+
+func _racine(c: PackedInt32Array, i: int) -> int:
+	while c[i] != i: i = c[i]
+	return i
 
 func _drape() -> ArrayMesh:
 	var a: Array = near.mesh.surface_get_arrays(0)
@@ -425,15 +472,16 @@ func _drape() -> ArrayMesh:
 	var chest: float = (base * skeleton.get_bone_global_pose(_b["spine_03"])).origin.z
 	var mid: float = ((base * skeleton.get_bone_global_pose(_b["pelvis"])).origin.x + (base * skeleton.get_bone_global_pose(_b["calf_l"])).origin.x) * 0.5
 	var from := Vector2(mid - 0.45, chest - 0.02)
-	for i in range(0, v.size(), 2):
-		var best := 0
+	for i in v.size():
+		var p := Vector3.ZERO
 		for k in per:
-			if w[i * per + k] > w[i * per + best]: best = k
-		var p: Vector3 = xf[b[i * per + best]] * v[i]
+			if w[i * per + k] > 0.0: p += (xf[b[i * per + k]] * v[i]) * w[i * per + k]
 		var g := (Vector2(p.x, p.z) - from) / size
-		for y in [floori(g.y), ceili(g.y)]:
-			for x in [floori(g.x), ceili(g.x)]:
-				if x > 0 and y >= 0 and x < WIDE and y < DOWN: h[y * (WIDE + 1) + x] = maxf(h[y * (WIDE + 1) + x], p.y + 0.032)
+		var gx := floori(g.x)
+		var gy := floori(g.y)
+		for y in range(gy - (1 if g.y - gy < 0.35 else 0), gy + (3 if g.y - gy > 0.65 else 2)):
+			for x in range(gx - (1 if g.x - gx < 0.35 else 0), gx + (3 if g.x - gx > 0.65 else 2)):
+				if x > 0 and y >= 0 and x < WIDE and y < DOWN: h[y * (WIDE + 1) + x] = maxf(h[y * (WIDE + 1) + x], p.y + 0.034)
 	# La laine se tend entre les bosses : lissages qui ne descendent jamais sous le corps.
 	var low := h.duplicate()
 	for n in 10:

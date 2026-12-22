@@ -16,7 +16,7 @@ var fin := ""
 var fins := []
 var stats := {"cris": 0, "objets": 0, "reves": 0, "apparitions": 0, "temps": 0.0}
 var en_cours := false
-var reglages := {"qualite": 1, "sensibilite": 1.0, "musique": 0.8, "sons": 1.0, "vibration": true, "inverser": false}
+var reglages := {"qualite": 1, "sensibilite": 1.0, "musique": 0.8, "sons": 1.0, "vibration": true, "inverser": false, "auto": true}
 var dossier := "user://"
 
 func _ready() -> void:
@@ -24,6 +24,8 @@ func _ready() -> void:
 	if d is Dictionary:
 		for k in reglages:
 			if d.has(k) and typeof(d[k]) in [typeof(reglages[k]), TYPE_FLOAT, TYPE_INT, TYPE_BOOL]: reglages[k] = d[k]
+	d = _lire(FICHIER)
+	if d is Dictionary and d.get("fins") is Array: fins = d["fins"]
 	reglages["qualite"] = clampi(int(reglages["qualite"]), 0, 2)
 
 func nouvelle() -> void:

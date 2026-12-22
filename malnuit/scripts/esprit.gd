@@ -307,7 +307,7 @@ func _hanter() -> bool:
 		return true
 	if cible is Habitant:
 		var h: Habitant = cible
-		if h.dort(): return monde.entrer_reve(h)
+		if h.dort(): monde.entrer_reve.call_deferred(h); recharge["hanter"] = 0.6; return true
 		essence -= c; recharge["hanter"] = 0.8
 		corps.agir("tendre")
 		h.souffle = 13.0
@@ -316,8 +316,8 @@ func _hanter() -> bool:
 		h._habitude.clear()
 		monde.compter(h, h.effrayer(26.0, "lanterne", global_position))
 		return true
-	if cible == monde.noeud_visible: monde.denouer(); return true
-	monde.parler_rose()
+	if cible == monde.noeud_visible: monde.denouer.call_deferred(); recharge["hanter"] = 0.6; return true
+	monde.parler_rose.call_deferred(); recharge["hanter"] = 0.6
 	return true
 
 func voir_par(h: Habitant) -> void:

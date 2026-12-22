@@ -35,7 +35,13 @@ Les auteurs sont nommés sur chaque page.
 - Tree Creaking : https://opengameart.org/content/tree-creaking
 - Wolf Monster Sound : https://opengameart.org/content/wolf-monster-sound
 
-La cloche, la boîte à musique, le chœur, la berceuse, le train, le loup, la chouette et le corbeau sont calculés par le même outil.
+Musiques, chœurs, voix de la Malnuit, rituel, cloche, chouette et corbeau : calculés par `tools/gen_audio.py` et par l'outil d'origine du dossier `kit/son`.
+
+## Caractères
+IM Fell DW Pica, Igino Marini, licence SIL OFL (`fonts/OFL.txt`).
+
+## Moteur
+Godot 4.5.1, licence MIT, https://godotengine.org/license
 
 ## Créations du projet
-Monstres, bêtes, épouvantails, manège, train de 23 h 40, vêtements, portraits et tirages de l'écran de chargement : modelés ou calculés par les scripts de `tools/assets/`. Les chevaux du manège partent d'une statue Poly Haven (CC0). Détail par dossier : `kit/beasts/SOURCES.md`, `kit/beasts/SOURCES_humanoides.md`, `kit/flora/SOURCES.md`, `kit/human/SOURCES.md`, `kit/props/SOURCES.md`.
+La Malnuit (`tools/blender/malnuit.py`), le bourg, les maisons, les rêves et les matières calculées (`scripts/`, `shaders/`). Le dossier `kit/` vient du projet voisin « The Thing in the Woods » du même dépôt.

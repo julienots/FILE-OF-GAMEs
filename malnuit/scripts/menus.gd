@@ -107,7 +107,7 @@ func _credits() -> void:
 	var b := _ouvrir("credits", 0.9)
 	var v := _colonne(b, Rect2(0.09, 0.08, 0.82, 0.84), 5)
 	_texte(v, "Crédits", ROMAIN, 54, OS_)
-	for l in ["Direction : Julien. Écriture, code, modèles et sons : Claude.", "Corps des habitants : MakeHuman et Mixamo-like CC0, captures CMU et Quaternius.", "Meubles, arbres, matières et ciels : Poly Haven, ambientCG, Kenney et Quaternius, domaine public.", "Sons enregistrés : Freesound et OpenGameArt, domaine public.", "Caractères IM Fell DW Pica : Igino Marini, licence OFL.", "Moteur : Godot 4.5, licence MIT."]:
+	for l in ["Une idée de Julien. Écrit, modelé, sonorisé et programmé avec Claude.", "Corps et vêtements : MakeHuman et sa communauté, domaine public. Mouvements : captures de l'université Carnegie Mellon, mocap.cs.cmu.edu, base financée par la NSF (EIA-0196217).", "Matières, meubles, arbres et ciels : Poly Haven, domaine public.", "Sons enregistrés : auteurs d'OpenGameArt, domaine public. Musiques, voix, cloche et bruits de la Malnuit composés pour le jeu.", "Caractères IM Fell DW Pica d'Igino Marini, licence OFL.", "Moteur Godot 4.5, licence MIT. godotengine.org/license"]:
 		var t := _texte(v, l, ITALIQUE, 25, Color(OS_, 0.9)); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lien(v, "Revenir", titre, 34)
 
@@ -134,7 +134,7 @@ func reglages(retour: Callable) -> void:
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 26); g.add_child(h)
 	var l := []
 	for i in 3:
-		var bt := _lien(h, ["Légère", "Belle", "Superbe"][i], func(): Etat.regler("qualite", i); monde.qualite(); _marquer(l, i), 28)
+		var bt := _lien(h, ["Légère", "Belle", "Superbe"][i], func(): Etat.reglages["auto"] = false; Etat.regler("qualite", i); monde.qualite(); _marquer(l, i), 28)
 		l.append(bt)
 	_marquer(l, Etat.reglages["qualite"])
 	for q in [["Musique", "musique", 0.0, 1.0], ["Sons", "sons", 0.0, 1.0], ["Vitesse du regard", "sensibilite", 0.3, 2.0]]:

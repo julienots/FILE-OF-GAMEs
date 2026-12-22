@@ -59,7 +59,7 @@ const REVES := {
 	"pain": {"nom": "Le four sans fin", "ciel": "2a0f06", "brume": "5a230c", "sol": 18, "objets": ["table_longue", "tonneau_a", "caisse"]},
 	"noces": {"nom": "Le bal des absents", "ciel": "140d1c", "brume": "4a3350", "sol": 12, "objets": ["chaise", "table_ronde", "lustre", "chaise_haute"]},
 	"braise": {"nom": "La montagne de fer", "ciel": "1c0604", "brume": "551505", "sol": 29, "objets": ["poele", "tonneau_brise", "canon"]},
-	"eau": {"nom": "La maison noyée", "ciel": "041014", "brume": "0d3a40", "sol": 31, "objets": ["lit_fer", "armoire_gothique", "chaise"]},
+	"eau": {"nom": "La maison noyée", "ciel": "041014", "brume": "0d3a40", "sol": 31, "objets": ["lit_gothique", "armoire_gothique", "chaise"]},
 	"fil": {"nom": "Le fil et les doigts", "ciel": "15120c", "brume": "4c4530", "sol": 15, "objets": ["rouet", "tabouret", "panier"]},
 	"encre": {"nom": "La bibliothèque aveugle", "ciel": "06070c", "brume": "232a3c", "sol": 30, "objets": ["bibliotheque", "horloge", "buste"]},
 	"champ": {"nom": "Le champ qui marche", "ciel": "120f05", "brume": "4d4215", "sol": 26, "objets": ["epouvantail", "tonneau_b", "echelle"]},
@@ -67,15 +67,15 @@ const REVES := {
 }
 
 const AMELIORATIONS := [
-	{"id": "visage", "nom": "Le visage", "texte": "Ton Apparition frappe deux fois plus fort.", "prix": 60},
-	{"id": "fracas", "nom": "Fracas", "texte": "Nouveau pouvoir. Toute la pièce se jette contre les murs.", "prix": 90},
-	{"id": "discorde", "nom": "Discorde", "texte": "Murmurer à quelqu'un près d'un proche les fait se déchirer.", "prix": 80},
-	{"id": "voile", "nom": "Voile épais", "texte": "Le soleil et la lanterne de l'abbé te brûlent moitié moins.", "prix": 70},
-	{"id": "ampleur", "nom": "Ampleur", "texte": "Ton essence passe de 100 à 150.", "prix": 60},
-	{"id": "courant", "nom": "Courant d'air", "texte": "Tu glisses bien plus vite, et sans bruit.", "prix": 50},
-	{"id": "main", "nom": "Main froide", "texte": "Tu saisis les objets et les flammes de plus loin.", "prix": 50},
-	{"id": "poids", "nom": "Le poids", "texte": "Dans les rêves, tu vois les lueurs à travers tout et tu frappes plus loin.", "prix": 80},
-	{"id": "faim", "nom": "Faim", "texte": "Chaque cri te rend de l'essence.", "prix": 70},
+	{"id": "courant", "nom": "Courant d'air", "texte": "Tu glisses bien plus vite, et sans bruit.", "prix": 60},
+	{"id": "main", "nom": "Main froide", "texte": "Tu saisis les objets et les flammes de plus loin.", "prix": 70},
+	{"id": "visage", "nom": "Le visage", "texte": "Ton Apparition frappe deux fois plus fort.", "prix": 110},
+	{"id": "ampleur", "nom": "Ampleur", "texte": "Ton essence passe de 100 à 150.", "prix": 130},
+	{"id": "voile", "nom": "Voile épais", "texte": "Le soleil et la lanterne de l'abbé te brûlent moitié moins.", "prix": 150},
+	{"id": "faim", "nom": "Faim", "texte": "Chaque cri te rend de l'essence.", "prix": 160},
+	{"id": "discorde", "nom": "Discorde", "texte": "Murmurer à quelqu'un près d'un proche les fait se déchirer.", "prix": 180},
+	{"id": "poids", "nom": "Le poids", "texte": "Dans les rêves, tu vois les lueurs à travers tout et tu frappes plus loin.", "prix": 200},
+	{"id": "fracas", "nom": "Fracas", "texte": "Nouveau pouvoir. Toute la pièce se jette contre les murs.", "prix": 240},
 ]
 
 const PAROLES := {
