@@ -118,7 +118,7 @@ class Wardrobe:
         T = s.T; z = z or T.waist; ob = T.skirt("band", z + h / 2, z - h / 2, .0, gap=.0, nth=96, nz=6); V = verts(ob)
         t = [bvh(l) for l in s.layers[1:]]; c = np.array([0, V[:, 1].mean()])
         for i, v in enumerate(V):
-            d = Vector((v[0] - c[0], v[1] - c[1], 0)); lim = d.length + .10; d.normalize(); best = 0
+            d = Vector((v[0] - c[0], v[1] - c[1], 0)); lim = d.length + .055; d.normalize(); best = 0
             for k in t:
                 p, *_ = k.ray_cast(Vector((c[0], c[1], v[2])) + d * lim, -d)
                 if p is not None: best = max(best, (p - Vector((c[0], c[1], v[2]))).length)

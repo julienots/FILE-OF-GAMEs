@@ -75,8 +75,9 @@ def lowpoly(b, hd, sk, hr, w, budget=5850):
         clean(l.ob); tri(l.ob); l.ob.data.polygons.foreach_set("use_smooth", [True] * len(l.ob.data.polygons))
     # Allégées, deux étoffes proches se traversent : un peu d'air entre les couches.
     covered = any(l.name in ("coif", "bonnet") for l in L)
+    hats = [l for l in L if l.name == "hat"]
     for l in L:
-        d = dict(coif=.006, bonnet=.006, apron=.007, shawl=.005).get(l.name, -.006 if l.name == "hair" and covered else 0)
+        d = .004 if l in hats[1:] else dict(band=.003, baldric=.003, coif=.006, bonnet=.006, apron=.007, shawl=.005).get(l.name, -.006 if l.name == "hair" and covered else 0)
         if d: me = l.ob.data; V = verts(l.ob); N = np.array([v.normal[:] for v in me.vertices]); set_verts(l.ob, V + N * d); me.update()
     return L
 
