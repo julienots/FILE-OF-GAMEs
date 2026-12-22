@@ -86,6 +86,7 @@ global uniform float wet;
 varying float tip;
 varying flat vec3 tint;
 varying flat float seen;
+varying flat float cut;
 float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float river_x(float z){return -165.0+16.0*sin(z/37.0)+7.0*sin(z/13.0+1.0);}
 void vertex(){
@@ -104,11 +105,12 @@ void vertex(){
 	float deep=smoothstep(125.0,150.0,wp.y);
 	// Plaques : l'herbe se serre par endroits et laisse la terre et les feuilles ailleurs.
 	float patch=sin(wp.x*0.31+sin(wp.y*0.23)*2.0)*0.5+sin(wp.y*0.37+wp.x*0.11)*0.5;
-	if(r<mix(0.30+0.34*deep-0.25*patch,0.04,meadow)) keep=0.0;
+	if(r<mix(0.18+0.34*deep-0.25*patch,0.04,meadow)) keep=0.0;
 	float k=h21(floor(wp*0.93)+11.0);
 	int id=meadow>k?(k<0.55?2:1):(k<0.86?0:1);
 	vec4 rc=rects[id];
-	vec2 size=id==0?vec2(0.86,0.24):(id==1?vec2(0.95,0.5):vec2(1.05,0.8));
+	vec2 size=id==0?vec2(1.15,0.36):(id==1?vec2(1.15,0.56):vec2(1.35,0.85));
+	cut=id==0?0.6:0.5;
 	float d=distance(wp,CAMERA_POSITION_WORLD.xz);
 	seen=1.0-smoothstep(13.0,17.0,d);
 	size*=keep*(0.75+0.55*r)*mix(0.6,1.0,seen);
@@ -127,15 +129,15 @@ void vertex(){
 	v.xz+=jit*0.9;
 	VERTEX=v;
 	float dry=h21(floor(wp*0.21));
-	tint=mix(vec3(0.62,0.62,0.60),vec3(0.95,0.78,0.52),dry*0.55)*(0.75+r*0.4);
+	tint=mix(vec3(1.05,1.0,0.95),vec3(1.25,1.1,0.85),dry*0.55)*(0.75+r*0.4)*mix(vec3(1.0),vec3(0.72,0.72,0.86),meadow);
 }
 void fragment(){
 	float grain=fract(52.9829189*fract(dot(FRAGCOORD.xy,vec2(0.06711056,0.00583715))));
 	if(grain>=seen+0.001) discard;
-	vec4 t=texture(atlas,UV);
-	vec2 q=fwidth(UV)*vec2(2048.0,2560.0);
-	if(t.a*(1.0+0.35*max(0.0,log2(max(max(q.x,q.y),1.0))))<0.38) discard;
-	ALBEDO=t.rgb*tint*mix(0.35,1.0,tip)*(1.0-0.25*wet);
+	vec4 t=texture(atlas,UV,-0.8);
+	if(t.a<cut) discard;
+	// Le pied prend la couleur du sol : la touffe en sort au lieu d'être posée dessus.
+	ALBEDO=mix(vec3(0.12,0.10,0.052),t.rgb*tint,smoothstep(0.0,0.45,tip))*mix(0.65,1.0,tip)*(1.0-0.25*wet);
 	BACKLIGHT=ALBEDO*0.5;
 	ROUGHNESS=mix(0.85,0.45,wet);
 	SPECULAR=0.2;

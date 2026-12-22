@@ -49,7 +49,7 @@ static func _load() -> void:
 		(_mesh[k + "_mid"] as ArrayMesh).surface_set_material(0, leaf("mid"))
 	for k: String in under():
 		if _mesh.has(k):
-			(_mesh[k] as ArrayMesh).surface_set_material(0, leaf("low") if under()[k]["leaf"] else solid(k in SMALL))
+			(_mesh[k] as ArrayMesh).surface_set_material(0, leaf("low") if under()[k]["leaf"] else solid(k in SMALL, k in ["roche_d", "roche_e", "roche_f"]))
 
 static func under() -> Dictionary:
 	## Fiches du sous-bois : taille réelle des volumes (t), triangles (tri), feuillage ou volume (leaf), tuiles d'herbe.
@@ -87,14 +87,16 @@ static func leaf(level: String) -> ShaderMaterial:
 	match level:
 		"near": return _make("near", "leaf", Vector4(-2, -1, NEAR[0], NEAR[1]))
 		"mid": return _make("mid", "leaf", Vector4(NEAR[0], NEAR[1], MID[0], MID[1]))
-		"low": return _make("low", "leaf", Vector4(-2, -1, LOW[0], LOW[1]), {"press": 1.0})
+		"low": return _make("low", "leaf", Vector4(-2, -1, LOW[0], LOW[1]), {"press": 1.0, "cut": 0.5, "gain": Vector3(0.85, 0.82, 0.84)})
 	return _make("cast", "leaf", Vector4(-2, -1, 1e6, 2e6))
 
 static func bark(n: String) -> ShaderMaterial:
 	return _make("bark_" + n, "bark_" + n, Vector4(-2, -1, NEAR[0], NEAR[1]))
 
-static func solid(small := false) -> ShaderMaterial:
+static func solid(small := false, stone := false) -> ShaderMaterial:
 	## Rochers, souches, troncs couchés, racines, branches mortes, champignons.
+	if stone:
+		return _make("solid_stone", "solid", Vector4(-2, -1, 25, 30), {"moss": 1.0})
 	if small:
 		return _make("solid_small", "solid", Vector4(-2, -1, LOW[0], LOW[1]), {"moss": 0.7})
 	return _make("solid", "solid", Vector4(-2, -1, 44, 51), {"moss": 1.0})

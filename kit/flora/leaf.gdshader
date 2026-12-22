@@ -7,10 +7,11 @@ uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform vec4 range = vec4(-2.0, -1.0, 1e6, 2e6);   // apparition de x à y mètres, disparition de z à w
 uniform vec2 size = vec2(2048.0, 2560.0);
-uniform float cut = 0.42;
+uniform float cut = 0.46;
 uniform float press = 0.0;                          // 1 : se couche sous les pas
 uniform float moss = 0.0;                           // mousse sur les faces tournées vers le ciel (rochers, souches)
 uniform float shine = 1.0;
+uniform vec3 gain = vec3(0.54, 0.52, 0.56);         // teinte d'ensemble des feuillages (même valeur dans far.gdshader)
 uniform vec3 walker = vec3(0.0, -99.0, 0.0);
 global uniform float wind;
 global uniform float wet;
@@ -58,15 +59,15 @@ void fragment() {
 	// Fondu tramé entre niveaux de détail : ce que l'un cède, l'autre le prend.
 	float grain = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	if (grain >= seen.x + 0.001 || grain < seen.y) discard;
-	vec4 t = texture(atlas, UV);
+	vec4 t = texture(atlas, UV, -0.6);
 	bool leaf = COLOR.a > 0.5;
 	if (leaf) {
 		vec2 q = fwidth(UV) * size;
 		float far = max(0.0, log2(max(max(q.x, q.y), 1.0)));
-		if (t.a * (1.0 + 0.3 * far) < cut) discard;
+		if (t.a * (1.0 + 0.10 * far) < cut) discard;
 	}
 	vec3 c = t.rgb;
-	float ao = COLOR.r;
+	float ao = leaf ? pow(COLOR.r, 1.35) : COLOR.r;
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * (FRONT_FACING ? 1.0 : -1.0);
 	float rough = leaf ? 0.72 : 0.9;
 	if (leaf) {
@@ -83,12 +84,12 @@ void fragment() {
 		c = mix(c, vec3(0.045, 0.062, 0.018) * (0.55 + 0.9 * patch), m * 0.85);
 		rough = mix(rough, 1.0, m);
 	}
-	c *= leaf ? vec3(.42, .40, .44) : vec3(.6);
+	c *= leaf ? gain : vec3(0.72);
 	c *= ao;
 	float damp = wet * (leaf ? 0.6 : 0.9);
 	ALBEDO = c * (1.0 - 0.34 * damp);
-	ROUGHNESS = mix(rough, 0.32, damp * 0.75);
-	SPECULAR = (leaf ? 0.25 : 0.35) * shine;
+	ROUGHNESS = mix(rough, leaf ? 0.5 : 0.32, damp * 0.75);
+	SPECULAR = (leaf ? 0.12 : 0.32) * shine;
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL_MAP = texture(relief, UV).rgb;
 	NORMAL_MAP_DEPTH = leaf ? 0.55 : 1.0;

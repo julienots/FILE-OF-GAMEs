@@ -281,13 +281,15 @@ static func _wild(w, field: Node3D, feet: Dictionary, t: Transform3D, tint: Stri
 	var ground := Vector3(o.x, 0, o.z)
 	var yaw := FLORA.hash2(o.x, o.z, 12.0) * TAU
 	var size := 0.8 + 0.5 * FLORA.hash2(o.x, o.z, 13.0)
+	if minf(absf(o.x), absf(o.z)) < 4.7 and tint in ["3c5236", "4a5a33", "34492f", "4f6a3a", "5b743f"]:
+		return true # Débordait sur l'allée.
 	match tint:
 		"483535":
 			return feet.has(Vector2i(roundi(o.x * 20.0), roundi(o.z * 20.0)))
 		"545854", "676660":
 			field.stone(Transform3D(Basis(Vector3.UP, yaw) * t.basis * size, o))
 		"5d605a":
-			field.stone(t)
+			field.stone(t, true)
 		"3c5236", "4a5a33", "34492f":
 			field.sow("buisson" if yaw < 3.6 else "ronce", ground, Vector3.ONE * size, yaw)
 		"4f6a3a", "5b743f":

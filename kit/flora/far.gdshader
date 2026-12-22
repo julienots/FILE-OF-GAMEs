@@ -43,7 +43,7 @@ void fragment() {
 	n.z = sqrt(max(0.05, 1.0 - dot(n.xy, n.xy)));
 	NORMAL = normalize((VIEW_MATRIX * vec4(right * n.x + vec3(0.0, n.y, 0.0) + front * n.z, 0.0)).xyz);
 	vec3 c = t.rgb * mix(vec3(0.82, 0.90, 0.92), vec3(1.18, 1.10, 0.86), tint);
-	c *= vec3(.42, .40, .44);
+	c *= vec3(0.54, 0.52, 0.56);
 	BACKLIGHT = c * vec3(0.4, 0.45, 0.26);
 	ALBEDO = c * (1.0 - 0.2 * wet);
 	ROUGHNESS = 0.85;

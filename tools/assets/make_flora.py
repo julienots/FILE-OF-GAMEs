@@ -3,7 +3,8 @@
     PY=bl/bin/python                                   # Blender en module (bpy 5.1), numpy, scipy, pillow
     $PY tools/assets/make_flora.py alphas SRC TMP      # découpes manquantes du glTF (API Poly Haven)
     $PY tools/assets/make_flora.py cards  SRC TMP      # images de branches, fougères, herbes (rendus orthographiques)
-    ...
+    ensuite, dans l'ordre : herbs, atlas, trees, far (imposteurs), solid (rochers, souches, troncs), under (sous-bois), sources
+Puis tools/assets/imports.py et `godot --headless --path . --import`.
 Repère Godot partout (y haut, mètres).
 """
 import json, math, os, pickle, sys, time, urllib.request
@@ -27,6 +28,30 @@ TREES = {
     "sapin_d": ("fir_sapling_medium", 1, "fir_sapling_medium_branches", "fir_sapling_medium_twigs", None, "fir_sapling_medium_branches_dead"),
     "pin": ("pine_tree_01", 1, "pine_tree_01_bark", "pine_tree_01_twig", "pine_tree_01_trunk_b", "pine_tree_01_dead_branches"),
 }
+
+
+SCANS = (("fir_tree_01", "twig_"), ("fir_sapling_medium", "twigs_"), ("pine_tree_01", "twig_"), ("fern_02", ""), ("nettle_plant", ""), ("shrub_02", ""), ("grass_medium_01", ""), ("grass_medium_02", ""))
+SKINS = ("jolcham_oak_bark_01", "sakura_bark", "bark_brown_02")
+
+
+def st_alphas():
+    """Images 2k et découpes que le glTF de Poly Haven ne fournit pas, écorces."""
+    os.makedirs(f"{TMP}/src", exist_ok=True); get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "game-asset-build/1.0"}), timeout=90).read()
+    def one(a, k, res, fmt, name):
+        p = f"{TMP}/src/{name}.{fmt}"
+        if os.path.exists(p): return
+        f = json.loads(get("https://api.polyhaven.com/files/" + a)); open(p, "wb").write(get(f[k][res][fmt]["url"])); print("reçu", name, flush=True)
+    for a, pre in SCANS:
+        one(a, pre + "alpha" if pre else "Alpha", "2k", "png", a + "_alpha"); one(a, pre + "diff" if pre else "Diffuse", "2k", "jpg", a + "_diff"); one(a, pre + "nor_gl", "2k", "jpg", a + "_nor")
+    for a in SKINS: one(a, "Diffuse", "1k", "jpg", a + "_diff"); one(a, "nor_gl", "1k", "jpg", a + "_nor")
+
+
+def sources():
+    names = sorted({t[0] for t in TREES.values()} | {a for a, _ in SCANS} | set(SKINS) | {"pine_bark"} | {v[0] for v in SOLIDS.values()})
+    with open(f"{OUT}/SOURCES.md", "w") as f:
+        f.write("# Sources\n\nModèles et textures Poly Haven, licence CC0 1.0 (https://polyhaven.com/license), découpés, allégés et recuits par `tools/assets/make_flora.py`.\n"
+                "Les arbres nus (chêne, bouleau, arbres morts), les ronces et les champignons sont construits par le script, avec des écorces et des feuilles scannées.\n\n")
+        for n in names: f.write(f"- {n} : https://polyhaven.com/a/{n}\n")
 
 
 def scan(key):
@@ -159,7 +184,7 @@ BARKS = {
     "mort": (lambda: A("bark_brown_02_diff.jpg"), lambda: A("bark_brown_02_nor.jpg"), None),
     "bouleau": (lambda: A("sakura_bark_diff.jpg"), lambda: A("sakura_bark_nor.jpg"), None),
 }
-FERN = [(.085, .03, .185, .80), (.30, .03, .43, .79), (.565, .02, .685, .52), (.735, .05, .845, .83)]   # frondes dans l'image de fern_02
+FERN = [(.085, .105, .24, .80), (.31, .02, .46, .765), (.54, .02, .665, .47), (.715, .10, .84, .83)]   # frondes dans l'image de fern_02
 FIR = (.50, .60, .50); PINE = (.62, .72, .60)
 GRADE = {"sapin": FIR, "pin": PINE, "mort": (.9, .88, .86), "chene": (.8, .8, .8), "bouleau": (.8, .8, .8), "herbe": (.62, .66, .5), "ortie": (.6, .7, .55), "buisson": (.55, .62, .5), "ronce": (.75, .8, .7), "fougere": (.62, .68, .5)}
 SIZE = {"sapin_h": (272, 480), "sapin_v": (136, 480), "pin_h": (384, 480), "pin_v": (160, 480)}
@@ -196,6 +221,14 @@ def bark_images(name, px=512):
     return np.clip(C, 0, 1), np.clip(N, 0, 1)
 
 
+def crisp(c, a, carve):
+    """Relief d'une image de rameau : contraste local renforcé ; les aiguilles du fond, sombres, laissent passer le jour."""
+    from scipy import ndimage
+    lum = c @ np.array([.3, .6, .1], np.float32); g = lambda q: ndimage.gaussian_filter(q, 7); r = lum / np.maximum(g(lum * a) / np.maximum(g(a), 1e-3), 1e-4); c = c * np.clip(r, .45, 2.0)[..., None] ** (1.5 if carve else .8)
+    if carve: a = a * (.25 + .75 * np.clip((r - .62) / .25, 0, 1))
+    return c, a
+
+
 def st_atlas():
     """Un seul atlas : branches, rameaux, herbes, fougères, bandes d'écorce pour les arbres à mi-distance."""
     from PIL import Image
@@ -209,11 +242,11 @@ def st_atlas():
         if k in SIZE: w, h = SIZE[k]
         hole = a < .25; idx = ndimage.distance_transform_edt(hole, return_distances=False, return_indices=True) if hole.any() and not hole.all() else None
         if idx is not None: c, m = c[tuple(idx)], m[tuple(idx)]
-        tiles[n] = [resize(c, w, h) * GRADE[fam], np.clip(resize(a, w, h)[..., 0], 0, 1), resize(m, w, h), kw]
+        c, a = resize(c, w, h), np.clip(resize(a, w, h)[..., 0], 0, 1); c, a = crisp(c, a, fam in ("sapin", "pin")); tiles[n] = [c * GRADE[fam], a, resize(m, w, h), kw]
     load = lambda f, m="RGB": np.asarray(Image.open(f).convert(m)).astype(np.float32) / 255
     C, a, N = lin(load(A("fern_02_diff.jpg"))), load(A("fern_02_alpha.png"), "L"), load(A("fern_02_nor.jpg")); H, W = a.shape
     for i, (x0, y0, x1, y1) in enumerate(FERN):
-        q = np.s_[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W)]; ca, aa, na = C[q], a[q], N[q]; idx = ndimage.distance_transform_edt(aa < .3, return_distances=False, return_indices=True)
+        q = np.s_[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W)]; ca, aa, na = C[q], a[q], N[q]; lb, nb = ndimage.label(aa > .3); aa = aa * (ndimage.binary_dilation(lb == np.bincount(lb.ravel())[1:].argmax() + 1, iterations=2)); idx = ndimage.distance_transform_edt(aa < .3, return_distances=False, return_indices=True)
         tiles[f"fougere{i}"] = [resize(ca[tuple(idx)], 128, 448) * GRADE["fougere"], np.clip(resize(aa, 128, 448)[..., 0], 0, 1), resize(na, 128, 448), {}]
     for n in BARKS:
         c, m = bark_images(n); r = c.shape[0] // c.shape[1]; c = np.tile(c, (3 - r + 1, 1, 1)); m = np.tile(m, (3 - r + 1, 1, 1)); tiles["ecorce_" + n] = [resize(c, 64, 480), np.ones((480, 64), np.float32), resize(m, 64, 480) * .5 + .5 * np.array([.5, .5, 1]), {}]
@@ -415,10 +448,10 @@ def st_trees():
 # ---------------------------------------------------------------- rochers, souches, troncs couchés, branches mortes
 SOLIDS = {
     "roche_a": ("rock_moss_set_01", "rock01", 260, 512, {}), "roche_b": ("rock_moss_set_01", "rock04", 260, 512, {}), "roche_c": ("rock_moss_set_01", "rock05", 260, 512, {}),
-    "roche_d": ("rock_moss_set_02", "rock09", 200, 512, {}), "roche_e": ("rock_moss_set_02", "rock11", 220, 512, {}), "roche_f": ("rock_moss_set_02", "rock12", 200, 512, {}),
-    "souche_a": ("tree_stump_01", "", 420, 512, {}), "souche_b": ("tree_stump_02", "", 420, 512, {}), "racines": ("root_cluster_01", "", 900, 512, {"deux": 1}),
-    "tronc_a": ("dead_tree_trunk_02", "", 480, 512, {}), "tronc_b": ("dead_tree_trunk", "", 300, 512, {}),
-    "racine_a": ("root_cluster_02", "_02_a", 500, 512, {"deux": 1}),
+    "roche_d": ("rock_moss_set_02", "rock09", 120, 512, {}), "roche_e": ("rock_moss_set_02", "rock11", 130, 512, {}), "roche_f": ("rock_moss_set_02", "rock12", 120, 512, {}),
+    "souche_a": ("tree_stump_01", "", 320, 512, {}), "souche_b": ("tree_stump_02", "", 320, 512, {}), "racines": ("root_cluster_01", "", 900, 512, {"deux": 1}),
+    "tronc_a": ("dead_tree_trunk_02", "", 320, 512, {}), "tronc_b": ("dead_tree_trunk", "", 180, 512, {}),
+    "racine_a": ("root_cluster_02", "_02_a", 230, 512, {"deux": 1}),
     "branche_a": ("dry_branches_medium_01", "_c", 90, 256, {}), "branche_b": ("dry_branches_medium_01", "_b", 90, 256, {}), "branche_c": ("dry_branches_medium_01", "_01_a", 130, 256, {}),
 }
 
@@ -434,7 +467,7 @@ def st_solid():
 
 
 CLUMPS = {  # nom: (images, largeur m, hauteur m, plans, inclinaison, écart au centre)
-    "ronce": (("ronce0", "ronce1"), 1.9, .75, 5, .35, .25), "ortie": (("ortie0", "ortie1"), .8, .95, 4, .12, .18), "buisson": (("buisson0", "buisson1"), 1.7, 1.45, 4, .15, .12),
+    "ronce": (("buisson1", "mort1", "buisson0"), 1.9, .85, 5, .4, .25), "ortie": (("ortie0", "ortie1"), .8, .95, 4, .12, .18), "buisson": (("buisson0", "buisson1"), 1.7, 1.45, 4, .15, .12),
     "herbe_haute": (("herbe_haute",), .95, .55, 3, .2, .1), "herbe_seche": (("herbe_seche",), 1.05, .85, 3, .15, .1),
 }
 
@@ -457,10 +490,10 @@ def st_under():
         M[n] = [B.out("leaf")]
     B = Build(); k = 9
     for i in range(k):
-        a = i * 2.4 + g.uniform(-.2, .2); r = rect[f"fougere{i % 4}"]["r"]; L = g.uniform(.65, 1.0); rise = g.uniform(.75, 1.25) if i < 5 else g.uniform(.35, .7); dr = np.array([math.cos(a), 0, math.sin(a)]); s = np.array([-dr[2], 0, dr[0]]); P = []; U = []; C = []; N = []; p = np.array([0, .02, 0]) + dr * .04; ang = rise; ph = g.uniform()
+        a = i * 2.4 + g.uniform(-.2, .2); r = rect[f"fougere{i % 4}"]["r"]; L = g.uniform(.65, 1.0); rise = g.uniform(1.0, 1.4) if i < 6 else g.uniform(.6, .9); dr = np.array([math.cos(a), 0, math.sin(a)]); s = np.array([-dr[2], 0, dr[0]]); P = []; U = []; C = []; N = []; p = np.array([0, .02, 0]) + dr * .04; ang = rise; ph = g.uniform()
         for t in range(4):
             for u in (-.5, .5): P.append(p + s * u * L * .3 * (1 if t else .8)); U.append((u + .5, 1 - t / 3)); C.append((.4 + .2 * t, (t / 3) ** 1.3 * .7, ph, 1)); N.append(np.array([0, 1., 0]) + dr * .35 * t / 3)
-            p = p + (dr * math.cos(ang) + np.array([0, math.sin(ang), 0])) * L / 3; ang -= .55
+            p = p + (dr * math.cos(ang) + np.array([0, math.sin(ang), 0])) * L / 3; ang -= .5
         B.add(np.array(P), np.array(N), uvr(r, *np.array(U).T), C, [q for j in range(3) for q in (2 * j, 2 * j + 1, 2 * j + 2, 2 * j + 1, 2 * j + 3, 2 * j + 2)])
     M["fougere"] = [B.out("leaf")]
     # planche solide
@@ -471,7 +504,7 @@ def st_under():
         return x, y
     for n in order:
         px = SOLIDS[n][3]; x, y = alloc(px); d = np.load(f"{TMP}/solid/{n}.npz"); hole = np.abs(d["nor"].astype(np.float32)).sum(2) < 1e-4; G = lambda k: fill(d[k].astype(np.float32), hole); q = np.s_[y:y + px, x:x + px]
-        m = G("nor") * 2 - 1; m /= np.maximum(np.linalg.norm(m, axis=2, keepdims=True), 1e-4); ao = np.clip(G("ao")[..., :1], 0, 1); col[q] = srgb(G("col") * (.75 if n.startswith("roche") else .85)) * (.5 + .5 * ao); nor[q] = m * .5 + .5
+        m = G("nor") * 2 - 1; m /= np.maximum(np.linalg.norm(m, axis=2, keepdims=True), 1e-4); ao = np.clip(G("ao")[..., :1], 0, 1); c = G("col"); lum = (c @ np.array([.3, .6, .1], np.float32))[..., None]; c = (c * .35 + lum * np.array([.62, .64, .62], np.float32) * .9) * .8 if n.startswith("roche") else (c * .8 if not n.startswith("racine") else (c * .3 + lum * np.array([.6, .5, .4], np.float32)) * .7); col[q] = srgb(c) * (.5 + .5 * ao); nor[q] = m * .5 + .5
         v = d["v"][:, [0, 2, 1]] * [1, 1, -1]; nn = d["n"][:, [0, 2, 1]] * [1, 1, -1]; L = d["tri"].ravel(); uv = d["uv"][L].copy(); uv = np.stack([(x + uv[:, 0] * px) / S, (y + (1 - uv[:, 1]) * px) / S], 1); size = np.ptp(v, axis=0)
         if n.startswith("roche"): v = (v - (v.min(0) + v.max(0)) / 2) / size
         V = v[d["li"][L]]; h = V[:, 1] - V[:, 1].min(); a = np.clip(.45 + 1.4 * h / max(np.ptp(V[:, 1]), 1e-3), 0, 1)
@@ -481,10 +514,10 @@ def st_under():
     x, y = alloc(256); t = np.linspace(0, 1, 256)[:, None]; w = g.normal(size=(256, 256)); from scipy import ndimage; w = ndimage.gaussian_filter(w, (6, 1.2)); w = (w / w.std() * .05)[..., None]
     col[y:y + 256, x:x + 128] = np.clip((np.array([.42, .24, .12]) * (1 - t[:, None]) + np.array([.62, .45, .28]) * t[:, None])[:, 0][:, None] + w[:, :128], 0, 1); col[y:y + 256, x + 128:x + 256] = np.clip(np.array([.72, .66, .54]) * (1 - .35 * t[:, None]) + w[:, 128:], 0, 1)
     B = Build(); cap = lambda u, v: np.stack([(x + 6 + u * 116) / S, (y + 6 + v * 244) / S], -1); leg = lambda u, v: np.stack([(x + 134 + u * 116) / S, (y + 6 + v * 244) / S], -1)
-    for i in range(6):
-        a = i * 2.4; r0 = .03 + .05 * math.sqrt(i); c = np.array([math.cos(a) * r0, 0, math.sin(a) * r0]); h = g.uniform(.05, .12); r = h * g.uniform(.38, .55); lean = np.array([math.cos(a), 0, math.sin(a)]) * h * .2; th = np.arange(5) * 2 * math.pi / 4; ring = lambda k, rr: np.stack([np.cos(np.arange(k + 1) * 2 * math.pi / k) * rr, np.zeros(k + 1), np.sin(np.arange(k + 1) * 2 * math.pi / k) * rr], -1)
-        V = np.vstack([c + ring(4, r * .22), c + lean + [0, h, 0] + ring(4, r * .16)]); B.add(V, np.vstack([ring(4, 1), ring(4, 1)]), leg(np.tile(np.arange(5) / 4, 2), np.repeat([1., 0.], 5)), np.tile([.7, 0, 0, 0], (10, 1)), grid(2, 4))
-        rows = [(0.02, h + r * .55), (.62, h + r * .42), (1.0, h), (.2, h + r * .1)]; V = np.vstack([c + lean + [0, y_, 0] + ring(6, r * q) for q, y_ in rows]); N = np.vstack([ring(6, q) + [0, up, 0] for q, up in ((.1, 1), (.6, .8), (1, .1), (.2, -1))]); B.add(V, N, cap(np.tile(np.arange(7) / 6, 4), np.repeat([0, .5, 1., 1.], 7)), np.repeat([[1, 0, 0, 0], [1, 0, 0, 0], [.9, 0, 0, 0], [.45, 0, 0, 0]], 7, axis=0), grid(4, 6)[:, ::-1])
+    for i in range(5):
+        a = i * 2.4; r0 = .03 + .05 * math.sqrt(i); c = np.array([math.cos(a) * r0, 0, math.sin(a) * r0]); h = g.uniform(.05, .12); r = h * g.uniform(.38, .55); lean = np.array([math.cos(a), 0, math.sin(a)]) * h * .2; ring = lambda k, rr: np.stack([np.cos(np.arange(k + 1) * 2 * math.pi / k) * rr, np.zeros(k + 1), np.sin(np.arange(k + 1) * 2 * math.pi / k) * rr], -1)
+        V = np.vstack([c + ring(3, r * .24), c + lean + [0, h, 0] + ring(3, r * .18)]); B.add(V, np.vstack([ring(3, 1), ring(3, 1)]), leg(np.tile(np.arange(4) / 3, 2), np.repeat([1., 0.], 4)), np.tile([.7, 0, 0, 0], (8, 1)), grid(2, 3))
+        rows = [(0.02, h + r * .55), (.7, h + r * .38), (1.0, h)]; V = np.vstack([c + lean + [0, y_, 0] + ring(5, r * q) for q, y_ in rows]); N = np.vstack([ring(5, q) + [0, up, 0] for q, up in ((.1, 1), (.6, .8), (1, .1))]); B.add(V, N, cap(np.tile(np.arange(6) / 5, 3), np.repeat([0, .5, 1.], 6)), np.repeat([[1, 0, 0, 0], [1, 0, 0, 0], [.9, 0, 0, 0]], 6, axis=0), grid(3, 5)[:, ::-1])
     M["champignons"] = [B.out("solid")]
     im = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8); Image.fromarray(im(col)).save(f"{OUT}/solid_col.jpg", quality=91, subsampling=0); Image.fromarray(im(nor)).save(f"{OUT}/solid_nor.jpg", quality=92, subsampling=0)
     for n in M: meta.setdefault(n, {})["tri"] = int(sum(len(p[5].reshape(-1, 3)) for p in M[n])); meta[n]["leaf"] = M[n][0][0] == "leaf"
@@ -492,7 +525,7 @@ def st_under():
     write(f"{OUT}/sousbois.glb", M); json.dump(meta, open(f"{OUT}/sousbois.json", "w"), indent=0); print({k: v.get("tri") for k, v in meta.items()})
 
 
-STAGES = {"solid": st_solid, "under": st_under, "cards": st_cards, "herbs": st_herbs, "atlas": st_atlas, "trees": st_trees, "far": st_far}
+STAGES = {"alphas": st_alphas, "sources": sources, "solid": st_solid, "under": st_under, "cards": st_cards, "herbs": st_herbs, "atlas": st_atlas, "trees": st_trees, "far": st_far}
 
 if __name__ == "__main__":
     st, SRC, TMP = sys.argv[1:4]; F.SRC = SRC; F.THREADS = int(os.environ.get("FILS", "2")); os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True)

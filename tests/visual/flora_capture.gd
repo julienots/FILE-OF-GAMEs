@@ -3,6 +3,7 @@ extends SceneTree
 ## CAPTURE_DIR=/chemin xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 --resolution 960x540 -s tests/visual/flora_capture.gd
 ## VUES=jour,nuit limite aux vues nommées ; PLANCHES=1 ajoute les planches du catalogue ; QUALITE=0..3 (défaut 3).
 const GAME = preload("res://hunt/hunt.gd")
+const Flora = preload("res://kit/flora/flora.gd")
 const DAY := 180.0
 const DUSK := 6.0
 const NIGHT := 60.0
@@ -40,6 +41,10 @@ func run() -> void:
 	if dir == "":
 		dir = ProjectSettings.globalize_path("user://captures")
 	DirAccess.make_dir_recursive_absolute(dir)
+	if OS.get_environment("PLANCHES") != "":
+		await sheets()
+		quit(0)
+		return
 	var only := OS.get_environment("VUES").split(",", false)
 	var g = GAME.new()
 	root.add_child(g)
@@ -87,3 +92,62 @@ func run() -> void:
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576.0])
 	g.ready_to_save = false
 	quit(0)
+
+func sheets() -> void:
+	## Planches : arbres de près, à mi-distance, puis sous-bois, en lumière neutre.
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.background_mode = Environment.BG_COLOR
+	we.environment.background_color = Color(.42, .45, .5)
+	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	we.environment.ambient_light_color = Color(.8, .85, .95)
+	root.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-.8, .7, 0)
+	sun.light_energy = 3.0
+	root.add_child(sun)
+	cam = Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	root.add_child(cam)
+	var trees := Flora.trees().keys()
+	var low := Flora.under().keys().filter(func(k): return Flora.has(k))
+	for page: Array in [["arbres_pres", trees, "_near", 5, 1.25], ["arbres_moyens", trees, "_mid", 5, 1.25], ["sousbois", low, "", 8, 1.5]]:
+		var stage := Node3D.new()
+		root.add_child(stage)
+		var cols: int = page[3]
+		var step: float = page[4]
+		var rows := ceili(float(page[1].size()) / cols)
+		for i in page[1].size():
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.use_custom_data = true
+			mm.mesh = Flora.mesh(page[1][i] + page[2])
+			mm.instance_count = 1
+			var box := mm.mesh.get_aabb()
+			var f := 1.0 if page[2] != "" else 1.1 / maxf(maxf(box.size.x, box.size.z), box.size.y)
+			var at := Vector3((i % cols + .5) * step, (rows - 1 - floori(float(i) / cols)) * step * (.95 if page[2] != "" else .75), 0)
+			mm.buffer = Flora.pack(at - Vector3(0, box.position.y * f, 0), Basis(Vector3.UP, .5).scaled(Vector3.ONE * f), Color(.5, .1, 0, 0))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			var m := (mm.mesh.surface_get_material(0) as ShaderMaterial).duplicate()
+			m.set_shader_parameter("range", Vector4(-2, -1, 1e6, 2e6))
+			if mm.mesh.get_surface_count() == 1:
+				mmi.material_override = m
+			stage.add_child(mmi)
+			var l := Label3D.new()
+			l.text = page[1][i]
+			l.font_size = 32
+			l.pixel_size = .0025
+			l.position = at + Vector3(0, -.06, 1)
+			stage.add_child(l)
+		cam.size = cols * step / 16.0 * 9.0
+		var h: float = rows * step * (.95 if page[2] != "" else .75)
+		cam.size = maxf(cam.size, h + .1)
+		cam.position = Vector3(cols * step * .5, h * .5 + (0.0 if page[2] != "" else 1.5) - .05, 8)
+		cam.look_at(Vector3(cols * step * .5, h * .5 - .05, 0))
+		cam.make_current()
+		for i in 6:
+			await process_frame
+		save(page[0])
+		stage.free()
