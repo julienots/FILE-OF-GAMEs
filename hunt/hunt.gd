@@ -300,7 +300,7 @@ func _on_killed(id: int) -> void:
 		if b["id"] == id:
 			var m = b["model"]
 			var away: Vector3 = (b["pos"] as Vector3) - player.global_position
-			GORE.dismember(village, b["pos"], away, 4000 + id, Color(AVATAR.SKINS[m.variant % 4]), Color(AVATAR.COATS[m.variant % 8]))
+			GORE.dismember(village, b["pos"], away, 4000 + id, m.human)
 			GORE.geyser(village, (b["pos"] as Vector3) + Vector3.UP * 0.35)
 			break
 	dread.sting()

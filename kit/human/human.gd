@@ -38,6 +38,9 @@ var pose := "auto":
 		if v != pose:
 			pose = v
 			_fresh = v == "dead"
+			if _torn and not v in ["dead", "carried", "bed"]:
+				_torn = false
+				for b in ["upperarm_l", "lowerarm_r"]: skeleton.set_bone_pose_scale(_b[b], Vector3.ONE)
 			_wake()
 ## Occupation : nom d'animation jouée au repos (« read », « stir », « pray »…), "" sinon.
 var act := ""
@@ -71,6 +74,7 @@ var _props := {}
 var _swing := Vector2.ZERO
 var _last := Vector3.ZERO
 static var _count := 0
+var _torn := false
 
 static func body_for(r: String, v: int) -> String:
 	var l: Array = ROLES.get(r, ROLES["m"] if v % 2 == 0 else ROLES["f"])
@@ -194,6 +198,121 @@ func bloody(amount: float) -> void:
 	gore = clampf(amount, 0.0, 1.0)
 	if material:
 		material.set_shader_parameter("gore", gore)
+
+const LIMBS := {"upperarm": ["upperarm", "lowerarm", "hand", "fingers_a", "fingers_b", "thumb"], "lowerarm": ["lowerarm", "hand", "fingers_a", "fingers_b", "thumb"]}
+
+## Découpe un membre dans le maillage d'un corps : axe Z, moignon côté -Z (deuxième surface : la chair).
+static func limb(n: String, bone: String) -> Dictionary:
+	var key := "limb_%s_%s" % [n, bone]
+	if _cache.has(key):
+		return _cache[key]
+	var d := _model(n)
+	var side := bone.right(2)
+	var ids := {}
+	var rest := {}
+	for i in d["bones"].size():
+		var b: Array = d["bones"][i]
+		rest[i] = b[2] if b[1] < 0 else (rest[b[1]] as Transform3D) * (b[2] as Transform3D)
+		if str(b[0]).ends_with(side) and str(b[0]).trim_suffix(side) in LIMBS[bone.trim_suffix(side)]:
+			ids[i] = true
+		if b[0] == bone: rest["from"] = rest[i].origin
+		if b[0] == "fingers_b" + side: rest["to"] = rest[i].origin
+	var a: Array = d["near"].surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var per := bones.size() / v.size()
+	var skin: Skin = d["skin"]
+	var bind := {}
+	for i in skin.get_bind_count():
+		var b := skin.get_bind_bone(i)
+		if b < 0:
+			for j in d["bones"].size():
+				if d["bones"][j][0] == str(skin.get_bind_name(i)): b = j
+		bind[i] = ids.has(b)
+	var inside := PackedByteArray()
+	inside.resize(v.size())
+	for i in v.size():
+		var s := 0.0
+		for k in per:
+			if bind[bones[i * per + k]]: s += w[i * per + k]
+		inside[i] = 1 if s > 0.55 else 0
+	var z: Vector3 = (rest["to"] - rest["from"]).normalized()
+	var x := Vector3.UP.cross(z).normalized()
+	var to := Transform3D(Basis(x, z.cross(x), z), (rest["from"] + rest["to"]) * 0.5).affine_inverse()
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var edges := {}
+	var nrm: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	for t in range(0, ix.size(), 3):
+		if inside[ix[t]] + inside[ix[t + 1]] + inside[ix[t + 2]] < 3: continue
+		for k in 3:
+			var i := ix[t + k]
+			st.set_normal(to.basis * nrm[i])
+			st.set_uv(uv[i])
+			st.add_vertex(to * v[i])
+			var p := v[i].snappedf(0.0005)
+			var q := v[ix[t + (k + 1) % 3]].snappedf(0.0005)
+			if edges.has([q, p]): edges.erase([q, p])
+			else: edges[[p, q]] = true
+	st.generate_tangents()
+	var m := st.commit()
+	# Moignon : bords ouverts proches de la coupure, refermés par une calotte de chair.
+	var half: float = (rest["to"] - rest["from"]).length() * 0.5
+	var cut := SurfaceTool.new()
+	cut.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rim := []
+	for e in edges:
+		var p: Vector3 = to * e[0]
+		var q: Vector3 = to * e[1]
+		if p.z < -half * 0.45 and q.z < -half * 0.45: rim.append([p, q])
+	var c := Vector3.ZERO
+	var radius := 0.0
+	for e in rim: c += e[0] / rim.size()
+	for e in rim: radius = maxf(radius, (e[0] - c).length())
+	for e in rim:
+		var o := c - Vector3(0, 0, 0.012)
+		for p in [o, e[1], e[0]]:
+			cut.set_uv(Vector2(p.x, p.y) * 5.0)
+			cut.set_normal((Vector3(0, 0, -1) + (p - c) * 4.0).normalized())
+			cut.add_vertex(p)
+	if not rim.is_empty():
+		cut.generate_tangents()
+		cut.commit(m)
+	_cache[key] = {"mesh": m, "length": half * 2.0, "radius": clampf(radius, 0.04, 0.09), "stump": c}
+	return _cache[key]
+
+## Arrache des membres : ils disparaissent du corps et sont rendus prêts à voler (voir hunt/gore.gd).
+func tear(bones: Array) -> Array:
+	var out := []
+	for b in bones:
+		var l := limb(body, b).duplicate()
+		var m: ShaderMaterial = material.duplicate()
+		m.set_shader_parameter("gore", 0.75)
+		m.set_shader_parameter("dissolve", 0.0)
+		l["material"] = m
+		out.append(l)
+		skeleton.set_bone_pose_scale(_b[b], Vector3.ONE * 0.02)
+		_torn = true
+	return out
+
+static func spare_limbs() -> Array:
+	var h = load("res://kit/human/human.gd").new()
+	h.body = body_for("m", 0)
+	var d := _model(h.body)
+	var out := []
+	for b in ["upperarm_l", "lowerarm_r"]:
+		var l := limb(h.body, b).duplicate()
+		var m := ShaderMaterial.new()
+		m.shader = SHADER
+		for k in [["albedo_tex", "tex_a"], ["normal_tex", "tex_n"], ["orm_tex", "tex_o"]]: m.set_shader_parameter(k[0], d[k[1]])
+		m.set_shader_parameter("gore", 0.75)
+		l["material"] = m
+		out.append(l)
+	h.free()
+	return out
 
 func triangles() -> Vector2i:
 	return Vector2i(near.mesh.surface_get_array_index_len(0) / 3, far.mesh.surface_get_array_index_len(0) / 3)

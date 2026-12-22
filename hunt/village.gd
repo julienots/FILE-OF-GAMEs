@@ -55,7 +55,6 @@ var glows: Array = []        # lueur chaude derrière les deux vitres, visible d
 var frames: Array = []
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
-var _blood: StandardMaterial3D
 ## Veilleurs à lanterne (hunt/watch.gd), créés par hunt.gd ; facultatifs.
 var watch: Node3D
 ## Chasseurs de l'Ordre (hunt/hunters.gd), créés par hunt.gd ; facultatifs. Même forme que les veilleurs.
@@ -79,10 +78,6 @@ func _ready() -> void:
 		manor.village = self
 		frames.append(manor.FRAME)
 		sizes.append(manor.FAMILY.size())
-	_blood = StandardMaterial3D.new()
-	_blood.albedo_color = Color("4a0505")
-	_blood.roughness = 0.25
-	_blood.metallic_specular = 0.7
 	var door_mat := StandardMaterial3D.new()
 	door_mat.albedo_color = Color("3b2a26")
 	door_mat.roughness = 0.9
@@ -716,38 +711,22 @@ func _bleed(r: Dictionary, fresh: bool) -> void:
 	add_child(root)
 	if fresh:
 		r["model"].fall(r.get("from_behind", false))
-	var pool := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = 1.05
-	disc.bottom_radius = 1.05
-	disc.height = 0.012
-	disc.radial_segments = 14
-	disc.rings = 1
-	pool.mesh = disc
-	pool.material_override = _blood
-	pool.position = Vector3(0, lift + 0.035, 0)
-	pool.scale = Vector3(0.15, 1, 0.15) if fresh else Vector3.ONE
-	root.add_child(pool)
+	# Sous le torse : le corps est étendu devant r.pos, dans son cap.
+	var under: Vector3 = Basis(Vector3.UP, r["yaw"]) * Vector3(0, 0, -0.85)
+	var pool := GORE.pool(root, under + Vector3(0, lift + 0.03, 0), 2.1, 900 + int(r["id"]))
 	if fresh:
+		pool.scale = Vector3(0.3, 1, 0.3)
 		var t := create_tween()
-		t.tween_property(pool, "scale", Vector3(1.0, 1, 1.25), 3.5).set_ease(Tween.EASE_OUT)
+		t.tween_property(pool, "scale", Vector3(2.1, 1, 2.3), 5.0).set_ease(Tween.EASE_OUT)
 	var spray := RandomNumberGenerator.new()
 	spray.seed = 900 + r["id"]
 	for i in 7:
-		var drop := MeshInstance3D.new()
-		var q := CylinderMesh.new()
-		var s := spray.randf_range(0.06, 0.2)
-		q.top_radius = s
-		q.bottom_radius = s
-		q.height = 0.01
-		q.radial_segments = 7
-		q.rings = 1
-		drop.mesh = q
-		drop.material_override = _blood
+		var drop := GORE.decal("splat%d" % (i % 4), Vector2.ONE * spray.randf_range(0.25, 0.7))
 		var a := spray.randf() * TAU
 		var dist := spray.randf_range(0.9, 1.9)
-		drop.position = Vector3(cos(a) * dist, ground + 0.03, sin(a) * dist)
 		root.add_child(drop)
+		drop.position = Vector3(cos(a) * dist, ground + 0.02 + 0.001 * i, sin(a) * dist)
+		drop.rotation.y = a
 	r["blood"] = root
 	GORE.chunks(root, Vector3(r["pos"].x, ground, r["pos"].z), 1300 + r["id"])
 	# Éclaboussures sur les murs : un instant plus tard, quand les collisions du monde sont prêtes.
@@ -881,18 +860,10 @@ func _trail(dt: float) -> void:
 		_left = not _left
 		mark = GORE.footprint(self, at, player.model.global_rotation.y, _left, clampf(bloody_steps / 25.0, 0.2, 1.0))
 	else:
-		mark = MeshInstance3D.new()
-		var disc := CylinderMesh.new()
-		var rr := _rng.randf_range(0.08, 0.2)
-		disc.top_radius = rr
-		disc.bottom_radius = rr
-		disc.height = 0.006
-		disc.radial_segments = 8
-		disc.rings = 1
-		mark.mesh = disc
-		mark.material_override = _blood
+		mark = GORE.decal("smear", Vector2(_rng.randf_range(0.35, 0.6), 1.3))
 		add_child(mark)
-		mark.global_position = at + Vector3(_rng.randf_range(-0.2, 0.2), 0.025, _rng.randf_range(-0.2, 0.2))
+		mark.global_position = at + Vector3(_rng.randf_range(-0.1, 0.1), 0.02 + 0.0005 * (_marks.size() % 12), _rng.randf_range(-0.1, 0.1))
+		mark.rotation.y = player.model.global_rotation.y
 	_marks.append(mark)
 	if _marks.size() > 90:
 		_marks.pop_front().queue_free()
