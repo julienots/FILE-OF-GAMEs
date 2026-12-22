@@ -83,6 +83,20 @@ static func item(w, nom: String, at: Vector3, yaw := 0.0, sc := Vector3.ONE, sol
 	## Objet scanné posé dans le repère du lieu.
 	PROPS.place(w, nom, w.frame * Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(sc), at), solid)
 
+static func board(w, text: String, at: Vector3, size: int, col: String, tilt := 0.0, yaw := 0.0) -> void:
+	## Lettres peintes sur une enseigne (repère du lieu).
+	var sign := Label3D.new()
+	sign.text = text
+	sign.font_size = size
+	sign.pixel_size = .0053
+	sign.modulate = Color(col)
+	sign.outline_size = 0
+	sign.shaded = true
+	sign.double_sided = false
+	sign.visibility_range_end = 45.0
+	sign.transform = w.frame * Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, tilt), at)
+	w.add_child(sign)
+
 static func dead_tree(w, x: float, z: float, rng: RandomNumberGenerator, h := 7.0) -> void:
 	## Arbre mort scanné : noté ici, planté par hunt/real.gd avec le reste de la forêt (kit/flora/field.gd).
 	var at: Vector3 = w.frame * Vector3(x, 0, z)
@@ -96,7 +110,13 @@ static func rubble(w, x: float, z: float, r: float, n: int, rng: RandomNumberGen
 		var a := rng.randf() * TAU
 		var d := sqrt(rng.randf()) * r
 		var s := rng.randf_range(.18, .7)
-		w.p("box", Vector3(x + cos(a) * d, s * .3, z + sin(a) * d), Vector3(s, s * .7, s * rng.randf_range(.6, 1.1)), col, Vector3(rng.randf() * .8, rng.randf() * TAU, rng.randf() * .6))
+		var size := Vector3(s, s * .7, s * rng.randf_range(.6, 1.1))
+		var rot := Vector3(rng.randf() * .8, rng.randf() * TAU, rng.randf() * .6)
+		# Deux tiers de moellons éclatés, un tiers de pierres encore taillées à demi enfouies.
+		if i % 3:
+			w.p("rock", Vector3(x + cos(a) * d, s * .16, z + sin(a) * d), size * 1.25, col, rot * Vector3(.4, 1, .4))
+		else:
+			w.p("masonry", Vector3(x + cos(a) * d, s * .16, z + sin(a) * d), size, col, rot)
 
 static func fence(w, x0: float, z0: float, x1: float, z1: float, rng: RandomNumberGenerator, col := OLD) -> void:
 	var a := Vector3(x0, 0, z0)
@@ -150,6 +170,25 @@ static func _abbey(w, rng: RandomNumberGenerator) -> void:
 		for k in 9:
 			var a := PI * (k + .5) / 9.0
 			b(w, cos(a) * 3.2, 8.6 + sin(a) * 2.7, z, .55, 1.25, .6, DRESSED, false, Vector3(0, 0, a), "masonry")
+	# Portail : trois voussures en retrait, tympan aveugle, colonnettes, deux saints décapités par le gel.
+	for k in 3:
+		w.p("arche", Vector3(0, 3.35 - k * .36, 12.75 - k * .14), Vector3(5.4 - k * .75, 6.7 - k * .72, .5), [DRESSED, "736762", DRESSED][k])
+	w.p("ogive", Vector3(0, 4.72, 12.46), Vector3(2.8, 1.3, .2), "736762")
+	b(w, 0, 4.12, 12.52, 3.0, .3, .3, DRESSED, false, Vector3.ZERO, "masonry")
+	for s in [-1, 1]:
+		b(w, s * 3.3, .55, 12.9, .9, 1.1, .9, DRESSED, true, Vector3.ZERO, "masonry")
+		item(w, "statue_gothique", Vector3(s * 3.3, 1.1, 12.9), 0.0, Vector3.ONE * .85, false)
+		b(w, s * 5.6, 3.2, 12.8, 1.1, 6.4, 1.1, DRESSED, true, Vector3.ZERO, "masonry")
+	# Fenêtres hautes : l'arc brisé et son meneau tiennent encore dans le mur.
+	for z in [-8.2, -3.2, 1.8, 6.8]:
+		for s in [-1, 1]:
+			if s > 0 and z > 3.0:
+				continue
+			w.p("arche", Vector3(s * 6.0, 5.0, z), Vector3(2.0, 5.9, 1.1), DRESSED, Vector3(0, PI * .5, 0))
+			b(w, s * 6.0, 4.4, z, .14, 4.4, .14, DRESSED)
+	w.p("arche", Vector3(0, 6.4, -12), Vector3(4.4, 7.4, 1.2), DRESSED)
+	for x in [-.6, .6]:
+		b(w, x, 5.8, -12, .16, 5.6, .16, DRESSED)
 	crumble(w, -6, -12, -6, 12, 9.5, .9, STONE, rng, 2.0)
 	crumble(w, 6, -12, 6, 5, 9.5, .9, STONE, rng, 1.6)
 	crumble(w, 6, 5, 6, 9, 3.2, .9, STONE, rng, 3.4)
@@ -190,7 +229,8 @@ static func _abbey(w, rng: RandomNumberGenerator) -> void:
 	b(w, 16.2, 1.01, -.5, 1.5, .03, 1.5, VOID, false, Vector3.ZERO, "drum")
 	for i in 11:
 		var q := Vector3(-16 + rng.randf() * 34, 0, 15 + rng.randf() * 5)
-		b(w, q.x, .5, q.z, .7, 1.1, .16, MOSS if i % 2 else STONE, true, Vector3(rng.randf_range(-.25, .25), rng.randf_range(-.3, .3), rng.randf_range(-.2, .2)))
+		b(w, q.x, .42, q.z, .72, 1.15, .17, MOSS if i % 2 else STONE, true, Vector3(rng.randf_range(-.25, .25), rng.randf_range(-.3, .3), rng.randf_range(-.2, .2)), "stele")
+		b(w, q.x, -.03, q.z + .95, .95, .3, 1.9, "3e3a30", false, Vector3.ZERO, "mound")
 	rubble(w, 5, 8, 4.5, 34, rng)
 	rubble(w, -9, 8, 4, 18, rng)
 	dead_tree(w, 13, 12, rng, 9)
@@ -223,6 +263,28 @@ static func _asylum(w, rng: RandomNumberGenerator) -> void:
 				for y in [-.45, .1, .6]:
 					b(w, -14.4 + k * 3.6, H + 2.0 + y, s * 6.12, 1.6, .2, .05, OLD, false, Vector3(0, 0, rng.randf_range(-.18, .18)))
 	gable(w, 0, H + 3.6, 0, 34, 12, 3.4, BRICK, "384351", false)
+	# Façade habillée : chaînes d'angle, bandeau, corniche, encadrements de pierre, barreaux au rez-de-chaussée.
+	for s in [-1, 1]:
+		b(w, 0, H + .15, s * 6.12, 34.5, .32, .3, DRESSED, false, Vector3.ZERO, "masonry")
+		b(w, 0, H + 3.5, s * 6.16, 34.8, .3, .45, DRESSED, false, Vector3.ZERO, "masonry")
+		b(w, 0, .28, s * 6.1, 34.4 if s < 0 else .01, .56, .3, DRESSED, false, Vector3.ZERO, "masonry")
+		for sx in [-1, 1]:
+			for k in 12:
+				b(w, sx * 16.9, .3 + k * .58, s * 6.05, .9 if k % 2 else .6, .5, .5, DRESSED, false, Vector3.ZERO, "masonry")
+		for k in 9:
+			var x := -14.4 + k * 3.6
+			b(w, x, H + 2.95, s * 6.1, 1.6, .22, .24, DRESSED, false, Vector3.ZERO, "masonry")
+			b(w, x, H + 1.08, s * 6.16, 1.5, .14, .36, DRESSED, false, Vector3.ZERO, "masonry")
+		for hole in (front.slice(1) if s > 0 else back):
+			var x: float = -17.0 + (hole[0] + hole[1]) * .5
+			b(w, x, 2.74, s * 6.1, 1.8, .28, .5, DRESSED, false, Vector3.ZERO, "masonry")
+			b(w, x, 1.02, s * 6.16, 1.7, .16, .55, DRESSED, false, Vector3.ZERO, "masonry")
+			for i in 4:
+				if (i + int(x)) % 5 != 0:
+					b(w, x - .48 + i * .32, 1.85, s * 6.12, .04, 1.55, .04, IRON, false, Vector3(0, 0, rng.randf_range(-.03, .03)), "drum")
+			b(w, x, 1.85, s * 6.12, 1.3, .05, .05, IRON)
+		for x in [-9.0, 9.0]:
+			b(w, x + .2, 3.6, s * 6.2, .11, 7.2, .11, IRON, false, Vector3.ZERO, "drum")
 	for x in [-11.0, 11.0]:
 		b(w, x, H + 7.0, -1, 1.1, 3.4, 1.1, BRICK, false, Vector3.ZERO, "masonry")
 	# Cloisons des chambres : 6 au nord, 5 et le hall au sud, couloir de 2,4 m.
@@ -264,7 +326,13 @@ static func _asylum(w, rng: RandomNumberGenerator) -> void:
 		b(w, 0, .1 - k * .0 + .0, 6.8 + k * .45, 4.4 - k * .1, .2 - k * .06, .5, STONE)
 	for s in [-1, 1]:
 		b(w, s * 2.0, 1.6, 7.0, .4, 3.2, .4, STONE, true, Vector3.ZERO, "masonry")
-	b(w, 0, 3.3, 6.9, 5.0, .3, 1.8, STONE)
+	b(w, 0, 3.35, 7.1, 5.4, .3, 2.2, DRESSED, false, Vector3.ZERO, "masonry")
+	for x in [-1.75, 1.75]:
+		b(w, x, 1.7, 7.95, .36, 3.0, .36, DRESSED, true, Vector3.ZERO, "drum")
+		b(w, x, 3.12, 7.95, .56, .16, .56, DRESSED, false, Vector3.ZERO, "masonry")
+	w.p("prism", Vector3(0, 3.5, 7.1), Vector3(5.6, 1.15, 2.2), "8b8378")
+	b(w, 0, 3.36, 8.24, 3.6, .24, .05, "34282b")
+	board(w, "SANATORIUM SAINTE-AGATHE", Vector3(0, 3.36, 8.28), 40, "cfc6ae")
 	for s in [-1, 1]:
 		fence(w, s * 4, 15, s * 19, 15, rng, IRON)
 	dead_tree(w, -9, 11, rng, 8)
@@ -443,8 +511,13 @@ static func _fair(w, rng: RandomNumberGenerator) -> void:
 		wall(w, -1.9, -1.3, 1.9, -1.3, 0, 2.6, .1, BOARD)
 		for s in [-1, 1]:
 			wall(w, s * 1.9, -1.3, s * 1.9, 1.1, 0, 2.6, .1, BOARD)
-		for k in 7:
-			b(w, -1.65 + k * .55, 2.55, 1.6, .54, .05, 1.7, "7a0c10" if k % 2 else "d8d0bc", false, Vector3(.35, 0, 0))
+		for k in 4:
+			w.p("auvent", Vector3(-1.44 + k * .96, 2.55, 1.7), Vector3(.98, .34, 1.8), "7a0c10" if k % 2 else "c8c2b4", Vector3(.35, 0, 0))
+		for s in [-1, 1]:
+			b(w, s * 1.85, 1.3, 1.25, .12, 2.6, .12, OLD)
+		board(w, ["TIR AUX PIPES", "MADAME IRMA", "LES GLACES", "LA FEMME-POISSON"][i], Vector3(0, 3.1, .96), 44, "d8b878")
+		for k in 3:
+			item(w, [["buste", "masque", "caisse"], ["bougeoir", "vase", "livres"], ["miroir", "lanterne", "caisse"], ["seau", "cruche", "panier"]][i][k], Vector3(-1.2 + k * 1.2, 1.0 if k < 2 else .02, 1.05 if k < 2 else -.5), k * .8, Vector3.ONE, false)
 		b(w, 0, 3.1, .9, 3.4, .6, .08, "3a2a20")
 		for k in 5:
 			b(w, -1.3 + k * .65, 1.2, 1.1, .2, .34, .2, ["8a3a2a", "6a5a30", "4a5a6a"][(k + i) % 3], false, Vector3(0, rng.randf(), 0), "barrel")
@@ -452,7 +525,13 @@ static func _fair(w, rng: RandomNumberGenerator) -> void:
 	# Arche d'entrée.
 	for s in [-1, 1]:
 		b(w, s * 3.2, 2.4, 18, .4, 4.8, .4, BOARD, true)
-	b(w, 0, 4.9, 18, 7.4, 1.1, .2, "5a2a24", false, Vector3(0, 0, .05))
+	# Panneau chantourné : planches peintes, cadre, lettres passées.
+	for k in 6:
+		b(w, 0, 4.45 + k * .19, 18, 7.4 - absf(k - 2.0) * .3, .185, .12, ["5a2a24", "5e2c25", "54261f"][k % 3], false, Vector3(0, 0, .05))
+	for y in [4.32, 5.58]:
+		b(w, 0, y, 18.02, 7.6 if y < 5 else 6.5, .12, .2, "3a2a20", false, Vector3(0, 0, .05))
+	board(w, "FOIRE BARNAVE", Vector3(0, 4.94, 18.09), 120, "d8b878", .05)
+	board(w, "FOIRE BARNAVE", Vector3(0, 4.94, 17.91), 120, "d8b878", -.05, PI)
 	for k in 12:
 		w.p("light", Vector3(-3.3 + k * .6, 4.2 + .05 * (k % 2), 18.14), Vector3(.1, .12, .1), "c86a3a")
 	fence(w, 4, 18, 17, 16, rng)
