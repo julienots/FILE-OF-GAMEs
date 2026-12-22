@@ -42,7 +42,7 @@ func _ready() -> void:
 	sk.add_child(at)
 	for x in [-0.040, 0.040]:
 		var h := Fx.halo(at, Vector3.ZERO, 0.11, Color(0.55, 0.72, 1.0, 0.75))
-		var g := sk.get_bone_global_rest(_b["tete"]).affine_inverse() * Vector3(x, 1.858, -0.205)
+		var g := sk.get_bone_global_rest(_b["tete"]).affine_inverse() * Vector3(x, 1.858, -0.245)
 		h.position = g
 		yeux.append(h)
 	fumee = CPUParticles3D.new()

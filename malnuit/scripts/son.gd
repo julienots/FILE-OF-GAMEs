@@ -3,6 +3,7 @@ extends Node
 const Banque = preload("res://kit/son/banque.gd")
 const MAISON := {"claque": 3, "verre": 3, "faience": 3, "bois_brise": 2, "choc_bois": 4, "metal": 3, "chute": 2, "grince_bois": 3, "tremble": 2, "souffle_flamme": 2,
 	"apparition": 2, "chuchote": 4, "passe_mur": 3, "bouton": 1, "effroi": 1, "noeud": 1, "aube": 1, "crepuscule": 1, "allumette": 1, "coeur_noir": 1, "reve_entre": 1, "lueur": 3, "brule": 1, "titre": 1, "brisee": 1}
+const VOIX := {"scream_m": ["cri_3", "cri_4", "mort_3"], "scream_f": ["cri_2", "cri_5", "cri_1", "mort_1"], "gasp_m": ["souffle_2"], "gasp_f": ["souffle_1"]}
 const NAPPES := {"m_nuit": -9.0, "m_jour": -12.0, "m_reve": -7.0, "m_film": -5.0, "m_peur": -8.0, "m_fin": -6.0}
 var _v3: Array[AudioStreamPlayer3D] = []
 var _v2: Array[AudioStreamPlayer] = []
@@ -40,6 +41,11 @@ func volumes() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Monde"), linear_to_db(maxf(0.0001, Etat.reglages["sons"])))
 
 func _flux(k: String) -> AudioStream:
+	if VOIX.has(k):
+		var l: Array = VOIX[k]
+		var f := "res://kit/son/%s.ogg" % l[randi() % l.size()]
+		if not _s.has(f): _s[f] = load(f)
+		return _s[f]
 	if MAISON.has(k):
 		var n: int = MAISON[k]
 		var i := randi() % n
@@ -54,7 +60,7 @@ func joue(k: String, pos = null, db := 0.0, ton := 1.0) -> void:
 	if k == "porte": k = "creak"
 	var f := _flux(k)
 	if f == null: return
-	var g := (Banque.gain(k) if not MAISON.has(k) else 0.0) + db
+	var g := (Banque.gain(k) if not MAISON.has(k) and not VOIX.has(k) else 0.0) + db
 	var h := ton * randf_range(0.94, 1.06)
 	if pos == null:
 		var p := _v2[_i2]

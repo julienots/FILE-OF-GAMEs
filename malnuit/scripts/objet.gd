@@ -110,6 +110,11 @@ func eteindre() -> void:
 	Fx.bouffee(self, to_global(centre), Color(0.6, 0.62, 0.66, 0.35), 8, 0.3, 1.8, 0.35)
 	if maison: maison.vitres()
 
+func eteindre_vite() -> void:
+	if not allume: return
+	allume = false
+	_feu.visible = false; _halo.visible = false; lumiere.visible = false
+
 func allumer() -> void:
 	if allume or detruit: return
 	allume = true

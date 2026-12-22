@@ -10,6 +10,7 @@ var reverberes: Array[Objet] = []
 var astar := AStar3D.new()
 var ids := {}              # "maison:noeud" -> id
 var rue: Array[int] = []
+var flaneries: Array[Dictionary] = []
 var soleil: DirectionalLight3D
 var env: Environment
 var ciel: ShaderMaterial
@@ -51,6 +52,7 @@ func _ciel() -> void:
 	var we := WorldEnvironment.new()
 	env = Environment.new()
 	we.environment = env
+	env.set_meta("noeud", we)
 	add_child(we)
 	ciel = ShaderMaterial.new()
 	ciel.shader = preload("res://kit/sky/sky.gdshader")
@@ -382,6 +384,19 @@ func _chemins() -> void:
 		astar.connect_points(de, tri[0])
 		astar.connect_points(de, tri[1])
 
+	for q in [[-2.0, 2.1], [-4.1, 0.2], [0.1, -0.6], [1.4, 1.9], [-6.0, 0.6], [-27.0, -2.4], [12.0, 2.5], [21.0, -2.4], [33.0, 2.4], [45.0, 4.6]]:
+		var p := Vector3(q[0], 0, zr(q[0]) + q[1])
+		var b := rue[0]
+		for r in rue:
+			if astar.get_point_position(r).distance_to(p) < astar.get_point_position(b).distance_to(p): b = r
+		var v := puits - p
+		flaneries.append({"id": b, "pos": p, "cap": atan2(-v.x, -v.z)})
+
+func maison_proche(p: Vector3) -> Maison:
+	for m in maisons:
+		if Vector2(p.x - m.position.x, p.z - m.position.z).length() < 9.0: return m
+	return null
+
 func chemin(de: Vector3, dans: Maison, vers: int) -> PackedVector3Array:
 	## Chemin depuis une position : on ne part que d'un point de la même pièce, jamais à travers un mur.
 	var meilleur := -1
@@ -434,7 +449,7 @@ func _process(dt: float) -> void:
 		r.lumiere.visible = r.allume and d < 34.0
 		if r.lumiere.visible: l.append([d + 3.0, r.lumiere])
 	l.sort_custom(func(a, b): return a[0] < b[0])
-	var nb: int = [0, 1, 3][qualite]
+	var nb: int = [0, 0, 2][qualite]
 	for i in l.size(): l[i][1].shadow_enabled = i < nb and l[i][0] < 12.0
 
 func regler_qualite(q: int) -> void:
@@ -445,3 +460,8 @@ func regler_qualite(q: int) -> void:
 	env.glow_enabled = q > 0
 	env.glow_intensity = 0.55; env.glow_strength = 0.9; env.glow_bloom = 0.04; env.glow_hdr_threshold = 0.95
 	for h in get_tree().get_nodes_in_group("herbes"): h.visible = q > 0
+
+func retablir() -> void:
+	## Au retour d'un rêve, le ciel et la brume du bourg reprennent leur place.
+	var we: WorldEnvironment = env.get_meta("noeud")
+	we.environment = env

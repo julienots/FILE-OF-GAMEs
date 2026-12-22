@@ -141,6 +141,10 @@ for v in bm.verts:
     hc.append((max(.04, ao), 1, g)); m = ss(-.50, -.68, z) if True else 0; hw.append({'machoire': m, 'tete': 1-m})
 bm.verts.ensure_lookup_table(); hv = [tuple(v.co) for v in bm.verts]; hf = [tuple(v.index for v in f.verts) for f in bm.faces]; bm.free()
 tete = objet('tete', hv, hf, hw, hc)
+# UV du visage : direction depuis le centre du crâne, pour peindre bouche et orbites au pixel dans la matière.
+uvl = tete.data.uv_layers.new(name='UVMap')
+for lp in tete.data.loops:
+    co = Vector(hv[lp.vertex_index])-C; dz = co.z/(.135*(1.32 if co.z < 0 else 1)); uvl.data[lp.index].uv = (co.x/.098*.5+.5, dz*.5+.5)
 # ---------------------------------------------------------------- bras : tubes à sections variables, phalanges noueuses
 bv, bf, bc, bw = [], [], [], []
 def tube(pts, rs, ws, R=9, bout=True):

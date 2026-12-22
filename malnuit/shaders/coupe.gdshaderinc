@@ -12,3 +12,22 @@ float coupe(vec3 v, vec3 g, float r){
 	float bord=r*(1.0+0.07*sin(ang*5.0+TIME*0.7)+0.05*sin(ang*11.0-TIME*1.1));
 	return 1.0-smoothstep(bord*0.72,bord,length((a-b)*vec2(0.8,1.0))*k);
 }
+
+// Tranche : la pièce où se trouve la Malnuit est une boîte (centre + lacet, demi-tailles + marche).
+// Tout ce qui est entre l'œil et l'entrée de la boîte s'efface, comme une maison de poupée.
+global uniform vec4 tranche_c;
+global uniform vec4 tranche_d;
+vec3 tranche_loc(vec3 w){
+	vec3 p=w-tranche_c.xyz; float s=sin(tranche_c.w),c=cos(tranche_c.w);
+	return vec3(c*p.x-s*p.z,p.y,s*p.x+c*p.z);
+}
+bool tranche(vec3 w,vec3 oeil){
+	if(tranche_d.w<.5) return false;
+	vec3 o=tranche_loc(oeil), d=tranche_loc(w)-o, h=tranche_d.xyz;
+	if(all(lessThan(abs(o),h))) return false;
+	vec3 i=1./(abs(d)+1e-5)*(step(0.,d)*2.-1.);
+	vec3 a=(-h-o)*i,b=(h-o)*i;
+	vec3 mi=min(a,b),ma=max(a,b);
+	float e=max(max(mi.x,mi.y),mi.z),s=min(min(ma.x,ma.y),ma.z);
+	return e<s&&e>.995;
+}

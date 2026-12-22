@@ -53,6 +53,14 @@ spectre={
 "type": "vec4",
 "value": Vector4(0, -100, 0, 0)
 }
+tranche_c={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+tranche_d={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
+}
 vision={
 "type": "float",
 "value": 0.0

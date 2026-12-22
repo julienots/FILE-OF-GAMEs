@@ -25,7 +25,8 @@ void vertex(){
 	gv=(VIEW_MATRIX*vec4(spectre.xyz,1.)).xyz;
 }
 void fragment(){
-	float k=coupe(VERTEX,gv,spectre.w);
+	if(tranche(wp,CAMERA_POSITION_WORLD)) discard;
+	float k=tranche_d.w>.5?0.:coupe(VERTEX,gv,spectre.w);
 	if(k>0.0&&coupe_bruit(FRAGCOORD.xy)<k) discard;
 	vec3 a=texture(couleur,vec3(UV,layer)).rgb;
 	vec3 nr=texture(relief,vec3(UV,layer)).rgb;

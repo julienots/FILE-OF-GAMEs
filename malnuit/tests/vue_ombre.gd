@@ -7,7 +7,7 @@ func _ready():
 	var l := OmniLight3D.new(); l.position = Vector3(1.0, 2.0, -2.2); l.light_color = Color("ffb066"); l.light_energy = 1.5; add_child(l)
 	var o := Ombre.new(); add_child(o)
 	var cam := Camera3D.new(); cam.fov = 45; add_child(cam)
-	var vues := [["a", 180, 3.6, 1.2, 0.0, Vector3.ZERO, ""], ["b", 215, 3.6, 1.3, 0.0, Vector3(0, 0, -4), ""], ["c", 20, 3.8, 1.6, 0.0, Vector3(0, 0, -5), ""], ["d", 180, 1.0, 1.85, 0.0, Vector3.ZERO, ""], ["e", 170, 3.4, 1.4, 1.0, Vector3.ZERO, ""], ["f", 195, 1.3, 1.95, 1.0, Vector3.ZERO, ""], ["g", 120, 3.4, 1.4, 0.0, Vector3.ZERO, "tendre"], ["h", 150, 3.4, 1.4, 0.0, Vector3.ZERO, "griffer"]]
+	var vues := [["a", 180, 3.6, 1.2, 0.0, Vector3.ZERO, ""], ["b", 215, 3.6, 1.3, 0.0, Vector3(0, 0, -4), ""], ["c", 20, 3.8, 1.6, 0.0, Vector3(0, 0, -5), ""], ["d", 180, 1.0, 1.85, 0.0, Vector3.ZERO, ""], ["e", 170, 3.4, 1.4, 1.0, Vector3.ZERO, ""], ["f", 190, 1.15, 2.05, 1.0, Vector3.ZERO, ""], ["g", 120, 3.4, 1.4, 0.0, Vector3.ZERO, "tendre"], ["h", 150, 3.4, 1.4, 0.0, Vector3.ZERO, "griffer"]]
 	for v in vues:
 		o.colere = v[4]; o.vitesse = v[5]
 		var a := deg_to_rad(v[1])

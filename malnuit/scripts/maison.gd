@@ -14,6 +14,7 @@ const COUPLES := ["boulanger", "notaire", "garde"]
 var d: Dictionary
 var pieces: Array[Dictionary] = []
 var objets: Array[Objet] = []
+var portes: Array[Objet] = []
 var noeuds := {}
 var liens: Array = []
 var places: Array[Dictionary] = []
@@ -575,6 +576,7 @@ func _porte(gond: Vector3, yaw: float, l: float, h: float, tint: Color, piece: i
 	o.centre = V(l / 2, 1.0, 0)
 	o.sens = (-1.0 if mir else 1.0) * (1.0 if entree else -1.0)
 	o.entree = entree
+	portes.append(o)
 	dedans.add_child(o) if not entree else facade.add_child(o)
 	o.pret()
 	objets.append(o)
