@@ -37,6 +37,7 @@ func _ready() -> void:
 		holes.append(Vector4(z[0].x, z[0].z, z[1] - 1.0, 0))
 	holes.append(Vector4(WORLD.LAKE.x, WORLD.LAKE.z, 10.5, 0))
 	holes.append(Vector4(WORLD.LAIR.x, WORLD.LAIR.z, 8.0, 0))
+	holes.append(Vector4(WORLD.MINE_ROOM.x, WORLD.MINE_ROOM.z, 8.5, 0))
 	m.set_shader_parameter("holes", holes)
 	m.set_shader_parameter("atlas", load("res://kit/flora/leaf_col.png"))
 	var rects := PackedVector4Array()

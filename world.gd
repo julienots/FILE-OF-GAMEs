@@ -90,10 +90,13 @@ static func river_x(z: float) -> float:
 static func in_river(pt: Vector3, margin := 0.0) -> bool:
 	return absf(pt.x - river_x(pt.z)) < 5.0 + margin
 
+## Salle du fond de la mine : elle dépasse du cercle dégagé de son lieu.
+const MINE_ROOM := Vector3(-74, 0, 318)
+
 static func wild_clearing(pt: Vector3) -> bool:
 	## Lieux hors du bourg et leurs sentiers (pas d'arbre dessus).
 	# Abords de Saint-Gral défrichés sur 22 m (champs, v10).
-	if in_town(pt, 22.0) or in_river(pt, 2.5):
+	if in_town(pt, 22.0) or in_river(pt, 2.5) or Vector2(pt.x - MINE_ROOM.x, pt.z - MINE_ROOM.z).length() < 9.0:
 		return true
 	for k in ZONES:
 		var z: Array = ZONES[k]

@@ -152,6 +152,15 @@ func _build_asylum(n: Node3D) -> void:
 	_figure.position = Vector3(15.6, .08, 0)
 	_figure.visible = false
 
+static func _baked(nom: String, rough: float) -> StandardMaterial3D:
+	## Matière cuite d'un accessoire de kit/haunt.
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://kit/haunt/%s_col.jpg" % nom)
+	m.normal_enabled = true
+	m.normal_texture = load("res://kit/haunt/%s_nor.jpg" % nom)
+	m.roughness = rough
+	return m
+
 static func _straw_man() -> Mesh:
 	var scene: Node = (load("res://kit/haunt/epouvantail.glb") as PackedScene).instantiate()
 	var mesh: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
@@ -161,12 +170,8 @@ static func _straw_man() -> Mesh:
 func _build_farm(n: Node3D) -> void:
 	var coats := []
 	for tint in [Color(1, 1, 1), Color(1.0, .86, .72), Color(.82, .92, .82), Color(.80, .82, .92)]:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = load("res://kit/haunt/epouvantail_col.jpg")
+		var mat := _baked("epouvantail", .92)
 		mat.albedo_color = tint
-		mat.normal_enabled = true
-		mat.normal_texture = load("res://kit/haunt/epouvantail_nor.jpg")
-		mat.roughness = .92
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		coats.append(mat)
 	for i in 8:
@@ -220,47 +225,31 @@ func _build_fair(n: Node3D) -> void:
 	_carousel = Node3D.new()
 	_carousel.position = Vector3(0, 0, 4)
 	n.add_child(_carousel)
-	var st := R.begin()
-	var red := Color("6e1a1a")
-	var cream := Color("b8a888")
-	R.rod(st, Vector3(0, .02, 0), Vector3(0, .36, 0), 4.4, 4.3, Color("4a3426"), 28)
-	R.rod(st, Vector3(0, .36, 0), Vector3(0, 3.7, 0), .7, .62, cream, 14)
-	for k in 28:
-		var a := TAU * k / 28.0
-		var b := TAU * (k + 1) / 28.0
-		var pa := Vector3(cos(a) * 4.5, 3.7, sin(a) * 4.5)
-		var pb := Vector3(cos(b) * 4.5, 3.7, sin(b) * 4.5)
-		var col := red if k % 2 else cream
-		st.set_color(col)
-		R._tri(st, pa, Vector3(0, 5.3, 0), pb)
-		R._tri(st, pa, pb, pb + Vector3.DOWN * .5)
-		R._tri(st, pa, pb + Vector3.DOWN * .5, pa + Vector3.DOWN * .5)
-	R.part(_carousel, st)
+	# Charpente et chevaux de bois : tools/assets/make_carousel.py.
+	var mat := _baked("manege", .55)
+	var made := {}
+	var scene: Node = (load("res://kit/haunt/manege.glb") as PackedScene).instantiate()
+	for m in scene.find_children("*", "MeshInstance3D", true, false):
+		made[String(m.name)] = m.mesh
+	scene.free()
+	var frame := MeshInstance3D.new()
+	frame.mesh = made["manege"]
+	frame.material_override = mat
+	_carousel.add_child(frame)
+	var coats := [mat, mat.duplicate(), mat.duplicate(), mat.duplicate()]
+	for k in [1, 2, 3]:
+		coats[k].albedo_color = [Color.WHITE, Color(.42, .34, .30), Color(.86, .66, .50), Color(.66, .72, .74)][k]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var h := Node3D.new()
 		h.position = Vector3(cos(a) * 3.2, 0, sin(a) * 3.2)
 		h.rotation.y = -a
 		_carousel.add_child(h)
-		var s := R.begin()
-		var coat: Color = [Color("a89c86"), Color("3a3230"), Color("7a5a44"), Color("8a8478")][k % 4]
-		R.rod(s, Vector3(0, -1.0, 0), Vector3(0, 2.8, 0), .03, .03, Color("8a6a34"), 6)
-		R.rod(s, Vector3(0, .05, -.45), Vector3(0, .1, .0), .22, .25, coat, 11, .85)
-		R.rod(s, Vector3(0, .1, 0), Vector3(0, .12, .45), .25, .2, coat, 11, .85)
-		R.rod(s, Vector3(0, .15, .4), Vector3(0, .62, .72), .17, .1, coat, 10, .7)
-		R.rod(s, Vector3(0, .62, .68), Vector3(0, .42, 1.06), .115, .06, coat, 10, .8)
-		for e in [-1, 1]:
-			R.rod(s, Vector3(e * .05, .7, .7), Vector3(e * .07, .86, .7), .03, .006, coat, 5)
-			R.rod(s, Vector3(e * .085, .6, .8), Vector3(e * .1, .6, .81), .022, .016, Color("0a0505"), 7)
-		for e in 5:
-			R.rod(s, Vector3(0, .3 + e * .1, .42 + e * .06), Vector3(0, .34 + e * .09, .24 + e * .06), .035, .01, Color("1c1614"), 5)
-		for g in [[-.12, .4, .35], [.12, .45, .15], [-.12, -.4, -.3], [.12, -.45, -.12]]:
-			var knee := Vector3(g[0], -.22, g[1] + g[2] * .6)
-			R.rod(s, Vector3(g[0], .02, g[1]), knee, .085, .05, coat, 7)
-			R.rod(s, knee, knee + Vector3(0, -.33, -g[2] * .5), .045, .035, coat, 7)
-		R.rod(s, Vector3(0, .12, -.6), Vector3(0, -.4, -.85), .07, .01, Color("1c1614"), 6)
-		R.rod(s, Vector3(0, .32, -.18), Vector3(0, .34, .2), .2, .18, red, 9, .4)
-		R.part(h, s)
+		var body := MeshInstance3D.new()
+		body.mesh = made["cheval"]
+		body.material_override = coats[k % 4]
+		body.rotation.y = PI * .5
+		h.add_child(body)
 		_horses.append(h)
 
 func _build_mine(n: Node3D) -> void:
@@ -275,6 +264,14 @@ func _build_mine(n: Node3D) -> void:
 			_eyes.append(m)
 
 func _build_marsh(n: Node3D) -> void:
+	var linens := []
+	for tint in [Color(.92, .84, .68), Color(.70, .66, .54), Color(.60, .62, .50)]:
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load("res://kit/haunt/drap.jpg")
+		m.albedo_color = tint
+		m.uv1_scale = Vector3(2, 3, 1)
+		m.roughness = .7
+		linens.append(m)
 	for i in 6:
 		var a := TAU * i / 6.0 + .25
 		var d := 7.0 if i % 2 else 11.0
@@ -282,19 +279,18 @@ func _build_marsh(n: Node3D) -> void:
 		h.position = Vector3(cos(a) * d + 1.0, 5.4, sin(a) * d)
 		n.add_child(h)
 		var st := R.begin()
-		R.rod(st, Vector3.ZERO, Vector3(0, -2.4, 0), .02, .02, ROPE, 5)
-		# Corps enveloppé dans son drap, sanglé ; les pieds à un mètre de l'eau.
-		var sheet := [Color("7d7866"), Color("6a6454"), Color("585a4c")][i % 3] as Color
-		R.rod(st, Vector3(0, -2.4, .02), Vector3(0, -2.68, .04), .07, .12, sheet, 10)
-		R.rod(st, Vector3(0, -2.68, .04), Vector3(0, -3.05, 0), .12, .22, sheet, 10, .75)
-		R.rod(st, Vector3(0, -3.05, 0), Vector3(0, -3.7, 0), .22, .17, sheet, 10, .75)
-		R.rod(st, Vector3(0, -3.7, 0), Vector3(0, -4.4, .02), .17, .07, sheet, 10, .75)
-		for k in 4:
-			var y := -2.9 - k * .42
-			R.rod(st, Vector3(0, y, 0), Vector3(0, y - .05, 0), .215 - k * .02, .215 - k * .02, ROPE, 10, .76)
-		for k in 5:
-			R.rod(st, Vector3(-.05 + k * .025, -4.38, 0), Vector3(-.09 + k * .045, -4.75 - .06 * (k % 2), .02), .018, .004, sheet, 4)
+		R.rod(st, Vector3.ZERO, Vector3(0, -2.62, 0), .017, .017, ROPE, 6)
+		for k in 3:
+			var y := -3.02 - k * .5
+			R.rod(st, Vector3(0, y, 0), Vector3(.01, y - .035, 0), .272 - k * .035, .272 - k * .035, ROPE, 14, .74)
 		R.part(h, st)
+		# Corps cousu dans son drap (surface.gd shroud) ; la nuque casse sous la corde.
+		var corpse := MeshInstance3D.new()
+		corpse.mesh = preload("res://kit/surface.gd").shroud()
+		corpse.position = Vector3(-.06, -3.52, 0)
+		corpse.scale = Vector3(1.95, 1.95, 1.95)
+		corpse.material_override = linens[i % 3]
+		h.add_child(corpse)
 		_hung.append(h)
 
 func _build_ferry(n: Node3D) -> void:
