@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bwufqehrxiuoy"
-path="res://.godot/imported/grand_noye_diff.png-ce6a4b27fc417ac21ad74419e034c49e.ctex"
+path.s3tc="res://.godot/imported/grand_noye_diff.png-ce6a4b27fc417ac21ad74419e034c49e.s3tc.ctex"
+path.etc2="res://.godot/imported/grand_noye_diff.png-ce6a4b27fc417ac21ad74419e034c49e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://kit/beasts/grand_noye_diff.png"
-dest_files=["res://.godot/imported/grand_noye_diff.png-ce6a4b27fc417ac21ad74419e034c49e.ctex"]
+dest_files=["res://.godot/imported/grand_noye_diff.png-ce6a4b27fc417ac21ad74419e034c49e.s3tc.ctex", "res://.godot/imported/grand_noye_diff.png-ce6a4b27fc417ac21ad74419e034c49e.etc2.ctex"]
 
 [params]
 
