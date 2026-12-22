@@ -3,7 +3,7 @@ extends RefCounted
 const BODIES := {
 	"anselme": {"sex": "m", "scale": 1.03271, "lift": 0.00784, "height": 1.81, "eye": Vector3(-0.0301, 1.6944, -0.1303), "tris": 5907, "far": 1350},
 	"bourgeois": {"sex": "m", "scale": 0.99536, "lift": 0.00303, "height": 1.76, "eye": Vector3(-0.0296, 1.6333, -0.1268), "tris": 5837, "far": 1350},
-	"bourgeoise": {"sex": "f", "scale": 0.89617, "lift": 0.00807, "height": 1.67, "eye": Vector3(-0.0297, 1.5533, -0.1242), "tris": 6040, "far": 1350},
+	"bourgeoise": {"sex": "f", "scale": 0.89617, "lift": 0.00807, "height": 1.67, "eye": Vector3(-0.0297, 1.5533, -0.1242), "tris": 5888, "far": 1349},
 	"chasseur": {"sex": "m", "scale": 1.04526, "lift": 0.00287, "height": 1.83, "eye": Vector3(-0.031, 1.714, -0.1336), "tris": 5833, "far": 1350},
 	"chasseuse": {"sex": "f", "scale": 0.93703, "lift": 0.0076, "height": 1.72, "eye": Vector3(-0.031, 1.605, -0.1282), "tris": 5830, "far": 1350},
 	"domestique": {"sex": "f", "scale": 0.89029, "lift": 0.00661, "height": 1.63, "eye": Vector3(-0.0294, 1.5241, -0.1204), "tris": 5918, "far": 1350},
@@ -12,7 +12,7 @@ const BODIES := {
 	"forgeron": {"sex": "m", "scale": 1.03182, "lift": 0.00102, "height": 1.8, "eye": Vector3(-0.0305, 1.6918, -0.1321), "tris": 5823, "far": 1350},
 	"garde": {"sex": "m", "scale": 1.02635, "lift": -0.00313, "height": 1.79, "eye": Vector3(-0.0303, 1.6818, -0.1324), "tris": 5837, "far": 1350},
 	"grandmere": {"sex": "f", "scale": 0.83714, "lift": 0.01744, "height": 1.55, "eye": Vector3(-0.028, 1.4454, -0.1387), "tris": 5905, "far": 1349},
-	"heritier": {"sex": "m", "scale": 1.02476, "lift": -0.00593, "height": 1.79, "eye": Vector3(-0.0301, 1.679, -0.1326), "tris": 5837, "far": 1350},
+	"heritier": {"sex": "m", "scale": 1.02476, "lift": -0.00593, "height": 1.79, "eye": Vector3(-0.0301, 1.679, -0.1326), "tris": 5839, "far": 1350},
 	"heritiere": {"sex": "f", "scale": 0.90442, "lift": 0.00592, "height": 1.66, "eye": Vector3(-0.0298, 1.5489, -0.1203), "tris": 5950, "far": 1350},
 	"jeune": {"sex": "m", "scale": 1.0127, "lift": -0.00495, "height": 1.77, "eye": Vector3(-0.0298, 1.6588, -0.1308), "tris": 5236, "far": 1350},
 	"paysan": {"sex": "m", "scale": 0.9858, "lift": -0, "height": 1.72, "eye": Vector3(-0.0291, 1.6162, -0.1265), "tris": 5836, "far": 1350},

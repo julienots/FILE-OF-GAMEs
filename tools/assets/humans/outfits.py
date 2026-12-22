@@ -36,8 +36,8 @@ def bourgeois(w):
     w.skirt(C(WOOL, "26252a", .3, .15, ground=.1), bottom=w.T.knee + .04, flare=.09, pleats=0, depth=0, opening=.38, tris=560, weight="coat", name="basque", over=.010); w.collar(C(VELVET, "1c1a1e", .3, .1, ground=0), .045, .035, gap=.024, open_=.75)
     w.scarf(C(SATIN, "3a1a1c", .3, .05, ground=0), tails=False, tris=170, fat=.011, r=.056)
 def bourgeoise(w):
-    w.boots(L("120f0e", .3, .1, .1), .36, tris=300); w.skirt(C(VELVET, "2e1520", .3, .15, ground=.15, rough=.75), flare=.26, pleats=26, depth=.016, train=.10, tris=1500, bottom=.03)
-    b = w.bodice(C(VELVET, "2e1520", .3, .1, ground=0, rough=.75), "corsage", ample=.013, over_arm=True, sleeve=.012, bottom=w.T.waist - .03, tris=820, points=.05); w.buttons(b, "8b7236", 11, w.T.waist - .02, w.T.neck - .05, r=.005)
+    w.boots(L("120f0e", .3, .1, .1), .36, tris=300); w.skirt(C(VELVET, "2e1520", .3, .15, ground=.15, rough=.75), flare=.26, pleats=26, depth=.016, train=.10, tris=1380, bottom=.03)
+    b = w.bodice(C(VELVET, "2e1520", .3, .1, ground=0, rough=.75), "corsage", ample=.013, over_arm=True, sleeve=.012, bottom=w.T.waist - .03, tris=700, points=.05); w.buttons(b, "8b7236", 11, w.T.waist - .02, w.T.neck - .05, r=.005)
     w.collar(C("quatrefoil_jacquard_fabric", "c9bda6", .15, .05, ground=0, tint=0), .034, .0, gap=.010, open_=.10); w.waistband(C(SATIN, "1a1014", .3, .05, ground=0), h=.045)
 def heritier(w):
     w.trousers(C(WOOL, "4a4640", .3, .1, ground=.1), leg=.020, bottom=.06); w.boots(L("1a1310", .3, .1, .1), .14, tris=240)

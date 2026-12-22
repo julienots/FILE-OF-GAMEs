@@ -40,7 +40,11 @@ var _horses: Array[Node3D] = []
 var _spin := 0.0
 var _chair: Node3D
 var _figure: Node3D
+const AXLE_Y := .835          # rail (.235) + rayon des roues motrices
 var _train: Node3D
+var _axles: Array[Node3D] = []
+var _plume: CPUParticles3D
+var _rods: Array[Node3D] = []
 var _beam: SpotLight3D
 var _walker: Node3D               # la silhouette des bois
 var _walk_next := 50.0
@@ -190,36 +194,177 @@ func _build_farm(n: Node3D) -> void:
 		c.add_child(m)
 		_crows.append(c)
 
+static func train_meshes() -> Dictionary:
+	## Pièces du convoi par nom ; l'épave de farlands.gd est montée avec les mêmes.
+	var made := {}
+	var scene: Node = (load("res://kit/haunt/train.glb") as PackedScene).instantiate()
+	for m in scene.find_children("*", "MeshInstance3D", true, false):
+		made[String(m.name)] = m.mesh
+	scene.free()
+	return made
+
 func _build_station(n: Node3D) -> void:
 	_train = Node3D.new()
 	_train.visible = false
 	n.add_child(_train)
-	var warm := R.glow(Color("ffb468"), 1.6)
+	# Locomotive, voitures et voyageurs : tools/assets/make_train.py. Nez en z = 0, tout le convoi derrière.
+	var made := train_meshes()
+	var shroud := _baked("train", .9)
+	shroud.cull_mode = BaseMaterial3D.CULL_DISABLED
+	shroud.albedo_color = Color(.55, .6, .6)
+	var mat := _baked("train", .5)
+	mat.metallic_specular = .6
+	var put := func(nom: String, at: Vector3, shadow := true) -> MeshInstance3D:
+		var m := MeshInstance3D.new()
+		m.mesh = made[nom]
+		m.material_override = mat
+		m.position = at
+		if not shadow:
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_train.add_child(m)
+		return m
+	put.call("loco", Vector3.ZERO)
+	for k in 3:
+		_axles.append(put.call("essieu", Vector3(0, AXLE_Y, -2.2 - k * 1.35), false))
+	for side in [-1, 1]:
+		_rods.append(put.call("bielle", Vector3(side * .94, AXLE_Y, -2.2), false))
+	# Lumière des compartiments : un fond de toile chaude, contre lequel les têtes se découpent.
+	var lit := PlaneMesh.new()
+	lit.size = Vector2(8.3, 1.0)
+	lit.orientation = PlaneMesh.FACE_X
+	var halo := GradientTexture2D.new()      # une lampe à pétrole par compartiment
+	halo.width = 64
+	halo.height = 64
+	halo.fill = GradientTexture2D.FILL_RADIAL
+	halo.fill_from = Vector2(.5, .28)
+	halo.fill_to = Vector2(1.05, .9)
+	halo.gradient = Gradient.new()
+	halo.gradient.set_color(0, Color("ffd28a"))
+	halo.gradient.set_color(1, Color("241006"))
+	halo.gradient.add_point(.12, Color("ff9a3c"))
+	halo.gradient.add_point(.5, Color("8a3c12"))
+	var warm := StandardMaterial3D.new()
+	warm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	warm.albedo_texture = halo
+	warm.uv1_scale = Vector3(5, 1, 1)
+	warm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for car in 5:
-		for k in 5:
-			for s in [-1, 1]:
-				var st := R.begin()
-				R.rod(st, Vector3(0, -.35, 0), Vector3(0, .35, 0), .5, .5, Color.WHITE, 4, .03)
-				var m := R.part(_train, st, Vector3(s * 1.3, 2.2, -8.0 - car * 10.5 - k * 1.7), warm)
-				m.rotation.y = PI * .5
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# Les voyageurs : des têtes noires derrière les vitres, toutes tournées du même côté.
-		var ps := R.begin()
-		for k in 5:
-			R.rod(ps, Vector3(.6, 1.75, -8.0 - car * 10.5 - k * 1.7), Vector3(.6, 2.2, -8.0 - car * 10.5 - k * 1.7), .24, .13, INK, 8)
-			R.rod(ps, Vector3(.6, 2.2, -8.0 - car * 10.5 - k * 1.7), Vector3(.6, 2.44, -8.0 - car * 10.5 - k * 1.7), .11, .08, INK, 8)
-		R.part(_train, ps)
+		var z := -11.9 - car * 10.5
+		var wagon: MeshInstance3D = put.call("voiture", Vector3(0, 0, z))
+		wagon.rotation.y = PI      # les voyageurs regardent le quai
+		put.call("portes", Vector3(0, 0, z), false)
+		var folk: MeshInstance3D = put.call("voyageurs", Vector3(0, 0, z), false)
+		folk.rotation.y = PI
+		folk.material_override = shroud
+		var back := MeshInstance3D.new()
+		back.mesh = lit
+		back.material_override = warm
+		back.position = Vector3(.0, 2.2, z)
+		back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_train.add_child(back)
+	_plume = _smoke()
+	_plume.emitting = false
+	_train.add_child(_plume)
 	_beam = SpotLight3D.new()
 	_beam.light_color = Color("ffe2b0")
 	_beam.light_energy = 14.0
 	_beam.spot_range = 70.0
 	_beam.spot_angle = 22.0
-	_beam.position = Vector3(0, 2.6, 0)
-	_beam.rotation.y = PI
+	_beam.position = Vector3(0, 2.72, .06)
+	_beam.rotation = Vector3(-.07, PI, 0)
 	_train.add_child(_beam)
 	var eye := R.begin()
-	R.rod(eye, Vector3(0, 2.6, .0), Vector3(0, 2.6, .1), .35, .35, Color.WHITE, 14)
+	R.rod(eye, Vector3(0, 2.72, -.03), Vector3(0, 2.72, .0), .19, .19, Color.WHITE, 16)
 	R.part(_train, eye, Vector3.ZERO, R.glow(Color("ffe2b0"), 6.0))
+	var flare := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(5.5, 5.5)
+	var soft := StandardMaterial3D.new()
+	soft.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	soft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	soft.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	soft.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	soft.disable_fog = true
+	var ray := GradientTexture2D.new()
+	ray.fill = GradientTexture2D.FILL_RADIAL
+	ray.fill_from = Vector2(.5, .5)
+	ray.fill_to = Vector2(1.0, .5)
+	ray.gradient = Gradient.new()
+	ray.gradient.set_color(0, Color(.95, .78, .5))
+	ray.gradient.set_color(1, Color.BLACK)
+	ray.gradient.add_point(.10, Color(.42, .31, .18))
+	ray.gradient.add_point(.38, Color(.085, .06, .034))
+	soft.albedo_texture = ray
+	quad.material = soft
+	flare.mesh = quad
+	flare.position = Vector3(0, 2.72, .25)
+	flare.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_train.add_child(flare)
+
+func _roll(z: float) -> void:
+	## Les roues mordent le rail ; les bielles tournent avec leur maneton, calées à 90° d'un côté à l'autre.
+	var a := z / .60
+	for w in _axles:
+		w.rotation.x = a
+	for i in 2:
+		var q := a + (0.0 if i == 1 else PI * .5)
+		_rods[i].position = Vector3(_rods[i].position.x, AXLE_Y + cos(q) * .30, -2.2 + sin(q) * .30)
+
+func _smoke() -> CPUParticles3D:
+	## Panache couché par la vitesse : bouffées rondes, éclairées de rouge par le foyer puis grises.
+	var c := CPUParticles3D.new()
+	c.position = Vector3(0, 3.7, -.92)
+	c.amount = 46
+	c.lifetime = 2.6
+	c.local_coords = false
+	c.direction = Vector3.UP
+	c.spread = 14.0
+	c.initial_velocity_min = 2.2
+	c.initial_velocity_max = 4.0
+	c.gravity = Vector3(0, .5, 0)
+	c.damping_min = .8
+	c.damping_max = 1.4
+	c.angle_max = 360.0
+	c.angular_velocity_max = 24.0
+	c.scale_amount_min = .8
+	c.scale_amount_max = 1.5
+	var grow := Curve.new()
+	grow.max_value = 5.0
+	grow.add_point(Vector2(0, .8))
+	grow.add_point(Vector2(1, 4.6))
+	c.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(.42, .20, .11, 0))
+	fade.set_color(1, Color(.12, .13, .15, 0))
+	fade.add_point(.06, Color(.40, .21, .13, .34))
+	fade.add_point(.22, Color(.17, .165, .175, .36))
+	c.color_ramp = fade
+	var quad := QuadMesh.new()
+	var puff := StandardMaterial3D.new()
+	puff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	puff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	puff.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	puff.vertex_color_use_as_albedo = true
+	puff.albedo_texture = _puff()
+	quad.material = puff
+	c.mesh = quad
+	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return c
+
+static func _puff() -> ImageTexture:
+	## Bouffée : disque flou rongé par un bruit.
+	var noise := FastNoiseLite.new()
+	noise.seed = 23
+	noise.frequency = .035
+	noise.fractal_octaves = 4
+	var img := Image.create(96, 96, true, Image.FORMAT_RGBA8)
+	for y in 96:
+		for x in 96:
+			var d := Vector2(x - 47.5, y - 47.5).length() / 47.5
+			var n := noise.get_noise_2d(x, y)
+			img.set_pixel(x, y, Color(.8 + .4 * n, .8 + .4 * n, .8 + .4 * n, clampf((1.0 - d) * 1.7 + n * .9 * (1.0 - d * .6) - .12, 0.0, 1.0) * smoothstep(1.0, .75, d)))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 func _build_fair(n: Node3D) -> void:
 	_carousel = Node3D.new()
@@ -516,8 +661,11 @@ func _station(dt: float, l: Vector3, p: Vector3, m: Dictionary, night: bool) -> 
 				m["t"] = 0.0
 				_train.position = Vector3(0, 0, -105)
 				_train.visible = true
+				_plume.restart()      # sinon les bouffées figées pendant l'attente ressortent en noir
+				_plume.emitting = true
 		2:
 			_train.position.z += dt * 27.0
+			_roll(_train.position.z)
 			var z := _train.position.z
 			hunt.player.shake = maxf(hunt.player.shake, clampf(.5 - absf(z - l.z) * .012, 0.0, .5))
 			if absf(l.x) < 1.7 and l.z < z + 1.0 and l.z > z - 55.0 and not m.has("hit"):

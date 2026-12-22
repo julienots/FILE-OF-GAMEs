@@ -2,6 +2,7 @@ extends RefCounted
 ## Terres lointaines (tournant réaliste, demande de Julien du 2026-12-21 : « que la map soit plus grande, qu'il y ait
 ## vraiment de tout »). Huit lieux entre 236 m et 372 m du bourg, ajoutés avant la fusion des maillages comme
 ## hunt/outskirts.gd. Chacun a son décor, son écho à lire (hunt/lore.gd, ECHOES) et sa hantise (hunt/haunts.gd).
+const HAUNTS = preload("res://hunt/haunts.gd")
 const PROPS = preload("res://kit/props/props.gd")
 const WORLD = preload("res://world.gd")
 const BRICK := "694c44"
@@ -435,43 +436,58 @@ static func _station(w, rng: RandomNumberGenerator) -> void:
 	b(w, -3.45, 3.9, 0, .1, .9, .9, "e8e0c8", false, Vector3.ZERO)
 	b(w, -3.38, 3.98, .1, .04, .3, .05, "141214", false, Vector3(.6, 0, 0))
 	b(w, -3.38, 3.9, -.1, .04, .05, .34, "141214", false, Vector3(.2, 0, 0))
-	# Locomotive couchée hors des rails, chaudière éventrée ; wagons en travers.
-	var tip := Vector3(0, .32, -.42)
-	b(w, 4.2, 1.7, 9, 2.0, 7.2, 2.0, "2a2a2e", true, Vector3(PI * .5, .32, -.42), "drum")
-	b(w, 5.5, 2.0, 13.6, 2.5, 2.9, 2.4, "2c2a2e", true, tip)
-	b(w, 3.1, 3.1, 6.2, .55, 1.5, .55, "2a2a2e", false, Vector3(0, 0, -.42), "drum")
-	for k in 4:
-		for s in [-1, 1]:
-			b(w, 4.2 + s * 1.1 + k * .5, .7 + (1 - s) * .12, 6.2 + k * 1.7, 1.25, .16, 1.25, "3a3436", false, Vector3(0, 0, PI * .5 - .42), "drum")
-	_wagon(w, rng, Vector3(1.0, .05, -4), .22, .06)
-	_wagon(w, rng, Vector3(3.0, 0, -16), .75, -.13)
-	_wagon(w, rng, Vector3(0, .12, -30), 0.0, 0.0)
-	for k in 16:
-		b(w, rng.randf_range(2, 9), .25, rng.randf_range(-12, 15), rng.randf_range(.4, .9), rng.randf_range(.25, .5), rng.randf_range(.3, .6), ["5a3a30", "3a2a20", "6a5040"][k % 3], false, Vector3(rng.randf_range(-.4, .4), rng.randf() * TAU, rng.randf_range(-.4, .4)))
+	# L'épave : le même convoi que celui de 23 h 40 (haunts.gd), locomotive sur le flanc, voitures en travers.
+	var made: Dictionary = HAUNTS.train_meshes()
+	var rusty: StandardMaterial3D = HAUNTS._baked("train", .92)
+	rusty.albedo_color = Color(.86, .70, .60)
+	var keep: Transform3D = w.frame
+	w.frame = keep * Transform3D(Basis(Vector3.BACK, -1.22), Vector3(2.9, .82, 13.4))
+	_wreck(w, made["loco"], rusty)
+	for k in 3:
+		_wreck(w, made["essieu"], rusty, Transform3D(Basis(Vector3.RIGHT, k * .7), Vector3(0, .835, -2.2 - k * 1.35)))
+	_wreck(w, made["bielle"], rusty, Transform3D(Basis(Vector3.RIGHT, .12), Vector3(-.94, .62, -2.35)))
+	for box in [[Vector3(0, 1.75, -3.3), Vector3(2.5, 1.5, 6.4)], [Vector3(0, 2.6, -5.5), Vector3(2.5, 1.4, 2.2)], [Vector3(0, .7, -3.3), Vector3(1.7, .9, 6.3)], [Vector3(0, 3.0, -.92), Vector3(.5, 1.3, .5)]]:
+		w.wall(w.frame * Transform3D(Basis(), box[0]), box[1])
+	w.frame = keep
+	_wagon(w, made["voiture"], rusty, Vector3(1.0, -.12, -4), .22, .06)
+	_wagon(w, made["voiture"], rusty, Vector3(3.0, -.15, -16), .75, -.13)
+	_wagon(w, made["voiture"], rusty, Vector3(0, 0, -30), 0.0, 0.0)
+	# Bagages éventrés autour des voitures : personne n'est venu les reprendre.
+	for k in 18:
+		var at := Vector3(rng.randf_range(1.8, 8.5), .02, rng.randf_range(-13, 5))
+		var kind: String = ["valise_a", "valise_b", "malle", "valise_b", "panier", "valise_a"][k % 6]
+		var flat := Basis(Vector3.UP, rng.randf() * TAU)
+		if kind.begins_with("valise") and k % 3:
+			flat = flat * Basis(Vector3.RIGHT, PI * .5)      # couchée sur le côté
+			at.y = .14
+		PROPS.place(w, kind, w.frame * Transform3D(flat, at))
 	rubble(w, 5, 8, 6, 30, rng, "141214")
 
-static func _wagon(w, rng: RandomNumberGenerator, c: Vector3, yaw: float, roll: float) -> void:
-	## Voiture de voyageurs : on y entre par le bout ouvert.
+static func _wreck(w, mesh: Mesh, mat: Material, at := Transform3D.IDENTITY) -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = mat
+	m.transform = w.frame * at
+	m.visibility_range_end = 150.0
+	w.add_child(m)
+
+static func _wagon(w, mesh: Mesh, mat: Material, c: Vector3, yaw: float, roll: float) -> void:
+	## Voiture de voyageurs : les portes ont sauté, on la traverse de bout en bout.
 	var keep: Transform3D = w.frame
 	w.frame = keep * Transform3D(Basis.from_euler(Vector3(0, yaw, roll)), c)
-	var red := "4a2a24"
-	b(w, 0, .85, 0, 2.6, .18, 9.0, BOARD, true)
-	var holes := []
-	for k in 5:
-		holes.append([.8 + k * 1.6, 1.8 + k * 1.6, 1.8, 2.6])
+	_wreck(w, mesh, mat)
+	var solid := func(at: Vector3, size: Vector3) -> void: w.wall(w.frame * Transform3D(Basis(), at), size)
+	solid.call(Vector3(0, .98, 0), Vector3(2.5, .24, 9.7))
+	solid.call(Vector3(0, 3.2, 0), Vector3(2.8, .4, 9.9))
 	for s in [-1, 1]:
-		wall(w, s * 1.25, -4.5, s * 1.25, 4.5, .9, 3.2, .1, red, holes)
-		for z in [-3.2, 3.2]:
-			b(w, s * .75, .45, z, .9, .12, .9, "3a3436", false, Vector3(0, 0, PI * .5), "drum")
-	wall(w, -1.25, -4.5, 1.25, -4.5, .9, 3.2, .1, red)
-	wall(w, -1.25, 4.5, 1.25, 4.5, .9, 3.2, .1, red, [[.75, 1.75, .9, 2.9]])
-	b(w, 0, 3.3, 0, 2.9, .16, 9.4, "3a3436")
-	for k in 4:
-		for s in [-1, 1]:
-			b(w, s * .8, 1.3, -3.4 + k * 1.9, .8, .1, .5, "5a2a24")
-			b(w, s * .8, 1.65, -3.65 + k * 1.9, .8, .7, .08, "5a2a24", false, Vector3(rng.randf_range(-.2, .1), 0, 0))
-	b(w, 0, .5, 5.0, 1.0, .1, .9, BOARD)
-	w.wall(w.frame * Transform3D(Basis(Vector3.RIGHT, .62), Vector3(0, .42, 5.1)), Vector3(1.4, .12, 1.6))
+		solid.call(Vector3(s * 1.26, 1.45, 0), Vector3(.1, .8, 8.5))      # bas de caisse ; les baies restent ouvertes au regard
+		solid.call(Vector3(s * 1.26, 2.4, 0), Vector3(.1, 1.2, 8.5))
+		solid.call(Vector3(s * .89, 2.0, -4.25), Vector3(.74, 2.0, .1))
+		solid.call(Vector3(s * .89, 2.0, 4.25), Vector3(.74, 2.0, .1))
+		# Marches de bois et rampe invisible, à chaque bout.
+		for k in 2:
+			b(w, 0, .72 - k * .34, s * (5.05 + k * .34), 1.0, .07, .34, BOARD)
+		w.wall(w.frame * Transform3D(Basis(Vector3.RIGHT, s * .62), Vector3(0, .42, s * 5.62)), Vector3(1.4, .12, 1.95))
 	w.frame = keep
 
 # --- Foire Barnave : manège (bâti par haunts.gd), chapiteau, roue, baraques -----------------------------------------

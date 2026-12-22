@@ -41,7 +41,7 @@ def strip_hidden(ob, tree, need=2, rings=1, dist=.6):
         vs = {v for f in bm.faces if k[f.index] for v in f.verts}; k = np.array([k[f.index] or any(v in vs for v in f.verts) for f in bm.faces])
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if not k[f.index]], context="FACES"); bm.to_mesh(ob.data); bm.free(); ob.data.update(); return ob
 
-def lowpoly(b, hd, sk, hr, w, budget=5850):
+def lowpoly(b, hd, sk, hr, w, budget=5700):
     """Liste des pièces légères, dépouillées de ce qui est caché."""
     T = w.T; L = [Low("skin", [sk[0]], 1750, "skin", 1., .004, mask=False)]
     L += [Low("eye%d" % i, [o], 60, "head", 2.2, .003, uv=False, mask=False) for i, o in enumerate(sk[1:3])]
