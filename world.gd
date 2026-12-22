@@ -5,6 +5,8 @@ extends Node3D
 var rng := RandomNumberGenerator.new()
 var frame := Transform3D.IDENTITY
 var parts := {}
+## Matières scannées posées par bake() : couche de kit/surface.gd -> nombre de pièces.
+var matters := {}
 var primitives := {}
 var body := StaticBody3D.new()
 ## Vitres (Claude Inter, HUNT-002) : couche 4. Le joueur s'y cogne (masque 1|4), mais les regards
@@ -48,7 +50,9 @@ var manor_site := false
 ## `extra` est appelé avant la fusion des maillages pour y ajouter les décors (hunt/outskirts.gd).
 var wide := false
 var extra := Callable()
-const WIDE_EDGE := 236.0
+const WIDE_EDGE := 372.0
+## Bord du monde d'avant le tournant réaliste : la forêt y garde ses tirages, au-delà commencent les terres lointaines.
+const OLD_EDGE := 236.0
 ## Anneau de forêt de la v8 (58 à 116 m), conservé à l'identique ; au-delà, le monde sauvage de la v9.
 const RING := 116.0
 ## Monde sauvage (Claude Inter, v9) : la ville de Saint-Gral à l'est, la rivière à l'ouest, prairies au nord.
@@ -64,6 +68,15 @@ const ZONES := {
 	"Moulin noyé": [Vector3(-82, 0, -24), 12.0, Vector3(-82, 0, 0)],
 	"Fosse du Noyé": [Vector3(-74, 0, 82), 16.0, Vector3(-74, 0, 0)],
 	"Cendres-le-Bas": [Vector3(26, 0, 90), 18.0, Vector3(0, 0, 90)],
+	# Terres lointaines (hunt/farlands.gd) ; quatrième valeur : cap du lieu.
+	"Abbaye de Roc-Noir": [Vector3(-262, 0, -286), 26.0, Vector3(-262, 0, 0), 0.3],
+	"Sanatorium Sainte-Agathe": [Vector3(52, 0, -312), 26.0, Vector3(0, 0, -312), -PI * 0.5 + 0.12],
+	"Ferme des Aubrac": [Vector3(292, 0, -236), 28.0, Vector3(292, 0, 0), 0.0],
+	"Halte de Saint-Gral": [Vector3(316, 0, 52), 30.0, Vector3(338, 0, 0), 0.0],
+	"Foire Barnave": [Vector3(262, 0, 272), 26.0, Vector3(262, 0, 0), PI - 0.1],
+	"Mine du Fer-Rouge": [Vector3(-46, 0, 318), 27.0, Vector3(0, 0, 318), PI * 0.5],
+	"Marais des Pendus": [Vector3(-272, 0, 250), 24.0, Vector3(-272, 0, 0), PI],
+	"Maison du Passeur": [Vector3(-190, 0, -62), 15.0, Vector3(-190, 0, 0), 0.0],
 }
 
 static func in_town(pt: Vector3, margin := 0.0) -> bool:
@@ -83,6 +96,10 @@ static func wild_clearing(pt: Vector3) -> bool:
 		return true
 	for k in ZONES:
 		var z: Array = ZONES[k]
+		var near: float = 3.0 + z[1]
+		if (pt.x < minf(z[0].x, z[2].x) - near or pt.x > maxf(z[0].x, z[2].x) + near
+				or pt.z < minf(z[0].z, z[2].z) - near or pt.z > maxf(z[0].z, z[2].z) + near):
+			continue
 		if Vector2(pt.x, pt.z).distance_to(Vector2(z[0].x, z[0].z)) < z[1]:
 			return true
 		var a := Vector2(z[2].x, z[2].z)
@@ -115,6 +132,10 @@ var skin: GDScript
 func p(k:String, pos:Vector3, size3:Vector3, tint:String, rot:=Vector3.ZERO, solid:=false):
 	# Cailloux plats du premier rendu : la matière du sol les remplace.
 	if skin!=null and tint=="766d62": return
+	if skin!=null and k=="stone" and not (Color(tint).g>Color(tint).r*1.12): k="rock"
+	if skin!=null and tint=="1d3540":
+		k="water"
+		pos.y+=size3.y*.5
 	var base := frame * Transform3D(Basis.from_euler(rot),pos)
 	var cell := 48.0 if wide else 32.0
 	var bucket := k+":"+str(floori((base.origin.x+13)/cell))+":"+str(floori((base.origin.z+13)/cell))
@@ -435,7 +456,7 @@ func wilderness():
 	var r := RandomNumberGenerator.new()
 	r.seed = 99173
 	var step := 6.2
-	var n := int(WIDE_EDGE / step)
+	var n := int(OLD_EDGE / step)
 	for a in range(-n, n + 1):
 		for b in range(-n, n + 1):
 			var x := a * step + r.randf_range(-2.4, 2.4)
@@ -445,7 +466,7 @@ func wilderness():
 			var kind := r.randi() % 9
 			var spin := r.randf() * TAU
 			var m := maxf(absf(x), absf(z))
-			if m < RING + 1.0 or m > WIDE_EDGE - 1.5:
+			if m < RING + 1.0 or m > OLD_EDGE - 1.5:
 				continue
 			var pt := Vector3(x, 0, z)
 			if minf(absf(x), absf(z)) < 5.3 or wild_clearing(pt):
@@ -487,7 +508,10 @@ func wilderness():
 		var z1 := z0 + 4.0
 		var a0 := river_x(z0)
 		var a1 := river_x(z1)
+		var side := 0
 		for v in [Vector3(a0 - 5, .04, z0), Vector3(a1 - 5, .04, z1), Vector3(a1 + 5, .04, z1), Vector3(a0 - 5, .04, z0), Vector3(a1 + 5, .04, z1), Vector3(a0 + 5, .04, z0)]:
+			st.set_uv(Vector2([0, 0, 1, 0, 1, 1][side], 0))
+			side += 1
 			st.add_vertex(v)
 		if int(z0) % 12 == 0:
 			p("stone", Vector3(a0 - 5.6, .05, z0), Vector3(.9, .4, .6), "676660")
@@ -508,7 +532,7 @@ ROUGHNESS=.2;
 	wm.shader = sh
 	var river := MeshInstance3D.new()
 	river.mesh = st.commit()
-	river.material_override = wm
+	river.material_override = wm if skin == null else skin.water(2)
 	river.name = "LaVive"
 	add_child(river)
 	var bx := river_x(0.0)
@@ -517,12 +541,50 @@ ROUGHNESS=.2;
 		p("box", Vector3(bx, .95, side * 2.2), Vector3(14, .12, .12), "4a3428", Vector3.ZERO, true)
 		for k in 5:
 			p("box", Vector3(bx - 6 + k * 3, .65, side * 2.2), Vector3(.18, .7, .18), "4a3428")
+	if skin != null:
+		farlands()
+		return
 	# Collines à l'horizon, au-delà du mur.
 	for i in 44:
 		var ang := TAU * i / 44.0 + r.randf_range(-.04, .04)
 		var rad := r.randf_range(262, 300)
 		var hh := r.randf_range(30, 75)
 		p("cone", Vector3(cos(ang) * rad, hh * .5 - 4, sin(ang) * rad), Vector3(r.randf_range(70, 120), hh, r.randf_range(70, 120)), ["24342e","2b3b33","1f2d2a"][i % 3])
+
+func farlands():
+	## Forêt des terres lointaines (236 à 372 m) : clairières, bosquets serrés, arbres tombés. Tirage à part.
+	var r := RandomNumberGenerator.new()
+	r.seed = 71187
+	var thick := FastNoiseLite.new()
+	thick.seed = 71
+	thick.frequency = 0.017
+	var step := 7.4
+	var n := int(WIDE_EDGE / step) + 3
+	for a in range(-n, n + 1):
+		for b in range(-n, n + 1):
+			var x := a * step + r.randf_range(-3.2, 3.2)
+			var z := b * step + r.randf_range(-3.2, 3.2)
+			var roll := r.randf()
+			var h := r.randf_range(9, 25)
+			var spin := r.randf() * TAU
+			var kind := r.randi() % 8
+			var m := maxf(absf(x), absf(z))
+			if m < OLD_EDGE or m > WIDE_EDGE + 20.0 or minf(absf(x), absf(z)) < 5.3:
+				continue
+			var pt := Vector3(x, 0, z)
+			if wild_clearing(pt):
+				continue
+			var keep := 0.62 + 0.55 * thick.get_noise_2d(x, z)
+			if z < MEADOW_Z: keep -= 0.34
+			if z > DEEP_Z: keep += 0.2
+			if m > WIDE_EDGE - 6.0: keep = 1.0
+			if roll < keep:
+				p("spruce", pt, Vector3(h * .8, h, h * .8), ["263b38","2b3a33","1f302b","304841"][kind % 4], Vector3(0, spin, 0))
+				p("cone", pt + Vector3.UP * h * .29, Vector3(.64, h * .6, .64), TIMBER, Vector3.ZERO, m < WIDE_EDGE)
+			elif kind == 0:
+				p("stone", pt + Vector3(0, .4, 0), Vector3(2.8, 1.6, 2.2), "5d605a", Vector3(0, spin, 0), true)
+			elif kind == 1:
+				p("cone", pt + Vector3(0, .3, 0), Vector3(.6, 7.0, .6), "4a3a30", Vector3(PI * .5, spin, 0))
 
 static func lair_clearing(pt:Vector3)->bool:
 	var l:=Basis(Vector3.UP,-LAIR_YAW)*(pt-LAIR)
@@ -566,6 +628,7 @@ ROUGHNESS=.27;
 	mesh.material=mat
 	var mi:=MeshInstance3D.new()
 	mi.mesh=mesh
+	if skin!=null: mi.material_override=skin.water(1)
 	mi.position=LAKE
 	add_child(mi)
 	var col:=CollisionShape3D.new()
@@ -580,24 +643,36 @@ ROUGHNESS=.27;
 		p("stone",LAKE+Vector3(cos(theta),0,sin(theta))*9,Vector3(.83,.4,.57),"676660")
 
 func bake():
+	if skin!=null:
+		var sheet:=PlaneMesh.new()
+		sheet.size=Vector2.ONE
+		primitives["water"]=sheet
+		primitives["mound"]=skin.mound()
+		primitives["rock"]=skin.rock()
 	for id:String in parts:
 		var k:=id.get_slice(":",0)
 		var mm:=MultiMesh.new()
 		mm.mesh=primitives[k]
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		mm.use_colors=true
-		var dressed:bool=skin!=null and k in ["box","roof","masonry","prism","drum","barrel","cone"]
+		var dressed:bool=skin!=null and k in ["box","roof","masonry","prism","drum","barrel","cone","mound","rock"]
 		mm.use_custom_data=dressed
 		mm.instance_count=parts[id].size()
 		for idx in mm.instance_count:
 			mm.set_instance_transform(idx,parts[id][idx][0])
 			mm.set_instance_color(idx,parts[id][idx][1])
-			if dressed: mm.set_instance_custom_data(idx,skin.custom(k,parts[id][idx][1],parts[id][idx][0].basis))
+			if dressed:
+				var data: Color = skin.custom(k,parts[id][idx][1],parts[id][idx][0].basis)
+				matters[int(data.r)] = int(matters.get(int(data.r),0))+1
+				mm.set_instance_custom_data(idx,data)
 		var inst:=MultiMeshInstance3D.new()
 		inst.multimesh=mm
 		inst.material_override=amber if k=="light" else glass if k=="glass" else paint
 		if skin!=null and k=="light": inst.material_override=skin.window()
 		if dressed: inst.material_override=skin.material(skin.shape_of(k))
+		if k=="water":
+			inst.material_override=skin.water(0)
+			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if k=="glass":inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if k=="spruce" or k=="stone":inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Grande carte (chasse) : un lot de décor au-delà de 130 m n'est pas dessiné, il est noyé dans la brume.

@@ -5,6 +5,8 @@ const WORLD = preload("res://world.gd")
 const REAL = preload("res://hunt/real.gd")
 const SURFACE = preload("res://kit/surface.gd")
 const OUTSKIRTS = preload("res://hunt/outskirts.gd")
+const HAUNTS = preload("res://hunt/haunts.gd")
+const FARLANDS = preload("res://hunt/farlands.gd")
 const VILLAGE = preload("res://hunt/village.gd")
 const MANOR = preload("res://hunt/manor.gd")
 const ATLAS = preload("res://hunt/atlas.gd")
@@ -33,6 +35,7 @@ var watch = preload("res://hunt/watch.gd").new()
 var hunters = preload("res://hunt/hunters.gd").new()
 var giant = preload("res://hunt/giant.gd").new()
 var fireflies: CPUParticles3D
+var haunts: Node3D
 var lore = preload("res://hunt/lore.gd").new()
 ## v9 (Claude Inter) : ville de Saint-Gral, faune, herbe, campagne en chapitres, faim.
 var town = TOWN.new()
@@ -71,7 +74,7 @@ func _ready() -> void:
 	world.manor_site = true
 	world.wide = true
 	world.skin = SURFACE
-	world.extra = func(w): OUTSKIRTS.build(w); TOWN.build(w); REAL.groves(w)
+	world.extra = func(w): OUTSKIRTS.build(w); TOWN.build(w); FARLANDS.build(w); REAL.groves(w)
 	add_child(world)
 	REAL.apply(world)
 	SURFACE.dress_ground(world)
@@ -131,7 +134,7 @@ func _ready() -> void:
 		"targets": "",
 		"goal": "",
 		"site": "○ Habitée ● Vide",
-		"help": "Rôde sans te faire voir. Une porte se pousse en silence ; verrouillée, elle s'enfonce, mais tout le quartier l'entend. Effrayer fige de terreur ceux qui t'entendent à travers les murs. Frappe par-derrière ou dans leur sommeil : un habitant qui te fait face a le temps de crier. Le jour, reprends visage humain ou dors au repaire. Au bout de la grand-rue, le manoir des Verne : six personnes y vivent sur deux étages, dînent ensemble à la tombée de la nuit et dorment en haut. Sous la maison, une cave où personne n'entend rien ; sous le toit, un grenier où les enfants se cachent. Six créatures au choix, sur l'écran titre ou dans la pause (Créature suivante), chacune avec sa vitesse, son saut, son bruit, sa terreur et son allonge. Sauter : bouton Sauter (ou Espace) ; une lourde retombée s'entend. Au-delà du bourg : le cimetière et la crypte des Verne, le déversoir, le moulin noyé, Cendres-le-Bas englouti, le camp de l'Ordre et la fosse du Grand Noyé. Dix pages racontent ce qui s'est passé en 1887 : Agir pour les lire. La nuit, le Grand Noyé marche dans les bois ; s'il te voit, fuis ou cache-toi dans une maison. Les chasseurs de l'Ordre battent la forêt à la torche et marchent sur le bourg quand l'alerte monte : leurs balles te blessent. À zéro de vie, tu te réveilles au repaire. Ton but : suivre les six chapitres affichés en haut de l'écran jusqu'à la fin. La faim monte sans cesse : Attaquer un corps ou une bête abattue pour le dévorer ; affamé, tu ne guéris plus et tu finis par perdre ta vie. Le Val est immense : à l'est, la ville fortifiée de Saint-Gral, ses passants, sa cathédrale et ses gardes armés ; au nord, les hautes herbes et les cerfs ; au sud, les bois profonds, les sangliers qui chargent et les loups qui chassent la nuit ; à l'ouest, la rivière La Vive et son pont. La carte suit ta position. Au réglage Résolution 3D le plus bas, l'herbe disparaît pour les téléphones modestes.",
+		"help": "Rôde sans te faire voir. Une porte se pousse en silence ; verrouillée, elle s'enfonce, mais tout le quartier l'entend. Effrayer fige de terreur ceux qui t'entendent à travers les murs. Frappe par-derrière ou dans leur sommeil : un habitant qui te fait face a le temps de crier. Le jour, reprends visage humain ou dors au repaire. Au bout de la grand-rue, le manoir des Verne : six personnes y vivent sur deux étages, dînent ensemble à la tombée de la nuit et dorment en haut. Sous la maison, une cave où personne n'entend rien ; sous le toit, un grenier où l'on se cache mal. Huit créatures au choix, sur l'écran titre ou dans la pause (Créature suivante), chacune avec sa vitesse, son saut, son bruit, sa terreur et son allonge. Sauter : bouton Sauter (ou Espace) ; une lourde retombée s'entend. Au-delà du bourg : le cimetière et la crypte des Verne, le déversoir, le moulin noyé, Cendres-le-Bas englouti, le camp de l'Ordre et la fosse du Grand Noyé. Dix pages racontent ce qui s'est passé en 1887 : Agir pour les lire. La nuit, le Grand Noyé marche dans les bois ; s'il te voit, fuis ou cache-toi dans une maison. Les chasseurs de l'Ordre battent la forêt à la torche et marchent sur le bourg quand l'alerte monte : leurs balles te blessent. À zéro de vie, tu te réveilles au repaire. Ton but : suivre les huit chapitres affichés en haut de l'écran jusqu'à la fin. La faim monte sans cesse : Attaquer un corps ou une bête abattue pour le dévorer ; affamé, tu ne guéris plus et tu finis par perdre ta vie. Le Val est immense : à l'est, la ville fortifiée de Saint-Gral, ses passants, sa cathédrale et ses gardes armés ; au nord, les hautes herbes et les cerfs ; au sud, les bois profonds, les sangliers qui chargent et les loups qui chassent la nuit ; à l'ouest, la rivière La Vive et son pont. Aux confins du Val, huit lieux gardent un écho de ton passé : l'abbaye de Roc-Noir, le sanatorium, la ferme des Aubrac, la halte et son train, la foire Barnave, la mine, le marais des Pendus et ta propre maison au bord de la Vive. De nuit, tu n'y es plus le seul monstre. La carte suit ta position. Au réglage Résolution 3D le plus bas, l'herbe disparaît pour les téléphones modestes.",
 	}
 	ui.action.connect(action)
 	ui.atlas = func(c: Control, side: float): ATLAS.draw(c, side, self)
@@ -144,6 +147,10 @@ func _ready() -> void:
 	lore.name = "Lore"
 	lore.hunt = self
 	add_child(lore)
+	air.footing = footing
+	haunts = HAUNTS.new()
+	haunts.hunt = self
+	add_child(haunts)
 	_flash = ColorRect.new()
 	_flash.color = Color(0.45, 0.0, 0.0, 0.0)
 	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -179,6 +186,19 @@ func _on_landed(impact: float) -> void:
 	air.effect("wood" if village.inside(player.global_position) >= 0 else "step", player.global_position)
 	if player.monster:
 		village.noise(player.global_position, (1.5 + impact * 0.35) * float(SPECIES[species]["noise"]))
+
+func footing(p: Vector3) -> String:
+	## Son des pas selon le sol : bois des maisons et du pont, pierre de la ville et des ruines, eau, terre.
+	if village.inside(p) >= 0 or p.y > 0.35:
+		return "wood"
+	if absf(p.x - WORLD.river_x(p.z)) < 5.0:
+		return "wood" if absf(p.z) < 2.3 else "puddle"
+	var zone: String = haunts.place_at(p) if haunts else ""
+	if zone == "Marais des Pendus" or Vector2(p.x - 26.0, p.z - 90.0).length() < 14.0:
+		return "puddle"
+	if WORLD.in_town(p, 0.0) or (zone in ["Abbaye de Roc-Noir", "Sanatorium Sainte-Agathe"] and Vector2(p.x - WORLD.ZONES[zone][0].x, p.z - WORLD.ZONES[zone][0].z).length() < 14.0):
+		return "stone"
+	return "heavy" if player.monster and species in [3, 4, 7] else "step"
 
 func lair_door() -> Vector3:
 	return WORLD.LAIR + Basis(Vector3.UP, WORLD.LAIR_YAW) * Vector3(0, 0.2, WORLD.LAIR_CLEAR - 2.0)
@@ -324,6 +344,8 @@ func action(id: String) -> void:
 			var pg: int = lore.page_near(player.global_position)
 			if pg >= 0 and village.carried.is_empty():
 				lore.read(pg)
+			elif lore.echo_near(player.global_position) >= 0 and village.carried.is_empty():
+				lore.read_echo(lore.echo_near(player.global_position))
 			elif lair.is_inside(player.global_position) and village.phase() == "day":
 				air.clock = ceilf(air.clock / 240.0) * 240.0
 				village.update_routine(true)
@@ -374,6 +396,7 @@ func action(id: String) -> void:
 			if not player.monster:
 				ui.toast("Mue pour attaquer.")
 				return
+			dread.snarl()
 			var hit: Dictionary = village.attack(player.global_position)
 			if hit.is_empty():
 				hit = fauna.attack(player.global_position, village.reach)
@@ -628,7 +651,7 @@ func devour() -> bool:
 	player.shake = maxf(player.shake, 0.3)
 	dread.splat = 1.0
 	dread.rattle()
-	air.effect("strike", spot)
+	air.effect("eat", spot)
 	ui.toast("Tu dévores %s. Vie %d · Faim %d %%" % [what, roundi(hp), roundi(hunger)])
 	if story.update():
 		pass

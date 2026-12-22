@@ -308,7 +308,7 @@ func _roar(level: float) -> void:
 	_roar_t = 7.0
 	jaw.rotation.x = 0.8
 	if hunt.dread.bank.has("roar"):
-		voice.stream = hunt.dread.bank["roar"]
+		voice.stream = (hunt.dread.SON.pick("roar") if hunt.dread.SON.pick("roar") else hunt.dread.bank["roar"])
 		voice.volume_db = linear_to_db(level) + 2.0
 		voice.pitch_scale = randf_range(0.85, 1.0)
 		voice.play()
@@ -334,7 +334,7 @@ func _animate(speed: float, dt: float) -> void:
 		var d: float = hunt.player.global_position.distance_to(pos)
 		hunt.player.shake = maxf(hunt.player.shake, 0.22 * clampf(1.0 - d / 40.0, 0.0, 1.0))
 		if hunt.dread.bank.has("stomp"):
-			steps.stream = hunt.dread.bank["stomp"]
+			steps.stream = (hunt.dread.SON.pick("stomp") if hunt.dread.SON.pick("stomp") else hunt.dread.bank["stomp"])
 			steps.pitch_scale = randf_range(0.85, 1.05)
 			steps.play()
 
