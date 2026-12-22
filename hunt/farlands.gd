@@ -19,6 +19,8 @@ const BLOOD := "4a0508"
 const VOID := "0a0808"
 const WATER := "1d3540"
 
+const VEIN := "7a1a16"          # minerai rouge
+
 static func build(w) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1889
@@ -565,9 +567,21 @@ static func _mine(w, rng: RandomNumberGenerator) -> void:
 	b(w, 0, .02, -28, 10, .04, 10, "2e2824")
 	b(w, 0, 4.2, -28, 19, 6.0, 18, "4d5a48", false, Vector3(0, 1.1, 0), "mound")
 	# La salle du fond : le filon rouge, l'autel de pioches.
-	for k in 22:
-		var a := rng.randf_range(-.4, 3.5)
-		b(w, cos(a) * 4.6, rng.randf_range(.4, 3.4), -28 - absf(sin(a)) * 4.6, .3, rng.randf_range(.3, 1.0), .3, "6a1418", false, Vector3(rng.randf(), rng.randf(), rng.randf()))
+	# Une veine de minerai qui serpente sur trois parois : roche rouge prise dans le mur, hérissée de cristaux.
+	for k in 46:
+		var u := k / 45.0 * 26.0 - 13.0      # chemin déroulé : paroi ouest, fond, paroi est
+		var spot := Vector3(-4.9, 0, -28 - (u + 13.0) + 5.0 - 1.0) if u < -4.9 else (Vector3(u, 0, -32.9) if u < 4.9 else Vector3(4.9, 0, -32.0 + (u - 4.9)))
+		var inward := Vector3.RIGHT if u < -4.9 else (Vector3.BACK if u < 4.9 else Vector3.LEFT)
+		spot.y = 1.9 + 1.0 * sin(u * .62) + .35 * sin(u * 1.9)
+		spot.z = clampf(spot.z, -32.9, -23.4)
+		var fat := .45 + .3 * absf(sin(u * 1.3))
+		w.p("rock", spot, Vector3(fat * 1.3, fat, fat * 1.1), VEIN, Vector3(rng.randf() * 3.0, rng.randf() * 3.0, rng.randf() * 3.0))
+		if k % 2 == 0:
+			for c in 3:
+				var dir := (inward + Vector3(rng.randf_range(-.7, .7), rng.randf_range(-.6, .8), rng.randf_range(-.7, .7))).normalized()
+				var long := rng.randf_range(.22, .55)
+				var turn := Basis(Quaternion(Vector3.UP, dir))
+				w.p("cone", spot + inward * .12 + dir * long * .5, Vector3(.13, long, .13), VEIN, turn.get_euler())
 	b(w, 0, .5, -31, 1.8, 1.0, 1.0, "57534e", true)
 	b(w, 0, 1.02, -31, 1.2, .03, .7, BLOOD)
 	for k in 7:

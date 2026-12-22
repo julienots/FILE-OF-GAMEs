@@ -32,7 +32,7 @@ const FORCED := {
 	"5c3b3c": PAPIER, "3f4f4b": PAPIER, "8a8071": PAPIER, "4a3a2d": PAPIER, "6d7a8b": PAPIER, "6a5848": PAPIER, "7a6a51": PAPIER, "8a9a9b": PAPIER, "6a5a4b": PAPIER, "5a4a3f": PAPIER, "7c6a5a": PAPIER, "5f6a5c": PAPIER, "6a5f6c": PAPIER, "77684c": PAPIER,"ae8566": ENDUIT, "998478": ENDUIT_MOUSSU, "938170": ENDUIT, "78908b": ENDUIT_MOUSSU, "543d3a": TUILE, "384351": ARDOISE, "5a4440": CHAUME, "475555": CHAUME, "736762": MURET, "694c44": BRIQUE, "413536": DALLE,
 	"766d62": CAILLOUX, "383942": ARDOISE, "3e3c42": ARDOISE, "1a1a1c": ROUILLE, "2a2a2e": ROUILLE, "2c2a2e": ROUILLE, "2c2a30": ROUILLE,
 	"333235": ROUILLE, "3a3a40": ROUILLE, "4a4a50": ROUILLE, "6a6a70": ROUILLE, "9aa0a0": ROUILLE, "343038": ROUILLE, "2a2628": ROUILLE,
-	"d8cbb0": ENDUIT, "7a6a50": TOILE, "4a0508": CUIR, "3a0a0e": CUIR, "6b6862": MURET, "4d5a48": ENDUIT_MOUSSU, "2e2724": ECORCE,
+	"d8cbb0": ENDUIT, "7a1a16": ROCHE, "7a6a50": TOILE, "4a0508": CUIR, "3a0a0e": CUIR, "6b6862": MURET, "4d5a48": ENDUIT_MOUSSU, "2e2724": ECORCE,
 	"2e2824": TERRE, "4a4440": MOELLON, "5f5852": MURET, "8b8378": ENDUIT_MOUSSU, "3a2c26": PLANCHE, "7a0c10": TOILE, "141214": CENDRE,
 	"e0dccc": TOILE, "d8d8d0": TOILE, "e8e0c8": TOILE, "c8c2b4": TOILE}
 
@@ -129,6 +129,35 @@ void fragment(){
 		float edge=(1.-smoothstep(.0,.022,e))*small;
 		c*=1.+edge*(metal?.5:.28);
 		c*=mix(1.,.8,(1.-smoothstep(.02,.16,e))*small*(1.-edge));
+	}
+	if(layer>14.5&&layer<15.5&&forme==0&&up>.5&&min(reach.x,reach.y)>.3){
+		// Tapis noué : franges, bordure à rosaces, champ en losanges, médaillon ; usé là où l'on marche.
+		vec2 d=reach-abs(rim);
+		float e=min(d.x,d.y);
+		float small=min(reach.x,reach.y);
+		float along=d.x<d.y?rim.y:rim.x;
+		float knot=.82+.18*sin(rim.x*520.)*sin(rim.y*520.);
+		vec3 red=c*vec3(.62,.5,.5);
+		vec3 ink=vec3(.018,.022,.032);
+		vec3 wool=vec3(.15,.115,.07);
+		vec2 g=abs(fract(rim/.21)-.5);
+		float loz=smoothstep(.05,.0,abs(g.x+g.y-.36))+smoothstep(.09,.05,g.x+g.y);
+		vec3 pat=mix(red,mix(ink,wool,.45),clamp(loz,0.,1.)*.62);
+		vec2 mq=rim/vec2(small*.62,small*.62*clamp(max(reach.x,reach.y)/small,1.,1.5));
+		if(reach.x>reach.y)mq=rim/vec2(small*.62*clamp(reach.x/small,1.,1.5),small*.62);
+		float md=length(mq)+.07*cos(atan(mq.y,mq.x)*12.);
+		if(small>.7){pat=mix(pat,mix(ink,red,.25),smoothstep(1.02,.98,md));pat=mix(pat,wool,smoothstep(.05,.02,abs(md-.92))*.8);
+			pat=mix(pat,red*1.1,smoothstep(.55,.5,md));pat=mix(pat,wool,smoothstep(.04,.01,abs(md-.5))*.7);}
+		float band=min(.26,small*.42);
+		vec2 bq=vec2(fract(along/band)-.5,(e-band*.5)/band);
+		float rose=length(bq*vec2(1.,1.5))+.05*cos(atan(bq.y,bq.x)*6.);
+		vec3 bord=mix(ink,red*.9,smoothstep(.36,.31,rose));
+		bord=mix(bord,wool,smoothstep(.15,.11,rose));
+		bord=mix(bord,wool,smoothstep(.012,.006,abs(e-band*.93))+smoothstep(.012,.006,abs(e-band*.12)));
+		pat=e<band?bord:pat;
+		if(e<.03)pat=wool*(.6+.5*step(.5,fract(along*70.)));
+		float worn=smoothstep(.45,.85,n3(wp*1.7+9.));
+		c=mix(pat,vec3(dot(pat,vec3(.4)))*vec3(1.1,1.,.85),.15+.4*worn)*knot*(.75+.35*big+.2*fine);
 	}
 	float damp=(1.-dry)*wet*smoothstep(-.2,.5,up+.35);
 	c*=1.-.42*damp;
@@ -576,6 +605,9 @@ static func pick(kind: String, tint: Color, size: Vector3, indoor := false) -> i
 		return ENDUIT_MOUSSU if tint.g > tint.r else MURET
 	if FORCED.has(key):
 		return FORCED[key]
+	# Mince, large et teint : un tapis posé sur le plancher.
+	if kind == "box" and size.y < .045 and minf(size.x, size.z) > .75 and maxf(size.x, size.z) < 6.5 and tint.s > .12:
+		return TAPIS
 	if kind == "rock":
 		return CHAUME if tint.s > .3 else ROCHE
 	if kind == "wheel":

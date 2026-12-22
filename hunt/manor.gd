@@ -8,6 +8,7 @@ extends Node3D
 ## Rez-de-chaussée y = 0, étage y = FLOOR. Les modèles regardent vers -Z (cap 0).
 
 const PROPS = preload("res://kit/props/props.gd")
+const FLORA = preload("res://kit/flora/flora.gd")
 const FRAME := Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 44))
 const NAME := "LE MANOIR"
 const FLOOR := 3.4
@@ -499,7 +500,20 @@ func _cellar() -> void:
 	_solid(FRAME * Transform3D(Basis.IDENTITY, Vector3(-2.2, CELLAR + 0.4, -3.6)), Vector3(1.3, 0.8, 1.0))
 	box(Vector3(-2.3, CELLAR + 0.07, -3.6), Vector3(0.5, 0.06, 0.25), "d8d0c0")
 	# Billot : une souche, son couperet, ce qui a coulé.
-	turned(Vector3(1.6, CELLAR, -5.7), [[0.0, 0.44], [0.08, 0.4], [0.4, 0.36], [0.7, 0.37], [0.74, 0.35], [0.745, 0.0]], "4a3220", 1.0, 0.95, 2.0, 0.05, 3)
+	var stump := MeshInstance3D.new()
+	stump.name = "Billot"
+	stump.mesh = FLORA.mesh("souche_a")
+	var raw := stump.mesh.get_aabb()
+	stump.transform = FRAME * Transform3D(Basis(Vector3.UP, 0.6).scaled(Vector3(0.95 / raw.size.x, 0.80 / raw.size.y, 0.95 / raw.size.z)), Vector3(1.6, CELLAR - 0.03, -5.7))
+	stump.visibility_range_end = 20.0
+	var bark := StandardMaterial3D.new()
+	bark.albedo_texture = load("res://kit/flora/solid_col.jpg")
+	bark.albedo_color = Color(1.0, 0.86, 0.74)
+	bark.normal_enabled = true
+	bark.normal_texture = load("res://kit/flora/solid_nor.jpg")
+	bark.roughness = 0.8
+	stump.material_override = bark
+	add_child(stump)
 	_solid(FRAME * Transform3D(Basis.IDENTITY, Vector3(1.6, CELLAR + 0.4, -5.7)), Vector3(0.7, 0.8, 0.7))
 	stain(Vector3(1.6, CELLAR + 0.752, -5.7), Vector2(0.62, 0.62))
 	prop("hache", Vector3(1.66, CELLAR + 0.68, -5.68), 0.7, Vector3.ONE, false, Vector3(0.5, 0, PI))
@@ -610,6 +624,8 @@ func _porch() -> void:
 	for s in [-1.0, 1.0]:
 		box(Vector3(s * 5.0, 0.4, 5.6), Vector3(5.6, 0.8, 0.7), "2f4a3c", true)
 
+var _portraits := 0
+
 func prop(nom: String, at: Vector3, yaw := 0.0, sc := Vector3.ONE, solid := true, tilt := Vector3.ZERO) -> void:
 	## Objet scanné (kit/props), rangé par pièce : chaque pièce est fondue en un à trois maillages par _bake.
 	var b := Basis(Vector3.UP, yaw) * Basis.from_euler(tilt) * Basis.from_scale(sc)
@@ -617,6 +633,9 @@ func prop(nom: String, at: Vector3, yaw := 0.0, sc := Vector3.ONE, solid := true
 	if not _props.has(room):
 		_props[room] = []
 	_props[room].append([nom, FRAME * Transform3D(b, at), solid])
+	if nom == "cadre_b":
+		PROPS.portrait(self, FRAME * Transform3D(b, at), _portraits)
+		_portraits += 1
 	for f: Vector3 in PROPS.fires(nom, Transform3D(b, at)):
 		shine(f + Vector3(0, 0.025, 0), Vector3(0.018, 0.05, 0.018), "ffd27a")
 

@@ -31,7 +31,7 @@ const VIEWS := {
 const ROOMS := {"salon": [Vector3(3.2, 1.7, 3.2), Vector3(6.4, 0.9, -1.5)], "salle": [Vector3(-3.0, 1.7, 3.2), Vector3(-6, 0.8, -1)],
 	"cuisine": [Vector3(-3.1, 1.7, -3.6), Vector3(-6.4, 0.8, -7)], "biblio": [Vector3(3.1, 1.7, -3.6), Vector3(6.4, 0.9, -7)],
 	"hall": [Vector3(-1.4, 1.7, 3.2), Vector3(1.0, 1.4, -4)], "chambre": [Vector3(3.2, 5.1, 3.0), Vector3(6.4, 4.0, -2.8)],
-	"cave": [Vector3(3.4, -1.2, -3.6), Vector3(-2, -2.0, -5)], "grenier": [Vector3(3.6, 8.2, -3), Vector3(-4, 7.0, -1)]}
+	"billot": [Vector3(3.2, -1.0, -4.0), Vector3(1.4, -2.2, -5.8)], "cave": [Vector3(3.4, -1.2, -3.6), Vector3(-2, -2.0, -5)], "grenier": [Vector3(3.6, 8.2, -3), Vector3(-4, 7.0, -1)]}
 
 func _initialize() -> void:
 	run.call_deferred()
