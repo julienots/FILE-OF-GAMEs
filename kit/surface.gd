@@ -75,7 +75,7 @@ void vertex(){
 	base=mix(mean[id],pow(COLOR.rgb,vec3(2.2)),hold[id]);
 	// Aucun mur ne renvoie plus de 17 % de la lumière, et les teintes peintes sont passées par les années.
 	float lum=dot(base,vec3(.3,.59,.11));
-	base=mix(vec3(lum),base,id==14||id==17?1.:.6)*min(1.,.175/max(lum,.01));
+	base=mix(vec3(lum),base,id==14||id==17||id==18||id==4?1.:.6)*min(1.,.175/max(lum,.01));
 	vec3 u;vec3 v;
 	vec2 hs;vec2 lo;
 	if(an.x>=an.y&&an.x>=an.z){u=vec3(0,0,-sign(n.x));v=vec3(0,1,0);hs=s.zy;lo=VERTEX.zy;}
@@ -459,6 +459,53 @@ static func auvent() -> ArrayMesh:
 					st.add_vertex(at.call(k[0], k[1]) - (Vector3(0, .06, 0) if side == 1 else Vector3.ZERO))
 	st.generate_normals()
 	return st.commit()
+
+static func fleur() -> ArrayMesh:
+	## Touffe de cinq fleurs des champs, 1 unité de haut : tiges courbes, feuilles, six pétales, cœur sombre. Matière sans faces cachées.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var face := func(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+		var n := (c - a).cross(b - a).normalized()
+		n = (n if n.y >= 0.0 else -n).lerp(Vector3.UP, .6).normalized()
+		for v in [a, b, c]:
+			st.set_color(col)
+			st.set_normal(n)
+			st.add_vertex(v)
+	for f in 5:
+		var a := f * 2.4 + .3
+		var out := Vector3(cos(a), 0, sin(a))
+		var foot := out * .06
+		var top := out * (.14 + .07 * (f % 3)) + Vector3.UP * (1.0 - .13 * f)
+		var mid := foot.lerp(top, .5) - out * .05
+		var across := Vector3(-out.z, 0, out.x) * .012
+		var stem := Color(.40, .50, .24)
+		face.call(foot - across, mid, foot + across, stem)
+		face.call(mid - across, top, mid + across, stem)
+		for s in [-1, 1]:
+			var root: Vector3 = foot.lerp(mid, .5 if s > 0 else .85)
+			face.call(root, root + across * 14.0 * s + Vector3.UP * .16 - out * .02, root + across * 16.0 * s * .5 + Vector3.UP * .03 + out * .03, stem * .85)
+		var axis := (Vector3.UP + out * .7).normalized()
+		var u := axis.cross(Vector3.RIGHT).normalized()
+		var v := axis.cross(u)
+		for k in 6:
+			var b := TAU * k / 6.0
+			var ray := (u * cos(b) + v * sin(b))
+			var side := (u * -sin(b) + v * cos(b)) * .036
+			var tip := top + ray * .105 + axis * .012
+			face.call(top, top + ray * .07 - side + axis * .02, tip, Color.WHITE)
+			face.call(top, tip, top + ray * .07 + side + axis * .02, Color(.86, .84, .86))
+		face.call(top + axis * .025 + u * .03, top + axis * .025 - u * .02 + v * .028, top + axis * .025 - u * .02 - v * .028, Color(.34, .24, .08))
+	return st.commit()
+
+static func petals() -> StandardMaterial3D:
+	if not _mats.has("fleur"):
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.roughness = .85
+		_mats["fleur"] = m
+	return _mats["fleur"]
 
 static func stained(forme := 0) -> ShaderMaterial:
 	var id := "vitrail%d" % forme

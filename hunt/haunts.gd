@@ -6,6 +6,7 @@ extends Node3D
 ## de la mine. Un seul lieu calcule à la fois : celui où l'on se trouve.
 const R = preload("res://hunt/rigmesh.gd")
 const WORLD = preload("res://world.gd")
+const HUMAN = preload("res://kit/human/human.gd")
 const NEAR := 62.0
 const INK := Color("0b0c0e")
 const STRAW := Color("8a743e")
@@ -31,7 +32,7 @@ var lamp_gain := 1.0
 var _was_night := false
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
-var _shade_mat: ShaderMaterial
+var _bodies := 0
 var _crows: Array[Node3D] = []    # épouvantails
 var _hung: Array[Node3D] = []
 var _carousel: Node3D
@@ -78,69 +79,29 @@ func _ready() -> void:
 
 # --- Figures --------------------------------------------------------------------------------------------------
 
-func _shade_material() -> ShaderMaterial:
-	if _shade_mat == null:
-		var sh := Shader.new()
-		sh.code = """shader_type spatial;
-render_mode cull_disabled;
-instance uniform float fade = 0.0;
-varying vec3 w;
-float h(vec3 p){ return fract(sin(dot(floor(p), vec3(12.99, 78.23, 37.72))) * 43758.5); }
-void vertex(){ w = VERTEX; VERTEX.x += sin(TIME * 1.3 + VERTEX.y * 3.) * .012 * VERTEX.y; }
-void fragment(){
-	if (h(w * 42. + vec3(0., floor(TIME * 9.), 0.)) < fade + smoothstep(.28, 0., w.y) * .75) discard;
-	ALBEDO = COLOR.rgb * mix(.55, 1., clamp(w.y * .5, 0., 1.));
-	ROUGHNESS = .95; SPECULAR = .1;
-}"""
-		_shade_mat = ShaderMaterial.new()
-		_shade_mat.shader = sh
-	return _shade_mat
-
-func shade(parent: Node3D, kneel := false, sit := false) -> Node3D:
-	## Une ombre d'en bas : longue cape trempée, tête penchée, mains trop longues. Regarde vers +z.
+func shade(parent: Node3D, act := "", sit := false) -> Node3D:
+	## Un noyé d'en bas : un vrai corps d'habitant, vêtements gorgés d'eau noire, peau de craie. Regarde vers +z.
 	var n := Node3D.new()
 	parent.add_child(n)
-	var st := R.begin()
-	var drop := 0.55 if kneel or sit else 0.0
-	var hip := Vector3(0, 0.95 - drop, 0)
-	var neck := Vector3(0, 1.52 - drop, 0.05)
-	if sit:
-		for s in [-1, 1]:
-			R.rod(st, hip + Vector3(s * .12, .02, 0), Vector3(s * .16, .46, .45), .11, .09, INK, 8)
-			R.rod(st, Vector3(s * .16, .46, .45), Vector3(s * .16, .02, .5), .08, .05, INK, 8)
-	else:
-		R.rod(st, Vector3(0, 0, .3 if kneel else 0.0), hip, .33, .2, INK, 11, .8)
-	R.rod(st, hip, hip.lerp(neck, .7), .2, .23, INK, 11, .7)
-	R.rod(st, hip.lerp(neck, .7), neck, .23, .08, INK, 11, .7)
-	for s in [-1, 1]:
-		var sh := neck + Vector3(s * .19, -.1, 0)
-		var el := sh + Vector3(s * .07, -.33, .08 if not kneel else .24)
-		var hand := el + Vector3(-s * .02, -.36, .1) if not kneel else Vector3(s * .04, neck.y - .22, .34)
-		R.rod(st, sh, el, .07, .05, INK, 7)
-		R.rod(st, el, hand, .05, .025, INK, 7)
-		for f in 3:
-			R.rod(st, hand, hand + Vector3((f - 1) * .025, -.13, .02) if not kneel else hand + Vector3(0, .13, .02), .012, .004, Color("3a3c3a"), 4)
-	R.part(n, st, Vector3.ZERO, _shade_material())
-	var head := Node3D.new()
-	head.name = "Tete"
-	head.position = neck
-	head.rotation = Vector3(.32, 0, .16)
-	n.add_child(head)
-	var hs := R.begin()
-	R.rod(hs, Vector3(0, .0, 0), Vector3(0, .13, .02), .06, .1, Color("8b9088"), 10, .9)
-	R.rod(hs, Vector3(0, .13, .02), Vector3(0, .24, .01), .1, .06, Color("8b9088"), 10, .9)
-	for k in 12:
-		var a := PI + (k - 5.5) * .27
-		R.rod(hs, Vector3(sin(a) * .07, .25, cos(a) * .07), Vector3(sin(a) * .15, -.16 - .03 * (k % 3), cos(a) * .12), .035, .008, INK, 4)
-	for s in [-1, 1]:
-		R.rod(hs, Vector3(s * .038, .145, .09), Vector3(s * .038, .145, .112), .021, .014, Color("050505"), 7)
-	R.rod(hs, Vector3(0, .07, .085), Vector3(0, .055, .108), .024, .018, Color("050505"), 7)
-	R.part(head, hs, Vector3.ZERO, _shade_material())
+	var h := HUMAN.new()
+	h.name = "Noye"
+	h.variant = _bodies * 3 + 1
+	h.body = ["paysanne", "paysan", "domestique", "veilleur"][_bodies % 4]
+	_bodies += 1
+	h.act = act
+	h.sitting = 1.0 if sit else 0.0
+	h.rotation.y = PI
+	n.add_child(h)
+	var m: ShaderMaterial = h.material
+	m.set_shader_parameter("tint", Color(.36, .43, .45))
+	m.set_shader_parameter("tint_mask", .3)   # tout le corps vire au gris de noyade, l'étoffe un peu plus
+	m.set_shader_parameter("wet", .38)
+	m.set_shader_parameter("flesh", 0.0)
+	m.set_shader_parameter("edge_color", Color(.01, .015, .02))
 	return n
 
 func fade(n: Node3D, k: float) -> void:
-	for m in n.find_children("*", "MeshInstance3D", true, false):
-		m.set_instance_shader_parameter("fade", k)
+	(n.get_node("Noye").material as ShaderMaterial).set_shader_parameter("dissolve", k)
 	n.visible = k < 0.98
 
 func _face(n: Node3D, target: Vector3, dt: float, speed := 2.0) -> void:
@@ -160,7 +121,7 @@ func seen(p: Vector3) -> bool:
 
 func _build_abbey(n: Node3D) -> void:
 	for i in 7:
-		var s := shade(n, true)
+		var s := shade(n, "pray")
 		s.position = Vector3((-1 if i % 2 else 1) * (1.2 + .5 * (i % 3)), .06, -4.6 + (i / 2) * 2.4)
 		s.rotation.y = PI
 		s.visible = false
@@ -339,7 +300,7 @@ func _build_marsh(n: Node3D) -> void:
 
 func _build_ferry(n: Node3D) -> void:
 	for k in 4:
-		var s := shade(n, false, true)
+		var s := shade(n, "doze" if k == 3 else "sit", true)
 		s.position = Vector3(-1.7 + (k % 3) * 1.1, .02, .5 + (k / 3) * .8)
 		s.rotation.y = PI
 		s.visible = false
@@ -439,6 +400,9 @@ func _abbey(dt: float, l: Vector3, p: Vector3, m: Dictionary, night: bool) -> vo
 			if absf(l.x) < 6.5 and l.z > 7.0 and l.z < 22.0:
 				m["step"] = 1
 				m["t"] = 0.0
+				for s in _shades:
+					s.get_node("Noye").act = "pray"
+					s.rotation.y = PI
 				_vanish(_shades, 0.0)
 				_say("choir", root.global_transform * Vector3(0, 2, -9), 2.0)
 		1:
@@ -451,11 +415,13 @@ func _abbey(dt: float, l: Vector3, p: Vector3, m: Dictionary, night: bool) -> vo
 			if close:
 				m["step"] = 2
 				m["t"] = 0.0
+				for s in _shades:
+					s.get_node("Noye").act = ""
+					s.get_node("Noye").scream()
 				_say("breath", p + Vector3.UP, 4.0)
 		2:
 			for s in _shades:
 				_face(s, p, dt, 14.0)
-				s.get_node("Tete").rotation = s.get_node("Tete").rotation.lerp(Vector3(-.2, 0, .5), dt * 6.0)
 			if m["t"] > 1.1:
 				_vanish(_shades, clampf((m["t"] - 1.1) * 1.6, 0.0, 1.0))
 				lamp_gain = 0.0
@@ -504,6 +470,7 @@ func _asylum(dt: float, l: Vector3, p: Vector3, m: Dictionary, night: bool) -> v
 			if m["step"] == 4:
 				_figure.position.x = l.x + signf(m["side"] - l.x) * 1.5
 				_face(_figure, p, 1.0, 99.0)
+				_figure.get_node("Noye").scream()
 				hunt.dread.sting()
 				_say("howlscream", _figure.global_position, 5.0)
 				hunt.player.shake = maxf(hunt.player.shake, .5)

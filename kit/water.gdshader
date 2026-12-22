@@ -35,10 +35,10 @@ void fragment(){
 		d = (.5 - abs(bord.x - .5)) * 10. - irr * 1.5;
 	}
 	if (d < 0.) discard;
-	float force = .05 + .16 * wind + (forme == 2 ? .09 : 0.);
+	float force = forme == 2 ? .13 + .16 * wind : .014 + .05 * wind;   // eau morte : un miroir à peine troublé
 	float e = .09;
 	float a = ride(w.xz, TIME), bx = ride(w.xz + vec2(e, 0.), TIME), bz = ride(w.xz + vec2(0., e), TIME);
-	float loin = 1. - smoothstep(14., 45., -VERTEX.z);
+	float loin = 1. - smoothstep(6., 38., -VERTEX.z);
 	vec3 n = normalize(vec3((a - bx) / e * force * loin, 1., (a - bz) / e * force * loin));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.)).xyz);
 	float fres = .03 + .97 * pow(1. - clamp(dot(NORMAL, VIEW), 0., 1.), 4.);

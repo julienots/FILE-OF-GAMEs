@@ -3,6 +3,8 @@ extends SceneTree
 const NAMES := {1: "tisseuse", 2: "pendu", 3: "gorge", 6: "mariee", 7: "sans_visage"}
 const Models := preload("res://models.gd")
 var fails := 0
+var stance := 0      # images d'appui réellement comparées par slide()
+var moved := 0.0     # plus grand déplacement d'un pied en l'air : prouve que la mesure voit bouger
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -32,6 +34,9 @@ func triangles(b: Node) -> int:
 func slide(b: Node3D, speed: float, turn: float, rate: Callable) -> float:
 	var worst := 0.0
 	var held := {}
+	stance = 0
+	moved = 0.0
+	var last := {}
 	var phase := 0.0
 	var dt := 1.0 / 60.0
 	for i in 420:
@@ -48,10 +53,14 @@ func slide(b: Node3D, speed: float, turn: float, rate: Callable) -> float:
 				continue
 			# Cheville réellement affichée, ramenée au point d'appui.
 			var foot: Vector3 = b.global_transform * (b.pose[l.c] * (l.foot0 - l.c0))
+			if last.has(l):
+				moved = maxf(moved, last[l].distance_to(foot))
+			last[l] = foot
 			if l.swing or l.free > 0.0:
 				held.erase(l)
 			elif held.has(l):
 				worst = maxf(worst, held[l].distance_to(foot))
+				stance += 1
 			else:
 				held[l] = foot
 	return worst
@@ -70,7 +79,7 @@ func run() -> void:
 		for v in [1.2, 2.8, top]:
 			b.position = Vector3.ZERO
 			var s := slide(b, v, 0.5, func(x): return 3.0 + x * 1.9)
-			check(s < 0.03, "%s à %.1f m/s : glissement %.1f cm" % [n, v, s * 100.0])
+			check(s < 0.03 and stance > 150 and moved > 0.04 and moved < 0.45, "%s à %.1f m/s : glissement %.2f cm sur %d images d'appui, pied levé %.0f cm/image" % [n, v, s * 100.0, stance, moved * 100.0])
 		# Attaque : anticipation, coup, retour ; quelque chose doit avancer nettement.
 		b.position = Vector3(50, 0, 50)
 		for i in 90:
@@ -113,9 +122,42 @@ func run() -> void:
 		print("coût %s : %.3f ms par image" % [n, ms])
 		check(ms < 1.0, "%s : coût %.3f ms (cible 0,3 ms au calme)" % [n, ms])
 		b.free()
+	giant()
 	await hook()
 	print("beast_test : ", "OK" if fails == 0 else "%d échec(s)" % fails)
 	quit(1 if fails else 0)
+
+func giant() -> void:
+	if not ResourceLoader.exists("res://kit/beasts/grand_noye.glb"):
+		check(false, "grand_noye présent")
+		return
+	var b: Node3D = load("res://kit/beasts/grand_noye.gd").new()
+	root.add_child(b)
+	var tri := triangles(b)
+	check(tri > 6000 and tri <= 20000, "grand_noye : %d triangles" % tri)
+	var top := 0.0
+	for m in b.find_children("*", "MeshInstance3D", true, false):
+		top = maxf(top, m.mesh.get_aabb().end.y)
+	check(top > 7.5 and top < 11.5, "grand_noye : %.1f m de haut" % top)
+	for v in [0.8, 1.7, 3.7]:
+		b.position = Vector3.ZERO
+		var s := slide(b, v, 0.15, func(x): return maxf(x, 0.9))
+		check(s < 0.03 and stance > 150 and moved > 0.04 and moved < 0.45, "grand_noye à %.1f m/s : glissement %.2f cm sur %d images d'appui, pied levé %.0f cm/image" % [v, s * 100.0, stance, moved * 100.0])
+	b.strike()
+	b.cry()
+	b.crouch = 1.4
+	var good := true
+	var low := INF
+	for i in 200:
+		b.animate(1.0 / 60.0, 0.0, 0.0, 0.0)
+		good = good and finite(b)
+		low = minf(low, b.pose[b.spine[0]].origin.y)
+	check(good and low < 3.9 and b.strike_t < 0.0, "grand_noye : frappe, rugit, s'accroupit (bassin %.1f m)" % low)
+	b.free()
+	var g: Node3D = load("res://hunt/giant.gd").new()
+	root.add_child(g)
+	check(g.beast != null and g.hips != null and g.jaw != null and g.eye_light != null, "giant.gd porte le corps sculpté")
+	g.free()
 
 ## Branchement dans models.gd : mêmes entrées publiques, corps sculpté visible, mue, changement d'espèce.
 func hook() -> void:

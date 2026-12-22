@@ -11,8 +11,8 @@ const LEAF = preload("res://kit/flora/leaf.gdshader")
 const FAR = preload("res://kit/flora/far.gdshader")
 
 ## Fondus entre niveaux : [début, fin] en mètres.
-const NEAR := [15.0, 18.0]
-const MID := [46.0, 52.0]
+const NEAR := [12.5, 15.0]
+const MID := [42.0, 48.0]
 const VIEW := 130.0
 ## Sous-bois : disparition des petites plantes.
 const LOW := [21.0, 26.0]
@@ -99,7 +99,7 @@ static func solid(small := false, stone := false) -> ShaderMaterial:
 		return _make("solid_stone", "solid", Vector4(-2, -1, 25, 30), {"moss": 1.0})
 	if small:
 		return _make("solid_small", "solid", Vector4(-2, -1, LOW[0], LOW[1]), {"moss": 0.7})
-	return _make("solid", "solid", Vector4(-2, -1, 44, 51), {"moss": 1.0})
+	return _make("solid", "solid", Vector4(-2, -1, 42, 48), {"moss": 1.0})
 
 static func far() -> ShaderMaterial:
 	if not _mats.has("far"):

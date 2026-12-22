@@ -8,8 +8,8 @@ import sculpt as S
 
 
 # --- maillage de jeu --------------------------------------------------------------------------------
-def decimate(v, f, count, keep=None, sym=False):
-    """keep : importance 0..1 par sommet (garde plus de triangles)."""
+def decimate(v, f, count, keep=None, cap=None):
+    """keep : importance 0..1 par sommet (garde plus de triangles) ; cap = (masque, part) : part maximale des triangles laissée au masque."""
     import bpy
     from view import mesh
     me = mesh("hi", v, f)
@@ -24,22 +24,34 @@ def decimate(v, f, count, keep=None, sym=False):
             v, f = _eval(ob)
             _, i = cKDTree(np.asarray(me_co(me))).query(v)
             keep = keep[i]
+            cap = cap and (cap[0][i], cap[1])
             bpy.data.objects.remove(ob)
             me = mesh("hi", v, f)
             ob = bpy.data.objects.new("hi", me)
             bpy.context.scene.collection.objects.link(ob)
         g = ob.vertex_groups.new(name="k")
-        q = np.clip((keep * 20).round() / 20, 0, 1)
-        for x in np.unique(q):
-            g.add(np.nonzero(q == x)[0].tolist(), float(x), "REPLACE")
     m = ob.modifiers.new("d", "DECIMATE")
     m.ratio = count / len(S.tris(f))
     m.use_collapse_triangulate = True
     if keep is not None:
         m.vertex_group = "k"
         m.invert_vertex_group = True
-        m.vertex_group_factor = 6.
-    V, F = _eval(ob)
+        m.vertex_group_factor = 6. if cap is None else 60.
+    k = 1.
+    for step in range(6):
+        if keep is not None:
+            q = np.clip(keep * (1 if cap is None else np.where(cap[0] > .5, k, 1)), 0, 1)
+            q = np.clip(np.ceil(q * 50) / 50, 0, 1)
+            for x in np.unique(q):
+                g.add(np.nonzero(q == x)[0].tolist(), float(x), "REPLACE")
+        V, F = _eval(ob)
+        if cap is None:
+            break
+        share = (cap[0][cKDTree(v).query(V[F].mean(1))[1]] > .5).mean()
+        print("   part du masque %.2f (niveau %.3f)" % (share, k))
+        if share < cap[1] * 1.12 or k < .03:
+            break
+        k *= .45 if share > cap[1] * 1.4 else .7
     bpy.data.objects.remove(ob)
     # Doublons et triangles nuls retirés.
     k = np.sort(F, 1)

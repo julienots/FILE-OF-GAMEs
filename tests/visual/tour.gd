@@ -15,7 +15,7 @@ const VIEWS := {
 	"camp": [Vector3(80, 1.8, 30), Vector3(80, 1, 45), 14.0], "moulin": [Vector3(-82, 1.8, -9), Vector3(-82, 3, -26), 150.0],
 	"fosse": [Vector3(-74, 2.4, 64), Vector3(-74, 0, 84), 150.0], "noye": [Vector3(12, 1.8, 90), Vector3(30, 1, 91), 150.0],
 	"repaire": [Vector3(-26, 1.7, 30), Vector3(-38, 1.5, 36), 150.0], "lac": [Vector3(20, 1.7, -24), Vector3(34, 0, -28), 150.0],
-	"prairie": [Vector3(3, 1.7, -160), Vector3(20, 1, -190), 150.0], "bois_profonds": [Vector3(20, 1.7, 160), Vector3(35, 1, 180), 150.0],
+	"fleurs": [Vector3(3, .9, -160), Vector3(12, .2, -172), 40.0], "prairie": [Vector3(3, 1.7, -160), Vector3(20, 1, -190), 150.0], "bois_profonds": [Vector3(20, 1.7, 160), Vector3(35, 1, 180), 150.0],
 	"abbaye": [Vector3(-256, 1.8, -266), Vector3(-263, 4, -290), 150.0], "abbaye_nuit": [Vector3(-264, 1.8, -279), Vector3(-260, 3, -298), 60.0],
 	"sanatorium": [Vector3(30, 2.0, -306), Vector3(52, 4, -312), 150.0], "sana_dedans": [Vector3(53, 1.7, -311), Vector3(43, 1.2, -320), 150.0],
 	"ferme": [Vector3(292, 2.4, -206), Vector3(290, 1, -236), 150.0], "grange": [Vector3(301, 1.7, -238), Vector3(301, 1.4, -247), 150.0],
@@ -83,4 +83,27 @@ func run() -> void:
 		var img := root.get_texture().get_image()
 		img.save_jpg(dir.path_join(n + ".jpg"), 0.88)
 		print("vue %s · appels %d · triangles %d" % [n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+		if OS.get_environment("DETAIL") != "":
+			await detail()
 	quit(0)
+
+func detail() -> void:
+	## Où passent les triangles : chaque maillage est caché à tour de rôle (les dix plus lourds sont imprimés).
+	var rows := []
+	var tri := func() -> int: return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	var groups := {}
+	for m in root.find_children("*", "GeometryInstance3D", true, false):
+		if m.is_visible_in_tree():
+			var key: String = m.name if m is MultiMeshInstance3D and m.get_parent().name == "Flore" and not String(m.name).begins_with("Loin") else ("Flore lointaine" if m.get_parent().name == "Flore" else String(m.get_parent().get_path()).get_slice("/", 3) + "/" + String(m.name).rstrip("0123456789"))
+			if not groups.has(key): groups[key] = []
+			groups[key].append(m)
+	await process_frame
+	var all: int = tri.call()
+	for k in groups:
+		for m in groups[k]: m.visible = false
+		await process_frame
+		await process_frame
+		rows.append([all - int(tri.call()), k, groups[k].size()])
+		for m in groups[k]: m.visible = true
+	rows.sort_custom(func(a, b): return a[0] > b[0])
+	for r in rows.slice(0, 10): print("   ", r)

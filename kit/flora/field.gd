@@ -1,7 +1,7 @@
 extends Node3D
 ## Affiche toute la végétation du Val. Les plantes sont rangées par cases ; autour de l'oeil, un seul MultiMesh par
 ## maillage est rempli avec ce qui est assez proche et dans le champ (refait quand on bouge ou qu'on tourne). Au-delà
-## de 46 m, des imposteurs fixes par lots de 48 m. Les fondus entre niveaux sont tramés dans leaf.gdshader.
+## de 42 m, des imposteurs fixes par lots de 48 m. Les fondus entre niveaux sont tramés dans leaf.gdshader.
 const Flora = preload("res://kit/flora/flora.gd")
 
 const WORLD = preload("res://world.gd")
@@ -10,7 +10,7 @@ const LOT := 48.0
 const MOVE := 1.5
 const TURN := 0.14
 ## Portée des ombres portées par les arbres (m), dessinées avec le maillage moyen.
-const CAST := 24.0
+const CAST := 18.0
 
 ## 0..3, réglage « Résolution 3D » : 0 et 1 sans ombres d'arbres.
 var quality := 3
@@ -44,6 +44,8 @@ func plant(kind: String, pos: Vector3, h: float, yaw: float) -> void:
 	if kind.begins_with("mort"):
 		h = minf(h * 0.4, 5.0) if kind == "mort_b" else h * 0.7
 	var fiche: Dictionary = Flora.trees()[kind]
+	# Pied légèrement enterré : un tronc penché ne laisse pas de jour sous ses racines.
+	pos.y -= 0.14
 	var tint := Flora.hash2(pos.x, pos.z, 3.0)
 	var lean := Basis(Vector3(sin(yaw * 3.0), 0, cos(yaw * 3.0)), 0.035 * Flora.hash2(pos.x, pos.z, 4.0))
 	var basis := (lean * Basis(Vector3.UP, yaw)).scaled(Vector3.ONE * h)
@@ -141,7 +143,7 @@ func refresh(cam: Camera3D) -> void:
 	var half := atan(tan(deg_to_rad(cam.fov) * 0.5) * maxf(size.x / maxf(size.y, 1.0), 1.0)) + 0.24
 	var edge := cos(minf(half, PI)) if fwd.length() > 0.55 else -2.0
 	fwd = fwd.normalized()
-	var reach := 53.0
+	var reach := float(Flora.MID[1]) + 1.0
 	var eye := Vector2(at.x, at.z)
 	var casts := quality >= 2
 	for cx in range(floori((at.x - reach) / CELL), floori((at.x + reach) / CELL) + 1):
@@ -220,7 +222,7 @@ func sow(kind: String, pos: Vector3, scale3: Vector3, yaw: float, tilt := 0.0) -
 	if not Flora.has(kind):
 		return
 	var leaf: bool = Flora.under()[kind]["leaf"]
-	_reach[kind] = float(Flora.LOW[1]) if leaf or kind in Flora.SMALL else 51.0
+	_reach[kind] = float(Flora.LOW[1]) if leaf or kind in Flora.SMALL else 48.0
 	var basis := Basis(Vector3(cos(yaw * 5.0), 0, sin(yaw * 5.0)), tilt) * Basis(Vector3.UP, yaw) * Basis.from_scale(scale3)
 	var dry := Flora.hash2(pos.x, pos.z, 6.0)
 	_strew(kind, pos, Flora.pack(pos, basis, Color(Flora.hash2(pos.x, pos.z, 7.0), dry * dry * 0.8 if leaf else 0.0, 0.10 if leaf else 0.0, 0)))
@@ -230,7 +232,7 @@ func stone(t: Transform3D, big := false) -> void:
 	var k: String = ROCKS[int(Flora.hash2(t.origin.x, t.origin.z, 8.0) * 2.99) + (0 if big else 3)]
 	if not Flora.has(k):
 		return
-	_reach[k] = 51.0 if big else 30.0
+	_reach[k] = 48.0 if big else 30.0
 	_strew(k, t.origin, Flora.pack(t.origin, t.basis, Color(Flora.hash2(t.origin.x, t.origin.z, 9.0), 0, 0, 0)))
 
 func foot(pos: Vector3) -> void:
