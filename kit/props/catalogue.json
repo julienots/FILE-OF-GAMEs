@@ -18,7 +18,7 @@
 1.201,
 2.002
 ],
-"tri": 1280,
+"tri": 2368,
 "pose": "sol",
 "d": "Sommier de fer rouillé",
 "feux": []
@@ -294,7 +294,7 @@
 0.619,
 0.523
 ],
-"tri": 1027,
+"tri": 1500,
 "pose": "sol",
 "d": "Coffre ferré",
 "feux": []
@@ -354,7 +354,7 @@
 0.917,
 0.743
 ],
-"tri": 408,
+"tri": 899,
 "pose": "sol",
 "d": "Tonneau",
 "feux": []
@@ -366,7 +366,7 @@
 0.92,
 0.743
 ],
-"tri": 490,
+"tri": 900,
 "pose": "sol",
 "d": "Tonneau",
 "feux": []
@@ -378,7 +378,7 @@
 0.871,
 0.756
 ],
-"tri": 439,
+"tri": 800,
 "pose": "sol",
 "d": "Barrique",
 "feux": []
@@ -402,7 +402,7 @@
 0.55,
 0.342
 ],
-"tri": 297,
+"tri": 480,
 "pose": "sol",
 "d": "Seau de bois",
 "feux": []
@@ -414,21 +414,9 @@
 0.117,
 0.295
 ],
-"tri": 344,
+"tri": 1150,
 "pose": "sol",
 "d": "Panier d'osier",
-"feux": []
-},
-"boite_medicale": {
-"p": 2,
-"t": [
-0.525,
-0.098,
-0.35
-],
-"tri": 285,
-"pose": "table",
-"d": "Boîte de médecin",
 "feux": []
 },
 "lustre": {
@@ -438,7 +426,7 @@
 0.798,
 0.816
 ],
-"tri": 1594,
+"tri": 2400,
 "pose": "plafond",
 "d": "Lustre de cristal",
 "feux": []
@@ -450,7 +438,7 @@
 0.878,
 0.575
 ],
-"tri": 1075,
+"tri": 1499,
 "pose": "plafond",
 "d": "Suspension à lanternes",
 "feux": []
@@ -586,7 +574,7 @@
 0.53,
 0.235
 ],
-"tri": 488,
+"tri": 640,
 "pose": "table",
 "d": "Lanterne de bois",
 "feux": []
@@ -598,7 +586,7 @@
 0.294,
 0.097
 ],
-"tri": 507,
+"tri": 1000,
 "pose": "table",
 "d": "Lanterne de laiton",
 "feux": []
@@ -663,18 +651,6 @@
 "d": "Tableau, cadre mouluré",
 "feux": []
 },
-"cadre_c": {
-"p": 2,
-"t": [
-0.594,
-0.841,
-0.016
-],
-"tri": 155,
-"pose": "mur",
-"d": "Gravure encadrée",
-"feux": []
-},
 "tete_taureau": {
 "p": 2,
 "t": [
@@ -735,18 +711,6 @@
 "d": "Statue ailée",
 "feux": []
 },
-"plante": {
-"p": 2,
-"t": [
-0.701,
-0.841,
-0.657
-],
-"tri": 1242,
-"pose": "sol",
-"d": "Plante en pot",
-"feux": []
-},
 "rouet": {
 "p": 1,
 "t": [
@@ -802,7 +766,7 @@
 0.309,
 0.218
 ],
-"tri": 283,
+"tri": 359,
 "pose": "table",
 "d": "Vase",
 "feux": []
@@ -862,7 +826,7 @@
 0.298,
 0.075
 ],
-"tri": 135,
+"tri": 179,
 "pose": "table",
 "d": "Bouteille",
 "feux": []
@@ -874,7 +838,7 @@
 0.331,
 0.072
 ],
-"tri": 156,
+"tri": 180,
 "pose": "table",
 "d": "Bouteille",
 "feux": []
@@ -886,7 +850,7 @@
 0.316,
 0.081
 ],
-"tri": 125,
+"tri": 179,
 "pose": "table",
 "d": "Bouteille",
 "feux": []
@@ -1042,7 +1006,7 @@
 0.776,
 2.299
 ],
-"tri": 1377,
+"tri": 1699,
 "pose": "sol",
 "d": "Canon sur affût",
 "feux": []

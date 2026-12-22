@@ -21,7 +21,7 @@ OUT = os.path.join(HERE, "..", "..", "kit", "props")
 P = {
  # couchage
  "lit_gothique": ("GothicBed_01", "", 1500, 512, {"d": "Lit sculpté à une place"}),
- "lit_fer": ("old_bed_frame", "", 1400, 512, {"d": "Sommier de fer rouillé"}),
+ "lit_fer": ("old_bed_frame", "", 2400, 512, {"d": "Sommier de fer rouillé"}),
  "banquette": ("vintage_day_bed", "", 1300, 512, {"d": "Lit de jour"}),
  # tables
  "table_longue": ("WoodenTable_01", "", 400, 512, {"d": "Longue table basse de bois"}),
@@ -47,47 +47,44 @@ P = {
  "bibliotheque": ("wooden_bookshelf_worn", "", 700, 512, {"d": "Bibliothèque usée, vide"}),
  "livres": ("book_encyclopedia_set_01", "", 640, 512, {"d": "Rangée de vingt livres", "pose": "table"}),
  "livre": ("book_encyclopedia_set_01", "book01$", 90, 128, {"d": "Livre debout", "pose": "table"}),
- "malle": ("treasure_chest", "", 1000, 512, {"d": "Coffre ferré"}),
+ "malle": ("treasure_chest", "", 1500, 512, {"d": "Coffre ferré"}),
  "valise_a": ("vintage_suitcase", "suitcase_01", 420, 256, {"d": "Valise debout"}),
  "valise_b": ("vintage_suitcase", "suitcase_02", 420, 256, {"d": "Valise debout"}),
  "caisse": ("wooden_crate_01", "", 420, 256, {"d": "Caisse de bois"}),
  "caisse_longue": ("wooden_crate_02", "", 420, 256, {"d": "Caisse longue"}),
- "tonneau_a": ("wooden_barrels_01", "barrel01", 420, 512, {"d": "Tonneau"}),
- "tonneau_b": ("wooden_barrels_01", "barrel02", 420, 256, {"d": "Tonneau"}),
- "tonneau_vin": ("wine_barrel_01", "", 440, 256, {"d": "Barrique"}),
+ "tonneau_a": ("wooden_barrels_01", "barrel01", 900, 512, {"d": "Tonneau"}),
+ "tonneau_b": ("wooden_barrels_01", "barrel02", 900, 256, {"d": "Tonneau"}),
+ "tonneau_vin": ("wine_barrel_01", "", 800, 256, {"d": "Barrique"}),
  "tonneau_brise": ("wooden_barrels_01", "piece01", 420, 256, {"d": "Tonneau éventré"}),
- "seau": ("wooden_bucket_01", "", 320, 256, {"d": "Seau de bois"}),
- "panier": ("wicker_basket_01", "", 420, 256, {"d": "Panier d'osier"}),
- "boite_medicale": ("medical_box", "", 300, 256, {"close": 1, "d": "Boîte de médecin", "pose": "table"}),
+ "seau": ("wooden_bucket_01", "", 480, 256, {"d": "Seau de bois"}),
+ "panier": ("wicker_basket_01", "", 1100, 256, {"d": "Panier d'osier"}),
  # lumière
- "lustre": ("Chandelier_01", "", 1500, 512, {"pose": "plafond", "d": "Lustre de cristal"}),
- "lustre_lanternes": ("lantern_chandelier_01", "", 1100, 512, {"pose": "plafond", "d": "Suspension à lanternes"}),
+ "lustre": ("Chandelier_01", "", 2400, 512, {"pose": "plafond", "d": "Lustre de cristal"}),
+ "lustre_lanternes": ("lantern_chandelier_01", "", 1500, 512, {"pose": "plafond", "d": "Suspension à lanternes"}),
  "chandelier": ("brass_candleholders", "holder_03", 1000, 256, {"pose": "table", "feu": 1, "d": "Grand chandelier à branches"}),
  "bougeoir_double": ("brass_candleholders", "holder_02", 480, 256, {"pose": "table", "feu": 1, "d": "Bougeoir à branches"}),
  "bougeoir": ("brass_candleholders", "holder_01", 260, 128, {"pose": "table", "feu": 1, "d": "Bougeoir de laiton"}),
  "bougeoir_bois": ("wooden_candlestick", "", 300, 256, {"pose": "table", "d": "Bougeoir de bois"}),
  "lampe_huile": ("vintage_oil_lamp", "", 560, 256, {"pose": "table", "feu": 1, "d": "Lampe à huile"}),
- "lanterne": ("wooden_lantern_01", "", 520, 256, {"pose": "table", "d": "Lanterne de bois"}),
- "lanterne_laiton": ("Lantern_01", "", 560, 256, {"pose": "table", "d": "Lanterne de laiton"}),
+ "lanterne": ("wooden_lantern_01", "", 640, 256, {"pose": "table", "d": "Lanterne de bois"}),
+ "lanterne_laiton": ("Lantern_01", "", 1000, 256, {"pose": "table", "d": "Lanterne de laiton"}),
  # décor
  "horloge": ("vintage_grandfather_clock_01", "", 1100, 512, {"d": "Horloge de parquet"}),
  "pendule": ("mantel_clock_01", "", 520, 256, {"pose": "table", "d": "Pendule de cheminée"}),
  "miroir": ("ornate_mirror_01", "", 500, 256, {"pose": "mur", "d": "Miroir ouvragé"}),
  "cadre_a": ("fancy_picture_frame_01", "", 260, 256, {"pose": "mur", "d": "Tableau, cadre doré"}),
  "cadre_b": ("fancy_picture_frame_02", "", 520, 256, {"pose": "mur", "d": "Tableau, cadre mouluré"}),
- "cadre_c": ("hanging_picture_frame_01", "", 160, 256, {"pose": "mur", "d": "Gravure encadrée"}),
  "tete_taureau": ("bull_head", "", 700, 256, {"pose": "mur", "d": "Tête de taureau"}),
  "tete_lion": ("lion_head", "", 700, 256, {"pose": "mur", "d": "Mufle de lion en pierre"}),
  "buste": ("marble_bust_01", "", 800, 256, {"pose": "table", "d": "Buste de marbre"}),
  "cheval_bronze": ("horse_statue_01", "", 700, 256, {"pose": "table", "d": "Petit cheval de bronze"}),
  "statue_gothique": ("gothic_statue", "", 1500, 512, {"d": "Statue ailée"}),
- "plante": ("potted_plant_02", "", 1000, 256, {"d": "Plante en pot", "deux": 1}),
  "rouet": ("spinning_wheel_01", "", 1300, 512, {"d": "Rouet"}),
  # cuisine
  "poele": ("barrel_stove", "", 900, 512, {"d": "Poêle de fonte"}),
  "marmite": ("brass_pot_01", "", 320, 256, {"pose": "table", "d": "Pot de laiton"}),
  "cruche": ("jug_01", "", 340, 256, {"pose": "table", "d": "Cruche"}),
- "vase": ("ceramic_vase_02", "", 300, 256, {"pose": "table", "d": "Vase"}),
+ "vase": ("ceramic_vase_02", "", 360, 256, {"pose": "table", "d": "Vase"}),
  "bol": ("wooden_bowl_01", "", 260, 128, {"pose": "table", "d": "Bol de bois"}),
  "theiere": ("tea_set_01", "teapot", 420, 128, {"pose": "table", "d": "Théière"}),
  "tasse": ("tea_set_01", "cup_small_01", 200, 128, {"pose": "table", "d": "Tasse"}),
@@ -109,7 +106,7 @@ P = {
  "grille_gauche": ("large_iron_gate", "left_door", 800, 256, {"d": "Battant gauche de la grille"}),
  "grille_droite": ("large_iron_gate", "right_door", 800, 256, {"d": "Battant droit de la grille"}),
  "porte_chateau": ("large_castle_door", "", 900, 512, {"close": 1, "d": "Porte de château ferrée"}),
- "canon": ("cannon_01", "", 1500, 512, {"d": "Canon sur affût"}),
+ "canon": ("cannon_01", "", 1700, 512, {"d": "Canon sur affût"}),
  "foyer": ("stone_fire_pit", "", 600, 256, {"d": "Cercle de pierres d'un feu"}),
  "ponton_a": ("modular_wooden_pier", "section_01", 1500, 512, {"d": "Travée de ponton"}),
  "ponton_b": ("modular_wooden_pier", "section_02", 1200, 512, {"d": "Travée de ponton"}),
@@ -117,6 +114,7 @@ P = {
 }
 DROP = ("glass", "flame", "clearwater")   # matières retirées (vitres, flammes)
 KEEP = ("wine_bottles",)
+GLASS = {"glass_orange": (.05, .018, .006), "glass_yellow": (.035, .04, .012), "glass_green": (.008, .022, .01), "wine_red": (.03, .004, .006), "wine_clear": (.03, .035, .012)}
 
 
 def bake(src, tmp, names):
@@ -156,7 +154,7 @@ def bake(src, tmp, names):
             if o.data.shape_keys: o.shape_key_clear()
             o.data = o.data.copy(); o.data.transform(mw); o.matrix_world = Matrix.Identity(4)
             if mw.determinant() < 0: o.data.flip_normals()
-            drop = [i for i, m in enumerate(o.data.materials) if m and (any(k in m.name for k in DROP) or m.name.endswith("_01_lamp")) and not any(k in s for k in KEEP)]
+            drop = [i for i, m in enumerate(o.data.materials) if m and (any(k in m.name for k in DROP) and "glass_" not in m.name or m.name.endswith("_01_lamp")) and not any(k in s for k in KEEP)]
             if drop:
                 import bmesh
                 bm = bmesh.new(); bm.from_mesh(o.data)
@@ -240,7 +238,6 @@ def bake(src, tmp, names):
             return len(dead)
         if not opt.get("deux"): cull(low.data)
         dec(tris)
-        if not opt.get("deux"): cull(low.data)
         only(low)
         bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.delete_loose()
         bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.quads_convert_to_tris()
@@ -285,7 +282,14 @@ def bake(src, tmp, names):
                     v = sock.default_value; em.inputs[0].default_value = tuple(v) if hasattr(v, "__len__") else (v, v, v, 1)
                 t.links.new(em.outputs[0], out.inputs[0])
         for k, w in (("col", "Base Color"), ("rough", "Roughness"), ("metal", "Metallic")):
-            wire(w); run(k, "EMIT", 6)
+            wire(w)
+            for m in hi.data.materials:     # verre des bouteilles : opaque et sombre
+                g = next((c for t, c in GLASS.items() if t in m.name), None) if k != "metal" else None
+                if g:
+                    e = m.node_tree.nodes["cuire"].inputs[0]
+                    for l in list(e.links): m.node_tree.links.remove(l)
+                    e.default_value = (*g, 1) if k == "col" else (.12, .12, .12, 1)
+            run(k, "EMIT", 6)
 
         me = low.data; me.calc_loop_triangles(); n = len(me.loops)
         v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3)
