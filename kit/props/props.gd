@@ -62,6 +62,33 @@ static func material(sheet: int) -> ORMMaterial3D:
 		_mats[sheet] = m
 	return _mats[sheet]
 
+static func portrait(parent: Node3D, frame: Transform3D, who: int) -> void:
+	## Toile peinte dans un « cadre_b » posé en `frame` : quatre membres de la famille, tirés des personnages du jeu.
+	var key := "portrait%d" % posmod(who, 4)
+	if not _mats.has("portrait"):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load(DIR + "portraits.jpg")
+		m.roughness = 0.42   # vernis
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_mats["portrait"] = m
+	if not _meshes.has(key):
+		var u := Vector2(posmod(who, 4) % 2, posmod(who, 4) / 2) * 0.5
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			st.set_normal(Vector3.BACK)
+			st.set_uv(u + c * 0.5)
+			st.add_vertex(Vector3((c.x - 0.5) * 0.44, 0.387 + (0.5 - c.y) * 0.56, -0.015))
+		st.set_material(_mats["portrait"])
+		_meshes[key] = st.commit()
+	var node := MeshInstance3D.new()
+	node.name = "Portrait"
+	node.mesh = _meshes[key]
+	node.transform = frame
+	node.visibility_range_end = 26.0
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
+
 static func reach(nom: String) -> float:
 	## Distance d'affichage : une tasse disparaît à 14 m, une armoire à 70 m.
 	return clampf(size(nom).length() * 34.0, 14.0, 95.0)

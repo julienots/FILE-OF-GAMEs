@@ -130,6 +130,35 @@ void fragment(){
 		c*=1.+edge*(metal?.5:.28);
 		c*=mix(1.,.8,(1.-smoothstep(.02,.16,e))*small*(1.-edge));
 	}
+	if(layer>14.5&&layer<15.5&&forme==0&&up>.5&&min(reach.x,reach.y)>.3){
+		// Tapis noué : franges, bordure à rosaces, champ en losanges, médaillon ; usé là où l'on marche.
+		vec2 d=reach-abs(rim);
+		float e=min(d.x,d.y);
+		float small=min(reach.x,reach.y);
+		float along=d.x<d.y?rim.y:rim.x;
+		float knot=.82+.18*sin(rim.x*520.)*sin(rim.y*520.);
+		vec3 red=c*vec3(.62,.5,.5);
+		vec3 ink=vec3(.018,.022,.032);
+		vec3 wool=vec3(.15,.115,.07);
+		vec2 g=abs(fract(rim/.21)-.5);
+		float loz=smoothstep(.05,.0,abs(g.x+g.y-.36))+smoothstep(.09,.05,g.x+g.y);
+		vec3 pat=mix(red,mix(ink,wool,.45),clamp(loz,0.,1.)*.62);
+		vec2 mq=rim/vec2(small*.62,small*.62*clamp(max(reach.x,reach.y)/small,1.,1.5));
+		if(reach.x>reach.y)mq=rim/vec2(small*.62*clamp(reach.x/small,1.,1.5),small*.62);
+		float md=length(mq)+.07*cos(atan(mq.y,mq.x)*12.);
+		if(small>.7){pat=mix(pat,mix(ink,red,.25),smoothstep(1.02,.98,md));pat=mix(pat,wool,smoothstep(.05,.02,abs(md-.92))*.8);
+			pat=mix(pat,red*1.1,smoothstep(.55,.5,md));pat=mix(pat,wool,smoothstep(.04,.01,abs(md-.5))*.7);}
+		float band=min(.26,small*.42);
+		vec2 bq=vec2(fract(along/band)-.5,(e-band*.5)/band);
+		float rose=length(bq*vec2(1.,1.5))+.05*cos(atan(bq.y,bq.x)*6.);
+		vec3 bord=mix(ink,red*.9,smoothstep(.36,.31,rose));
+		bord=mix(bord,wool,smoothstep(.15,.11,rose));
+		bord=mix(bord,wool,smoothstep(.012,.006,abs(e-band*.93))+smoothstep(.012,.006,abs(e-band*.12)));
+		pat=e<band?bord:pat;
+		if(e<.03)pat=wool*(.6+.5*step(.5,fract(along*70.)));
+		float worn=smoothstep(.45,.85,n3(wp*1.7+9.));
+		c=mix(pat,vec3(dot(pat,vec3(.4)))*vec3(1.1,1.,.85),.15+.4*worn)*knot*(.75+.35*big+.2*fine);
+	}
 	float damp=(1.-dry)*wet*smoothstep(-.2,.5,up+.35);
 	c*=1.-.42*damp;
 	rough=mix(rough,.24,damp*.8);
@@ -576,6 +605,9 @@ static func pick(kind: String, tint: Color, size: Vector3, indoor := false) -> i
 		return ENDUIT_MOUSSU if tint.g > tint.r else MURET
 	if FORCED.has(key):
 		return FORCED[key]
+	# Mince, large et teint : un tapis posé sur le plancher.
+	if kind == "box" and size.y < .045 and minf(size.x, size.z) > .75 and maxf(size.x, size.z) < 6.5 and tint.s > .12:
+		return TAPIS
 	if kind == "rock":
 		return CHAUME if tint.s > .3 else ROCHE
 	if kind == "wheel":

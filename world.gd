@@ -11,6 +11,7 @@ var primitives := {}
 var body := StaticBody3D.new()
 ## Vitres (Claude Inter, HUNT-002) : couche 4. Le joueur s'y cogne (masque 1|4), mais les regards
 ## (rayons de masque 1) et la caméra passent au travers.
+const PROPS=preload("res://kit/props/props.gd")
 const GLASS_LAYER := 4
 var glass_body := StaticBody3D.new()
 var paint := StandardMaterial3D.new()
@@ -383,10 +384,10 @@ static func _sheltered(homes:Array,at:Vector3)->bool:
 
 func _cosy(n:int):
 	## Intérieur de chaumière en meubles scannés, différent d'une maison à l'autre.
-	const PROPS=preload("res://kit/props/props.gd")
 	var goods:=[]
 	var put:=func(nom:String,at:Vector3,yaw:=0.0,sc:=Vector3.ONE,solid:=true):
 		goods.append([nom,frame*Transform3D(Basis(Vector3.UP,yaw)*Basis.from_scale(sc),at),solid])
+		if nom=="cadre_b": PROPS.portrait(self,frame*Transform3D(Basis(Vector3.UP,yaw)*Basis.from_scale(sc),at),n+int(at.x>0.0)*2)
 	for bz in [-2.1,1.0]: put.call("lit_gothique",Vector3(-2.75,.02,bz-.02),0.0,Vector3(.78,1,1))
 	put.call("table_manger",Vector3(2.5,.02,-2),0.0,Vector3(.78,.95,.92))
 	put.call("chaise",Vector3(2.5,.02,-2.95),0.0,Vector3.ONE,false)
@@ -402,8 +403,8 @@ func _cosy(n:int):
 	put.call(["rouet","malle","tonneau_a","fauteuil_bascule"][(n/2)%4],Vector3(3.3,.02,.9),-PI*.5-.3)
 	put.call(["horloge","chevet","fauteuil","commode_gothique"][(n*5+1)%4],Vector3(3.42,.02,2.35),-PI*.5)
 	put.call(["seau","valise_a","panier","caisse"][n%4],Vector3(-3.5,.02,2.7),.6,Vector3.ONE,false)
-	put.call(["cadre_a","cadre_b","cadre_b","miroir"][n%4],Vector3(-3.86,1.5,-.55),PI*.5,Vector3.ONE,false)
-	put.call(["cadre_b","miroir","cadre_a","cadre_b"][n%4],Vector3(3.86,1.45,-.5),-PI*.5,Vector3.ONE,false)
+	put.call(["cadre_a","cadre_b","cadre_b","miroir"][n%4],Vector3(-3.812,1.5,-.55),PI*.5,Vector3.ONE,false)
+	put.call(["cadre_b","miroir","cadre_a","cadre_b"][n%4],Vector3(3.812,1.45,-.5),-PI*.5,Vector3.ONE,false)
 	# Murs intérieurs tapissés : des gens vivent là.
 	var paper:String=["7c6a5a","5f6a5c","6a5f6c","77684c"][n%4]
 	block(0,1.82,-3.855,7.76,3.6,.03,paper)
@@ -757,6 +758,6 @@ func bake():
 		if wide and inst.multimesh.instance_count > 0:
 			var box:AABB=inst.get_aabb()
 			if box.size.length() < 400.0:
-				inst.visibility_range_end=(24.0 if k=="fleur" else 130.0)+box.size.length()*0.5
+				inst.visibility_range_end=(24.0 if k=="fleur" else 70.0 if k=="wheel" else 130.0)+box.size.length()*0.5
 		add_child(inst)
 	parts.clear()
