@@ -28,7 +28,6 @@ Modèles et textures Poly Haven, licence CC0 1.0 (https://polyhaven.com/license)
 - fancy_picture_frame_02 : https://polyhaven.com/a/fancy_picture_frame_02
 - gothic_coffee_table : https://polyhaven.com/a/gothic_coffee_table
 - gothic_statue : https://polyhaven.com/a/gothic_statue
-- hanging_picture_frame_01 : https://polyhaven.com/a/hanging_picture_frame_01
 - horse_statue_01 : https://polyhaven.com/a/horse_statue_01
 - jug_01 : https://polyhaven.com/a/jug_01
 - lantern_chandelier_01 : https://polyhaven.com/a/lantern_chandelier_01
@@ -38,7 +37,6 @@ Modèles et textures Poly Haven, licence CC0 1.0 (https://polyhaven.com/license)
 - machete : https://polyhaven.com/a/machete
 - mantel_clock_01 : https://polyhaven.com/a/mantel_clock_01
 - marble_bust_01 : https://polyhaven.com/a/marble_bust_01
-- medical_box : https://polyhaven.com/a/medical_box
 - metal_stool_01 : https://polyhaven.com/a/metal_stool_01
 - modular_wooden_pier : https://polyhaven.com/a/modular_wooden_pier
 - old_bed_frame : https://polyhaven.com/a/old_bed_frame
@@ -47,7 +45,6 @@ Modèles et textures Poly Haven, licence CC0 1.0 (https://polyhaven.com/license)
 - painted_wooden_bench : https://polyhaven.com/a/painted_wooden_bench
 - painted_wooden_cabinet : https://polyhaven.com/a/painted_wooden_cabinet
 - picke_dirty_01 : https://polyhaven.com/a/picke_dirty_01
-- potted_plant_02 : https://polyhaven.com/a/potted_plant_02
 - rusted_spade_01 : https://polyhaven.com/a/rusted_spade_01
 - side_table_01 : https://polyhaven.com/a/side_table_01
 - spinning_wheel_01 : https://polyhaven.com/a/spinning_wheel_01
