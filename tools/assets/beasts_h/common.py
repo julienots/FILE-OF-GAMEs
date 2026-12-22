@@ -206,8 +206,8 @@ class Build:
         c = {"dent": rgb("cdbf98"), "griffe": rgb("5a4c3c"), "os": rgb("c9bda0"), "epine": rgb("2a2422")}
         return [(v, f, c.get(k, rgb("888888"))) for v, f, k in self.spikes]
 
-    def low(self, count, keep=None, dens=None, calm=25):
-        v, f = B.decimate(self.V, self.Q, count, keep)
+    def low(self, count, keep=None, dens=None, calm=25, cap=None):
+        v, f = B.decimate(self.V, self.Q, count, keep, cap)
         log("décimé")
         self.nbody = len(v)
         # Normales calmes (relief effacé) pour découper des pièces larges.
@@ -573,7 +573,7 @@ def mask(F, q, n, k, tw=0, sex=0, age=.6, mouth=.9, sink=.040, blend=.07, grow=.
         "expression/units/caucasian/mouth-open": mouth, "head/head-fat-decr": .6})
     hd = [i for i, b in enumerate(h.order) if b == "head" or b == "jaw" or b.startswith(("oris", "eye", "levator", "orbi", "oculi", "risor", "tempor", "special", "tongue"))]
     m = np.nonzero(h.W[:, hd].sum(1) > .5)[0]
-    o = A_([0, 1.585, -.06]) * k
+    o = hp(h, (0, 1.585, -.06))
     n = A_(n, float) / np.linalg.norm(n)
     z = -n
     u = A_(up, float) - z * (z @ A_(up, float))
@@ -589,6 +589,19 @@ def mask(F, q, n, k, tw=0, sex=0, age=.6, mouth=.9, sink=.040, blend=.07, grow=.
     ok = np.isin(cKDTree(P).query(V, workers=S.WK)[1], m)
     F.add(Solid(V[ok], N[ok], grow * k), blend * k)
     for ex in (-1, 1):
-        F.cut(Ball((A_([.031 * ex, 1.612, -.150]) * k - o) @ R.T + c, .020 * k), .03 * k)
-    F.cut(Ball((A_([0, 1.535, -.158]) * k - o) @ R.T + c, A_([.020, .026, .022]) * k, R), .02 * k)
+        F.cut(Ball((hp(h, (.031 * ex, 1.612, -.150)) - o) @ R.T + c, .020 * k), .03 * k)
+    F.cut(Ball((hp(h, (0, 1.535, -.158)) - o) @ R.T + c, A_([.020, .026, .022]) * k, R), .02 * k)
     return R
+
+
+def hp(h, p):
+    """Point de tête exprimé dans le repère du modèle masculin de référence, ramené à la tête de ce corps (yeux et bouche calés)."""
+    e, m = h.head["eye.R"], h.head["oris05"]
+    s = (e[1] - m[1]) / .061
+    return A_([p[0] * s, m[1] + (p[1] - 1.551) * s, m[2] + (p[2] + .150) * s])
+
+
+def sores(b, where, th=.62, size=.075):
+    """Escarres : petites plaies groupées, plus rares que la peau saine."""
+    V = b.V
+    return ss(th, th + .08, fbm(V, size, 3, 31) * .5 + .5 + .10 * noise(V, .5, 32)) * where

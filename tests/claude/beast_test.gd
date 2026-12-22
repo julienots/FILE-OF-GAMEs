@@ -113,9 +113,42 @@ func run() -> void:
 		print("coût %s : %.3f ms par image" % [n, ms])
 		check(ms < 1.0, "%s : coût %.3f ms (cible 0,3 ms au calme)" % [n, ms])
 		b.free()
+	giant()
 	await hook()
 	print("beast_test : ", "OK" if fails == 0 else "%d échec(s)" % fails)
 	quit(1 if fails else 0)
+
+func giant() -> void:
+	if not ResourceLoader.exists("res://kit/beasts/grand_noye.glb"):
+		check(false, "grand_noye présent")
+		return
+	var b: Node3D = load("res://kit/beasts/grand_noye.gd").new()
+	root.add_child(b)
+	var tri := triangles(b)
+	check(tri > 6000 and tri <= 20000, "grand_noye : %d triangles" % tri)
+	var top := 0.0
+	for m in b.find_children("*", "MeshInstance3D", true, false):
+		top = maxf(top, m.mesh.get_aabb().end.y)
+	check(top > 7.5 and top < 11.5, "grand_noye : %.1f m de haut" % top)
+	for v in [0.8, 1.7, 3.7]:
+		b.position = Vector3.ZERO
+		var s := slide(b, v, 0.15, func(x): return maxf(x, 0.9))
+		check(s < 0.03, "grand_noye à %.1f m/s : glissement %.1f cm" % [v, s * 100.0])
+	b.strike()
+	b.cry()
+	b.crouch = 1.4
+	var good := true
+	var low := INF
+	for i in 200:
+		b.animate(1.0 / 60.0, 0.0, 0.0, 0.0)
+		good = good and finite(b)
+		low = minf(low, b.pose[b.spine[0]].origin.y)
+	check(good and low < 3.9 and b.strike_t < 0.0, "grand_noye : frappe, rugit, s'accroupit (bassin %.1f m)" % low)
+	b.free()
+	var g: Node3D = load("res://hunt/giant.gd").new()
+	root.add_child(g)
+	check(g.beast != null and g.hips != null and g.jaw != null and g.eye_light != null, "giant.gd porte le corps sculpté")
+	g.free()
 
 ## Branchement dans models.gd : mêmes entrées publiques, corps sculpté visible, mue, changement d'espèce.
 func hook() -> void:
