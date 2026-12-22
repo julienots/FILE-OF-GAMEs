@@ -52,13 +52,19 @@ def lowpoly(b, hd, sk, hr, w, budget=5850):
     # Étape 1 : copies moyennes, triangulées, arbre commun d'occultation.
     for l in L:
         l.ob = copy(l.hds[0], "low_" + l.name); l.ob.data.materials.clear(); decimate(l.ob, 7000 if l.name == "skin" else min(3600, max(l.tris * 5, 600)))
-    V, F, n = [], [], 0
-    for l in L: P = verts(l.ob); V += [tuple(v) for v in P]; F += [tuple(i + n for i in p.vertices) for p in l.ob.data.polygons]; n += len(P)
-    tree = BVHTree.FromPolygons(V, F)
+    # Jupe, tablier et pans bougent (assis, en course) : ils ne cachent durablement que leur propre envers.
+    moves = lambda l: l.weight in ("skirt", "coat"); geo = [(verts(l.ob), [tuple(p.vertices) for p in l.ob.data.polygons]) for l in L]
+    def occluders(me):
+        V, F, n = [], [], 0
+        for l, (P, Q) in zip(L, geo):
+            if moves(l) and l is not me: continue
+            V += [tuple(v) for v in P]; F += [tuple(i + n for i in q) for q in Q]; n += len(P)
+        return BVHTree.FromPolygons(V, F)
+    still = occluders(None)
     for l in L:
         if l.name.startswith("eye") or l.name.startswith("teeth"):
             y = verts(l.ob)[:, 1].mean(); cut(l.ob, lambda C: C[:, 1] > y + .004, 0); continue
-        k0 = len(l.ob.data.polygons); strip_hidden(l.ob, tree, 2 if l.name != "hair" else 1, 1)
+        k0 = len(l.ob.data.polygons); strip_hidden(l.ob, occluders(l) if moves(l) else still, 2 if l.name != "hair" else 1, 1)
         if l.name == "skin":
             arm = b.W[:, [BI[x + s] for s in ("_l", "_r") for x in ("lowerarm", "hand", "fingers_a", "fingers_b", "thumb")]].sum(1); nb, _ = body_weights(b); C0 = np.array([p.center for p in l.ob.data.polygons]); wa = nb(C0)[:, [BI[x + s] for s in ("_l", "_r") for x in ("upperarm", "lowerarm", "hand", "fingers_a", "fingers_b", "thumb")]].sum(1)
             cut(l.ob, lambda C: (C[:, 2] < T.sh - .16) & (wa < .5), 0)
