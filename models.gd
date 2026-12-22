@@ -292,6 +292,9 @@ func _add(beast:bool):
 	if sculpted: node.mesh = creature.find_children("*", "MeshInstance3D", true, false)[0].mesh
 	if beast:
 		_miasma(node)
+		if sculpted:   # brume rasante et légère : elle ne doit pas masquer le corps
+			_mist.position.y = .2
+			_mist.color = Color(1, 1, 1, .35)
 
 ## Brume noire qui suinte de la créature et traîne derrière elle ; sang qui goutte de sa gueule
 ## quand elle a tué (Claude Inter, demande de Julien : « des monstres plus effrayants »).
