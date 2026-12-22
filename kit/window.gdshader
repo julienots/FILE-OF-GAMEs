@@ -16,7 +16,9 @@ void fragment(){
 	vec2 u=p/s;                                  // -0,5..0,5
 	vec3 c=pow(COLOR.rgb,vec3(2.2));
 	float fl=.86+.14*n2(vec2(TIME*3.1+hash*40.,hash*9.))+.05*sin(TIME*17.+hash*30.);
-	if(min(s.x,s.y)>.45){
+	if(min(s.x,s.y)<.13&&max(s.x,s.y)>.5){
+		c=vec3(.018,.012,.008);                  // tranche du cadre : du bois, pas de la lumière
+	}else if(min(s.x,s.y)>.45){
 		// Chaleur venue du bas de la pièce, rideaux plissés, croisillons, crasse aux angles.
 		float glow=exp(-length((u-vec2((hash-.5)*.5,-.18))*vec2(1.3,1.7))*1.9);
 		c=mix(vec3(.12,.035,.01),vec3(1.,.5,.16),glow)*1.15;
