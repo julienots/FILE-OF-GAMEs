@@ -207,7 +207,9 @@ func _lumiere() -> void:
 	var d := duree()
 	var bord := 14.0
 	var c := maxf(smoothstep(bord, 0.0, temps), smoothstep(d - bord, d, temps))
-	if phase == "nuit": village.lumiere(c * 0.10, c * 0.8)
+	if phase == "nuit":
+		village.lumiere(c * 0.10, c * 0.8)
+		if joueur.maison: village.env.ambient_light_energy *= 1.3
 	else: village.lumiere(1.0 - c * 0.35, c * 0.9)
 
 # ------------------------------------------------------------ boucle

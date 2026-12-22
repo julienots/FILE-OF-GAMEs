@@ -113,7 +113,7 @@ func _input(e: InputEvent) -> void:
 
 func mot(texte: String, sous := "") -> void:
 	_mots.append([texte, sous, 0.0])
-	if _mots.size() > 2: _mots.pop_front()
+	if _mots.size() > 4: _mots.remove_at(1)
 
 func gain(n: int, pourquoi: String) -> void:
 	_gains.append(["+%d" % n, pourquoi, 0.0])
@@ -130,8 +130,11 @@ func _process(dt: float) -> void:
 	fondu = move_toward(fondu, fondu_but, dt * 1.4)
 	_manque = maxf(0, _manque - dt * 1.5)
 	_conseil_a = minf(1.0, _conseil_a + dt * 1.2)
-	for l in [_mots, _gains]:
-		for m in l: m[2] += dt
+	for m in _gains: m[2] += dt
+	# Une annonce à la fois : la suivante attend, mais presse un peu celle qui est à l'écran.
+	if not _mots.is_empty():
+		_mots[0][2] += dt
+		if _mots.size() > 1 and _mots[0][2] > 2.4 and _mots[0][2] < 4.0: _mots[0][2] = 4.0
 	_mots = _mots.filter(func(m): return m[2] < 5.0)
 	_gains = _gains.filter(func(m): return m[2] < 2.6)
 	var j = monde.joueur
@@ -199,6 +202,8 @@ func _coeurs() -> void:
 		if h.brise(): c = Color(0.5, 0.52, 0.56)
 		var r := clampf(150.0 / maxf(d, 3.0), 9.0, 30.0) * u * bat
 		draw_texture_rect(_halo, Rect2(p - Vector2(r, r), Vector2(r, r) * 2), false, Color(c, al * (0.55 if d > 3.0 else 0.25)))
+	var pris: Array[Rect2] = []
+	if not _mots.is_empty(): pris.append(Rect2(size.x / 2 - 330 * u, size.y * 0.30 - 44 * u, 660 * u, 92 * u))
 	for h: Habitant in monde.habitants:
 		if h._bt <= 0.0 or h.parti: continue
 		var t := h.tete() + Vector3.UP * 0.42
@@ -206,7 +211,17 @@ func _coeurs() -> void:
 		if d > 16.0 or cam.is_position_behind(t): continue
 		var p := cam.unproject_position(t)
 		p.x = clampf(p.x, bord.position.x + 190 * u, bord.end.x - 190 * u); p.y = clampf(p.y, 128 * u, size.y - 150 * u)
-		_txt(ITALIQUE, p, h.parole, clampf(150.0 / d, 21, 32), Color(OS_, clampf(h._bt * 2.0, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
+		# Deux répliques ne s'écrivent jamais l'une sur l'autre.
+		var ta := clampf(150.0 / d, 21, 32)
+		var la := ITALIQUE.get_string_size(h.parole, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(1, int(ta * u))).x
+		var place := false
+		for k in [0, -1, 1, -2, 2, 3, -3, 4]:
+			var re := Rect2(p.x - la / 2, p.y + (k * 38 - 28) * u, la, 36 * u)
+			if re.position.y < 90 * u or pris.any(func(q): return q.intersects(re)): continue
+			pris.append(re); p.y += k * 38 * u; place = true
+			break
+		if not place: continue
+		_txt(ITALIQUE, p, h.parole, ta, Color(OS_, clampf(h._bt * 2.0, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
 	if monde.noeud_visible: _repere(monde.noeud_visible.global_position, "Le nœud", SANG)
 	if monde.rose_puits: _repere(monde.rose_puits.global_position + Vector3.UP * 1.6, "Rose", FROID)
 	elif monde.but_maison: _repere(monde.but_maison.position + Vector3.UP * 5.0, "", Color(0.8, 0.75, 0.6))
@@ -337,11 +352,10 @@ func _icone(k: String, c: Vector2, r: float, co: Color) -> void:
 
 func _messages() -> void:
 	var y := size.y * 0.30
-	for m in _mots:
+	for m in _mots.slice(0, 1):
 		var a := smoothstep(0.0, 0.6, m[2]) * smoothstep(5.0, 4.0, m[2])
 		_txt(ROMAIN, Vector2(size.x / 2, y), m[0], 44, Color(OS_, a), HORIZONTAL_ALIGNMENT_CENTER)
 		if m[1] != "": _txt(ITALIQUE, Vector2(size.x / 2, y + 36 * u), m[1], 24, Color(OS_, a * 0.85), HORIZONTAL_ALIGNMENT_CENTER)
-		y += 96 * u
 	if not actif: return
 	var i := 0
 	for g in _gains:

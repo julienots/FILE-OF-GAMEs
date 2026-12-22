@@ -137,7 +137,7 @@ func reglages(retour: Callable) -> void:
 		var bt := _lien(h, ["Légère", "Belle", "Superbe"][i], func(): Etat.reglages["auto"] = false; Etat.regler("qualite", i); monde.qualite(); _marquer(l, i), 28)
 		l.append(bt)
 	_marquer(l, Etat.reglages["qualite"])
-	for q in [["Musique", "musique", 0.0, 1.0], ["Sons", "sons", 0.0, 1.0], ["Vitesse du regard", "sensibilite", 0.3, 2.0]]:
+	for q in [["Luminosité", "luminosite", 0.7, 2.0], ["Musique", "musique", 0.0, 1.0], ["Sons", "sons", 0.0, 1.0], ["Vitesse du regard", "sensibilite", 0.3, 2.0]]:
 		_texte(g, q[0], ITALIQUE, 28, OS_)
 		var s := HSlider.new()
 		s.min_value = q[2]; s.max_value = q[3]; s.step = 0.05; s.value = Etat.reglages[q[1]]

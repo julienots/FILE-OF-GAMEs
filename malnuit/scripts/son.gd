@@ -23,7 +23,9 @@ func _ready() -> void:
 	var r := AudioEffectReverb.new()
 	r.room_size = 0.55; r.damping = 0.6; r.wet = 0.16; r.dry = 0.95
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Monde"), r)
-	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
+	var li := AudioEffectHardLimiter.new(); li.ceiling_db = -1.0
+	AudioServer.add_bus_effect(0, li)
+	AudioServer.set_bus_volume_db(0, -2.0)
 	for k in 14:
 		var p := AudioStreamPlayer3D.new()
 		p.unit_size = 5.0; p.max_distance = 45.0; p.max_db = 3.0; p.bus = "Monde"

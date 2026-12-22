@@ -66,7 +66,8 @@ func _ciel() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.15
+	env.tonemap_exposure = 1.15 * float(Etat.reglages["luminosite"])
+	Etat.change.connect(func(): env.tonemap_exposure = 1.15 * float(Etat.reglages["luminosite"]))
 	env.tonemap_white = 4.0
 	env.fog_enabled = true
 	env.fog_sky_affect = 0.0

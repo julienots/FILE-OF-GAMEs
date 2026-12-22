@@ -87,7 +87,7 @@ func _atmosphere() -> void:
 	env.fog_density = 0.038 if theme != "noces" else 0.028
 	env.fog_sky_affect = 0.0
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.25; env.tonemap_white = 4.0
+	env.tonemap_exposure = 1.25 * lerpf(1.0, float(Etat.reglages["luminosite"]), 0.6); env.tonemap_white = 4.0
 	env.glow_enabled = int(Etat.reglages["qualite"]) > 0
 	env.glow_intensity = 0.7; env.glow_bloom = 0.06; env.glow_hdr_threshold = 0.85
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.12

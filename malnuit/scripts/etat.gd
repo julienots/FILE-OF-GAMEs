@@ -16,7 +16,7 @@ var fin := ""
 var fins := []
 var stats := {"cris": 0, "objets": 0, "reves": 0, "apparitions": 0, "temps": 0.0}
 var en_cours := false
-var reglages := {"qualite": 1, "sensibilite": 1.0, "musique": 0.8, "sons": 1.0, "vibration": true, "inverser": false, "auto": true}
+var reglages := {"qualite": 1, "sensibilite": 1.0, "musique": 0.8, "sons": 1.0, "vibration": true, "inverser": false, "auto": true, "luminosite": 1.2}
 var dossier := "user://"
 
 func _ready() -> void:
