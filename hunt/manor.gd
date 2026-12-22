@@ -273,18 +273,12 @@ func _window(along_x: bool, fixed: float, a: float, w: float, b: float, t: float
 		q.transform = FRAME * Transform3D(basis, c + off)
 		glow.add_child(q)
 
-var _warm_mat: StandardMaterial3D
-func _warm() -> StandardMaterial3D:
+var _warm_mat: ShaderMaterial
+func _warm() -> ShaderMaterial:
 	if _warm_mat == null:
-		_warm_mat = StandardMaterial3D.new()
-		_warm_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_warm_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_warm_mat.albedo_color = Color(1.0, 0.74, 0.40, 0.66)
-		_warm_mat.disable_fog = true
-		_warm_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-		_warm_mat.distance_fade_min_distance = 3.5
-		_warm_mat.distance_fade_max_distance = 9.0
-		_warm_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_warm_mat = ShaderMaterial.new()
+		_warm_mat.shader = preload("res://kit/lueur.gdshader")
+		_warm_mat.set_shader_parameter("loin", 9.0)
 	return _warm_mat
 
 func _build() -> void:

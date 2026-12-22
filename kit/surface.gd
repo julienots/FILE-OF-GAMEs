@@ -75,7 +75,7 @@ void vertex(){
 	base=mix(mean[id],pow(COLOR.rgb,vec3(2.2)),hold[id]);
 	// Aucun mur ne renvoie plus de 17 % de la lumière, et les teintes peintes sont passées par les années.
 	float lum=dot(base,vec3(.3,.59,.11));
-	base=mix(vec3(lum),base,id==14||id==17?1.:.74)*min(1.,.175/max(lum,.01));
+	base=mix(vec3(lum),base,id==14||id==17?1.:.6)*min(1.,.175/max(lum,.01));
 	vec3 u;vec3 v;
 	vec2 hs;vec2 lo;
 	if(an.x>=an.y&&an.x>=an.z){u=vec3(0,0,-sign(n.x));v=vec3(0,1,0);hs=s.zy;lo=VERTEX.zy;}

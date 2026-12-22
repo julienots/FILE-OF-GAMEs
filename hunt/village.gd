@@ -82,16 +82,9 @@ func _ready() -> void:
 	_blood.albedo_color = Color("4a0505")
 	_blood.roughness = 0.25
 	_blood.metallic_specular = 0.7
-	var warm := StandardMaterial3D.new()
-	warm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	warm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	warm.albedo_color = Color(1.0, 0.74, 0.40, 0.72)
-	warm.disable_fog = true   # sinon la brume du soir avale la lueur dès 10 m
+	var warm := ShaderMaterial.new()
+	warm.shader = preload("res://kit/lueur.gdshader")
 	# De près, la lueur s'efface pour laisser voir les habitants derrière la vitre.
-	warm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	warm.distance_fade_min_distance = 3.5
-	warm.distance_fade_max_distance = 9.0
-	warm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var id := 0
 	for h in frames.size():
 		_door(h)
