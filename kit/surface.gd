@@ -1,0 +1,347 @@
+extends RefCounted
+## Matières scannées du bâti et du sol (tournant réaliste, 2026-12-21).
+## Une seule matière pour tout le décor construit : un tableau de 32 textures (kit/tex, Poly Haven CC0). Chaque
+## instance choisit sa couche par une donnée personnalisée, donc aucun appel de dessin de plus que l'ancien rendu.
+## Les teintes d'origine (world.gd, manor.gd, town.gd) sont gardées : elles colorent la texture.
+
+const COULEUR = preload("res://kit/tex/couleur.jpg")
+const RELIEF = preload("res://kit/tex/relief.png")
+
+enum {MADRIER, PLANCHE, CREPI, ENDUIT, TUILE, ARDOISE, MOELLON, MURET, PAVE, ROCHE, ECORCE, ECORCE_LISSE, PARQUET, PAPIER,
+	TOILE, TAPIS, ROUILLE, CUIR, BRIQUE, DALLE, HERBE, FEUILLES, FEUILLES_MORTES, BOUE, TERRE, CAILLOUX, LABOUR, CHAUME,
+	BOIS_MOUSSU, CENDRE, LAMBRIS, ENDUIT_MOUSSU}
+
+## Couleur moyenne (linéaire) de chaque couche, écrite par tools/assets/pack_surfaces.py.
+const MEAN := [Vector3(.1291, .1053, .0833), Vector3(.0725, .0517, .0393), Vector3(.1764, .1504, .1082), Vector3(.2157, .1775, .1238),
+	Vector3(.2439, .069, .0221), Vector3(.2001, .172, .1336), Vector3(.2341, .1449, .0921), Vector3(.2311, .1764, .1209),
+	Vector3(.2141, .1957, .1653), Vector3(.1335, .1278, .084), Vector3(.1158, .0743, .0456), Vector3(.0396, .027, .0179),
+	Vector3(.0871, .0615, .0456), Vector3(.1813, .1449, .1109), Vector3(.2093, .2968, .4423), Vector3(.021, .0172, .0117),
+	Vector3(.2874, .1999, .0941), Vector3(.0701, .0234, .005), Vector3(.2522, .1241, .0766), Vector3(.1762, .1613, .1334),
+	Vector3(.1309, .1104, .0576), Vector3(.053, .0354, .0148), Vector3(.1336, .0807, .0322), Vector3(.1054, .0758, .0299),
+	Vector3(.0715, .0438, .0248), Vector3(.1755, .1337, .0924), Vector3(.0731, .0389, .0169), Vector3(.0666, .0605, .0521),
+	Vector3(.1056, .1364, .0194), Vector3(.0889, .0671, .0487), Vector3(.0224, .0074, .0057), Vector3(.236, .2155, .1785)]
+## Taille d'un carreau de texture en mètres.
+const TILE := [1.6, 1.8, 3.4, 3.2, 1.9, 2.2, 2.2, 2.4, 2.0, 2.0, 1.2, 1.0, 1.8, 2.0, .55, 1.2, 1.4, .8, 1.5, 1.6,
+	2.4, 1.6, 1.8, 2.6, 2.0, 2.4, 2.4, 1.6, 1.4, 2.0, 1.4, 3.6]
+## Part de la teinte d'origine dans la couleur finale (le reste vient de la photo).
+const HOLD := [.55, .55, .5, .5, .85, .6, .85, .5, .5, .4, .4, .4, .5, .8, 1., .8, .8, 1., .7, .5,
+	.3, .3, .3, .3, .3, .3, .3, .45, .5, .3, .5, .45]
+
+## Teintes dont la matière est fixée à la main (le reste est deviné par pick).
+const FORCED := {"ae8566": ENDUIT, "998478": ENDUIT_MOUSSU, "938170": ENDUIT, "78908b": ENDUIT_MOUSSU, "543d3a": TUILE, "384351": ARDOISE, "5a4440": CHAUME, "475555": CHAUME, "736762": MURET, "694c44": BRIQUE, "413536": DALLE,
+	"766d62": CAILLOUX, "383942": ARDOISE, "3e3c42": ARDOISE, "1a1a1c": ROUILLE, "2a2a2e": ROUILLE, "2c2a2e": ROUILLE, "2c2a30": ROUILLE,
+	"333235": ROUILLE, "3a3a40": ROUILLE, "4a4a50": ROUILLE, "6a6a70": ROUILLE, "9aa0a0": ROUILLE, "343038": ROUILLE, "2a2628": ROUILLE,
+	"d8cbb0": ENDUIT, "7a6a50": TOILE, "4a0508": CUIR, "3a0a0e": CUIR, "6b6862": MURET, "4d5a48": ENDUIT_MOUSSU, "2e2724": ECORCE,
+	"2e2824": TERRE, "4a4440": MOELLON, "5f5852": MURET, "8b8378": ENDUIT_MOUSSU, "3a2c26": PLANCHE, "7a0c10": TOILE, "141214": CENDRE,
+	"e0dccc": TOILE, "d8d8d0": TOILE, "e8e0c8": TOILE, "c8c2b4": TOILE}
+
+const CODE := """shader_type spatial;
+uniform sampler2DArray couleur : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray relief : filter_linear_mipmap, repeat_enable;
+uniform vec3 mean[32];
+uniform float tile[32];
+uniform float hold[32];
+uniform int forme = 0;               // 0 boîte, 1 rond (UV du cylindre), 2 prisme
+global uniform float wet;
+varying flat float layer;
+varying flat vec3 base;
+varying flat vec3 mid;
+varying flat float hash;
+varying vec3 wp;
+varying vec2 uv;
+varying vec2 rim;                    // distance signée au bord (m), pour user les arêtes
+varying flat vec2 reach;
+varying float up;
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x);vec3 f=fract(x);f=f*f*(3.-2.*f);
+return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void vertex(){
+	mat3 m=mat3(MODEL_MATRIX);
+	vec3 s=max(vec3(length(m[0]),length(m[1]),length(m[2])),vec3(1e-4));
+	mat3 r=mat3(m[0]/s.x,m[1]/s.y,m[2]/s.z);
+	vec3 o=MODEL_MATRIX[3].xyz;
+	wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	vec3 q=o*r+VERTEX*s;             // position dans le repère de l'objet : continue d'une pièce de mur à l'autre
+	vec3 n=NORMAL/s;
+	vec3 an=abs(n);
+	int id=int(INSTANCE_CUSTOM.x+.5);
+	layer=float(id);
+	hash=fract(sin(dot(o,vec3(12.9898,78.233,37.719)))*43758.5453);
+	mid=mean[id];
+	base=mix(mean[id],pow(COLOR.rgb,vec3(2.2)),hold[id]);
+	vec3 u;vec3 v;
+	vec2 hs;vec2 lo;
+	if(an.x>=an.y&&an.x>=an.z){u=vec3(0,0,-sign(n.x));v=vec3(0,1,0);hs=s.zy;lo=VERTEX.zy;}
+	else if(an.y>=an.z){u=vec3(1,0,0);v=vec3(0,0,-sign(n.y));hs=s.xz;lo=VERTEX.xz;}
+	else{u=vec3(sign(n.z),0,0);v=vec3(0,1,0);hs=s.xy;lo=VERTEX.xy;}
+	// Fil du bois : le grand axe de la pièce. Toits : les rangs suivent la pente.
+	bool wood=(id<=1||id==12||id==27||id==28||id==10||id==11);
+	bool roof=(id==4||id==5||id==27);
+	bool spin=false;
+	float lu=dot(abs(u),s);float lv=dot(abs(v),s);
+	if(roof&&an.y>an.x&&an.y>an.z){spin=INSTANCE_CUSTOM.y>.5;}
+	else if(wood&&!roof){spin=lu>lv;}
+	if(id==12)spin=!spin;
+	if(spin){vec3 k=u;u=v;v=-k;hs=hs.yx;lo=lo.yx;}
+	float t=tile[id];
+	uv=vec2(dot(q,u),-dot(q,v))/t;
+	if(wood&&!roof&&min(lu,lv)<.6){uv+=vec2(hash*7.3,hash*3.1);}   // chaque poutre a son propre morceau de bois
+	if(forme==1&&an.y<max(an.x,an.z)){
+		float around=max(1.,floor(3.14159*(s.x+s.z)*.5/t+.5));
+		uv=vec2(UV.x*around,-q.y/t);
+		u=normalize(vec3(n.z,0.,-n.x));v=vec3(0,1,0);
+	}
+	reach=hs*.5;
+	rim=lo*hs;
+	TANGENT=u;
+	BINORMAL=v;
+	up=(r*normalize(n)).y;
+}
+void fragment(){
+	vec3 a=texture(couleur,vec3(uv,layer)).rgb;
+	vec3 nr=texture(relief,vec3(uv,layer)).rgb;
+	vec3 c=a/mid*base;
+	float big=n3(wp*.45);
+	float fine=n3(wp*3.1);
+	c*=.74+.42*big+.12*fine;
+	float rough=nr.b;
+	bool metal=(layer>15.5&&layer<16.5);
+	// Pied des murs : terre projetée et salpêtre. Coulures d'eau sous les rebords.
+	float foot=(1.-smoothstep(.0,.55+.5*big,wp.y))*step(-.3,wp.y)*(1.-smoothstep(.3,.9,abs(up)));
+	c=mix(c,vec3(.045,.033,.022),foot*.62);
+	float streak=n3(vec3(wp.x*6.,wp.y*.35,wp.z*6.));
+	c*=mix(1.,.66,smoothstep(.62,.9,streak)*(1.-abs(up))*.8);
+	// Mousse sur les faces tournées vers le ciel, dehors et près du sol.
+	float moss=smoothstep(.45,.9,up)*smoothstep(.56,.8,n3(wp*1.3+4.))*INSTANCE_DATA_MOSS;
+	c=mix(c,vec3(.03,.045,.014)*(.6+.9*fine),moss*.75);
+	if(forme==0){
+		// Arêtes usées : jamais une boîte parfaite.
+		vec2 d=reach-abs(rim);
+		float e=min(d.x,d.y)+ (fine-.5)*.02;
+		float small=smoothstep(.02,.09,min(reach.x,reach.y));
+		float edge=(1.-smoothstep(.0,.022,e))*small;
+		c*=1.+edge*(metal?.5:.28);
+		c*=mix(1.,.8,(1.-smoothstep(.02,.16,e))*small*(1.-edge));
+	}
+	float damp=wet*smoothstep(-.2,.5,up+.35);
+	c*=1.-.42*damp;
+	rough=mix(rough,.24,damp*.8);
+	ALBEDO=c;
+	ROUGHNESS=clamp(rough,.12,1.);
+	METALLIC=metal?.55:0.;
+	SPECULAR=.42;
+	NORMAL_MAP=vec3(nr.rg,1.);
+	NORMAL_MAP_DEPTH=1.15;
+}"""
+
+const GROUND := """shader_type spatial;
+uniform sampler2DArray couleur : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray relief : filter_linear_mipmap, repeat_enable;
+uniform sampler2D carte : filter_linear, repeat_disable;   // R chemin, V ombre des murs, B champ, A brûlé
+uniform float half_size = 260.;
+global uniform float wet;
+varying vec2 p;
+float h2(vec2 q){vec3 a=fract(vec3(q.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+float n2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+void vertex(){p=VERTEX.xz;TANGENT=vec3(1,0,0);BINORMAL=vec3(0,0,-1);}
+void fragment(){
+	float big=n2(p*.043)*.6+n2(p*.11+7.)*.4;
+	float mid=n2(p*.42);
+	float fine=n2(p*2.7);
+	vec2 q=p/2.6;
+	// Zones : prairie au nord, bois profonds au sud, forêt entre les deux.
+	float north=1.-smoothstep(-155.,-125.,p.y+big*22.);
+	float south=smoothstep(125.,155.,p.y+big*22.);
+	float la=22.;                                   // feuilles mortes
+	float lb=20.;                                   // herbe rase
+	if(south>.5){la=21.;}
+	if(north>.5){la=20.;lb=23.;}
+	float k=smoothstep(.36,.6,big*.75+mid*.35);
+	vec3 ca=texture(couleur,vec3(q,la)).rgb;
+	ca=mix(vec3(dot(ca,vec3(.35,.45,.2))),ca,south>.5?.8:.5)*.82;
+	vec3 cb=texture(couleur,vec3(q*.83+3.1,lb)).rgb;
+	cb*=vec3(.82,.88,.8);
+	float da=dot(ca,vec3(.6)),db=dot(cb,vec3(.6));
+	float w=smoothstep(-.09,.09,(k-.5)*.5+db-da);     // les plus hautes matières passent dessus
+	vec3 c=mix(ca,cb,w);
+	vec3 nr=mix(texture(relief,vec3(q,la)).rgb,texture(relief,vec3(q*.83+3.1,lb)).rgb,w);
+	if(north>.0){c=mix(c,c*vec3(1.25,1.12,.62),north);}
+	c*=mix(1.,.62,south);
+	// Chemins de terre : ornières, cailloux, flaques.
+	float axis=min(abs(p.x),abs(p.y));
+	vec4 m=texture(carte,p/(half_size*2.)+.5);
+	float path=max(1.-smoothstep(2.3,4.4,axis+(mid-.5)*2.2),m.r);
+	vec2 tq=abs(p-vec2(178.,0.));
+	float ring=max(tq.x,tq.y);
+	float town=step(ring,47.);
+	path*=1.-town;
+	if(path>.01){
+		vec3 cp=texture(couleur,vec3(q*.9,24.)).rgb;
+		cp=mix(vec3(dot(cp,vec3(.4,.4,.2))),cp,.55)*vec3(1.12,1.,.86);
+		vec3 cg=texture(couleur,vec3(q*1.1+1.7,25.)).rgb*.45;
+		cp=mix(cp,cg,smoothstep(.42,.75,mid*.6+big*.5));
+		vec3 np=texture(relief,vec3(q*.9,24.)).rgb;
+		float rut=smoothstep(.4,.05,abs(axis-1.15+(big-.5)*.4));
+		cp*=1.-.38*rut;
+		float t=smoothstep(.2,.55,path+(da-.25)*.35);
+		c=mix(c,cp,t);
+		nr=mix(nr,np,t);
+		float hole=smoothstep(.58,.72,n2(p*.31+11.)*.6+n2(p*.9)*.25+rut*.16)*t;
+		float pud=hole*clamp(.25+wet,0.,1.);
+		c=mix(c,vec3(.02,.017,.013),pud*.85);
+		nr=mix(nr,vec3(.5,.5,.05),pud);
+	}
+	// Champs de Saint-Gral, puis pavés de la ville.
+	float field=max(step(48.5,ring)*(1.-smoothstep(64.,69.,ring)),m.b)*(1.-path)*step(3.2,abs(p.x-178.));
+	if(field>.01){
+		vec2 cell=floor(p/vec2(11.,8.));
+		float crop=h2(cell);
+		float furrow=.5+.5*sin((tq.x>tq.y?p.y:p.x)*7.);
+		vec3 fc=texture(couleur,vec3(q,26.)).rgb*(.5+.8*furrow);
+		if(crop<.4)fc=mix(fc,vec3(.24,.17,.055)*(.55+.6*furrow)*(.7+.5*fine),.8);
+		else if(crop>.7)fc=cb*vec3(.8,1.,.6);
+		c=mix(c,fc,field);
+	}
+	if(town>.5){
+		vec2 r=p/2.1;
+		c=texture(couleur,vec3(r,8.)).rgb*mix(.42,.62,big);
+		nr=texture(relief,vec3(r,8.)).rgb;
+		float mud=smoothstep(.55,.8,n2(p*.35+2.)*.7+fine*.3);
+		c=mix(c,vec3(.05,.037,.025),mud*.65);
+	}
+	if(m.a>.01){
+		vec3 burn=texture(couleur,vec3(q,29.)).rgb*.55;
+		c=mix(c,burn,smoothstep(.2,.7,m.a+(fine-.5)*.5));
+	}
+	c*=.66+.5*big+.14*fine;
+	c*=1.-.55*m.g;
+	float damp=wet*.85;
+	c*=1.-.38*damp;
+	ALBEDO=c;
+	ROUGHNESS=clamp(mix(nr.b,nr.b*.45,damp),.05,1.);
+	SPECULAR=.4;
+	NORMAL_MAP=vec3(nr.rg,1.);
+	NORMAL_MAP_DEPTH=1.3;
+}"""
+
+static var _mats := {}
+
+static func _setup(m: ShaderMaterial) -> ShaderMaterial:
+	m.set_shader_parameter("couleur", COULEUR)
+	m.set_shader_parameter("relief", RELIEF)
+	return m
+
+static func material(shape := 0, outside := true) -> ShaderMaterial:
+	var id := "%d%s" % [shape, outside]
+	if not _mats.has(id):
+		var sh := Shader.new()
+		sh.code = CODE.replace("INSTANCE_DATA_MOSS", "1." if outside else "0.")
+		var m := _setup(ShaderMaterial.new())
+		m.shader = sh
+		m.set_shader_parameter("mean", PackedVector3Array(MEAN))
+		m.set_shader_parameter("tile", PackedFloat32Array(TILE))
+		m.set_shader_parameter("hold", PackedFloat32Array(HOLD))
+		m.set_shader_parameter("forme", shape)
+		_mats[id] = m
+	return _mats[id]
+
+static func window() -> ShaderMaterial:
+	if not _mats.has("window"):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://kit/window.gdshader")
+		_mats["window"] = m
+	return _mats["window"]
+
+static func ground(map: Texture2D) -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = GROUND
+	var m := _setup(ShaderMaterial.new())
+	m.shader = sh
+	m.set_shader_parameter("carte", map)
+	return m
+
+static func pick(kind: String, tint: Color, size: Vector3, indoor := false) -> int:
+	## Matière d'une pièce d'après sa forme, sa teinte et sa taille.
+	var key := tint.to_html(false)
+	if FORCED.has(key):
+		return FORCED[key]
+	if kind == "cone":
+		return ECORCE if size.x < 1.3 and size.y > 2.5 else (ARDOISE if tint.v < .5 else ROUILLE)
+	if kind == "roof":
+		return TUILE if tint.h < .09 and tint.s > .28 else ARDOISE
+	if kind in ["masonry", "drum"]:
+		return MURET if tint.get_luminance() > .36 else MOELLON
+	if kind == "barrel":
+		return PLANCHE
+	var sorted := [size.x, size.y, size.z]
+	sorted.sort()
+	var thin: bool = sorted[1] < .45
+	var broad: bool = sorted[1] > 1.4
+	var warm: bool = tint.h > .015 and tint.h < .13
+	if tint.s < .13:
+		if tint.v < .32:
+			return ROUILLE if thin else CENDRE
+		return ENDUIT if tint.v > .6 else MURET
+	if (tint.h > .9 or tint.h < .02) and tint.s > .4:
+		return CUIR if tint.v < .5 and not broad else TOILE
+	if warm and tint.v < .58:
+		if size.y < .25 and broad:
+			return PARQUET
+		if broad and indoor:
+			return PAPIER
+		return MADRIER if thin else PLANCHE
+	if warm:
+		return CREPI if broad or sorted[2] > 1.2 else (MADRIER if thin else ENDUIT)
+	if broad and indoor:
+		return PAPIER
+	return CREPI if broad else TOILE
+
+static func custom(kind: String, tint: Color, basis: Basis, indoor := false) -> Color:
+	var size := basis.get_scale().abs()
+	var layer := pick(kind, tint, size, indoor)
+	# y : le grand pan de toit descend selon x (1) ou z (0).
+	var slope := 1.0 if absf(basis.x.y) > absf(basis.z.y) else 0.0
+	return Color(layer, slope, 0, 0)
+
+static func shape_of(kind: String) -> int:
+	return 1 if kind in ["drum", "barrel", "cone"] else (2 if kind == "prism" else 0)
+
+const MAP_SIZE := 520
+static func paths_map(world: GDScript, extra: Array = []) -> ImageTexture:
+	## Carte du sol, 1 pixel par mètre : R sentiers, G clairières, B champs, A terre brûlée.
+	var img := Image.create_empty(MAP_SIZE, MAP_SIZE, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for k in world.ZONES:
+		var z: Array = world.ZONES[k]
+		_stroke(img, z[2], z[0], 1.5, 0)
+	for e in extra:
+		_stroke(img, e[0], e[1], e[2], e[3])
+	for f: Transform3D in world.house_frames():
+		_stroke(img, f * Vector3(0, 0, -2.2), f * Vector3(0, 0, 2.2), 3.4, 1)
+	_stroke(img, Vector3(-4, 0, 46), Vector3(4, 0, 46), 6.0, 1)
+	return ImageTexture.create_from_image(img)
+
+static func _stroke(img: Image, a: Vector3, b: Vector3, radius: float, channel: int) -> void:
+	var h := MAP_SIZE * 0.5
+	var p := Vector2(a.x, a.z)
+	var q := Vector2(b.x, b.z)
+	var r := radius + 2.0
+	for y in range(maxi(0, int(minf(p.y, q.y) - r + h)), mini(MAP_SIZE, int(maxf(p.y, q.y) + r + h) + 1)):
+		for x in range(maxi(0, int(minf(p.x, q.x) - r + h)), mini(MAP_SIZE, int(maxf(p.x, q.x) + r + h) + 1)):
+			var t := Vector2(x + .5 - h, y + .5 - h)
+			var d := t.distance_to(Geometry2D.get_closest_point_to_segment(t, p, q))
+			var v := 1.0 - smoothstep(radius - .6, radius + 1.6, d)
+			if v > 0.0:
+				var c := img.get_pixel(x, y)
+				c[channel] = maxf(c[channel], v)
+				img.set_pixel(x, y, c)
+
+static func dress_ground(world: Node3D, extra: Array = []) -> void:
+	## Remplace la matière du grand plan de sol.
+	for child in world.get_children():
+		if child is MeshInstance3D and child.name != "LaVive":
+			var mi := child as MeshInstance3D
+			if mi.mesh and mi.mesh.get_surface_count() > 0 and mi.mesh.get_aabb().size.x > 300.0:
+				mi.mesh.surface_set_material(0, ground(paths_map(world.get_script(), extra)))
