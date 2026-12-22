@@ -266,7 +266,7 @@ func _physics_process(dt):
 		step_meter += Vector2(vel.x,vel.z).length()*dt
 		if step_meter > 1.65:
 			step_meter = 0.0
-			effect("wood" if sheltered else "step",body.global_position)
+			effect(footing.call(body.global_position) if footing.is_valid() else ("wood" if sheltered else "step"),body.global_position)
 
 func _process(_dt):
 	var cam := get_viewport().get_camera_3d()
@@ -276,15 +276,21 @@ func _process(_dt):
 		dust.set_shader_parameter("origin",cam.global_position)
 		dust.set_shader_parameter("t",clock)
 
+const SON = preload("res://kit/son/banque.gd")
+## Nature du sol sous un point (chasse) : renvoie "step", "stone", "wood", "puddle" ou "heavy".
+var footing: Callable
+
 func effect(kind:String,pos:Vector3):
-	if not bank.has(kind):
+	var clip:AudioStream = SON.pick(kind) if real else null
+	if clip == null and not bank.has(kind):
 		return
 	var p := pipes[cursor]
 	cursor = (cursor+1)%pipes.size()
 	p.global_position = pos
-	p.stream = bank[kind]
+	p.stream = clip if clip else bank[kind]
 	p.pitch_scale = rng.randf_range(0.91,1.09)
-	p.volume_db = -9 if kind in ["wood","step","bird","creak","owl"] else -2
+	p.volume_db = -9 if kind in ["wood","step","bird","creak","owl","stone","puddle","heavy"] else -2
+	if clip: p.volume_db += SON.gain(kind)
 	Trace.once("son : " + kind)
 	p.play()
 
@@ -295,13 +301,15 @@ func _mix():
 		for k in ["wind","rain","strings"]:
 			var bed := AudioStreamPlayer.new()
 			bed.volume_db = -60
-			bed.stream = bank[k]
+			bed.stream = SON.pick({"wind":"wind","rain":"rain","strings":"night"}[k]) if real else bank[k]
+			if bed.stream == null: bed.stream = bank[k]
 			add_child(bed)
 			beds[k] = bed
 			Trace.once("son : ambiance " + k)
 			bed.play()
 	var roof := 0.34 if sheltered else 1.0
 	var gain := {"wind":(0.19+0.37*gale)*roof,"rain":rainfall*0.46*roof,"strings":0.08+night*0.16+mist*0.08}
+	if real: gain = {"wind":(0.24+0.6*gale)*roof,"rain":rainfall*0.7*roof,"strings":(0.02+night*0.34)*(1.0-rainfall*0.8)*(0.4 if sheltered else 1.0)}
 	for k in beds:
 		beds[k].volume_db = lerpf(beds[k].volume_db,linear_to_db(maxf(0.0001,gain[k])),0.24)
 
@@ -380,4 +388,5 @@ func _realize(day: float, twilight: float, gloom: float) -> void:
 	sky_mat.set_shader_parameter("dread",gloom)
 	_wet = maxf(move_toward(_wet,0.12,0.0009),rainfall*0.95)
 	RenderingServer.global_shader_parameter_set("wet",_wet)
+	RenderingServer.global_shader_parameter_set("ciel",Color("16202b").lerp(Color("98a3a8"),day))
 	RenderingServer.global_shader_parameter_set("wind",0.15+0.85*gale)

@@ -215,6 +215,11 @@ static func draw(c: Control, size: float, hunt) -> void:
 				var q: Vector2 = at.call(pg[2])
 				if vis.call(q):
 					c.draw_rect(Rect2(q - Vector2(2.5, 3), Vector2(5, 6)), Color("efe6cf"))
+		for echo in hunt.lore.ECHOES:
+			if not hunt.lore.echoes.has(echo[0]):
+				var q: Vector2 = at.call(hunt.lore._echo_at[echo[0]])
+				if vis.call(q):
+					c.draw_rect(Rect2(q - Vector2(2.5, 3), Vector2(5, 6)), Color("8fe0c0"))
 	# La créature : flèche dans le sens du regard.
 	var me: Vector2 = at.call(player.global_position)
 	var yaw: float = player.yaw

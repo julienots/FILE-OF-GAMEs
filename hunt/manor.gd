@@ -87,9 +87,9 @@ const SPOTS := {
 	"rayons": [Vector3(7.05, 0, -5.8), -PI * 0.5, "stand", "library", "cherche un livre"],
 	"horloge": [Vector3(-1.55, 0, 3.0), PI * 0.5, "stand", "hall", "remonte l'horloge"],
 	"porte": [Vector3(0, 0, 3.35), PI, "stand", "entree", "vérifie la porte"],
-	"jouer": [Vector3(-4.6, FLOOR, 0.4), -PI * 0.5, "stand", "enfants", "joue aux billes"],
-	"jouer2": [Vector3(-5.6, FLOOR, -0.9), 0.4, "stand", "enfants", "fait galoper le cheval de bois"],
-	"fenetre_enfants": [Vector3(-5.0, FLOOR, 3.35), PI, "stand", "enfants", "colle son nez à la vitre"],
+	"jouer": [Vector3(-4.6, FLOOR, 0.4), -PI * 0.5, "stand", "enfants", "fait une réussite"],
+	"jouer2": [Vector3(-5.6, FLOOR, -0.9), 0.4, "stand", "enfants", "huile le mécanisme d'une boîte à musique"],
+	"fenetre_enfants": [Vector3(-5.0, FLOOR, 3.35), PI, "stand", "enfants", "guette la grand-rue à la vitre"],
 	"coiffeuse": [Vector3(3.6, FLOOR, 3.0), PI, "sit", "maitre_mid", "se coiffe"],
 	"armoire": [Vector3(3.3, FLOOR, 0.0), PI * 0.5, "stand", "maitre_mid", "range le linge"],
 	"fenetre_maitre": [Vector3(7.3, FLOOR, 1.5), -PI * 0.5, "stand", "maitre_mid", "guette la forêt"],
@@ -119,7 +119,7 @@ const BEDS := [
 	[Vector3(5.6, 0, -7.3), -PI * 0.5, 0.5],
 ]
 ## Où chacun court se cacher quand il a vu la créature.
-## Les enfants se terrent au grenier et à la cave : des cachettes qui deviennent des pièges.
+## Les cadets se terrent au grenier et à la cave : des cachettes qui deviennent des pièges.
 const HIDE := [["porte", "entree"], ["prier", "grandmere"], ["malle", "grenier_o"], ["conserves", "cave_o"], ["prier", "grandmere"], ["laver", "kitchen"]]
 const POOLS := [
 	["lire", "feu", "canape", "bureau", "horloge", "porte", "fenetre_salon", "rayons", "fenetre_maitre", "vin", "etabli"],
@@ -671,7 +671,7 @@ func _furnish() -> void:
 	box(Vector3(3.6, FLOOR + 1.35, 3.74), Vector3(0.6, 0.8, 0.03), "b8c4cc")
 	box(Vector3(3.6, FLOOR + 0.45, 3.0), Vector3(0.4, 0.06, 0.4), DARKW)
 	box(Vector3(5.2, FLOOR + 0.025, -0.2), Vector3(2.6, 0.01, 3.0), "5a3a4a")
-	# --- Chambre des enfants : deux lits, coffre à jouets, cheval de bois, billes.
+	# --- Chambre des cadets (adultes) : deux lits, coffre, cheval de bois d'autrefois.
 	_bed(Vector3(-6.9, FLOOR, 2.7), false, 1.9, 0.9, 0.55, "3a5a7a")
 	_bed(Vector3(-6.9, FLOOR, -1.6), false, 1.9, 0.9, 0.55, "7a3a3a")
 	box(Vector3(-3.4, FLOOR + 0.3, -2.4), Vector3(1.0, 0.6, 0.55), "8a5a3a", true)

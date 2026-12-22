@@ -73,7 +73,7 @@ func _tuft() -> ArrayMesh:
 static func _code() -> String:
 	return """shader_type spatial;
 render_mode cull_disabled;
-uniform vec4 holes[8];
+uniform vec4 holes[24];
 varying float tip;
 varying vec3 tint;
 float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -89,7 +89,7 @@ void vertex(){
 	if(abs(wp.x)<60.0&&abs(wp.y)<62.0) keep=0.0;
 	if(abs(wp.x-178.0)<69.0&&abs(wp.y)<69.0) keep=0.0;
 	if(abs(wp.x-river_x(wp.y))<6.0) keep=0.0;
-	for(int i=0;i<8;i++){if(holes[i].z>0.0&&distance(wp,holes[i].xy)<holes[i].z) keep=0.0;}
+	for(int i=0;i<24;i++){if(holes[i].z>0.0&&distance(wp,holes[i].xy)<holes[i].z) keep=0.0;}
 	if(r<0.08) keep=0.0;
 	float meadow=smoothstep(-125.0,-150.0,wp.y);
 	float tall=(0.6+r*0.8)*(1.0+meadow*1.1)*keep;
