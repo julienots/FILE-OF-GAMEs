@@ -3,6 +3,8 @@ extends SceneTree
 const NAMES := {1: "tisseuse", 2: "pendu", 3: "gorge", 6: "mariee", 7: "sans_visage"}
 const Models := preload("res://models.gd")
 var fails := 0
+var stance := 0      # images d'appui réellement comparées par slide()
+var moved := 0.0     # plus grand déplacement d'un pied en l'air : prouve que la mesure voit bouger
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -32,6 +34,9 @@ func triangles(b: Node) -> int:
 func slide(b: Node3D, speed: float, turn: float, rate: Callable) -> float:
 	var worst := 0.0
 	var held := {}
+	stance = 0
+	moved = 0.0
+	var last := {}
 	var phase := 0.0
 	var dt := 1.0 / 60.0
 	for i in 420:
@@ -48,10 +53,14 @@ func slide(b: Node3D, speed: float, turn: float, rate: Callable) -> float:
 				continue
 			# Cheville réellement affichée, ramenée au point d'appui.
 			var foot: Vector3 = b.global_transform * (b.pose[l.c] * (l.foot0 - l.c0))
+			if last.has(l):
+				moved = maxf(moved, last[l].distance_to(foot))
+			last[l] = foot
 			if l.swing or l.free > 0.0:
 				held.erase(l)
 			elif held.has(l):
 				worst = maxf(worst, held[l].distance_to(foot))
+				stance += 1
 			else:
 				held[l] = foot
 	return worst
@@ -70,7 +79,7 @@ func run() -> void:
 		for v in [1.2, 2.8, top]:
 			b.position = Vector3.ZERO
 			var s := slide(b, v, 0.5, func(x): return 3.0 + x * 1.9)
-			check(s < 0.03, "%s à %.1f m/s : glissement %.1f cm" % [n, v, s * 100.0])
+			check(s < 0.03 and stance > 150 and moved > 0.04, "%s à %.1f m/s : glissement %.2f cm sur %d images d'appui, pied levé %.0f cm/image" % [n, v, s * 100.0, stance, moved * 100.0])
 		# Attaque : anticipation, coup, retour ; quelque chose doit avancer nettement.
 		b.position = Vector3(50, 0, 50)
 		for i in 90:
@@ -133,7 +142,7 @@ func giant() -> void:
 	for v in [0.8, 1.7, 3.7]:
 		b.position = Vector3.ZERO
 		var s := slide(b, v, 0.15, func(x): return maxf(x, 0.9))
-		check(s < 0.03, "grand_noye à %.1f m/s : glissement %.1f cm" % [v, s * 100.0])
+		check(s < 0.03 and stance > 150 and moved > 0.04, "grand_noye à %.1f m/s : glissement %.2f cm sur %d images d'appui, pied levé %.0f cm/image" % [v, s * 100.0, stance, moved * 100.0])
 	b.strike()
 	b.cry()
 	b.crouch = 1.4
