@@ -12,7 +12,7 @@ float n2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
 return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 void vertex(){gv=(VIEW_MATRIX*vec4(spectre.xyz,1.)).xyz;wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
 void fragment(){
-	if(tranche(wp,CAMERA_POSITION_WORLD)) discard;
+	if(tranche(wp,CAMERA_POSITION_WORLD)||hors_tranche(wp,CAMERA_POSITION_WORLD)>.5) discard;
 	float k=tranche_d.w>.5?0.:coupe(VERTEX,gv,spectre.w);
 	if(k>0.0&&coupe_bruit(FRAGCOORD.xy)<k) discard;
 	vec2 u=UV;

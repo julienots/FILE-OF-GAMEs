@@ -54,4 +54,6 @@ void fragment(){
 	NORMAL_MAP_DEPTH=1.1;
 	// Liseré d'encre au bord de l'ouverture.
 	EMISSION=vec3(.05,.07,.10)*smoothstep(.0,.5,k)*(1.-smoothstep(.5,1.,k));
+	float nuit=1.-hors_tranche(wp,CAMERA_POSITION_WORLD);
+	ALBEDO*=nuit; SPECULAR*=nuit; EMISSION*=nuit;
 }

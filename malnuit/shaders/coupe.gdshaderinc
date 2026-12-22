@@ -25,9 +25,20 @@ bool tranche(vec3 w,vec3 oeil){
 	if(tranche_d.w<.5) return false;
 	vec3 o=tranche_loc(oeil), d=tranche_loc(w)-o, h=tranche_d.xyz;
 	if(all(lessThan(abs(o),h))) return false;
+	// Du côté par lequel l'œil est sorti, tout le pan de mur disparaît, pas seulement la découpe de la pièce.
+	vec3 l=o+d;
+	if(abs(o.x)>h.x&&l.x*sign(o.x)>h.x-.2||abs(o.z)>h.z&&l.z*sign(o.z)>h.z-.2) return true;
 	vec3 i=1./(abs(d)+1e-5)*(step(0.,d)*2.-1.);
 	vec3 a=(-h-o)*i,b=(h-o)*i;
 	vec3 mi=min(a,b),ma=max(a,b);
 	float e=max(max(mi.x,mi.y),mi.z),s=min(min(ma.x,ma.y),ma.z);
 	return e<s&&e>.995;
+}
+
+// Vu du dehors, ce qui est au-dessus ou au-dessous de la pièce reste dans le noir.
+float hors_tranche(vec3 w,vec3 oeil){
+	if(tranche_d.w<.5) return 0.;
+	vec3 o=tranche_loc(oeil),l=tranche_loc(w),h=tranche_d.xyz;
+	if(abs(o.x)<h.x&&abs(o.z)<h.z) return 0.;
+	return max(smoothstep(h.y,h.y+.05,l.y),smoothstep(h.y+.02,h.y+.12,-l.y));
 }

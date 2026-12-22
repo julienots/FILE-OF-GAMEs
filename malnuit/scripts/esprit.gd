@@ -24,6 +24,7 @@ var secousse := 0.0
 var _scan := 0.0
 var _trou := 0.0
 var _d := 3.1
+var _dc := 3.1
 var _pied := 0.0
 var _bruit := 0.0
 var _colere := 0.0
@@ -348,12 +349,34 @@ func _camera(dt: float) -> void:
 	var pivot := global_position + Vector3(0, 1.72, 0)
 	_d = lerpf(_d, (2.75 if maison else 3.7), 1.0 - exp(-3.0 * dt)) if dt < 1.0 else 3.2
 	var b := Basis(Vector3.UP, lacet) * Basis(Vector3.RIGHT, tangage)
-	var o := pivot + b * Vector3(0.62, 0.14, _d)
+	var recul := _d
+	if maison:
+		# Sous le plafond de la pièce : on se rapproche plutôt que de le traverser.
+		var q := maison.pieces[piece]
+		var libre: float = maison.global_position.y + q["y"] + q["h"] - 0.16 - pivot.y - 0.14
+		if b.z.y > 0.01: recul = clampf(libre / b.z.y, 1.15, _d)
+		# Entre les murs aussi, tant qu'il reste un pas et demi de recul. Au-delà, le mur s'efface.
+		var pl := maison.to_local(pivot + b * Vector3(0.62, 0.14, 0.0))
+		var dl := maison.global_basis.inverse() * b.z
+		var bx := [minf(maison.X(q["x0"]), maison.X(q["x1"])) + 0.22, maxf(maison.X(q["x0"]), maison.X(q["x1"])) - 0.22]
+		for c in [[pl.x, dl.x, bx[0], bx[1]], [pl.z, dl.z, q["z0"] + 0.22, q["z1"] - 0.22]]:
+			if absf(c[1]) > 0.02: recul = minf(recul, maxf(1.55, ((c[3] if c[1] > 0.0 else c[2]) - c[0]) / c[1]))
+	_dc = lerpf(_dc, recul, 1.0 - exp(-10.0 * dt)) if dt < 1.0 else recul
+	var o := pivot + b * Vector3(0.62, 0.14, _dc)
 	o.y = maxf(o.y, 0.25)
 	if secousse > 0.0:
 		var t := Time.get_ticks_msec() * 0.001
 		o += b * Vector3(sin(t * 61), cos(t * 73), 0) * 0.05 * secousse * secousse
 	cam.global_transform = Transform3D(b, o)
+	cam.near = 0.06
+	if maison:
+		# Ce qui traîne dehors, contre le mur, ne passe pas devant l'objectif.
+		var q := maison.pieces[piece]
+		var l := maison.to_local(o)
+		var x0 := minf(maison.X(q["x0"]), maison.X(q["x1"]))
+		var x1 := maxf(maison.X(q["x0"]), maison.X(q["x1"]))
+		var dehors := maxf(maxf(x0 - l.x, l.x - x1), maxf(q["z0"] - l.z, l.z - q["z1"]))
+		if dehors > 0.0: cam.near = clampf(dehors + 0.12, 0.06, 0.95)
 	cam.fov = 62.0 + 5.0 * clampf(Vector2(v.x, v.z).length() / 6.0, 0, 1) + 7.0 * corps.colere
 	var mur := 0.0
 	if maison or village().maison_de(o) != null or village().maison_proche(global_position) != null: mur = 1.25

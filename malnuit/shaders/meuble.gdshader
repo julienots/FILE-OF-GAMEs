@@ -14,7 +14,7 @@ void vertex(){
 	if(secousse>0.0) VERTEX.xz+=secousse*0.02*vec2(sin(TIME*61.0),cos(TIME*53.0))*smoothstep(0.0,0.4,VERTEX.y+0.1);
 }
 void fragment(){
-	if(tranche(wp,CAMERA_POSITION_WORLD)) discard;
+	if(tranche(wp,CAMERA_POSITION_WORLD)||hors_tranche(wp,CAMERA_POSITION_WORLD)>.5) discard;
 	float k=coupe(VERTEX,gv,spectre.w*0.8);
 	if(spectre.w>.01) k=max(k,1.-smoothstep(.75,1.35,-VERTEX.z));
 	if(k>0.0&&coupe_bruit(FRAGCOORD.xy)<k) discard;
