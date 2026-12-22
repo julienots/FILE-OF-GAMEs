@@ -50,7 +50,7 @@ def build():
     F.add(Ball(H["neck02"] + A_([.045, .035, -.02]), .040), .04)
     F.add(Ball(H["neck02"] + A_([.01, .045, -.045]), .034), .03)
     # Gueule vidée.
-    F.cut(Tube([on(h, "head", (0, 1.545 * h.scale, -.085 * h.scale)), on(h, "head", (0, 1.532 * h.scale, -.165 * h.scale))], [.024, .020]), .008)
+    F.cut(Tube([on(h, "head", hp(h, (0, 1.545, -.085))), on(h, "head", hp(h, (0, 1.532, -.165)))], [.024, .020]), .008)
     b.mesh(.005)
     tors = b.grp("spine*", "clavicle*", "shoulder*", "breast*")
     sp.ribs(tors, .30, .92, .018, .066, belly=.045)
@@ -75,10 +75,10 @@ def build():
 def finish(b, vs):
     V, H = b.V, b.h.pH
     vein = mask_lines(b, b.vl)
-    wound = ss(.63, .73, fbm(V, .15, 4, 31) * .5 + .5) * (1 - b.tr) * b.grp("spine*", "upperarm*", "lowerarm*")
+    wound = sores(b, (1 - b.tr) * b.grp("spine*", "upperarm*", "lowerarm*"))
     # Sillon de la corde et bouche : chair noire.
     nk = np.linalg.norm(V - H["neck02"], axis=1)
-    m = on(b.h, "head", A_([0, 1.538, -.12]) * b.h.scale)
+    m = on(b.h, "head", hp(b.h, [0, 1.538, -.12]))
     mouth = ss(.036, .024, np.linalg.norm((V - m), axis=1)) * ss(-.6, -.2, -b.curv(8))
     ins = np.maximum.reduce([wound, .75 * ss(.10, .055, nk + .02 * noise(V, .03, 2)), mouth])
     b.push(-wound * .006, 1)
@@ -90,7 +90,7 @@ def finish(b, vs):
     head = b.grp("head", "jaw", "oris*", "eye*", "levator*", "orbi*", "oculi*", "risor*", "tempor*", "special*")
     keep = np.clip(.2 + .8 * head + .5 * b.grp("wrist*", "metacarpal*", "finger*", "toe*"), 0, 1)
     hc = H["head"] + A_([0, -.1, 0])
-    b.low(11000, keep, dens=lambda v: 1 + .9 * (np.linalg.norm(v - hc, axis=1) < .24))
+    b.low(11000, keep, cap=(head, .36), dens=lambda v: 1 + .9 * (np.linalg.norm(v - hc, axis=1) < .24))
     joints = [(H[k + s], r) for s in (".R", ".L") for k, r in (("lowerarm01", .15), ("wrist", .13), ("foot", .12))] + [(H["neck02"], .16)]
 
     def post(P, N, A, c, ro, gl, ao):
@@ -140,7 +140,7 @@ def finish(b, vs):
     rng = np.random.default_rng(2)
     for i in range(13):
         a = np.radians(-150 + 300 * i / 12)
-        o = on(b.h, "head", A_([.055 * np.sin(a), 1.70, -.03 + .06 * np.cos(a)]) * b.h.scale)
+        o = on(b.h, "head", hp(b.h, [.055 * np.sin(a), 1.70, -.03 + .06 * np.cos(a)]))
         q = b.fl.surf(o, R @ A_([np.sin(a), .35, np.cos(a)]), .03)
         w.ribbon([q, q + A_([.02 * np.sin(a), -.10, .02 * np.cos(a)]), q + A_([.05 * np.sin(a) + rng.normal() * .03, -.20 - .1 * rng.random(), .05 * np.cos(a)])],
                  [.045, .055, .03], tint="5a4a3c", n=4, part=(i % 5 * .2, i % 5 * .2 + .2), face=R @ A_([np.sin(a), 0, np.cos(a)]), seed=i, stick=False)

@@ -62,7 +62,7 @@ func go(seconds: float, speed: float) -> void:
 	for i in n:
 		var dt := 1.0 / 60.0
 		beast.position.z -= speed * dt
-		phase = fmod(phase + dt * (3.0 + speed * 1.9), TAU)
+		phase = fmod(phase + dt * beast._omega(speed), TAU)
 		clock += dt
 		beast.animate(dt, speed, phase, clock, 0.0, clampf(-speed * 0.012, -0.14, 0.0), 0.0)
 
@@ -110,7 +110,7 @@ func run() -> void:
 		beast = load("res://kit/beasts/%s.gd" % n).new()
 		root.add_child(beast)
 		beast.position = Vector3.ZERO
-		k = 4.2 if n == "grand_noye" else 1.0
+		k = {"grand_noye": 4.2, "tisseuse": 1.35}.get(n, 1.0)
 		await shots(n, what)
 		beast.queue_free()
 		await process_frame
@@ -118,20 +118,20 @@ func run() -> void:
 
 func shots(n: String, what: Array) -> void:
 	var all := what.is_empty()
-	var v := 1.7 if k > 1.0 else 2.6
-	var fast := 3.7 if k > 1.0 else 6.2
+	var v := 1.7 if k > 2.0 else 2.6
+	var fast := 3.7 if k > 2.0 else 6.2
 	go(1.0, 0.0)
 	if all or "dos" in what:
 		# Caméra du jeu : épaule droite, 4,5 m derrière, 1,76 m de haut.
 		go(1.3, v)
 		cam.fov = 63.0
-		cam.position = beast.position + (Vector3(0.84, 1.76, 0) + Basis(Vector3.RIGHT, -0.145) * Vector3(0, 0, 4.5)) * (k if k > 1.0 else 1.0)
+		cam.position = beast.position + (Vector3(0.84, 1.76, 0) + Basis(Vector3.RIGHT, -0.145) * Vector3(0, 0, 4.5)) * (k if k > 2.0 else 1.0)
 		cam.rotation = Vector3(-0.145, 0, 0)
 		await save(n + "_dos")
 	if all or "profil" in what:
 		var im := []
 		for i in 6:
-			go(0.13 if k == 1.0 else 0.75, v)
+			go(0.13 if k < 2.0 else 0.6, v)
 			view(Vector3(5.2, 1.5, 0), Vector3(0, 1.1, 0), 36)
 			im.append(await grab())
 		strip(n + "_profil", im)
@@ -139,7 +139,7 @@ func shots(n: String, what: Array) -> void:
 		go(1.0, fast)
 		var im := []
 		for i in 6:
-			go(0.07 if k == 1.0 else 0.35, fast)
+			go(0.07 if k < 2.0 else 0.35, fast)
 			view(Vector3(5.2, 1.5, 0), Vector3(0, 1.1, 0), 36)
 			im.append(await grab())
 		strip(n + "_course", im)
