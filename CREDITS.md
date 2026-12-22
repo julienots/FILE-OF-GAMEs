@@ -8,6 +8,9 @@ Poly Haven, https://polyhaven.com : listes dans `tools/assets/fetch_polyhaven.py
 ## Corps et vêtements des habitants
 MakeHuman / MPFB2, ressources CC0 de la communauté MakeHuman, https://static.makehumancommunity.org
 
+## Mouvements des habitants
+Captures de la Carnegie Mellon University, http://mocap.cs.cmu.edu, libres d'usage (base financée par NSF EIA-0196217). Hors CC0 : voir `kit/human/SOURCES.md`.
+
 ## Sons (OpenGameArt, transformés par `tools/assets/make_sounds.py`)
 Les auteurs sont nommés sur chaque page.
 - 100 CC0 SFX #2 : https://opengameart.org/content/100-cc0-sfx-2

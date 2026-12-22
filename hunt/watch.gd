@@ -33,17 +33,22 @@ func _ready() -> void:
 	for i in NAMES.size():
 		var m = Avatar.new()
 		m.variant = 40 + i
+		m.role = ["veilleur", "veilleuse"][i % 2]
 		add_child(m)
 		var lantern := Node3D.new()
-		lantern.position = Vector3(0.34, 0.95, -0.22)
-		m.add_child(lantern)
+		m.human.hold(lantern, "lantern")
+		lantern.add_child(Avatar.Human.prop("lantern"))
 		var glow := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.16, 0.24, 0.16)
-		glow.mesh = box
+		var flame := SphereMesh.new()
+		flame.radius = 0.022
+		flame.height = 0.07
+		flame.radial_segments = 8
+		flame.rings = 4
+		glow.mesh = flame
+		glow.position.y = -0.19
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = Color("ffc070")
+		mat.albedo_color = Color("ffd79a")
 		glow.material_override = mat
 		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		lantern.add_child(glow)
@@ -51,6 +56,7 @@ func _ready() -> void:
 		light.light_color = Color("ffb060")
 		light.light_energy = 1.5
 		light.omni_range = 7.5
+		light.position = Vector3(0, -0.12, 0)
 		lantern.add_child(light)
 		list.append({"id": FIRST_ID + i, "name": NAMES[i], "model": m, "lantern": lantern, "light": light,
 			"state": "rest", "pos": REST[i], "yaw": 0.0, "path": [], "speed": WALK, "wait": 0.0, "sus": 0.0,
@@ -81,6 +87,7 @@ func reset() -> void:
 func _put(w: Dictionary, pos: Vector3, yaw: float) -> void:
 	w["pos"] = pos
 	w["yaw"] = yaw
+	w["model"].pose = "auto"
 	w["model"].transform = Transform3D(Basis(Vector3.UP, yaw), pos)
 
 func alive() -> int:

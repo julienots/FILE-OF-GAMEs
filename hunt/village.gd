@@ -17,6 +17,9 @@ const HOME_SPOTS = [[Vector3(2.5, 0, -0.75), 0.0, "range la vaisselle"], [Vector
 	[Vector3(-2.6, 0, 3.35), PI, "regarde dehors"], [Vector3(2.6, 0, 3.35), PI, "regarde dehors"],
 	[Vector3(0.2, 0, 1.2), 2.4, "fait les cent pas"], [Vector3(-1.3, 0, -0.55), PI * 0.5, "prépare son lit"],
 	[Vector3(0.0, 0, 3.0), PI, "vérifie la porte"]]
+## Geste de l'habitant pour chaque occupation (animations de kit/human).
+const ACTS = {"range la vaisselle": "shelf", "mange un morceau": "stir", "prépare son lit": "wash", "vérifie la porte": "look",
+	"regarde dehors": "look", "guette par la fenêtre": "look", "cherche d'où vient le bruit": "look", "se terre au fond de la pièce": "cower"}
 const HUB = Vector3(0.3, 0, 0.6)
 const FOLK_WALK = 1.2
 const FOLK_RUN = 3.3
@@ -53,7 +56,6 @@ var glows: Array = []        # lueur chaude derrière les deux vitres, visible d
 var frames: Array = []
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
-var _blood: StandardMaterial3D
 var _planks: StandardMaterial3D
 ## Veilleurs à lanterne (hunt/watch.gd), créés par hunt.gd ; facultatifs.
 var watch: Node3D
@@ -78,10 +80,6 @@ func _ready() -> void:
 		manor.village = self
 		frames.append(manor.FRAME)
 		sizes.append(manor.FAMILY.size())
-	_blood = StandardMaterial3D.new()
-	_blood.albedo_color = Color("4a0505")
-	_blood.roughness = 0.25
-	_blood.metallic_specular = 0.7
 	var warm := ShaderMaterial.new()
 	warm.shader = preload("res://kit/lueur.gdshader")
 	# De près, la lueur s'efface pour laisser voir les habitants derrière la vitre.
@@ -124,6 +122,7 @@ func _ready() -> void:
 func _resident(id: int, h: int, k: int) -> Dictionary:
 	var m = Avatar.new()
 	m.variant = id + 1
+	m.role = manor.FAMILY[k] if is_manor(h) else ("f" if id % 2 == 0 else "m")
 	add_child(m)
 	var r := {"id": id, "name": FIRST[id] if id < FIRST.size() else "", "house": h, "slot": k, "model": m, "state": "home",
 		"fear": 0.0, "sus": 0.0, "cower": 0.0, "insomniac": false, "found": false,
@@ -230,8 +229,9 @@ func _place(r: Dictionary) -> void:
 	var m: Node3D = r["model"]
 	match r["state"]:
 		"sleep":
-			var feet := Vector3(-2.75, 0.62, BED_Z[k] + 0.8)
-			m.transform = f * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), feet)
+			var feet := Vector3(-2.75, 0.49, BED_Z[k] + 0.8)
+			m.pose = "sleep"
+			m.transform = f * Transform3D(Basis.IDENTITY, feet)
 		"out":
 			r["path"] = []
 			r["fled"] = false
@@ -252,6 +252,11 @@ func _place(r: Dictionary) -> void:
 func _stand(r: Dictionary, pos: Vector3, yaw: float) -> void:
 	var m: Node3D = r["model"]
 	m.transform = Transform3D(Basis(Vector3.UP, yaw), pos)
+	if m.pose != "auto":
+		m.pose = "auto"
+	var act: String = ACTS.get(r["act"], "") if (r["path"] as Array).is_empty() else ""
+	if m.act != act:
+		m.act = act
 	r["yaw"] = yaw
 	r["pos"] = pos
 
@@ -347,7 +352,12 @@ func investigate(r: Dictionary, at: Vector3) -> void:
 
 func _lay_dead(r: Dictionary) -> void:
 	var m: Node3D = r["model"]
-	m.transform = Transform3D(Basis(Vector3.UP, r["yaw"]) * Basis(Vector3.RIGHT, -PI * 0.5), r["pos"] + Vector3.UP * 0.14)
+	# Allongé : pieds à r.pos, tête vers l'avant (cap r.yaw). Au-dessus du sol = dans son lit, il garde la pose du sommeil.
+	var level: float = manor.level_of(r["pos"].y) if manor else 0.0
+	var turned: bool = m.is_inside_tree() and (-m.global_basis.z).dot(Basis(Vector3.UP, r["yaw"]) * Vector3.FORWARD) > 0.2
+	r["from_behind"] = turned
+	m.transform = Transform3D(Basis(Vector3.UP, r["yaw"]), r["pos"])
+	m.pose = "bed" if r["pos"].y - level > 0.35 else "dead"
 	m.fright = 0.0
 	m.bloody(1.0)
 	m.set_process(false)
@@ -375,6 +385,7 @@ func _lamps() -> void:
 func _process(dt: float) -> void:
 	if player == null:
 		return
+	Avatar.Human.focus = player
 	_t += dt
 	for d in doors:
 		var target := DOOR_OPEN if d["open"] else 0.0
@@ -699,13 +710,15 @@ func _bleed(r: Dictionary, fresh: bool) -> void:
 	# Sol de l'étage du corps : cave, rez-de-chaussée, étage ou grenier du manoir.
 	var ground: float = manor.level_of(lift) if manor else 0.0
 	add_child(root)
-	var pool := GORE.flat(Vector2(2.7, 2.7), GORE.DARK, GORE.POOL)
-	pool.position = Vector3(0, lift + 0.035, 0)
-	pool.scale = Vector3(0.15, 1, 0.15) if fresh else Vector3.ONE
-	root.add_child(pool)
 	if fresh:
+		r["model"].fall(r.get("from_behind", false))
+	# Sous le torse : le corps est étendu devant r.pos, dans son cap.
+	var under: Vector3 = Basis(Vector3.UP, r["yaw"]) * Vector3(0, 0, -0.85)
+	var pool := GORE.pool(root, under + Vector3(0, lift + 0.03, 0), 1.9, 900 + int(r["id"]))
+	if fresh:
+		pool.scale = Vector3(0.15, 1, 0.15)
 		var t := create_tween()
-		t.tween_property(pool, "scale", Vector3(1.0, 1, 1.25), 3.5).set_ease(Tween.EASE_OUT)
+		t.tween_property(pool, "scale", Vector3(1.0, 1, 1.1), 5.0).set_ease(Tween.EASE_OUT)
 	var spray := RandomNumberGenerator.new()
 	spray.seed = 900 + r["id"]
 	for i in 7:
@@ -713,8 +726,9 @@ func _bleed(r: Dictionary, fresh: bool) -> void:
 		var drop := GORE.flat(Vector2(s, s), GORE.FRESH if i % 3 == 0 else GORE.DARK)
 		var a := spray.randf() * TAU
 		var dist := spray.randf_range(0.9, 1.9)
-		drop.position = Vector3(cos(a) * dist, ground + 0.028 + i * 0.0012, sin(a) * dist)
 		root.add_child(drop)
+		drop.position = Vector3(cos(a) * dist, ground + 0.028 + i * 0.0012, sin(a) * dist)
+		drop.rotation.y = a
 	r["blood"] = root
 	GORE.chunks(root, Vector3(r["pos"].x, ground, r["pos"].z), 1300 + r["id"])
 	# Éclaboussures sur les murs : un instant plus tard, quand les collisions du monde sont prêtes.
@@ -814,7 +828,8 @@ func _carry_step(r: Dictionary) -> void:
 	var t: Transform3D = player.model.global_transform
 	var hold := t * Vector3(0, 0.55, -0.85)
 	var m: Node3D = r["model"]
-	m.global_transform = Transform3D(t.basis * Basis(Vector3.FORWARD, PI * 0.5) * Basis(Vector3.UP, PI * 0.5), hold)
+	m.pose = "carried"
+	m.global_transform = Transform3D(t.basis.orthonormalized(), hold)
 	r["pos"] = Vector3(hold.x, player.global_position.y, hold.z)
 
 static func hidden_spot(pos: Vector3) -> bool:
@@ -847,18 +862,10 @@ func _trail(dt: float) -> void:
 		_left = not _left
 		mark = GORE.footprint(self, at, player.model.global_rotation.y, _left, clampf(bloody_steps / 25.0, 0.2, 1.0))
 	else:
-		mark = MeshInstance3D.new()
-		var disc := CylinderMesh.new()
-		var rr := _rng.randf_range(0.08, 0.2)
-		disc.top_radius = rr
-		disc.bottom_radius = rr
-		disc.height = 0.006
-		disc.radial_segments = 8
-		disc.rings = 1
-		mark.mesh = disc
-		mark.material_override = _blood
+		mark = GORE.flat(Vector2(_rng.randf_range(0.35, 0.6), 1.3), GORE.DARK, GORE.SMEAR)
 		add_child(mark)
-		mark.global_position = at + Vector3(_rng.randf_range(-0.2, 0.2), 0.025, _rng.randf_range(-0.2, 0.2))
+		mark.global_position = at + Vector3(_rng.randf_range(-0.1, 0.1), 0.02 + 0.0005 * (_marks.size() % 12), _rng.randf_range(-0.1, 0.1))
+		mark.rotation.y = player.model.global_rotation.y
 	_marks.append(mark)
 	if _marks.size() > 90:
 		_marks.pop_front().queue_free()
@@ -1017,6 +1024,7 @@ func reset() -> void:
 		r["insomniac"] = false
 		r["model"].set_process(true)
 		r["model"].sitting = 0.0
+		r["model"].pose = "auto"
 		r["model"].bloody(0.0)
 		r["path"] = []
 		r["fled"] = false

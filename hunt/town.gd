@@ -510,19 +510,24 @@ func _ready() -> void:
 	for i in CITIZENS.size():
 		var m = Avatar.new()
 		m.variant = 90 + i * 5
+		m.role = "citadine" if i % 2 == 0 else "citadin"
 		add_child(m)
 		list.append(_entry(FIRST_ID + i, CITIZENS[i], m, false))
 	for i in GUARDS.size():
 		var m = Avatar.new()
 		m.variant = 81 + i * 2
+		m.role = "garde"
 		add_child(m)
 		_dress_guard(m)
 		var light := OmniLight3D.new()
-		light.position = Vector3(-0.35, 1.3, -0.3)
 		light.light_color = Color("ffc070")
 		light.light_energy = 1.3
 		light.omni_range = 8.0
-		m.add_child(light)
+		var lamp := Node3D.new()
+		m.human.hold(lamp, "belt")
+		lamp.add_child(Avatar.Human.prop("lantern"))
+		light.position = Vector3(0, -0.1, -0.1)
+		lamp.add_child(light)
 		var flash := OmniLight3D.new()
 		flash.position = Vector3(0.3, 1.35, -1.0)
 		flash.light_color = Color("fff0c0")
@@ -552,14 +557,8 @@ func _entry(id: int, title: String, m: Node3D, guard: bool) -> Dictionary:
 		"sus": 0.0, "found": false, "blood": null, "carried": false, "aim": 0.0, "reload": 0.0, "flee": 0.0, "eaten": false}
 
 func _dress_guard(m: Node3D) -> void:
-	## Garde de la ville : tricorne, baudrier blanc, mousquet, manteau bleu sombre.
-	var st := R.begin()
-	R.rod(st, Vector3(0, 1.8, 0), Vector3(0, 1.98, 0), 0.26, 0.2, Color("1a1a24"), 3)
-	R.rod(st, Vector3(-0.22, 1.42, -0.12), Vector3(0.2, 0.95, 0.13), 0.04, 0.04, Color("e0dccc"), 4, 0.4)
-	R.rod(st, Vector3(0, 1.2, 0), Vector3(0, 0.35, 0), 0.25, 0.34, Color("1e2a40"), 10)
-	R.rod(st, Vector3(0.28, 1.25, 0.25), Vector3(0.28, 1.3, -0.85), 0.025, 0.02, Color("1c1c20"), 6)
-	R.rod(st, Vector3(0.28, 1.2, 0.45), Vector3(0.28, 1.25, 0.15), 0.06, 0.045, Color("4a3020"), 6, 0.6)
-	R.part(m, st)
+	## Tricorne, baudrier blanc et manteau bleu sont sur le corps (kit/human) ; il ne manque que le fusil.
+	m.human.hold(Avatar.Human.prop("rifle"), "rifle")
 
 func _graph() -> void:
 	## Carrefours et rues : un nœud par point de la grille situé sur une rue ; liens entre voisins d'une même rue.
@@ -620,6 +619,7 @@ func reset() -> void:
 func _put(w: Dictionary, pos: Vector3, yaw: float) -> void:
 	w["pos"] = pos
 	w["yaw"] = yaw
+	w["model"].pose = "auto"
 	w["model"].transform = Transform3D(Basis(Vector3.UP, yaw), pos)
 
 func alive() -> int:
@@ -659,6 +659,7 @@ func tick(dt: float) -> void:
 		if w["guard"]:
 			w["light"].visible = dark
 			w["flash"].light_energy = move_toward(w["flash"].light_energy, 0.0, dt * 30.0)
+			w["model"].human.aiming = w["aim"] > 0.0
 			w["reload"] = maxf(0.0, w["reload"] - dt)
 		elif night and i >= NIGHT_OWLS and w["state"] == "walk":
 			w["state"] = "home"
@@ -798,6 +799,7 @@ func fire(w: Dictionary, d: float, point_blank := false) -> void:
 	w["aim"] = 0.0
 	w["reload"] = 2.8
 	w["flash"].light_energy = 6.0
+	w["model"].human.shoot()
 	var chance := 1.0 if point_blank else clampf(1.0 - d / GUARD_SIGHT * 0.6, 0.25, 0.9)
 	var hit := _rng.randf() < chance
 	if hunt:

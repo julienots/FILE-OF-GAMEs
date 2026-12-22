@@ -1,0 +1,19 @@
+extends RefCounted
+## Fichier produit par tools/assets/make_humans.py : ne pas modifier à la main.
+const BODIES := {
+	"chasseur": {"sex": "m", "scale": 1.04526, "lift": 0.00287, "height": 1.83, "eye": Vector3(-0.031, 1.714, -0.1336), "tris": 5829, "far": 1348},
+	"domestique": {"sex": "f", "scale": 0.89029, "lift": 0.00661, "height": 1.63, "eye": Vector3(-0.0294, 1.5241, -0.1204), "tris": 5951, "far": 1349},
+	"paysan": {"sex": "m", "scale": 0.9858, "lift": -0, "height": 1.72, "eye": Vector3(-0.0291, 1.6162, -0.1265), "tris": 5836, "far": 1350},
+	"paysanne": {"sex": "f", "scale": 0.88254, "lift": 0.00958, "height": 1.62, "eye": Vector3(-0.0292, 1.5137, -0.1265), "tris": 5943, "far": 1349},
+	"veilleur": {"sex": "m", "scale": 1.01636, "lift": 0.00478, "height": 1.78, "eye": Vector3(-0.0302, 1.6672, -0.1292), "tris": 5832, "far": 1350},
+}
+## Accessoires : position dans la main (repère de repos des os, commun à tous les corps).
+const GRIPS := {
+	"book": {"bone": "hand_l", "xf": Transform3D(Vector3(0.07088, -0.87695, 0.47533), Vector3(0.98552, -0.01202, -0.16912), Vector3(0.15403, 0.48043, 0.8634), Vector3(-0.00167, -0.16068, -0.03322))},
+	"spoon": {"bone": "hand_r", "xf": Transform3D(Vector3(0.80284, 0.44704, -0.39447), Vector3(-0.58797, 0.70317, -0.39979), Vector3(0.09866, 0.55291, 0.82738), Vector3(0.01115, -0.03801, -0.08325))},
+	"rifle": {"bone": "hand_r", "xf": Transform3D(Vector3(0.36664, 0.90541, -0.21402), Vector3(-0.917, 0.31284, -0.24746), Vector3(-0.15709, 0.28699, 0.94496), Vector3(-0.03157, -0.04513, -0.08149))},
+	"lantern": {"bone": "hand_r", "xf": Transform3D(Vector3(0.80728, 0.23957, 0.53936), Vector3(0.18469, 0.76545, -0.61642), Vector3(-0.56053, 0.59723, 0.57369), Vector3(0.03588, -0.06847, -0.04183))},
+}
+## Vitesse naturelle des allures (m/s).
+const GAITS := {"walk": 1.2634, "walk_old": 1.2634, "walk_worry": 0.6108, "run": 3.1764, "panic": 3.9545, "walk_rifle": 1.2634, "run_rifle": 3.1764}
+const HIP := 0.94817
