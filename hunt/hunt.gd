@@ -545,7 +545,8 @@ func restore() -> void:
 		set_species(int(sp))
 	village.alert = alert
 	village.restore_state(best.get("village"))
-	kills = village.residents.size() - village.alive()
+	# Les morts de Saint-Gral et de la forêt comptent aussi : le total sauvegardé fait foi.
+	kills = maxi(village.residents.size() - village.alive(), clampi(int(best["kills"]), 0, 100000))
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST] and ready_to_save:
