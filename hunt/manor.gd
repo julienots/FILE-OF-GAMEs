@@ -713,9 +713,10 @@ func _furnish() -> void:
 	prop("vitrine", Vector3(-7.4, G, -0.3), W)
 	for k in 5:
 		prop(["assiette", "theiere", "vase", "assiette", "cruche"][k], Vector3(-7.32, G + 0.92, -1.0 + k * 0.34), W, Vector3.ONE, false)
-	prop("cadre_c", Vector3(-6.0, 1.45, -2.9), 0.0, Vector3.ONE, false)
+	prop("cadre_b", Vector3(-6.0, 1.45, -2.9), 0.0, Vector3.ONE, false)
 	prop("cadre_a", Vector3(-2.61, 1.6, 2.6), E, Vector3.ONE * 1.3, false)
-	prop("plante", Vector3(-7.2, G, 3.2), 0.4, Vector3.ONE, false)
+	prop("sellette", Vector3(-7.2, G, 3.2), 0.4, Vector3.ONE, false)
+	prop("vase", Vector3(-7.2, G + PROPS.size("sellette").y, 3.2), 0.4, Vector3.ONE, false)
 	box(Vector3(-5.2, 0.125, 0.6), Vector3(3.0, 0.01, 4.4), "4a2a2e")
 	prop("lustre", Vector3(-5.2, FLOOR - 1.0, 0.6), 0.0, Vector3.ONE, false)
 	# --- Salon : cheminée de pierre, canapé, fauteuils, piano droit, tapis.
@@ -756,7 +757,8 @@ func _furnish() -> void:
 	box(Vector3(5.2, 0.125, 0.5), Vector3(3.2, 0.01, 3.6), "3a4a48")
 	prop("cadre_a", Vector3(2.61, 1.5, 0.5), W, Vector3(2.0, 1.9, 1), false)
 	prop("tete_taureau", Vector3(5.2, 1.95, -2.9), 0.0, Vector3.ONE * 1.3, false)
-	prop("plante", Vector3(7.2, G, 3.2), 1.0, Vector3.ONE, false)
+	prop("sellette", Vector3(7.2, G, 3.2), 1.0, Vector3.ONE, false)
+	prop("vase", Vector3(7.2, G + PROPS.size("sellette").y, 3.2), 1.0, Vector3.ONE, false)
 	# --- Cuisine
 	prop("poele", Vector3(-7.32, G, -6.4), W, Vector3(1.3, 1.1, 1.3))
 	box(Vector3(-7.45, 2.1, -6.4), Vector3(0.16, 2.2, 0.16), "2a2628")
@@ -801,7 +803,7 @@ func _furnish() -> void:
 	prop("gueridon", Vector3(5.45, G, -4.0), 0.0, Vector3.ONE, false)
 	prop("lampe_huile", Vector3(5.45, G + 0.54, -4.0), 0.0, Vector3.ONE, false)
 	prop("banquette", Vector3(5.6, G, -7.28), 0.0)
-	prop("cadre_c", Vector3(3.6, 1.4, -3.1), BACK, Vector3.ONE, false)
+	prop("cadre_b", Vector3(3.6, 1.4, -3.1), BACK, Vector3.ONE, false)
 	# --- Chambre des parents
 	prop("lit_gothique", Vector3(6.68, U, -2.0), E, Vector3(1.32, 1, 1))
 	for z in [-3.35, -0.65]:
@@ -850,7 +852,7 @@ func _furnish() -> void:
 	# --- Couloir de l'étage
 	box(Vector3(-0.6, FLOOR + 0.025, -2.0), Vector3(1.0, 0.01, 9.0), CLOTH)
 	for z in [2.35, -1.3, -3.0]:
-		prop("cadre_b" if z > -2.0 else "cadre_c", Vector3(-2.37, FLOOR + 1.35, z), W, Vector3.ONE, false)
+		prop("cadre_b" if z > -2.0 else "cadre_b", Vector3(-2.37, FLOOR + 1.35, z), W, Vector3.ONE, false)
 	prop("gueridon", Vector3(-2.18, U, -2.2), W, Vector3(1, 1.35, 1))
 	prop("bougeoir_double", Vector3(-2.18, U + 0.72, -2.2), W, Vector3.ONE, false)
 	prop("lustre_lanternes", Vector3(0, TOP - 0.88, -1.0), 0.0, Vector3.ONE, false)

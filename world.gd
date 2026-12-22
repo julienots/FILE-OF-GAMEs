@@ -402,8 +402,8 @@ func _cosy(n:int):
 	put.call(["rouet","malle","tonneau_a","fauteuil_bascule"][(n/2)%4],Vector3(3.3,.02,.9),-PI*.5-.3)
 	put.call(["horloge","chevet","fauteuil","commode_gothique"][(n*5+1)%4],Vector3(3.42,.02,2.35),-PI*.5)
 	put.call(["seau","valise_a","panier","caisse"][n%4],Vector3(-3.5,.02,2.7),.6,Vector3.ONE,false)
-	put.call(["cadre_a","cadre_b","cadre_c","miroir"][n%4],Vector3(-3.86,1.5,-.55),PI*.5,Vector3.ONE,false)
-	put.call(["cadre_c","miroir","cadre_a","cadre_b"][n%4],Vector3(3.86,1.45,-.5),-PI*.5,Vector3.ONE,false)
+	put.call(["cadre_a","cadre_b","cadre_b","miroir"][n%4],Vector3(-3.86,1.5,-.55),PI*.5,Vector3.ONE,false)
+	put.call(["cadre_b","miroir","cadre_a","cadre_b"][n%4],Vector3(3.86,1.45,-.5),-PI*.5,Vector3.ONE,false)
 	# Murs intérieurs tapissés : des gens vivent là.
 	var paper:String=["7c6a5a","5f6a5c","6a5f6c","77684c"][n%4]
 	block(0,1.82,-3.855,7.76,3.6,.03,paper)

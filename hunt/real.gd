@@ -270,7 +270,7 @@ static func harvest(w, list: Array) -> void:
 				w.parts.erase(id)
 			else:
 				w.parts[id] = keep
-	for e: Array in list:
+	for e: Array in list + w.get_meta("morts", []):
 		field.plant(e[0], e[1], e[2], e[3])
 	field.bake()
 	w.add_child(field)
