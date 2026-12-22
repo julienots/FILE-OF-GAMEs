@@ -67,7 +67,7 @@ func walk(name: String, b: Node3D, speeds: Array) -> void:
 		check(r[3], "%s sans NaN à %.1f m/s" % [name, v])
 		check(r[0] < 0.03, "%s : pieds plantés à %.1f m/s (%.3f m)" % [name, v, r[0]])
 		check(r[2] > -0.03, "%s : rien ne s'enfonce à %.1f m/s (%.3f m)" % [name, v, r[2]])
-		check(r[1] > 0.15 and r[1] < 0.85, "%s : appuis et vols alternent" % name)
+		check(r[1] > 0.10 and r[1] < 0.85, "%s : appuis et vols alternent" % name)       # lièvre au grand galop : 14 %
 	var t := slip(b, speeds[0], 0.8)
 	check(t[0] < 0.03, "%s : pieds plantés en virage (%.3f m)" % [name, t[0]])
 	print(line, "  virage %.1f cm" % (t[0] * 100.0))

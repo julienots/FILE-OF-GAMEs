@@ -70,7 +70,7 @@ def fur_shade(sp):
     def f(c):
         P, N, M = c.P0, c.N, c.M; g = lambda q: M.get(q, np.zeros(len(P))); n = len(P); F = flow(sp, P, N); cav = np.clip(c.cav, 0, 1); hl = sp['hair']
         a = lic(P, F, hl * .16, hl * 3.2, 15, 3); b = lic(P, F, hl * .38, hl * 4.5, 13, 4); cl = lic(P, F, hl * 1.1, hl * 7, 9, 5); mid = fbm(P / k, 14, 6, 4); big = fbm(P / k, 5, 7, 3)
-        col = sp['coat'](P / k, N, mid, big, C, c); v = .55 * a + .30 * b + .15 * cl; col = col * (.52 + .92 * v)[:, None]; col = lerp(col, col * 1.5 + .03, ss(.72, .95, a) * sp.get('tips', .35)); rough = .62 + .22 * a
+        col = sp['coat'](P / k, N, mid, big, C, c); v = .55 * a + .30 * b + .15 * cl; q_ = sp.get('cont', .92); col = col * (.98 - q_ / 2 + q_ * v)[:, None]; col = lerp(col, col * 1.5 + .03, ss(.72, .95, a) * sp.get('tips', .35)); rough = .62 + .22 * a
         soft = np.zeros(n)
         for q, x, r, w in (('nose', C('191312'), .28, .3), ('eye', C('0b0706'), .05, 0), ('claw', C('15120f'), .4, .2), ('pad', C('1b1614'), .7, .3), ('hoof', C('1a1613'), .38, .4), ('antler', None, .5, 0), ('tusk', C('c9bb95'), .3, .2), ('beak', C('121113'), .30, .2), ('wing', None, .5, 0)):
             m = ss(.35, .65, g(q))
@@ -86,39 +86,39 @@ def fur_shade(sp):
 
 def deer_coat(stag):
     def f(P, N, mid, big, C, c):
-        b = lerp(C('5b4029'), C('7d5c3c'), mid); b = lerp(b, C('3d2a1c'), ss(.45, .95, N[:, 1]) * .55); b = lerp(b, C('9a8364'), ss(-.15, -.8, N[:, 1]) * ss(.62, .72, P[:, 1]) * .8); leg = ss(.72, .5, P[:, 1]); b = lerp(b, C('4a3828'), leg * .75); b = lerp(b, C('8a7356'), leg * ss(.1, .9, np.abs(N[:, 0]) * 0 - np.sign(P[:, 0]) * N[:, 0]) * .5)
-        rp = ss(.40, .30, np.linalg.norm((P - V((0, 1.02, .70))) / (1.05, 1.15, .62), axis=1)); b = lerp(b, C('c9b48c'), rp * .85); b = lerp(b, C('2c2018'), ss(.38, .40, np.abs(P[:, 0]) / .17 + .1 * mid) * ss(.66, .3, rp) * ss(.05, .3, rp) * .6)
-        nk = ss(-.42, -.62, P[:, 2]) * ss(.9, 1.0, P[:, 1]); b = lerp(b, C('4a3524') if stag else C('6d5238'), nk * (.7 if stag else .3)); L = (P - V(cervid.J['head'])); m = ss(-.27, -.33, L[:, 2] * .85 + L[:, 1] * .53); b = lerp(b, C('b9a98c'), m * ss(.2, -.5, N[:, 1]) * .8); b = lerp(b, C('36271b'), m * ss(-.2, .5, N[:, 1]) * .6)
+        b = lerp(C('54412f'), C('75604a'), mid); b = lerp(b, C('392b20'), ss(.45, .95, N[:, 1]) * .55); b = lerp(b, C('9a8364'), ss(-.15, -.8, N[:, 1]) * ss(.62, .72, P[:, 1]) * .8); leg = ss(.72, .5, P[:, 1]); b = lerp(b, C('4a3828'), leg * .75); b = lerp(b, C('8a7356'), leg * ss(.1, .9, np.abs(N[:, 0]) * 0 - np.sign(P[:, 0]) * N[:, 0]) * .5)
+        rp = ss(.42, .27, .10 * (mid - .5) + .07 * (big - .5) + np.linalg.norm((P - V((0, 1.02, .70))) / (1.05, 1.15, .62), axis=1)); b = lerp(b, C('a8977a'), rp * .8); b = lerp(b, C('2c2018'), ss(.38, .40, np.abs(P[:, 0]) / .17 + .1 * mid) * ss(.66, .3, rp) * ss(.05, .3, rp) * .6)
+        nk = ss(-.42, -.62, P[:, 2]) * ss(.9, 1.0, P[:, 1]); b = lerp(b, C('43342a') if stag else C('66523f'), nk * (.7 if stag else .3)); L = (P - V(cervid.J['head'])); m = ss(-.27, -.33, L[:, 2] * .85 + L[:, 1] * .53); b = lerp(b, C('b9a98c'), m * ss(.2, -.5, N[:, 1]) * .8); b = lerp(b, C('36271b'), m * ss(-.2, .5, N[:, 1]) * .6)
         e = c.M.get('ear', np.zeros(len(P))); b = lerp(b, C('b9a486'), e * ss(.1, -.5, N[:, 2]) * .65); return lerp(b, C('8a6a48'), c.M.get('tail', np.zeros(len(P))) * .7)
     return f
 def wolf_coat(P, N, mid, big, C, c):
-    b = lerp(C('5e574c'), C('8b8273'), mid); s = ss(.05, .75, N[:, 1] + .5 * (big - .5) + .25 * (mid - .5)) * ss(.50, .62, P[:, 1]); b = lerp(b, C('2a2724'), s * .8); b = lerp(b, C('b3a992'), ss(-.05, -.7, N[:, 1]) * .7); leg = ss(.45, .32, P[:, 1]); b = lerp(b, C('96866a'), leg * .7)
-    L = P - V(canid.J['head']); ch = np.exp(-((L - V((0, -.055, -.10))) / (.16, .038, .13)) ** 2 @ np.ones(3)); b = lerp(b, C('cfc6b2'), np.clip(ch, 0, 1) * .75); mz = ss(-.10, -.16, L[:, 2]) * ss(0, .5, N[:, 1]); b = lerp(b, C('5a4a3a'), mz * .7); e = c.M.get('ear', np.zeros(len(P))); b = lerp(b, C('6a4e38'), e * .5); t = ss(.44, .52, P[:, 2]) * ss(.40, .34, P[:, 1]); return lerp(b, C('171513'), t * .9)
+    b = lerp(C('453f37'), C('665e52'), mid); s = ss(.05, .75, N[:, 1] + .5 * (big - .5) + .25 * (mid - .5)) * ss(.50, .62, P[:, 1]); b = lerp(b, C('24211e'), s * .8); b = lerp(b, C('85796a'), ss(-.05, -.7, N[:, 1]) * .6); leg = ss(.45, .32, P[:, 1]); b = lerp(b, C('74674f'), leg * .6)
+    L = P - V(canid.J['head']); ch = np.exp(-((L - V((0, -.055, -.10))) / (.16, .038, .13)) ** 2 @ np.ones(3)); b = lerp(b, C('a59a86'), np.clip(ch, 0, 1) * .75); mz = ss(-.10, -.16, L[:, 2]) * ss(0, .5, N[:, 1]); b = lerp(b, C('5a4a3a'), mz * .7); e = c.M.get('ear', np.zeros(len(P))); b = lerp(b, C('6a4e38'), e * .5); t = ss(.44, .52, P[:, 2]) * ss(.40, .34, P[:, 1]); return lerp(b, C('171513'), t * .9)
 def boar_coat(P, N, mid, big, C, c):
     b = lerp(C('2a2320'), C('4e4238'), mid); b = lerp(b, C('6b5a48'), ss(.5, .75, big) * .35); b = lerp(b, C('171311'), ss(.3, .9, N[:, 1]) * .6); b = lerp(b, C('16120f'), ss(.40, .28, P[:, 1]) * .85); L = P - V(JB['head']); b = lerp(b, C('7a6a58'), np.exp(-(((L - V((0, -.10, -.22))) / (.2, .05, .10)) ** 2).sum(1)) * .5); mud = ss(.45, .62, fbm(P, 7, 77, 4)) * ss(.75, .4, P[:, 1]); return lerp(b, C('5a4a37'), mud * .5)
 def rabbit_coat(P, N, mid, big, C, c):
-    b = lerp(C('66543f'), C('8d785c'), mid); b = lerp(b, C('3b2f24'), ss(.35, .75, mid) * ss(.1, .8, N[:, 1]) * .55); b = lerp(b, C('cdbfa6'), ss(-.05, -.6, N[:, 1]) * .8); e = c.M.get('ear', np.zeros(len(P))); b = lerp(b, C('a98a72'), e * ss(.0, -.5, N[:, 2]) * .7); b = lerp(b, C('17120f'), e * ss(.325, .345, P[:, 1]) * .9); return lerp(b, C('dcd3c2'), c.M.get('tail', np.zeros(len(P))) * ss(.4, -.2, N[:, 1]) * .9)
+    b = lerp(C('4a3f33'), C('6a5c4b'), mid); b = lerp(b, C('3b2f24'), ss(.35, .75, mid) * ss(.1, .8, N[:, 1]) * .55); b = lerp(b, C('a39783'), ss(-.05, -.6, N[:, 1]) * .8); e = c.M.get('ear', np.zeros(len(P))); b = lerp(b, C('a98a72'), e * ss(.0, -.5, N[:, 2]) * .7); b = lerp(b, C('17120f'), e * ss(1.30, 1.37, P[:, 1] + .03 * mid) * .9); return lerp(b, C('dcd3c2'), c.M.get('tail', np.zeros(len(P))) * ss(.4, -.2, N[:, 1]) * .9)
 def crow_coat(P, N, mid, big, C, c): b = lerp(C('0d0d11'), C('1c1d25'), mid); return lerp(b, C('232c44'), ss(.55, .75, big) * .5)
 
 # ------------------------------------------------------------------------------------------ cartes de poil
 FC = [(0, .34), (.34, .67), (.67, 1.)]
 def tufts(cols): 
     def f(W, H):
-        s = Sheet(W, H, cols[0]); s.strands(*FC[0], 80, .012, cols, 1, .04, clump=.35, rough=.75, root=.85); s.strands(*FC[1], 60, .013, cols, 2, .07, .9, (.45, 1.), clump=.55, rough=.75, root=.7); s.strands(*FC[2], 110, .010, cols, 3, .03, clump=.15, len_=(.4, .9), rough=.75, root=1.); return s.out()
+        s = Sheet(W, H, cols[0]); s.strands(*FC[0], 44, .013, cols, 1, .10, clump=.5, len_=(.45, 1.), rough=.75, root=.42); s.strands(*FC[1], 36, .013, cols, 2, .14, .9, (.35, 1.), clump=.7, rough=.75, root=.30); s.strands(*FC[2], 60, .010, cols, 3, .08, clump=.3, len_=(.3, .95), rough=.75, root=.55); return s.out()
     return f
 def fur_cards(sp, zones):
     """zones : [(masque(P,N,h), nb, écart, largeur, longueur, lever, retombée)]"""
     def f(H, bi):
         C = Cards(); rng = np.random.RandomState(3); h = H[0]; nb = len(bi)
         for zone, cnt, sep, w, L, up, dr in zones:
-            I = np.flatnonzero(zone(h.v, h.n, h)); rng.shuffle(I); out = []; F = flow(sp, h.v[I[:9000]], h.n[I[:9000]])
+            hd = h.W[:, h.part.sc.bones.index('head')] + h.W[:, h.part.sc.bones.index('jaw')]; I = np.flatnonzero(zone(h.v, h.n, h) & (hd < .25)); rng.shuffle(I); out = []; F = flow(sp, h.v[I[:9000]], h.n[I[:9000]])
             for j, i in enumerate(I[:9000]):
                 if len(out) >= cnt: break
                 if out and (np.linalg.norm(h.v[out] - h.v[i], axis=1) < sep).any(): continue
                 out.append(i); W = np.zeros(nb)
                 for q, b in enumerate(h.part.sc.bones):
                     if b in bi: W[bi[b]] += h.W[i, q]
-                l = L * rng.uniform(.75, 1.2); lay(C, h.v[i] - h.n[i] * L * .04, h.n[i], F[j] + rng.normal(0, .15, 3), w * rng.uniform(.8, 1.2), l, (FC[rng.randint(3)][0] + .005, .01, FC[0][1] + 0, .99) if False else (lambda q: (FC[q][0] + .005, .01, FC[q][1] - .005, .99))(rng.randint(3)), W, up * rng.uniform(.7, 1.2), dr, 2)
+                l = L * rng.uniform(.75, 1.2); lay(C, h.v[i] - h.n[i] * L * .10, h.n[i], F[j] + rng.normal(0, .15, 3), w * rng.uniform(.8, 1.2), l, (FC[rng.randint(3)][0] + .005, .01, FC[0][1] + 0, .99) if False else (lambda q: (FC[q][0] + .005, .01, FC[q][1] - .005, .99))(rng.randint(3)), W, up * rng.uniform(.7, 1.2), dr, 2)
         return C
     return f
 
@@ -145,21 +145,21 @@ def species(k):
     if k in ('cerf', 'biche'):
         st = k == 'cerf'; S = cervid.deer(st); parts = [(S, .0062, 2150 if st else 2350)]
         if st: A = Sculpt(); cervid.antlers(A, S.H, 1., .006, 2); parts.append((A, .0045, 760))
-        sc = 1.0 if st else .88; sp = dict(S=S, L=1., leg=.72, nz=-.45, hr=(.16, .16, .22), hair=.022, coat=deer_coat(st), iris='2a160c', eye=tuple(S.H(.0425, .016, -.1165)), gaze=(.9, .1, -.35), fuzz=.5); hc = tuple(S.H(0, 0, -.16))
-        zones = [(lambda P, N, h: (P[:, 2] < -.36) & (P[:, 1] > .92) & (P[:, 1] < 1.5) & (N[:, 2] < .35) & (N[:, 1] < .3), 80 if st else 14, .05, .085, .12 if st else .06, .38, .2), (lambda P, N, h: (np.abs(P[:, 0]) < .05) & (N[:, 1] > .5) & (P[:, 2] < .3) & (P[:, 2] > -.72), 20, .07, .07, .06, .5, .1), (lambda P, N, h: (N[:, 1] < -.7) & (P[:, 1] > .65) & (P[:, 1] < .95) & (np.abs(P[:, 2]) < .4), 16, .07, .08, .06, .4, .3), (lambda P, N, h: h.M.get('tail', N[:, 0] * 0) > .5, 14, .03, .05, .09, .3, .2)]
-        return dict(sp=sp, parts=parts, B=bones(S.J), scale=sc, focus=[(hc, .20, 1.75), ((.118, .06, -.36), .10, 1.4), ((-.118, .06, -.36), .10, 1.4), ((.118, .06, .5), .10, 1.4), ((-.118, .06, .5), .10, 1.4)], soft=(70, lambda P: ss(.62, .80, P[:, 1]) * (1 - np.exp(-(((P - V(hc)) / .24) ** 2).sum(1)) ** .5)), img=tufts(('3a2a1c', '5a4128', '7a5c3e', '2a1e14') if st else ('5a4230', '7d6044', '987a58')), zones=zones, ao=.18)
+        sc = 1.0 if st else .88; sp = dict(S=S, L=1., leg=.72, nz=-.45, hr=(.16, .16, .22), hair=.011, relief=.55, cont=.62, tips=.2, coat=deer_coat(st), iris='2a160c', eye=tuple(S.H(.0425, .016, -.1165)), gaze=(.9, .1, -.35), fuzz=.5); hc = tuple(S.H(0, 0, -.16))
+        zones = [(lambda P, N, h: (P[:, 2] < -.36) & (P[:, 1] > .92) & (P[:, 1] < 1.5) & (N[:, 2] < .35) & (N[:, 1] < .3), 90 if st else 14, .045, .065, .11 if st else .05, .22, .2), (lambda P, N, h: (np.abs(P[:, 0]) < .05) & (N[:, 1] > .5) & (P[:, 2] < .3) & (P[:, 2] > -.72), 16, .07, .05, .05, .25, .1), (lambda P, N, h: (N[:, 1] < -.7) & (P[:, 1] > .65) & (P[:, 1] < .95) & (np.abs(P[:, 2]) < .4), 16, .07, .06, .05, .25, .3), (lambda P, N, h: h.M.get('tail', N[:, 0] * 0) > .5, 14, .03, .05, .09, .3, .2)]
+        return dict(sp=sp, parts=parts, B=bones(S.J), scale=sc, focus=[(hc, .20, 1.75), ((.118, .06, -.36), .10, 1.4), ((-.118, .06, -.36), .10, 1.4), ((.118, .06, .5), .10, 1.4), ((-.118, .06, .5), .10, 1.4)], soft=(70, lambda P: ss(.62, .80, P[:, 1]) * (1 - np.exp(-(((P - V(hc)) / .24) ** 2).sum(1)) ** .5)), img=tufts(('54412f', '5f4c3a', '75604a') if st else ('54412f', '6b5743', '806a52')), zones=zones, ao=.18)
     if k == 'loup':
-        S = canid.wolf(); hc = (0, .82, -.60); sp = dict(S=S, L=1., leg=.44, nz=-.28, hr=(.10, .10, .16), hair=.022, relief=1.2, coat=wolf_coat, iris='c08a2e', eye=(.0300, .013 + .835, -.0995 - .5), gaze=(.55, .05, -.8), tips=.5)
-        zones = [(lambda P, N, h: (P[:, 2] < -.20) & (P[:, 2] > -.50) & (P[:, 1] > .55), 150, .030, .070, .085, .40, .12), (lambda P, N, h: (P[:, 2] > .41) & (P[:, 1] > .28), 70, .028, .060, .095, .38, .1), (lambda P, N, h: (N[:, 1] < -.5) & (P[:, 1] > .45) & (P[:, 2] > -.25) & (P[:, 2] < .30), 34, .045, .060, .060, .42, .25), (lambda P, N, h: (N[:, 1] > .5) & (P[:, 2] > -.22) & (P[:, 2] < .38), 44, .042, .065, .060, .32, .1), (lambda P, N, h: (np.abs(P[:, 2] - .42) < .06) & (P[:, 1] > .42) & (P[:, 1] < .66), 20, .035, .05, .06, .35, .2)]
-        return dict(sp=sp, parts=[(S, .0045, 2650)], B=bones(S.J), scale=1.0, focus=[(hc, .17, 1.85)] + [((s * .09, .03, z), .07, 1.5) for s in (-1, 1) for z in (-.28, .33)], soft=(45, lambda P: ss(.38, .52, P[:, 1]) * ss(-.52, -.46, P[:, 2])), img=tufts(('2a2623', '5c554a', '8a8172', 'aaa08a', '171513')), zones=zones, ao=.14)
+        S = canid.wolf(); hc = (0, .82, -.60); sp = dict(S=S, L=1., leg=.44, nz=-.28, hr=(.10, .10, .16), hair=.015, relief=.85, cont=.70, coat=wolf_coat, iris='c08a2e', eye=tuple((V((.0300, .848, -.5995)) - V(canid.HC)) * canid.HK + V(canid.HC)), gaze=(.55, .05, -.8), tips=.25)
+        zones = [(lambda P, N, h: (P[:, 2] < -.20) & (P[:, 2] > -.50) & (P[:, 1] > .55), 140, .030, .056, .085, .24, .12), (lambda P, N, h: (P[:, 2] > .41) & (P[:, 1] > .28), 80, .026, .046, .095, .24, .1), (lambda P, N, h: (N[:, 1] < -.5) & (P[:, 1] > .45) & (P[:, 2] > -.25) & (P[:, 2] < .30), 34, .045, .045, .055, .28, .25), (lambda P, N, h: (N[:, 1] > .5) & (P[:, 2] > -.22) & (P[:, 2] < .38), 50, .040, .048, .060, .20, .1), (lambda P, N, h: (np.abs(P[:, 2] - .42) < .06) & (P[:, 1] > .42) & (P[:, 1] < .66), 20, .035, .05, .06, .35, .2)]
+        return dict(sp=sp, parts=[(S, .0045, 2650)], B=bones(S.J), scale=1.0, focus=[(hc, .17, 1.85)] + [((s * .09, .03, z), .07, 1.5) for s in (-1, 1) for z in (-.28, .33)], soft=(45, lambda P: ss(.38, .52, P[:, 1]) * ss(-.52, -.46, P[:, 2])), img=tufts(('332f2a', '4a443b', '665e52', '7a7162')), zones=zones, ao=.14)
     if k == 'sanglier':
-        S = boar(); hc = tuple(S.H(0, 0, -.2)); sp = dict(S=S, L=1., leg=.38, nz=-.40, hr=(.16, .16, .26), hair=.030, relief=1.5, coat=boar_coat, iris='3a1c0e', eye=tuple(S.H(.066, .034, -.146)), gaze=(.8, .1, -.5), tips=.6)
-        zones = [(lambda P, N, h: (np.abs(P[:, 0]) < .055) & (N[:, 1] > .5) & (P[:, 2] < .30) & (P[:, 2] > -.62), 80, .026, .07, .13, .85, .05), (lambda P, N, h: (P[:, 1] > .45) & (P[:, 2] < .5) & (P[:, 2] > -.55), 130, .055, .085, .095, .32, .15), (lambda P, N, h: (N[:, 1] < -.4) & (P[:, 1] > .30) & (P[:, 1] < .5) & (np.abs(P[:, 2]) < .5), 30, .06, .08, .09, .4, .4), (lambda P, N, h: (P[:, 2] > .60) & (P[:, 1] < .56), 12, .012, .03, .09, .3, .3)]
+        S = boar(); hc = tuple(S.H(0, 0, -.2)); sp = dict(S=S, L=1., leg=.38, nz=-.40, hr=(.16, .16, .26), hair=.024, relief=1.2, coat=boar_coat, iris='3a1c0e', eye=tuple(S.H(.066, .034, -.146)), gaze=(.8, .1, -.5), tips=.6)
+        zones = [(lambda P, N, h: (np.abs(P[:, 0]) < .055) & (N[:, 1] > .5) & (P[:, 2] < .30) & (P[:, 2] > -.62), 90, .024, .055, .13, .70, .05), (lambda P, N, h: (P[:, 1] > .45) & (P[:, 2] < .5) & (P[:, 2] > -.55), 150, .050, .060, .090, .22, .15), (lambda P, N, h: (N[:, 1] < -.4) & (P[:, 1] > .30) & (P[:, 1] < .5) & (np.abs(P[:, 2]) < .5), 30, .06, .08, .09, .4, .4), (lambda P, N, h: (P[:, 2] > .60) & (P[:, 1] < .56), 12, .012, .03, .09, .3, .3)]
         return dict(sp=sp, parts=[(S, .0055, 2700)], B=bones(S.J, 2), scale=1.0, focus=[(hc, .24, 1.55)], soft=(60, lambda P: ss(.36, .5, P[:, 1]) * ss(-.58, -.48, P[:, 2])), img=tufts(('17120f', '3a3029', '5c4d3f', '7d6c58', '100c0a')), zones=zones, ao=.18)
     if k == 'lapin':
-        S = rabbit(); hc = tuple(S.H(0, 0, -.03)); sp = dict(S=S, L=.25, leg=.05, nz=-.09, hr=(.04, .04, .06), hair=.0085, relief=1.3, coat=rabbit_coat, iris='24130b', eye=tuple(S.H(.0205, .010, -.0325)), gaze=(.95, .1, -.2))
-        zones = [(lambda P, N, h: P[:, 1] > .06, 110, .020, .032, .026, .38, .1), (lambda P, N, h: h.M['tail'] > .5, 16, .010, .022, .024, .6, 0)]
-        return dict(sp=sp, parts=[(S, .0018, 1500)], B=bones(S.J, 2), scale=1.0, focus=[(hc, .05, 1.6)], soft=None, img=tufts(('4a3b2d', '7d6950', 'a38e70', '2c231a')), zones=zones, ao=.05)
+        S = rabbit(); hc = tuple(S.H(0, 0, -.03)); sp = dict(S=S, L=.25, leg=.05, nz=-.09, hr=(.04, .04, .06), hair=.007, relief=1.0, cont=.75, coat=rabbit_coat, iris='24130b', eye=tuple(S.H(.0205, .010, -.0325)), gaze=(.95, .1, -.2))
+        zones = [(lambda P, N, h: P[:, 1] > .06, 120, .019, .022, .022, .22, .1), (lambda P, N, h: h.M['tail'] > .5, 16, .010, .022, .024, .6, 0)]
+        return dict(sp=sp, parts=[(S, .0018, 1500)], B=bones(S.J, 2), scale=1.0, focus=[(hc, .05, 1.6)], soft=None, img=tufts(('54493c', '6a5c4b', '7d6e5b')), zones=zones, ao=.05)
     if k == 'corbeau':
         S = crow(); sp = dict(S=S, L=.3, leg=.10, nz=-.08, hr=(.03, .03, .03), hair=.012, relief=1.1, coat=crow_coat, tips=.2); return dict(sp=sp, parts=[(S, .0020, 1150)], B=crow_bones(), scale=1.0, focus=[((0, .30, -.14), .045, 1.6)], soft=None, img=crow_img, zones=None, ao=.05)
 

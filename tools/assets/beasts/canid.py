@@ -232,7 +232,12 @@ def wolf_tail(S, J, fat=1.):
     names = ['tail1', 'tail1', 'tail2', 'tail3', 'tail4']; n = len(S.rows)
     for i in range(40): S.rows[n - 40 + i][15] = S._id(S.bones, names[i // 8])
 
+HK, HC = 1.20, (0, .815, -.465)
 def wolf():
     S = Sculpt(); j = dict(J); j['ear'] = (.040, .885, -.512); S.J = j
-    body(S, j); neck(S, j); wolf_head(S); wolf_tail(S, j)
+    body(S, j); neck(S, j); n = len(S.rows); wolf_head(S); K, C = HK, np.array(HC)
+    for r in S.rows[n:]:                                                      # tête à la bonne taille pour ce corps
+        for i in (0, 3, 16): r[i:i + 3] = (np.array(r[i:i + 3]) - C) * K + C
+        for i in (6, 7, 12, 19): r[i] *= K
+    j['ear'] = tuple((np.array(j['ear']) - C) * K + C); j['jaw'] = tuple((np.array(j['jaw']) - C) * K + C); wolf_tail(S, j)
     return S

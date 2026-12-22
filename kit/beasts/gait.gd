@@ -253,7 +253,7 @@ func update(dt: float, xform: Transform3D, wish: float) -> void:
 			bend = lerpf(bend, 0.25, l.over); pit = lerpf(pit, 0.35, l.over)
 		l.pitch = pit
 		_solve(l, tip, bend)
-		if moving and l.s < 0.0 and l.reach > 1.0 and l.st > 0.3:      # patte à bout : elle se lève au lieu de traîner
+		if moving and l.s < 0.0 and l.reach > 1.0 and (l.st > 0.3 or tip.z > l.hip.z):      # patte à bout : elle se lève au lieu de traîner
 			_lift_off(l, ph_i)
 
 func _lift_off(l: Leg, at: float) -> void:
