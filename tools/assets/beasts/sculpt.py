@@ -89,13 +89,13 @@ NC = 26
 class Sculpt:
     def __init__(s):
         s.rows = []; s.mats = []; s.bones = []; s.mirror_bones = {}
-        s.cur_k = .03; s.mat = 'skin'; s.bone = 'root'; s.grp = 0; s.ing = False
+        s.cur_k = .03; s.mat = 'skin'; s.bone = 'root'; s.grp = 0; s.ing = False; s.rs = 1.; s.kmul = 1.; s.grow = 0.; s.slim = 1.
     def _id(s, L, n):
         if n not in L: L.append(n)
         return L.index(n)
     def rc(s, a, b, ra, rb, k=None, mat=None, bone=None, n=None, f=1., op=1, t=(0, 1), fib=None):
         """Cône arrondi a->b, aplati d'un facteur f le long de n."""
-        a = np.array(a, float); b = np.array(b, float); k = s.cur_k if k is None else k
+        a = np.array(a, float); b = np.array(b, float); k = (s.cur_k if k is None else k) * s.rs * s.kmul; ra = ra * s.rs + s.grow; rb = rb * s.rs + s.grow
         if np.allclose(a, b): b = a + np.array([0, 0, 1e-5])
         d = b - a; L = np.linalg.norm(d)
         n = np.array([1., 0, 0] if n is None else n, float); n /= np.linalg.norm(n)
@@ -114,7 +114,7 @@ class Sculpt:
         s.chain(P, r, **kw)
     def mus(s, a, b, r, belly=.42, bend=(0, 0, 0), tend=.22, seg=7, n=None, f=1., mat=None, bone=None, k=None, p=1.25):
         """Muscle fuseau : ventre en 'belly', bouts tendineux de rayon tend*r, courbé de 'bend'."""
-        a = np.array(a, float); b = np.array(b, float); m = (a + b) / 2 + np.array(bend, float)
+        r *= s.slim; a = np.array(a, float); b = np.array(b, float); m = (a + b) / 2 + np.array(bend, float)
         t = np.linspace(0, 1, seg + 1); P = [(1 - u) ** 2 * a + 2 * u * (1 - u) * (2 * m - (a + b) / 2) + u * u * b for u in t]
         w = np.where(t < belly, t / belly, (1 - t) / (1 - belly)); prof = tend + (1 - tend) * np.sin(w * np.pi / 2) ** p
         s.chain(P, r * prof, n=n, f=f, mat=mat, bone=bone, k=k)
@@ -249,10 +249,16 @@ def _attrs(R, P, nm, nbn, tm, tb):
 
 def mesh(sc, res, pad=.03, level=0.):
     from skimage.measure import marching_cubes
-    R = sc.arr(); P = R[R[:, 13] > 0]
+    R = sc.arr(); shell = getattr(sc, 'shell', None); P = R[R[:, 13] > 0]
+    if shell is not None: P = np.vstack([P, shell[0].arr()[:, :NC]]); P = P[P[:, 13] > 0]
     lo = (P[:, 16:19] - P[:, 19:20]).min(0) - pad; hi = (P[:, 16:19] + P[:, 19:20]).max(0) + pad
     n = np.ceil((hi - lo) / res).astype(int) + 1; t = time.time()
     V = _volume(R, lo, res, *n, 16)
+    if shell is not None:                # peau percée : min(dedans, max(peau, -trous))
+        O = _volume(shell[0].arr(), lo, res, *n, 16); Q = _volume(shell[1].arr(), lo, res, *n, 16); k = shell[2] if len(shell) > 2 else .0
+        if k:                            # bords déchiquetés
+            i = np.flatnonzero((np.abs(Q) < k * 2.5).ravel() & (np.abs(O) < .1).ravel()); g = np.stack(np.unravel_index(i, Q.shape), 1) * res + lo; Q.ravel()[i] += ((fbm(g, 26, 91, 4) - .5) * 3.2 * k).astype(np.float32)
+        O = np.maximum(O, -Q); sc.hide = (O, lo, res); V = np.minimum(V, O)
     v, f, _, _ = marching_cubes(V, level, allow_degenerate=False); v = v * res + lo
     print(f'  volume {tuple(n)} {time.time()-t:.1f}s -> {len(v)} pts', flush=True)
     v, f = biggest(v, f); sc.vol = (V, lo, res)
@@ -425,6 +431,7 @@ def write_glb(path, bones, meshes):
               'TANGENT': add(m['t'].astype(np.float32), 5126, 'VEC4', 34962), 'TEXCOORD_0': add(m['uv'].astype(np.float32), 5126, 'VEC2', 34962),
               'COLOR_0': add((np.clip(m['c'], 0, 1) * 255 + .5).astype(np.uint8), 5121, 'VEC4', 34962, 'norm'),
               'JOINTS_0': add(m['j'].astype(np.uint8), 5121, 'VEC4', 34962), 'WEIGHTS_0': add(m['w'].astype(np.float32), 5126, 'VEC4', 34962)}
+        if 'uv2' in m: at['TEXCOORD_1'] = add(m['uv2'].astype(np.float32), 5126, 'VEC2', 34962)
         f = m['f'].astype(np.uint16 if len(m['v']) < 65535 else np.uint32).ravel()
         ms.append({'name': name, 'primitives': [{'attributes': at, 'indices': add(f, 5123 if f.dtype == np.uint16 else 5125, 'SCALAR', 34963)}]})
     ibi = add(ib, 5126, 'MAT4'); top = [i for i, b in enumerate(bones) if b[1] < 0]

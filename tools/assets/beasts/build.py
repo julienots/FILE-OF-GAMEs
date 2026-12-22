@@ -4,9 +4,9 @@ from PIL import Image
 from sculpt import *
 
 class Part:
-    def __init__(s, name, sc, res, tris, focus=None, disp=None, boost=1., place=None, cost=6.):
+    def __init__(s, name, sc, res, tris, focus=None, disp=None, boost=1., place=None, cost=6., soft=None):
         """focus : [(centre, rayon, gain)] zones à garder fines ; disp(P,N,M,F,T,mats)->déplacement ; place : pose finale."""
-        s.name, s.sc, s.res, s.tris, s.focus, s.disp, s.boost, s.place, s.cost = name, sc, res, tris, focus or [], disp, boost, place, cost
+        s.name, s.sc, s.res, s.tris, s.focus, s.disp, s.boost, s.place, s.cost, s.soft = name, sc, res, tris, focus or [], disp, boost, place, cost, soft
 
 class Ctx: pass
 
@@ -22,8 +22,13 @@ def warp_of(focus):
 def high(p, tm=.004, tb=.03):
     t = time.time(); v, f = mesh(p.sc, p.res); R = p.sc.arr()
     M, W, F, T = _attrs_all(R, v, len(p.sc.mats), len(p.sc.bones), tm, tb)
+    if p.soft:                                   # fond les muscles sous le poil : (itérations, masque(P))
+        m = p.soft[1](v)[:, None]; v = v + (smooth(v, f, p.soft[0], .7) - v) * m
     n = normals(v, f); F = smooth(v, f, 2, .5, F); F = F - n * (F * n).sum(1, keepdims=True); F /= np.linalg.norm(F, axis=1, keepdims=True) + 1e-9
-    h = Ctx(); h.P0 = v.copy(); h.M = {m: M[:, i] for i, m in enumerate(p.sc.mats)}; h.W, h.F, h.T, h.f = W, F, T, f
+    h = Ctx(); h.P0 = v.copy(); h.M = {m: M[:, i] for i, m in enumerate(p.sc.mats)}; h.W, h.F, h.T, h.f = W, F, T, f; h.hide = np.zeros(len(v)); h.v, h.n = v, n
+    if hasattr(p.sc, 'hide'):
+        from scipy.ndimage import map_coordinates
+        O, lo, r = p.sc.hide; h.hide = smooth(v, f, 3, .6, ss(r * 1.6, r * .5, np.abs(map_coordinates(O, ((v - lo) / r).T, order=1, mode='nearest')))[:, None])[:, 0]
     if p.disp is not None:
         h.v, h.n = v, n; d = p.disp(h); v = v + n * d[:, None]; n = normals(v, f)
     # cavité : écart au lissé (>0 creux)
@@ -47,19 +52,19 @@ class Place:
 
 class Cards:
     """Cartes alpha : bandes de quads. uv en pixels de la zone cartes (0..1), poids d'os par rangée."""
-    def __init__(s): s.v, s.n, s.uv, s.f, s.w, s.k = [], [], [], [], [], 0
+    def __init__(s): s.v, s.n, s.uv, s.f, s.w, s.d, s.k = [], [], [], [], [], [], 0
     def strip(s, L, R, n, uv, w):
         """L,R : (m,3) bords gauche/droit ; n (m,3) ; uv=(u0,v0,u1,v1) v0 racine ; w (m, nb os) ou (nb os)"""
         L, R = np.array(L, float), np.array(R, float); m = len(L); n = np.broadcast_to(np.array(n, float), (m, 3)); w = np.broadcast_to(np.array(w, float), (m, np.shape(w)[-1]))
         t = np.linspace(0, 1, m); u0, v0, u1, v1 = uv; vv = v0 + (v1 - v0) * t
-        s.v += [L, R]; s.n += [n, n]; s.uv += [np.c_[np.full(m, u0), vv], np.c_[np.full(m, u1), vv]]; s.w += [w, w]
+        s.v += [L, R]; s.n += [n, n]; s.uv += [np.c_[np.full(m, u0), vv], np.c_[np.full(m, u1), vv]]; s.w += [w, w]; c = (L + R) / 2; q = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]; ph = (c[0].sum() * 7.3) % 1; s.d += [np.c_[q, np.full(m, ph)]] * 2
         for i in range(m - 1):
             a, b, c, d = s.k + i, s.k + i + 1, s.k + m + i, s.k + m + i + 1; s.f += [[a, c, b], [b, c, d]]
         s.k += 2 * m
-    def done(s): return dict(v=np.vstack(s.v), n=np.vstack(s.n), uv=np.vstack(s.uv), w=np.vstack(s.w), f=np.array(s.f))
+    def done(s): return dict(v=np.vstack(s.v), n=np.vstack(s.n), uv=np.vstack(s.uv), w=np.vstack(s.w), uv2=np.vstack(s.d), f=np.array(s.f))
 
 def assemble(name, parts, bones, shade, out, tex=1024, card_h=0., card_img=None, cards=None, aores=.02, aoreach=.3, ss_=2, tm=.004, tb=.03, far=None,
-             nstrength=1., wmap=None, place=None, cost=6.):
+             nstrength=1., wmap=None, place=None, cost=6., soft=None):
     """card_h : hauteur (0..1) de l'atlas réservée aux cartes (bas). card_img(W,H) -> (rgba, nrm xy, rough). far : triangles du lointain."""
     t0 = time.time(); bi = {b[0]: i for i, b in enumerate(bones)}; low = []
     H = [high(p, tm, tb) for p in parts]; ao = AO([p.sc.vol for p in parts], aores); print(f' occlusion {time.time()-t0:.1f}s', flush=True)
@@ -90,7 +95,7 @@ def assemble(name, parts, bones, shade, out, tex=1024, card_h=0., card_img=None,
             s = Texels(V, N, T, uv, ff[fi == q], TW, TW)
             if not len(s.idx): continue
             s.link(h.v, h.n); c = Ctx(); c.s = s; c.name = h.part.name; c.P = s.get(h.v); c.P0 = s.get(h.P0); n = s.get(h.n); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; c.N = n
-            c.M = {m: s.get(x) for m, x in h.M.items()}; c.F = s.get(h.F); c.F /= np.linalg.norm(c.F, axis=1, keepdims=True) + 1e-9; c.T = s.get(h.T); c.cav, c.cav2 = s.get(h.cav), s.get(h.cav2)
+            c.M = {m: s.get(x) for m, x in h.M.items()}; c.F = s.get(h.F); c.F /= np.linalg.norm(c.F, axis=1, keepdims=True) + 1e-9; c.T = s.get(h.T); c.cav, c.cav2, c.hide = s.get(h.cav), s.get(h.cav2), s.get(h.hide)
             c.bone = lambda b, h=h, s=s: s.get(h.W[:, h.part.sc.bones.index(b)]) if b in h.part.sc.bones else np.zeros(len(s.P))
             c.ao = ao(c.P0, n, aoreach); c.far = title == 'far'
             r = shade(c)   # dict rgb rough glow height(m) alpha
@@ -123,8 +128,8 @@ def assemble(name, parts, bones, shade, out, tex=1024, card_h=0., card_img=None,
         j, w = top4(m['w']); c = np.c_[(m['v0'] - L) / S, np.full(len(m['v']), card)]; m.update(j=j, c=c); m['w'] = w; return m
     if cards is not None:
         cd = cards(H, bi).done(); uv = np.c_[cd['uv'][:, 0] * (1 - fw), 1 - card_h + cd['uv'][:, 1] * card_h]; T = tangents(cd['v'], cd['n'], uv, cd['f']); W = np.zeros((len(cd['v']), len(bones))); W[:, :cd['w'].shape[1]] = cd['w']
-        P = cd['v'] if place is None else place(cd['v']); q = dict(v=P, n=cd['n'] if place is None else place.n(cd['v'], cd['n']), t=T, uv=uv, w=W, f=cd['f'], v0=np.clip(cd['v'], L, L + S)); q = pack(q, 1.); m = pack(m); k = len(m['v'])
-        m = {a: np.concatenate([m[a], q[a] + (k if a == 'f' else 0)]) for a in ('v', 'n', 't', 'uv', 'c', 'j', 'w', 'f')}; print(f' cartes: {len(q["f"])} tris')
+        P = cd['v'] if place is None else place(cd['v']); q = dict(v=P, n=cd['n'] if place is None else place.n(cd['v'], cd['n']), t=T, uv=uv, w=W, uv2=cd['uv2'], f=cd['f'], v0=np.clip(cd['v'], L, L + S)); q = pack(q, 1.); m = pack(m); m['uv2'] = np.zeros((len(m['v']), 2)); k = len(m['v'])
+        m = {a: np.concatenate([m[a], q[a] + (k if a == 'f' else 0)]) for a in ('v', 'n', 't', 'uv', 'uv2', 'c', 'j', 'w', 'f')}; print(f' cartes: {len(q["f"])} tris')
     else: m = pack(m)
     ms = [(name, m)] + ([(name + '_far', pack(mf))] if far else [])
     if place is not None: bones = [(n, q, tuple(place(np.array([p], float))[0])) for n, q, p in bones]

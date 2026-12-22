@@ -13,6 +13,7 @@ def bones(J, tail=4):
     B = [('hips', -1, J['pelvis']), ('spine', 0, J['lumbar']), ('chest', 1, J['thorax']), ('breath', 2, J['thorax']), ('neck1', 2, J['neck1']), ('neck2', 4, J['neck2']),
          ('head', 5, J['head']), ('jaw', 6, J['jaw'])]
     n = {b[0]: i for i, b in enumerate(B)}
+    while f'tail{tail + 1}' in J: tail += 1
     for i in range(1, tail + 1): B.append((f'tail{i}', 0 if i == 1 else len(B) - 1, J[f'tail{i}']))
     for s, k in ((-1, 'l'), (1, 'r')):
         m = lambda p: (p[0] * s, p[1], p[2])
@@ -35,50 +36,91 @@ def paw(S, s, k, c, tip, bone, r=.021, claws=True, mat='skin', km=.012, toe=1.):
         S.rc((d[0], .008, d[2] + .004), (d[0], .008, d[2] - .004), r * .4, r * .4, k=km * .2, mat='pad', bone=bone)
         if claws: S.rc((d[0], .018, d[2] - r * .25), (d[0] + u * .001, .004, d[2] - r * 1.05), r * .19, r * .05, k=.002, mat='claw', bone=bone)
 
-def body(S, J, raw=False, lean=1.):
+def fore_paw(S, s, k, j, ca, fp, b, raw, km, K):
+    X = lambda *p: np.array((p[0] * s, p[1], p[2])) * S.rs
+    S.rc(ca + X(0, .012, 0), ca + X(0, -.012, 0), .0170, .0165, k=km, bone=b, mat='bone' if raw else None); S.rc(ca + X(.003, .004, .012), ca + X(.004, .002, .026), .008, .0085, k=km, bone=b, mat='bone' if raw else None)
+    for i, dx in enumerate((-.0105, -.0035, .0035, .0105)):
+        S.rc(ca + X(dx * .8, -.012, -.003), fp + X(dx * 1.25, -.006, -.002), .0072, .0078, k=K(.003, .012), bone=b, mat='bone' if raw else None)
+        if raw: S.rc(ca + X(dx * .8, 0, -.0165), fp + X(dx * 1.25, -.012, -.014), .0028, .0026, k=.002, bone=b, mat='tendon')
+    S.rc(ca + X(0, -.01, .015), fp + X(0, .004, .014), .0075, .008, k=km, bone=b, mat='tendon' if raw else None)
+    S.rc(fp + X(0, .006, .012), fp + X(0, -.006, .010), .012, .012, k=km, bone=b, mat='tendon' if raw else None)
+    paw(S, s, k, j['fpaw'], j['ftip'], f'fpaw_{k}', .0235 if not raw else .0215, mat='tendon' if raw else 'skin', toe=1.25 if raw else 1.)
+
+def hind_paw(S, s, k, j, ho, hp, cal, b, raw, km, K):
+    X = lambda *p: np.array((p[0] * s, p[1], p[2])) * S.rs
+    S.rc(cal, ho + X(0, -.010, .004), .0105, .015, k=km, bone=b, mat='bone' if raw else None); S.rc(ho + X(0, .006, -.004), ho + X(0, -.014, -.004), .0150, .0145, k=km, bone=b, mat='bone' if raw else None)
+    for i, dx in enumerate((-.0100, -.0034, .0034, .0100)):
+        S.rc(ho + X(dx * .8, -.014, -.002), hp + X(dx * 1.2, -.004, 0), .0072, .0076, k=K(.003, .012), bone=b, mat='bone' if raw else None)
+        if raw: S.rc(ho + X(dx * .8, .0, -.017), hp + X(dx * 1.2, -.008, -.012), .0026, .0024, k=.002, bone=b, mat='tendon')
+    S.rc(cal + X(0, -.008, .0), hp + X(0, .004, .015), .0070, .0075, k=km, bone=b, mat='tendon' if raw else None)
+    S.rc(hp + X(0, .006, .012), hp + X(0, -.004, .010), .0115, .0115, k=km, bone=b, mat='tendon' if raw else None)
+    paw(S, s, k, j['hpaw'], j['htip'], f'hpaw_{k}', .0215 if not raw else .020, mat='tendon' if raw else 'skin', toe=1.25 if raw else 1.)
+
+
+def hoof_leg(S, s, ca, fp, tip, b, bf, raw, cal=None):
+    """Canon, tendons fléchisseurs, boulet, paturon, deux onglons et ergots."""
+    X = lambda *p: np.array((p[0] * s, p[1], p[2])) * S.rs; m = 'bone' if raw else None; tm = 'tendon' if raw else None; t = np.array((tip[0] * s, tip[1], tip[2]))
+    if cal is not None:
+        S.rc(cal, ca + X(0, -.012, .006), .0115, .0165, k=.010, bone=b, mat=m); S.rc(cal + X(0, -.004, .002), ca * .6 + fp * .4 + X(0, 0, .016), .0085, .0080, k=.008, bone=b, mat=tm)
+    S.rc(ca + X(0, .016, -.002), ca + X(0, -.020, -.002), .0205, .0175, k=.012, n=(1, 0, 0), f=1.08, bone=b, mat=m)
+    if cal is None: S.rc(ca + X(.002, .008, .014), ca + X(.002, -.004, .020), .011, .010, k=.010, bone=b, mat=m)
+    S.rc(ca, fp, .0150, .0135, k=.012, bone=b, mat=m)
+    S.rc(ca + X(0, -.02, .016), fp + X(0, .012, .015), .0085, .0095, k=.006, bone=b, mat=tm)
+    S.rc(fp + X(-.007, .002, 0), fp + X(.007, .002, 0), .0165, .0165, k=.012, bone=b, mat=m)
+    for d in (-1, 1):
+        o = np.array((d * .0115 * S.rs, 0, 0)); h = t + o * 1.05; g = np.array((0, .038, .022)) * S.rs
+        S.rc(fp + o * .7, t + o + g, .0120, .0125, k=.008, bone=bf, mat=m)
+        S.rc(t + o * 1.0 + np.array((0, .034, .020)) * S.rs, t + o * 1.1 + np.array((0, .014, .010)) * S.rs, .0140, .0165, k=.002, bone=bf, mat='hoof', n=(1, 0, 0), f=.74)
+        S.rc(t + o * 1.1 + np.array((0, .013, .020)) * S.rs, t + o * .9 + np.array((0, .0075, -.014)) * S.rs, .0130, .0068, k=.003, bone=bf, mat='hoof', n=(1, 0, 0), f=.80)
+        S.rc(fp + o * 1.1 + X(0, -.006, .018), fp + o * 1.3 + X(0, -.022, .026), .0070, .0045, k=.003, bone=bf, mat='hoof')
+
+def body(S, J, raw=False, T=None, rs=1., rl=1., foot='paw', core=True):
     """Muscles. raw : écorché (sillons nets, tendons, os) ; sinon masses fondues sous la peau."""
     K = (lambda a, b: a if raw else b); j = {k: np.array(v, float) for k, v in J.items()}
-    kM = K(.006, .034); kB = K(.010, .05); V = np.array
+    V = np.array; kM = K(.006, .034); kB = K(.010, .05)
+    # T : place les repères du tronc du loup dans celui d'une autre espèce ; rs : échelle des rayons ; rl : bas des pattes
+    T = T or (lambda p: p); S.rs = rs
+    A = lambda *p: V(T(V(p, float))); AL = lambda P: [A(*p) for p in P]
     # --- cage thoracique et colonne
     if raw:
-        S.tube([(0, .640, -.30), (0, .600, -.20), (0, .590, -.06), (0, .630, .06)], [.052, .088, .094, .058], n=(1, 0, 0), f=.80, k=.02, mat='deep', bone='breath')
-        S.tube([(0, .640, .03), (0, .655, .14), (0, .665, .26)], [.055, .046, .062], n=(1, 0, 0), f=1.1, k=.02, mat='deep', bone='spine')
+        if core: S.tube(AL([(0, .640, -.30), (0, .600, -.20), (0, .590, -.06), (0, .630, .06)]), [.052, .088, .094, .058], n=(1, 0, 0), f=.80, k=.02, mat='deep', bone='breath')
+        S.tube(AL([(0, .640, .03), (0, .655, .14), (0, .665, .26)]), [.055, .046, .062], n=(1, 0, 0), f=1.1, k=.02, mat='deep', bone='spine')
         for i in range(12):                                         # côtes
             u = i / 11; z = -.300 + .335 * u; w = .062 + .052 * np.sin(np.pi * min(1, .22 + u * .75)); d = .13 + .085 * np.sin(np.pi * min(1, .25 + u * .62)); 
             for s in (-1, 1):
-                top = V((.016 * s, .720 - .01 * u, z)); 
+                top = V((.016 * s, .720 - .01 * u, z))
                 P = [top, V((w * .95 * s, .712 - d * .22, z + .018)), V((w * 1.12 * s, .705 - d * .60, z + .040)), V((w * .80 * s, .700 - d * 1.0, z + .044 - .03 * (u > .7)))]
                 if u < .8: P.append(V((.020 * s, .690 - d * 1.13, z + .015)))
-                S.tube(P, [.0055, .0068, .0062, .0056, .005], 6, k=.004, mat='bone', bone='breath')
+                S.tube(AL(P), [.0055, .0068, .0062, .0056, .005], 6, k=.004, mat='bone', bone='breath')
         for i in range(24):                                         # apophyses épineuses
             u = i / 23; z = -.31 + .70 * u; y = np.interp(z, [-.31, -.2, 0, .2, .39], [.725, .748, .735, .738, .70])
             h = np.interp(z, [-.31, -.20, 0, .39], [.045, .062, .030, .018])
-            S.rc((0, y - .012, z), (0, y + h, z + h * .45), .010, .0065, k=.006, mat='bone', bone='chest' if z < -.02 else ('spine' if z < .2 else 'hips'), n=(1, 0, 0), f=.6)
-            S.rc((-.018, y - .008, z), (.018, y - .008, z), .009, .009, k=.006, mat='bone', bone='chest' if z < -.02 else ('spine' if z < .2 else 'hips'))
+            S.rc(A(0, y - .012, z), A(0, y + h, z + h * .45), .010, .0065, k=.006, mat='bone', bone='chest' if z < -.02 else ('spine' if z < .2 else 'hips'), n=(1, 0, 0), f=.6)
+            S.rc(A(-.018, y - .008, z), A(.018, y - .008, z), .009, .009, k=.006, mat='bone', bone='chest' if z < -.02 else ('spine' if z < .2 else 'hips'))
     else:
-        S.tube([(0, .625, -.330), (0, .600, -.23), (0, .580, -.09), (0, .600, .05), (0, .640, .16), (0, .665, .28)], [.082, .118, .128, .112, .088, .088], n=(1, 0, 0), f=.80, k=.05, bone='breath')
-        S.tube([(0, .700, -.25), (0, .690, 0), (0, .700, .22), (0, .690, .36)], [.060, .056, .058, .050], k=.05, bone='spine')
-        S.rc((0, .535, -.27), (0, .520, -.05), .045, .05, k=.06, bone='breath')
-    S.rc((0, .690, .27), (0, .672, .385), .050, .034, k=kB, bone='hips', mat='deep' if raw else None)
+        S.tube(AL([(0, .625, -.330), (0, .600, -.23), (0, .580, -.09), (0, .600, .05), (0, .640, .16), (0, .665, .28)]), [.082, .118, .128, .112, .088, .088], n=(1, 0, 0), f=.80, k=.05, bone='breath')
+        S.tube(AL([(0, .700, -.25), (0, .690, 0), (0, .700, .22), (0, .690, .36)]), [.060, .056, .058, .050], k=.05, bone='spine')
+        S.rc(A(0, .535, -.27), A(0, .520, -.05), .045, .05, k=.06, bone='breath')
+    S.rc(A(0, .690, .27), A(0, .672, .385), .050, .034, k=kB, bone='hips', mat='deep' if raw else None)
     for s in (-1, 1):
-        k = 'l' if s < 0 else 'r'; m = lambda p: V((p[0] * s, p[1], p[2])); q = {a: m(b) for a, b in j.items()}; X = lambda *p: V((p[0] * s, p[1], p[2]))
+        k = 'l' if s < 0 else 'r'; m = lambda p: V((p[0] * s, p[1], p[2])); q = {a: m(b) for a, b in j.items()}; X = lambda *p: V((p[0] * s, p[1], p[2])) * rs; Y = lambda *p: A(p[0] * s, p[1], p[2])
         n = lambda x, y, z: (x * s, y, z)
         # dos : long dorsal, ilio-costal
-        S.tube([X(.030, .752, -.24), X(.036, .735, -.08), X(.038, .735, .10), X(.034, .728, .27)], [.018, .027, .031, .020], k=kM, bone='spine', mat='muscle')
-        S.tube([X(.060, .722, -.20), X(.068, .702, -.04), X(.062, .702, .10), X(.050, .705, .22)], [.010, .018, .020, .012], k=kM, bone='spine', mat='muscle')
+        S.tube(([Y(.030, .752, -.24), Y(.036, .735, -.08), Y(.038, .735, .10), Y(.034, .728, .27)]), [.018, .027, .031, .020], k=kM, bone='spine', mat='muscle')
+        S.tube(([Y(.060, .722, -.20), Y(.068, .702, -.04), Y(.062, .702, .10), Y(.050, .705, .22)]), [.010, .018, .020, .012], k=kM, bone='spine', mat='muscle')
         # grand dorsal (nappe), grand dentelé (doigts sur les côtes)
-        S.mus(X(.045, .735, .04), X(.098, .545, -.215), .046, .55, X(.030, 0, 0), .3, n=n(.94, .25, .1), f=.30, k=kM, mat='muscle', bone='chest')
-        S.mus(X(.050, .740, -.06), X(.100, .570, -.225), .040, .5, X(.026, 0, 0), .35, n=n(.94, .25, .1), f=.32, k=kM, mat='muscle', bone='chest')
+        S.mus(Y(.045, .735, .04), Y(.098, .545, -.215), .046, .55, X(.030, 0, 0), .3, n=n(.94, .25, .1), f=.30, k=kM, mat='muscle', bone='chest')
+        S.mus(Y(.050, .740, -.06), Y(.100, .570, -.225), .040, .5, X(.026, 0, 0), .35, n=n(.94, .25, .1), f=.32, k=kM, mat='muscle', bone='chest')
         if raw:
-            for i in range(6): S.mus(X(.075, .640, -.24 + .012 * i), X(.100 - .003 * i, .560 - .008 * i, -.18 + .042 * i), .013, .6, X(.012, 0, 0), .3, n=n(1, 0, 0), f=.5, k=.004, mat='muscle', bone='breath')
+            for i in range(6): S.mus(Y(.075, .640, -.24 + .012 * i), Y(.100 - .003 * i, .560 - .008 * i, -.18 + .042 * i), .013, .6, X(.012, 0, 0), .3, n=n(1, 0, 0), f=.5, k=.004, mat='muscle', bone='breath')
         # abdominaux obliques, droit
-        S.mus(X(.075, .600, -.02), X(.060, .665, .27), .045, .45, X(.018, -.030, 0), .3, n=n(1, -.3, 0), f=K(.28, .5), k=kM, mat='muscle', bone='spine')
-        S.mus(X(.060, .540, -.02), X(.058, .620, .27), .034, .45, X(.010, -.018, 0), .3, n=n(.8, -.6, 0), f=K(.32, .5), k=kM, mat='muscle', bone='spine')
-        S.mus(X(.020, .497, -.14), X(.018, .600, .27), .024, .4, (0, -.012, 0), .5, n=(0, 1, 0), f=.6, k=kM, mat='muscle', bone='breath')
+        S.mus(Y(.075, .600, -.02), Y(.060, .665, .27), .045, .45, X(.018, -.030, 0), .3, n=n(1, -.3, 0), f=K(.28, .5), k=kM, mat='muscle', bone='spine')
+        S.mus(Y(.060, .540, -.02), Y(.058, .620, .27), .034, .45, X(.010, -.018, 0), .3, n=n(.8, -.6, 0), f=K(.32, .5), k=kM, mat='muscle', bone='spine')
+        S.mus(Y(.020, .497, -.14), Y(.018, .600, .27), .024, .4, (0, -.012, 0), .5, n=(0, 1, 0), f=.6, k=kM, mat='muscle', bone='breath')
         # pectoraux
-        S.mus(X(.012, .560, -.33), X(.080, .500, -.275), .034, .45, X(0, -.010, -.012), .4, k=kM, mat='muscle', bone='chest')
-        S.mus(X(.014, .515, -.24), X(.085, .490, -.235), .034, .5, (0, -.006, 0), .5, k=kM, mat='muscle', bone='chest')
-        S.mus(X(.018, .492, -.08), X(.085, .505, -.24), .030, .5, X(.006, -.010, 0), .35, k=kM, mat='muscle', bone='breath')
+        S.mus(Y(.012, .560, -.33), Y(.080, .500, -.275), .034, .45, X(0, -.010, -.012), .4, k=kM, mat='muscle', bone='chest')
+        S.mus(Y(.014, .515, -.24), Y(.085, .490, -.235), .034, .5, (0, -.006, 0), .5, k=kM, mat='muscle', bone='chest')
+        S.mus(Y(.018, .492, -.08), Y(.085, .505, -.24), .030, .5, X(.006, -.010, 0), .35, k=kM, mat='muscle', bone='breath')
         # --- épaule
         sc, sh, el, ca = q['scap'], q['hum'], q['rad'], q['can']; b = f'scap_{k}'
         S.rc(sc + X(.004, .0, .015), sh + X(-.010, .02, 0), .034, .020, n=n(.95, .3, 0), f=.38, k=kM, bone=b, mat='bone' if raw else None)
@@ -86,14 +128,14 @@ def body(S, J, raw=False, lean=1.):
         S.mus(sc + X(.012, -.012, .030), sh + X(.010, -.006, .008), .027, .45, X(.010, 0, .006), .35, n=n(1, .2, 0), f=.75, k=kM, bone=b, mat='muscle')   # sous-épineux
         S.rc(sc + X(.018, -.02, -.006), sh + X(.016, .02, -.002), .007, .008, k=K(.004, .02), bone=b, mat='tendon')                      # épine de l'omoplate
         S.mus((sc + sh) / 2 + X(.020, .01, .018), sh * .45 + el * .55 + X(.010, 0, 0), .024, .5, X(.008, 0, 0), .3, n=n(1, 0, 0), f=.7, k=kM, bone=b, mat='muscle')    # deltoïde
-        S.mus(X(.020, .765, -.17), sc * .55 + sh * .45 + X(.012, 0, -.006), .034, .45, X(.018, 0, 0), .4, n=n(.9, .45, 0), f=.3, k=kM, bone='chest', mat='muscle')     # trapèze
-        S.mus(X(.020, .775, -.27), sc + X(.010, -.05, -.03), .032, .5, X(.010, 0, 0), .4, n=n(.9, .45, 0), f=.4, k=kM, bone='chest', mat='muscle')
+        S.mus(Y(.020, .765, -.17), sc * .55 + sh * .45 + X(.012, 0, -.006), .034, .45, X(.018, 0, 0), .4, n=n(.9, .45, 0), f=.3, k=kM, bone='chest', mat='muscle')     # trapèze
+        S.mus(Y(.020, .775, -.27), sc + X(.010, -.05, -.03), .032, .5, X(.010, 0, 0), .4, n=n(.9, .45, 0), f=.4, k=kM, bone='chest', mat='muscle')
         b = f'hum_{k}'; ole = el + X(.004, .022, .034)
         S.rc(sh, el, .022, .019, k=kM, bone=b, mat='deep' if raw else None)
         S.mus(sc * .62 + sh * .38 + X(.004, 0, .055), ole, .042, .45, X(.010, .0, .024), .28, n=n(1, 0, 0), f=.62, k=kM, bone=b, mat='muscle')          # triceps, long
         S.mus(sh + X(.012, .012, .030), ole + X(.006, .002, -.006), .030, .45, X(.012, 0, .010), .3, n=n(1, 0, 0), f=.7, k=kM, bone=b, mat='muscle')     # triceps, latéral
         S.mus(sh + X(-.002, .010, -.018), el + X(-.004, -.018, -.010), .024, .5, X(0, 0, -.014), .3, k=kM, bone=b, mat='muscle')                        # biceps
-        S.mus(X(.050, .74, -.40), sh * .35 + el * .65 + X(.006, 0, -.016), .032, .55, X(.024, -.02, -.030), .35, n=n(1, 0, -.4), f=.55, k=kM, bone='chest', mat='muscle')   # brachio-céphalique
+        S.mus(Y(.050, .74, -.40), sh * .35 + el * .65 + X(.006, 0, -.016), .032, .55, X(.024, -.02, -.030), .35, n=n(1, 0, -.4), f=.55, k=kM, bone='chest', mat='muscle')   # brachio-céphalique
         # --- avant-bras
         b = f'rad_{k}'
         S.rc(el, ca, .017, .0135, k=K(.006, .015), bone=b, mat='bone' if raw else None); S.rc(ole, el * .35 + ca * .65 + X(0, 0, .010), .010, .006, k=K(.005, .015), bone=b, mat='bone' if raw else None)
@@ -103,20 +145,17 @@ def body(S, J, raw=False, lean=1.):
         S.mus(el + X(.012, .004, .016), ca + X(.010, .010, .014), .0170, .33, X(.004, 0, .010), .22, seg=9, k=km, bone=b, mat='muscle')
         S.mus(el + X(-.010, .012, .018), ca + X(-.002, .012, .020), .0205, .30, X(-.004, 0, .010), .20, seg=9, k=km, bone=b, mat='muscle')              # fléchisseurs
         # --- carpe, métacarpe
-        b = f'can_{k}'; fp = q['fpaw']
-        S.rc(ca + X(0, .012, 0), ca + X(0, -.012, 0), .0170, .0165, k=km, bone=b, mat='bone' if raw else None); S.rc(ca + X(.003, .004, .012), ca + X(.004, .002, .026), .008, .0085, k=km, bone=b, mat='bone' if raw else None)
-        for i, dx in enumerate((-.0105, -.0035, .0035, .0105)):
-            S.rc(ca + X(dx * .8, -.012, -.003), fp + X(dx * 1.25, -.006, -.002), .0072, .0078, k=K(.003, .012), bone=b, mat='bone' if raw else None)
-            if raw: S.rc(ca + X(dx * .8, 0, -.0165), fp + X(dx * 1.25, -.012, -.014), .0028, .0026, k=.002, bone=b, mat='tendon')
-        S.rc(ca + X(0, -.01, .015), fp + X(0, .004, .014), .0075, .008, k=km, bone=b, mat='tendon' if raw else None)
-        S.rc(fp + X(0, .006, .012), fp + X(0, -.006, .010), .012, .012, k=km, bone=b, mat='tendon' if raw else None)
-        paw(S, s, k, j['fpaw'], j['ftip'], f'fpaw_{k}', .0235 if not raw else .0215, mat='tendon' if raw else 'skin', toe=1.25 if raw else 1.)
+        b = f'can_{k}'; fp = q['fpaw']; S.rs = rl
+        if foot == 'hoof': hoof_leg(S, s, ca, fp, j['ftip'], b, f'fpaw_{k}', raw)
+        else:
+            fore_paw(S, s, k, j, ca, fp, b, raw, km, K)
+        S.rs = rs
         # --- cuisse
-        hi, st, ho, hp = q['fem'], q['tib'], q['met'], q['hpaw']; b = f'fem_{k}'; il = X(.052, .735, .225); isc = X(.040, .662, .405)
+        hi, st, ho, hp = q['fem'], q['tib'], q['met'], q['hpaw']; b = f'fem_{k}'; il = Y(.052, .735, .225); isc = Y(.040, .662, .405)
         S.rc(il, isc, .020, .020, k=K(.008, .04), bone='hips', mat='bone' if raw else None)
         S.rc(hi, st, .024, .022, k=kM, bone=b, mat='deep' if raw else None); S.rc(hi + X(.020, .02, .01), hi + X(.022, -.005, .005), .014, .014, k=kM, bone=b, mat='tendon' if raw else None)
         S.mus(il + X(-.004, .0, .0), hi + X(.022, .012, .010), .040, .5, X(.012, .012, .006), .4, n=n(.9, .4, 0), f=.7, k=kM, bone='hips', mat='muscle')     # fessier moyen
-        S.mus(X(.022, .715, .335), hi + X(.022, -.030, .010), .032, .45, X(.018, .006, .012), .4, n=n(.9, .3, .3), f=.7, k=kM, bone='hips', mat='muscle')    # fessier superficiel
+        S.mus(Y(.022, .715, .335), hi + X(.022, -.030, .010), .032, .45, X(.018, .006, .012), .4, n=n(.9, .3, .3), f=.7, k=kM, bone='hips', mat='muscle')    # fessier superficiel
         S.mus(il + X(.006, -.02, -.004), st + X(.006, .034, .006), .034, .45, X(.012, 0, -.018), .35, n=n(.8, 0, -.6), f=.6, k=kM, bone=b, mat='muscle')     # tenseur du fascia
         S.mus(hi + X(.004, -.004, -.026), st + X(.0, .016, -.014), .042, .45, X(.004, 0, -.024), .35, k=kM, bone=b, mat='muscle')                            # quadriceps
         S.mus(isc + X(.012, .006, -.014), st + X(.016, -.030, .030), .056, .45, X(.022, .018, .012), .30, n=n(1, 0, .15), f=.60, k=kM, bone=b, mat='muscle')      # biceps fémoral
@@ -133,14 +172,12 @@ def body(S, J, raw=False, lean=1.):
         S.mus(st + X(.016, -.010, .006), ho + X(.010, .012, .002), .0165, .35, X(.006, 0, .004), .22, seg=9, k=km, bone=b, mat='muscle')
         S.rc(st * .45 + ho * .55 + X(.0, .008, .040), cal, .0050, .0052, k=K(.004, .010), bone=b, mat='tendon')
         # --- jarret, métatarse
-        b = f'met_{k}'
-        S.rc(cal, ho + X(0, -.010, .004), .0105, .015, k=km, bone=b, mat='bone' if raw else None); S.rc(ho + X(0, .006, -.004), ho + X(0, -.014, -.004), .0150, .0145, k=km, bone=b, mat='bone' if raw else None)
-        for i, dx in enumerate((-.0100, -.0034, .0034, .0100)):
-            S.rc(ho + X(dx * .8, -.014, -.002), hp + X(dx * 1.2, -.004, 0), .0072, .0076, k=K(.003, .012), bone=b, mat='bone' if raw else None)
-            if raw: S.rc(ho + X(dx * .8, .0, -.017), hp + X(dx * 1.2, -.008, -.012), .0026, .0024, k=.002, bone=b, mat='tendon')
-        S.rc(cal + X(0, -.008, .0), hp + X(0, .004, .015), .0070, .0075, k=km, bone=b, mat='tendon' if raw else None)
-        S.rc(hp + X(0, .006, .012), hp + X(0, -.004, .010), .0115, .0115, k=km, bone=b, mat='tendon' if raw else None)
-        paw(S, s, k, j['hpaw'], j['htip'], f'hpaw_{k}', .0215 if not raw else .020, mat='tendon' if raw else 'skin', toe=1.25 if raw else 1.)
+        b = f'met_{k}'; S.rs = rl
+        if foot == 'hoof': hoof_leg(S, s, ho, hp, j['htip'], b, f'hpaw_{k}', raw, cal)
+        else:
+            hind_paw(S, s, k, j, ho, hp, cal, b, raw, km, K)
+        S.rs = rs
+    S.rs = 1.
 
 def neck(S, J, raw=False):
     K = (lambda a, b: a if raw else b); kM = K(.006, .035); V = np.array
