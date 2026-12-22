@@ -61,7 +61,7 @@ static func fur(k := "cerf") -> ShaderMaterial:
 		m.set_shader_parameter("glow", 0.35)
 		m.set_shader_parameter("glow_color", Vector3(0.55, 0.75, 0.45) if k != "loup" else Vector3(0.95, 0.7, 0.25))
 		m.set_shader_parameter("flesh", 0.12)
-		m.set_shader_parameter("fuzz", 0.0 if k == "corbeau" else 0.45)
+		m.set_shader_parameter("fuzz", 0.0 if k == "corbeau" else 0.22)
 		_mats[k] = m
 	return _mats[k]
 

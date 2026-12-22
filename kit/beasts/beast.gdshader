@@ -61,8 +61,10 @@ void fragment(){
 	ALBEDO = c * mix(1.0, 0.72, wet);
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.35;
-	ROUGHNESS = rough;
-	SPECULAR = 0.45;
+	// mèches, plumes et pelage : reflet doux, sinon ils blanchissent en plein soleil
+	float hairy = max(card, step(0.001, fuzz));
+	ROUGHNESS = mix(rough, max(rough, 0.6), hairy);
+	SPECULAR = mix(0.45, 0.14, hairy);
 	BACKLIGHT = c * vec3(1.0, 0.45, 0.3) * flesh;
 	EMISSION += glow_color * orm.b * glow;
 }
