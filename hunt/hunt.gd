@@ -356,6 +356,7 @@ func action(id: String) -> void:
 				return
 			cooldown = SCARE_COOLDOWN
 			air.effect("whisper", player.global_position)
+			player.model.cry()
 			var hit: Array = village.scare(player.global_position, SPECIES[species]["scare"])
 			var frozen := 0
 			for i in hit:
@@ -380,6 +381,7 @@ func action(id: String) -> void:
 					return
 			if hit.is_empty():
 				if not devour():
+					player.model.pulse()   # le coup part dans le vide
 					ui.toast("Personne à portée.")
 			else:
 				player.model.pulse()

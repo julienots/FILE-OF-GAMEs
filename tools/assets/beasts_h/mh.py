@@ -81,6 +81,7 @@ class Human:
         self.low = low
         self.v[:, 1] -= low
         self._bones()
+        self.scale = scale
         if scale != 1:
             self.v *= scale
             self.head = {k: x * scale for k, x in self.head.items()}
@@ -168,7 +169,7 @@ class Human:
             w = self.W[:, self.ix[k]:self.ix[k] + 1]
             m = w[:, 0] > 0
             out[m] += w[m] * ((self.v[m] - h) @ M.T + hp)
-        self.pv, self.pH, self.pR = out, H, R
+        self.pv, self.pH, self.pR, self.pth = out, H, R, thick
         self.pT = {k: T[k](self.tail[k][None])[0] for k in self.order}
         return out
 

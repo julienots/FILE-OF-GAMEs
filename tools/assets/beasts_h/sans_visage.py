@@ -1,5 +1,6 @@
 """Le Sans-Visage : trop grand, trop maigre, sur quatre membres interminables ; la tête lisse s'ouvre en quatre lèvres dentées."""
 from common import *
+from cloth import Wardrobe
 
 
 def body():
@@ -7,10 +8,10 @@ def body():
         "torso/torso-muscle-pectoral-decr": 1, "stomach/stomach-tone-incr": 1, "torso/torso-scale-horiz-decr": .4})
     p = mh.Pose(h, root=(0, 1.30, .60), root_rot=(-62, 0, 0))
     for b, a, s in zip(["spine05", "spine04", "spine03", "spine02", "spine01"],
-                       [(0, .75, -.8), (0, .55, -1), (0, .12, -1), (0, -.30, -1), (0, -.55, -1)], [1.4, 1.5, 1.45, 1.15, 1.1]):
+                       [(0, .75, -.8), (0, .55, -1), (0, .12, -1), (0, -.30, -1), (0, -.55, -1)], [1.25, 1.3, 1.3, 1.15, 1.1]):
         p.a[b] = a
         p.s[b] = s
-        p.t[b] = 1.12
+        p.t[b] = 1.38
     for b, a in zip(["neck01", "neck02", "neck03"], [(0, -.35, -1), (0, 0, -1), (0, .25, -1)]):
         p.a[b] = a
         p.s[b] = 1.7
@@ -19,12 +20,13 @@ def body():
     for s, k in ((".R", 1), (".L", -1)):
         f = lambda q: [q[0] * k, q[1], q[2]]
         p.a["clavicle" + s] = f((.8, .30, -.45))
-        p.limb(s, mh.ARM, [f((.66, 1.88, -.36)), f((.74, .17, -1.10))], (1.02, 1.0))
+        p.limb(s, mh.ARM, [f((.64, 1.80, -.34)), f((.72, .17, -1.12))], (1.4, 1.35))
         p.a["wrist" + s] = f((.10, -.36, -.9))
-        p.s["wrist" + s] = 1.2
+        p.s["wrist" + s] = 1.25
+        p.t["wrist" + s] = 1.2
         p.fingers(s, [f((-.75, -.25, -.55)), f((-.32, -.05, -1)), f((0, 0, -1)), f((.3, -.05, -1)), f((.65, -.1, -.8))],
-                  curl=(-.18, .12, .75), stretch=1.7, thick=.95, palm=f((.1, -.25, -1)))
-        p.limb(s, mh.LEG, [f((.54, 1.68, .10)), f((.50, .19, .98))], (.92, .95))
+                  curl=(-.18, .12, .75), stretch=1.75, thick=1.2, palm=f((.1, -.25, -1)))
+        p.limb(s, mh.LEG, [f((.54, 1.60, .08)), f((.48, .19, .98))], (1.12, 1.2))
         p.a["foot" + s] = f((.18, -.42, -1))
         p.s["foot" + s] = 1.2
     p.go()
@@ -52,8 +54,8 @@ def build():
     F = b.F
     F.add(fl.solid(.002), 0)
     # Cou, crâne lisse, quatre lèvres.
-    F.add(Tube([H["neck02"] + A_([0, 0, .06]), H["neck03"] + A_([0, .02, 0]), A_([0, 1.60, -1.05])], [.062, .058, .085]), .05)
-    F.add(Ball((0, 1.625, -1.11), (.128, .145, .17)), .05)
+    F.add(Tube([H["neck02"] + A_([0, 0, .06]), H["neck03"] + A_([0, .02, 0]), A_([0, 1.60, -1.05])], [.075, .068, .092]), .06)
+    F.add(Ball((0, 1.625, -1.11), (.135, .15, .18)), .05)
     for a in PET:
         F.add(Tube(petal(a), [.075, .118, .100, .022], flat=(pdir(a), .24)), .035)
     F.cut(Tube([C + A_([0, .01, .10]), C + A_([0, 0, -.02]), C + A_([0, 0, -.2])], [.045, .092, .12]), .02)
@@ -155,9 +157,9 @@ def trouser(b, g):
         t, r, ph = limbc(V, H["upperleg01" + s], H["lowerleg01" + s])
         ok = g("upperleg01" + s, "upperleg02" + s) > .5
         tt = np.where(ok, t, tt)
-    ed = tt - .46 - .30 * noise(V, .13, 4) - .16 * noise(V, .035, 5)
+    ed = tt - .55 - .30 * noise(V, .13, 4) - .16 * noise(V, .035, 5)
     m = leg * ss(.012, -.012, ed)
-    hole = ss(.50, .56, fbm(V, .11, 3, 8) * .5 + .5 + .18 * (tt > .1))
+    hole = ss(.66, .70, fbm(V, .11, 3, 8) * .5 + .5 + .10 * (tt > .1))
     up = ss(-.02, .02, noise(V, .12, 6) * .06 + .07 - (V[:, 2] * -1 + .52) )
     return (m > .5) * (1 - hole) * up
 
@@ -208,64 +210,6 @@ def claws(b):
             b.spikes.append(B.spike(e - d * .006 + A_([0, .006, 0]), e + d * .022, .007, n=5, rings=2) + ("griffe",))
 
 
-def paint(b):
-    H = b.h.pH
-    joints = [(H[k + s], r) for s in (".R", ".L") for k, r in (("lowerarm01", .13), ("lowerleg01", .15), ("wrist", .12), ("foot", .12), ("upperarm01", .16))]
-
-    def detail(P, A):
-        vein, tr = A[:, 0], A[:, 1]
-        d, i = cells(P, .010, 1)
-        crack = np.minimum(d[:, 1] - d[:, 0], .25) / .25        # peau de vieux cuir
-        sk = crack * .00045 + ridge(P, .035, 3, 2) * -.0011 + fbm(P, .012, 2, 3) * .0006
-        wv = (np.sin(P[:, 0] * 2100 + P[:, 2] * 900) + np.sin(P[:, 1] * 2100)) * .00018 + ridge(P * [1, .35, 1], .05, 2, 7) * .003
-        return sk * (1 - tr) + wv * tr
-
-    def col(P, N, A, h):
-        vein, tr, cv, ins, tip, ao, kind, t = A.T
-        ph = b.fl.skin(P, "m")
-        lum = (ph / ph.mean(0)).clip(.55, 1.5)
-        c = SKIN * lum ** .9
-        c = lerp(c, rgb("8b8f8a"), .55 * ss(-.2, .6, fbm(P, .45, 3, 1)))                  # gris de cire
-        c = lerp(c, rgb("6d5560"), .60 * ss(.05, .55, fbm(P, .22, 4, 2)))                 # lividités
-        c = lerp(c, rgb("a08e62"), .35 * ss(.15, .6, fbm(P, .16, 3, 3)))                  # jaune de cadavre
-        mott = ridge(P, .055, 3, 4)
-        c = lerp(c, rgb("5b4452"), .45 * ss(.55, .85, mott))                               # marbrures
-        c = lerp(c, rgb("3f4760"), .75 * ss(.25, .9, vein))
-        for q, r in joints:                                                               # articulations meurtries
-            d = np.linalg.norm(P - q, axis=1)
-            c = lerp(c, rgb("7a3f3c"), .55 * ss(r, r * .25, d + .05 * noise(P, .05, 5)))
-        c = lerp(c, c * [.50, .42, .42], ss(0, -1.1, cv) * .75)
-        c = lerp(c, np.minimum(c * 1.28, 1), ss(.25, 1.2, cv) * .55)
-        # Terre et sang séché aux extrémités, coulures.
-        dirt = ss(.55, .0, P[:, 1] + .22 * fbm(P, .12, 3, 6)) * .9
-        c = lerp(c, rgb("2a211b"), dirt * (.55 + .45 * ss(.3, -.3, noise(P, .02, 7))))
-        run = ss(.35, .75, fbm(P * [1, .12, 1], .035, 3, 8) + .25 * ss(0, -.6, cv)) * ss(1.9, .6, P[:, 1])
-        c = lerp(c, rgb("3a2420"), run * .5)
-        ro = .52 + .12 * noise(P, .03, 9) + .25 * dirt - .10 * ss(.2, .8, vein)
-        # Intérieur des lèvres : chair à vif, luisante.
-        m = ins
-        fl = lerp(np.tile(rgb("5e1618"), (len(P), 1)), rgb("a2544a"), ss(-.3, .5, fbm(P, .035, 4, 10)))
-        fl = lerp(fl, rgb("2b0609"), ss(.45, .9, ridge(P, .03, 3, 11)) * .7)
-        c = lerp(c, fl, m)
-        ro = lerp(ro, .22 + .1 * noise(P, .01, 4), m)
-        # Drap noir moisi.
-        fb = rgb("24232a") * (.8 + .5 * fbm(P, .06, 4, 12)[:, None])
-        fb = lerp(fb, rgb("4a4136"), .5 * ss(.1, .6, fbm(P, .10, 4, 13)))
-        c = lerp(c, fb, tr)
-        ro = lerp(ro, .93, tr)
-        gl = m * ss(-1.16, -1.10, P[:, 2]) * .35
-        for i, n in enumerate(b.names):
-            k = np.abs(kind - i - 1) < .5
-            if n == "dent":
-                q = lerp(np.tile(rgb("5a3b22"), (len(P), 1)), rgb("cfc19c"), ss(.05, .55, t)) * (.85 + .3 * noise(P, .006, 3)[:, None])
-                c[k], ro[k], gl[k] = q[k], .32, 0
-            if n == "griffe":
-                q = lerp(np.tile(rgb("6b5a44"), (len(P), 1)), rgb("1d1613"), ss(.2, .9, t))
-                c[k], ro[k], gl[k] = q[k], .42, 0
-        return c * (.62 + .38 * ao[:, None]), ro, gl, ao
-    return detail, col
-
-
 def finish(b, vs):
     V = b.V
     d, r, _ = b.vl.near(V, .05)
@@ -277,13 +221,36 @@ def finish(b, vs):
     ins = ss(-.05, .25, inw + .25 * noise(V, .02, 2)) * (V[:, 2] < -1.08) * (rad < .235)
     ins = np.maximum(ins, (V[:, 2] < -1.08) * (V[:, 2] > -1.32) * (rad < .10))
     ins = S.blur(ins, b.M, 3)
+    # Plaies : la peau a craqué sur l'échine et les flancs.
+    w = ss(.52, .66, fbm(V, .16, 4, 31) * .5 + .5 + .10 * b.grp("spine*")) * (1 - b.tr) * (V[:, 2] > -.75) * np.clip(b.grp('spine*', 'clavicle*', 'shoulder*', 'breast*') + .35 * (noise(V, .4, 77) > .25), 0, 1)
+    ins = np.maximum(ins, w)
+    b.push(-w * .006, 1)
     A = np.stack([vein, b.tr, b.curv(14), ins, np.zeros(len(V))], 1)
     keep = np.clip(.25 + .6 * (V[:, 2] < -1.02) * (V[:, 1] > 1.2) + .5 * b.grp("wrist*", "metacarpal*", "finger*", "toe*"), 0, 1)
-    b.low(11400, keep, dens=lambda v: 1 + .7 * ((v[:, 2] < -1.0) & (v[:, 1] > 1.2)))
-    det, col = paint(b)
+    b.low(10800, keep, dens=lambda v: 1 + .7 * ((v[:, 2] < -1.0) & (v[:, 1] > 1.2)))
+    H = b.h.pH
+    joints = [(H[k + s], r) for s in (".R", ".L") for k, r in (("lowerarm01", .16), ("lowerleg01", .18), ("wrist", .14), ("foot", .14), ("upperarm01", .18))]
+
+    def post(P, N, A, c, ro, gl, ao):
+        return c, ro, A[:, 3] * ss(-1.18, -1.10, P[:, 2]) * (np.hypot(P[:, 0], P[:, 1] - C[1]) < .1) * .5, ao
+    det, col = flesh_paint(b, base="958d80", joints=joints, post=post)
     b.bake(A, col, det, S.Occ(b.F))
-    b.export(rig(b))
-    b.shot(vs, res=560)
+    r = rig(b).finish()
+    w = Wardrobe(b.V, b.N, r)
+    # Restes d'habit noir : pans cousus aux hanches, lambeaux de veste sur le dos, col arraché.
+    h0 = H["upperleg01.R"][1]
+    w.panel([(-.17, h0 + .13, .58), (0, h0 + .16, .70), (.17, h0 + .13, .58)], .62, tint="2b2a30", nu=10, nv=8, gather=1.3, fall=(0, -1, .35), seed=1)
+    for x in (-1, 1):
+        w.panel([(.20 * x, h0 + .10, .55), (.21 * x, h0 + .16, .34), (.15 * x, h0 + .16, .16)], .50, tint="29282e", nu=7, nv=6, gather=1.35, seed=2 + x, part=(.0, .6) if x > 0 else (.4, 1))
+    sp = b.spine
+    q = [b.fl.surf(sp[int(len(sp) * t)], (0, 1, 0), .03) for t in (.42, .56, .68)]
+    for x in (-1, 1):
+        w.panel([p + A_([.03 * x, .02, 0]) for p in q], .46, tint="26252b", nu=8, nv=7, gather=1.15, fall=(x, -.2, .1), seed=5 + x, part=(.1, .9), soft=.8)
+    cl, n = w.mesh()
+    b.export(r, extra=[cl])
+    log("total", len(b.lf) + n, "triangles")
+    if "vue" in sys.argv:
+        b.shot(vs, res=420, extra=[w.view])
 
 
 def rig(b):

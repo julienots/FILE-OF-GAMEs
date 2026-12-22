@@ -23,13 +23,13 @@ func stage() -> void:
 	env.background_color = Color("8b949c")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("a9b4c4")
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.4
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	w.environment = env
 	root.add_child(w)
 	sun = DirectionalLight3D.new()
 	sun.light_color = Color("ffe9cf")
-	sun.light_energy = 1.5
+	sun.light_energy = 0.8
 	sun.shadow_enabled = true
 	root.add_child(sun)
 	sun.rotation = Vector3(-0.75, 0.7, 0)
@@ -39,7 +39,7 @@ func stage() -> void:
 	pm.subdivide_width = 8
 	pm.subdivide_depth = 8
 	var gm := StandardMaterial3D.new()
-	gm.albedo_color = Color("55503f")
+	gm.albedo_color = Color("38352b")
 	gm.roughness = 0.95
 	pm.material = gm
 	ground.mesh = pm
@@ -52,9 +52,9 @@ func stage() -> void:
 func night(on: bool) -> void:
 	env.background_color = Color("0b0f16") if on else Color("8b949c")
 	env.ambient_light_color = Color("5c7396") if on else Color("a9b4c4")
-	env.ambient_light_energy = 0.42 if on else 0.55
+	env.ambient_light_energy = 0.42 if on else 0.4
 	sun.light_color = Color("9fb6e0") if on else Color("ffe9cf")
-	sun.light_energy = 0.55 if on else 1.5
+	sun.light_energy = 0.55 if on else 0.8
 
 ## Avance la créature sans rendre : pas fixes de 1/60 s.
 func go(seconds: float, speed: float) -> void:
@@ -99,7 +99,7 @@ func run() -> void:
 		dir = ProjectSettings.globalize_path("user://captures")
 	DirAccess.make_dir_recursive_absolute(dir)
 	stage()
-	var args := OS.get_cmdline_user_args()
+	var args := Array(OS.get_cmdline_user_args())
 	var names := args.filter(func(a): return a in ALL)
 	var what := args.filter(func(a): return not a in ALL)
 	if names.is_empty():
@@ -150,7 +150,8 @@ func shots(n: String, what: Array) -> void:
 		view(Vector3(2.6, 2.3, 3.2), Vector3(0, 1.1, 0), 40)
 		await save(n + "_trois_quarts")
 	if all or "gros" in what:
-		view(Vector3(-0.75, 1.55, -2.3), Vector3(0, 1.45, -0.9), 34)
+		var hd: Vector3 = beast.pose[beast.ix["tete"]].origin / k
+		view(hd + Vector3(-0.42, 0.02, -1.25), hd + Vector3(0, 0.0, -0.05), 32)
 		await save(n + "_gros")
 	if all or "attaque" in what:
 		var im := []

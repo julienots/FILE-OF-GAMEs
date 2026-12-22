@@ -132,7 +132,7 @@ class Tube:
         q = self._sq(P) if self.flat else P
         d, i = self.tree.query(q, k=4, workers=WK, distance_upper_bound=self.r.max() + FAR)
         b = i >= len(self.r)
-        e = np.where(b, FAR, d - self.r[np.where(b, 0, i)]).min(1)
+        e = np.where(b, .5, d - self.r[np.where(b, 0, i)]).min(1)
         return e * (self.flat[1] if self.flat else 1.)
 
 
@@ -216,15 +216,32 @@ def nets(F, h=.005, B=4):
         H /= 2
         n = n * 2
         G = (G[:, None] * 2 + np.array([[x, y, z] for x in (0, 1) for y in (0, 1) for z in (0, 1)])[None]).reshape(-1, 3)
-        G = G[np.abs(F(lo + (G + .5) * H)) < H * 1.3 + .012]
+        G = G[np.abs(F(lo + (G + .5) * H)) < H * 1.0 + .004]
     loc = np.stack(np.meshgrid(*[np.arange(B)] * 3, indexing="ij"), -1).reshape(-1, 3)
-    I = (G[:, None] * B + loc[None]).reshape(-1, 3)
     D = (n + 2) * B
     lin = lambda q: (q[:, 0].astype(np.int64) * D[1] + q[:, 1]) * D[2] + q[:, 2]
+    bl = lambda q: (q[:, 0].astype(np.int64) * (n[1] + 2) + q[:, 1]) * (n[2] + 2) + q[:, 2]
+    ev = lambda I: np.concatenate([F(lo + I[i:i + 1000000] * h) for i in range(0, len(I), 1000000)]).astype(np.float32)
+    N27 = np.array([[x, y, z] for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if x or y or z])
+    have, Is, vs, new = np.unique(bl(G)), [], [], G
+    while len(new):
+        I = (new[:, None] * B + loc[None]).reshape(-1, 3)
+        v = ev(I)
+        Is.append(I)
+        vs.append(v)
+        # Les mélanges lissés gonflent |d| : on complète les blocs voisins de toute surface réellement rencontrée.
+        J = I[np.abs(v) < h * 2.2]
+        k = np.empty(0, np.int64)
+        for o in N27:
+            c = (J + o * 2) // B
+            k = np.union1d(k, np.unique(bl(c[np.all((c >= 0) & (c < n), 1)])))
+        k = np.setdiff1d(k, have)
+        have = np.union1d(have, k)
+        new = np.stack([k // (n[2] + 2) // (n[1] + 2), k // (n[2] + 2) % (n[1] + 2), k % (n[2] + 2)], 1)
+    I, val = np.vstack(Is), np.concatenate(vs)
     L = lin(I)
     o = np.argsort(L)
-    L, I = L[o], I[o]
-    val = np.concatenate([F(lo + I[i:i + 1000000] * h) for i in range(0, len(I), 1000000)]).astype(np.float32)
+    L, I, val = L[o], I[o], val[o]
 
     def find(q):
         k = np.searchsorted(L, q)
@@ -269,7 +286,7 @@ def nets(F, h=.005, B=4):
         quads.append(c4)
     Q = np.vstack(quads)
     # On jette les miettes.
-    A = sparse.coo_matrix((np.ones(len(Q) * 2), (np.r_[Q[:, 0], Q[:, 1]], np.r_[Q[:, 1], Q[:, 2]])), (len(V), len(V)))
+    A = sparse.coo_matrix((np.ones(len(Q) * 3), (np.r_[Q[:, 0], Q[:, 1], Q[:, 2]], np.r_[Q[:, 1], Q[:, 2], Q[:, 3]])), (len(V), len(V)))
     nc, lab = sparse.csgraph.connected_components(A, False)
     big = np.bincount(lab) > max(400, len(V) * .004)
     keep = big[lab]

@@ -44,6 +44,18 @@ class Leg:
 	var goal: Vector3
 	var up := 0.0
 	var grip := 0.0
+	var arm := false             # bras libre : ne porte pas, suit toujours goal
+
+## Une traîne : os qui suivent leur tête comme une chaîne posée au sol (jambes mortes, corde, voile).
+class Trail:
+	var bones: PackedInt32Array
+	var hub := 0
+	var r0: Array[Vector3]       # repos des articulations, bout compris
+	var len: PackedFloat32Array
+	var p: Array[Vector3]        # monde
+	var floor_y: PackedFloat32Array
+	var stiff := 0.6             # rappel vers la pose de repos (1/s)
+	var ready := false
 
 ## Ressort amorti (échine, tête, poids).
 class Spring:
@@ -66,6 +78,7 @@ var rest: Array[Vector3] = []
 var par := PackedInt32Array()
 var pose: Array[Transform3D] = []
 var legs: Array[Leg] = []
+var trails: Array[Trail] = []
 ## Chaîne centrale : bassin d'abord ; rot[i] = rotation locale demandée (degrés de liberté en radians).
 var spine := PackedInt32Array()
 var rot: Array[Vector3] = []
@@ -156,6 +169,18 @@ func backbone(names: Array) -> void:
 		spine.append(ix[n])
 		rot.append(Vector3.ZERO)
 
+## Bras ou jambe complète d'un corps humain : os nommés, doigts compris.
+func human_arm(s: String, hub_name: String, walk_: float, run_: float, lift_: float) -> Leg:
+	var f := []
+	var g := []
+	for i in 5:
+		f.append("doigt%d%s" % [i + 1, s])
+		g.append("griffe%d%s" % [i + 1, s])
+	return leg(["bras" + s, "avantbras" + s, "main" + s], hub_name, walk_, run_, lift_, f, g)
+
+func human_leg(s: String, hub_name: String, walk_: float, run_: float, lift_: float) -> Leg:
+	return leg(["cuisse" + s, "tibia" + s, "pied" + s], hub_name, walk_, run_, lift_, ["orteils" + s])
+
 func leg(names: Array, hub_name: String, walk_: float, run_: float, lift_: float, fingers := [], tips_ := []) -> Leg:
 	var l := Leg.new()
 	l.a = ix[names[0]]
@@ -184,6 +209,54 @@ func leg(names: Array, hub_name: String, walk_: float, run_: float, lift_: float
 	legs.append(l)
 	return l
 
+## tip : bout du dernier os au repos ; stiff : rappel vers la forme de repos.
+func trail(names: Array, hub_name: String, tip: Vector3, stiff := 0.6, clear := 0.0) -> Trail:
+	var r := Trail.new()
+	r.hub = ix[hub_name]
+	r.stiff = stiff
+	for n in names:
+		r.bones.append(ix[n])
+		r.r0.append(rest[ix[n]])
+	r.r0.append(tip)
+	for i in r.r0.size():
+		r.p.append(Vector3.ZERO)
+		r.floor_y.append(maxf(minf(r.r0[i].y, 0.10), clear))
+		if i > 0:
+			r.len.append(r.r0[i].distance_to(r.r0[i - 1]))
+	trails.append(r)
+	return r
+
+func _drag_trail(r: Trail, dt: float) -> void:
+	var g := global_transform
+	var hub := pose[r.hub]
+	var n := r.p.size()
+	var ground := g.origin.y
+	if r.ready and r.p[0].distance_to(g * (hub * (r.r0[0] - rest[r.hub]))) > 1.5:
+		r.ready = false
+	r.p[0] = g * (hub * (r.r0[0] - rest[r.hub]))
+	var back := 1.0 - exp(-r.stiff * dt)
+	for i in range(1, n):
+		var home := g * (hub * (r.r0[i] - rest[r.hub]))
+		var q := r.p[i] if r.ready else home
+		q = q.lerp(Vector3(home.x, q.y, home.z), back)
+		q.y = maxf(q.y - 3.2 * dt, ground + r.floor_y[i])
+		var d := q - r.p[i - 1]
+		var l := r.len[i - 1]
+		# Le sol porte : si la longueur manque, on s'étale à plat plutôt que de s'enfoncer.
+		var dy := clampf(d.y, -l * 0.98, l * 0.98)
+		var flat := Vector3(d.x, 0, d.z)
+		if flat.length_squared() < 1e-6:
+			flat = g.basis.z
+		q = r.p[i - 1] + flat.normalized() * sqrt(l * l - dy * dy) + Vector3(0, dy, 0)
+		r.p[i] = q
+	r.ready = true
+	var base := hub.basis
+	for i in r.bones.size():
+		var a := _inv * r.p[i]
+		var b := _inv * r.p[i + 1]
+		base = _aim(base, r.r0[i + 1] - r.r0[i], b - a)
+		pose[r.bones[i]] = Transform3D(base, a)
+
 # --- Interface --------------------------------------------------------------------------------------
 
 func animate(delta: float, speed: float, phase: float, _clock: float, fright := 0.0, lean := 0.0, bank := 0.0) -> void:
@@ -197,6 +270,8 @@ func animate(delta: float, speed: float, phase: float, _clock: float, fright := 
 	_core(dt, lean, bank)
 	for l in legs:
 		_limb(l, dt)
+	for r in trails:
+		_drag_trail(r, dt)
 	_extra(dt)
 	for i in pose.size():
 		skel.set_bone_pose(i, pose[i])
@@ -275,6 +350,9 @@ func _measure(dt: float, speed: float) -> void:
 	in_air = move_toward(in_air, 1.0 if _fall > 0.04 else 0.0, dt * 7.0)
 	mov = move_toward(mov, 1.0 if spd > 0.25 else 0.0, dt * 5.0)
 	run_k = lerpf(run_k, smoothstep(run_at * 0.55, run_at * 1.15, spd), 1.0 - exp(-6.0 * dt))
+	for m in mats:
+		if m.shader == CLOTH:
+			m.set_shader_parameter("drag", _drag)
 	_drag = _drag.lerp((-lvel * 0.10).limit_length(0.7) + Vector3(yaw_rate * 0.05, 0, 0), 1.0 - exp(-5.0 * dt))
 
 # --- Humeurs : souffle, spasmes, gestes ------------------------------------------------------------------
@@ -311,7 +389,7 @@ func _moods(dt: float) -> void:
 			gest_d = {"snap": 0.9, "tilt": 2.6, "sniff": 2.2, "sag": 1.8, "paw": 1.6, "shudder": 0.8}[gest] * _rng.randf_range(0.8, 1.3)
 			if gest == "paw" and legs.size():
 				var l: Leg = legs[_rng.randi() % legs.size()]
-				if not l.swing and strike_t < 0.0:
+				if not l.arm and not l.swing and strike_t < 0.0:
 					_lift_off(l)
 
 ## Enveloppe d'un geste : montée brusque ou lente, tenue, retour.
@@ -353,6 +431,10 @@ func _gait(dt: float, speed: float) -> void:
 	var half := vel * duty * period * 0.5
 	var hk := hit_curve()
 	for l in legs:
+		if l.arm:
+			_reach(l, hk.y)
+			l.local = l.goal
+			continue
 		var f := fposmod(cyc + lerpf(l.walk, l.run, run_k), 1.0)
 		var home := l.foot0.rotated(Vector3.UP, clampf(yaw_rate * 0.10, -0.35, 0.35))
 		if l.swing:
@@ -414,14 +496,17 @@ func _gait(dt: float, speed: float) -> void:
 func load_shift() -> Vector3:
 	var c := Vector3.ZERO
 	var n := 0.0
-	for l in legs:
-		var w := 1.0 - l.up * 0.85
-		c += (l.local - l.foot0 * 0.0) * w
-		n += w
 	var h := Vector3.ZERO
+	var m := 0
 	for l in legs:
+		if l.arm:
+			continue
+		var w := 1.0 - l.up * 0.85
+		c += l.local * w
+		n += w
 		h += l.foot0
-	return c / maxf(n, 0.01) - h / legs.size()
+		m += 1
+	return c / maxf(n, 0.01) - h / maxi(m, 1)
 
 func _core(dt: float, lean: float, bank: float) -> void:
 	_shape(dt)

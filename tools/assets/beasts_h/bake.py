@@ -41,7 +41,14 @@ def decimate(v, f, count, keep=None, sym=False):
         m.vertex_group_factor = 6.
     V, F = _eval(ob)
     bpy.data.objects.remove(ob)
-    return V, F
+    # Doublons et triangles nuls retirés.
+    k = np.sort(F, 1)
+    ok = (k[:, 0] != k[:, 1]) & (k[:, 1] != k[:, 2])
+    _, i, c = np.unique(k, axis=0, return_index=True, return_counts=True)
+    ok &= np.isin(np.arange(len(F)), i[c == 1])
+    F = F[ok]
+    u, inv = np.unique(F, return_inverse=True)
+    return V[u], inv.reshape(-1, 3)
 
 
 def me_co(me):
