@@ -354,11 +354,13 @@ static func _pit(w, rng: RandomNumberGenerator, c: Vector3) -> void:
 		var a := TAU * k / 4.0 + .35
 		var from := Vector3(cos(a) * 11.4, 3.6, sin(a) * 11.4)
 		var to := Vector3(cos(a) * 3.0, .15, sin(a) * 3.0)
-		var n := 30
+		var n := 44
+		var hang := func(t: float) -> Vector3: return from.lerp(to, t) - Vector3.UP * sin(PI * t) * 1.1
 		for i in n:
-			var t := (i + .5) / n
-			var p := from.lerp(to, t) - Vector3.UP * sin(PI * t) * 1.1
-			w.p("wheel", p, Vector3(.2, .05, .34), IRON, Vector3((i % 2) * PI * .5, -a + PI * .5, .4))
+			var p: Vector3 = hang.call((i + .5) / n)
+			var dir: Vector3 = (hang.call((i + 1.0) / n) - hang.call(float(i) / n))
+			var turn := Basis.looking_at(dir.normalized(), Vector3.UP) * Basis(Vector3.BACK, (i % 2) * PI * .5)
+			w.p("wheel", p, Vector3(.15, .045, dir.length() * 1.35), IRON, turn.get_euler())
 	w.frame = Transform3D.IDENTITY
 
 static func _drowned(w, rng: RandomNumberGenerator, c: Vector3) -> void:

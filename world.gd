@@ -463,7 +463,7 @@ func forest():
 				if absf(x)<8 and z< -33:continue
 			var pt:=Vector3(x,0,z)
 			if pt.distance_to(LAKE)<10:continue
-			if lair_clearing(pt) or place_clearing(pt) or village_clearing(pt) or (manor_site and absf(x) < 12.5 and z > 35.5 and z < 57.0) or (wide and maxf(absf(x),absf(z)) >= 56.0):
+			if lair_clearing(pt) or place_clearing(pt) or village_clearing(pt) or (manor_site and absf(x) < 12.5 and z > 35.5 and z < 57.0) or (wide and (maxf(absf(x),absf(z)) >= 56.0 or minf(absf(x),absf(z)) < 5.3)):
 				# Mêmes tirages qu'un arbre planté : le reste de la forêt ne bouge pas.
 				rng.randf_range(7,18)
 				rng.randi()
