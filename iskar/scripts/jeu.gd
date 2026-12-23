@@ -364,6 +364,8 @@ func _clous_(dt: float) -> void:
 # ---------- Qualité ----------
 func qualite() -> void:
 	var q: int = Etat.opt["qualite"]; get_viewport().scaling_3d_scale = [0.62, 0.8, 1.0][q]; monde.soleil.directional_shadow_max_distance = [55.0, 100.0, 150.0][q]; monde.env.glow_enabled = q > 0; get_viewport().msaa_3d = Viewport.MSAA_2X if q == 2 else Viewport.MSAA_DISABLED; get_viewport().mesh_lod_threshold = [5.0, 3.0, 1.5][q]; get_viewport().positional_shadow_atlas_size = 0; monde.env.adjustment_brightness = Etat.opt["lumiere"]
+	for o in get_tree().get_nodes_in_group("ornements"): o.visibility_range_end = [48.0, 72.0, 105.0][q] + 14.0
+	monde.brins.multimesh.visible_instance_count = int(monde.brins.multimesh.instance_count * [0.45, 0.75, 1.0][q]); monde.gazon.multimesh.visible_instance_count = int(monde.gazon.multimesh.instance_count * [0.5, 0.8, 1.0][q])
 ## Baisse la résolution 3D si l'appareil peine, la remonte s'il respire.
 func _adapter(dt: float) -> void:
 	if fige_qualite: return

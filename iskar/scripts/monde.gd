@@ -17,10 +17,14 @@ var env: Environment
 var ciel: ShaderMaterial
 var dome: MeshInstance3D
 var herbe: MultiMeshInstance3D
+var brins: MultiMeshInstance3D
+var gazon: MultiMeshInstance3D
 var heure := 9.5
 var fige := false
 var orage := 0.0
 var batiments := []        # {pos, mm, i, xf, l, p, h, corps, pv, chute}
+const DETAIL := 85.0
+var _bforme := {}
 var _bmesh := {}
 var _maj := 0.0
 var eau: MeshInstance3D
@@ -100,11 +104,18 @@ func _mer() -> void:
 	eau = MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2(5200, 5200); p.subdivide_depth = 90; p.subdivide_width = 90; eau.mesh = p; var m := ShaderMaterial.new(); m.shader = load("res://shaders/eau.gdshader"); var demi := Image.create_from_data(N, N, false, Image.FORMAT_RF, rel.to_byte_array()); demi.convert(Image.FORMAT_RH); m.set_shader_parameter("relief", ImageTexture.create_from_image(demi)); m.set_shader_parameter("bruit", load("res://tex/clouds.png")); eau.material_override = m; eau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(eau)
 
 func _bat(g: int, x: float, z: float, rot: float, sy := 1.0, style := -1) -> void:
-	if not _bmesh.has(g): _bmesh[g] = Batiments.genre(g)
-	var b: Array = _bmesh[g]; var r := RandomNumberGenerator.new(); r.seed = int(x * 31 + z * 77) + 5
-	var st: int = style if style >= 0 else [1, 4, 1, 0, 3, 2, 2, 4, 5, 1, 5, 4, 1, 5][mini(g, 13)]
-	if style < 0 and g in [5, 6] and r.randf() < 0.35: st = 0
+	if not _bmesh.has(g): var fa: ArrayMesh = load("res://models/bat/f%d.res" % g); var di: Array = fa.get_meta("dim"); _bmesh[g] = [fa, di[0], di[1], di[2], di[3], load("res://models/bat/d%d.res" % g)]
+	var b: Array = _bmesh[g]; var r := RandomNumberGenerator.new(); r.seed = int(x * 31 + z * 77) + 5; var st: int = style if style >= 0 else b[4]; sy = snappedf(clampf(sy, 0.88, 1.12), 0.12)
 	batiments.append({"g": g, "pos": Vector3(x, h(x, z) - 0.3, z), "rot": rot, "sy": sy, "cd": Color(st / 5.0, r.randf(), 0, 0), "l": b[1], "p": b[2], "h": b[3] * sy, "pv": 220.0 + b[3] * sy * 9.0, "chute": -1.0})
+## Volume solide d'un immeuble : sa vraie silhouette, retraits et toitures compris.
+func _corps(b: Dictionary) -> void:
+	var k := "%d_%.2f" % [b["g"], b["sy"]]
+	if not _bforme.has(k): var f2: PackedVector3Array = _bmesh[b["g"]][0].get_faces(); var u := PackedVector3Array(); u.resize(f2.size()); _remplir(f2, u, b["sy"]); var cs := ConcavePolygonShape3D.new(); cs.backface_collision = true; cs.set_faces(u); _bforme[k] = cs
+	var s := StaticBody3D.new(); var c := CollisionShape3D.new(); c.shape = _bforme[k]; s.add_child(c); s.position = b["pos"]; s.rotation.y = b["rot"]; s.collision_layer = 1; add_child(s); s.set_meta("bat", b); b["corps"] = s
+func _remplir(a: PackedVector3Array, u: PackedVector3Array, sy: float) -> void:
+	for i in a.size(): u[i] = Vector3(a[i].x, a[i].y * sy, a[i].z)
+func poser(b: Dictionary, x: Transform3D) -> void: b["mm"].set_instance_transform(b["i"], x); if b["det"]: b["det"].transform = x
+func noircir(b: Dictionary) -> void: b["mm"].set_instance_custom_data(b["i"], b["cd"]); if b["det"]: b["det"].multimesh.set_instance_custom_data(0, b["cd"])
 func _ville() -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 42; var lamp := []; var arb := []
 	_bat(13, TOUR.x, TOUR.y, 0.0)
@@ -116,14 +127,15 @@ func _ville() -> void:
 				for k in 16: arb.append([Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.75, 1.15)), sol(Vector3(c.x + r.randf_range(-26, 26), 0, c.y + r.randf_range(-26, 26)))), 3 + r.randi() % 2, _vert(r)])
 				_bat(11, c.x, c.y, 0.0) if r.randf() < 0.3 else null; continue
 			if d < 175:
-				var g: int = [0, 1, 3, 12, 10, 9, 2][r.randi() % 7]
+				var g: int = [0, 1, 3, 12, 10, 9, 2, 17][(i * 3 + j * 5 + 40) % 8]
 				_bat(g, c.x - 15, c.y - 14, PI / 2 * (r.randi() % 4), r.randf_range(0.85, 1.15))
-				_bat([8, 2, 4, 5][r.randi() % 4], c.x + 16, c.y - 15, PI / 2 * (r.randi() % 4), r.randf_range(0.8, 1.1)); _bat([4, 5, 6, 11][r.randi() % 4], c.x - 15, c.y + 16, PI / 2 * (r.randi() % 4)); _bat([8, 0, 2, 6][r.randi() % 4], c.x + 16, c.y + 16, PI / 2 * (r.randi() % 4), r.randf_range(0.6, 1.0))
-			elif r.randf() < 0.2:
+				_bat([8, 2, 14, 5, 17][r.randi() % 5], c.x + 16, c.y - 15, PI / 2 * (r.randi() % 4), r.randf_range(0.8, 1.1)); _bat([4, 5, 6, 15, 14][r.randi() % 5], c.x - 15, c.y + 16, PI / 2 * (r.randi() % 4)); _bat([8, 0, 2, 6, 15][r.randi() % 5], c.x + 16, c.y + 16, PI / 2 * (r.randi() % 4), r.randf_range(0.6, 1.0))
+			elif (i == -3 and j == 0) or (i == 2 and j == -3): _bat(16, c.x, c.y, PI / 2 * (r.randi() % 4))
+			elif r.randf() < 0.14:
 				_bat(7, c.x, c.y, PI / 2 * (r.randi() % 4), r.randf_range(0.6, 1.0)); _bat(11, c.x + 0.0, c.y + 0.0, 0.0, 0.7) if false else null
 			else:
 				for q in [Vector2(-15.5, -15.5), Vector2(15.5, -15.5), Vector2(-15.5, 15.5), Vector2(15.5, 15.5)]:
-					if r.randf() < 0.93: _bat([5, 6, 5, 6, 4, 8 if d < 260 else 5][r.randi() % 6], c.x + q.x, c.y + q.y, PI / 2 * (r.randi() % 4), r.randf_range(0.85, 1.1))
+					if r.randf() < 0.93: _bat([5, 6, 15, 14, 4, 8 if d < 260 else 5, 6, 14][r.randi() % 8], c.x + q.x, c.y + q.y, PI / 2 * (r.randi() % 4), r.randf_range(0.85, 1.1))
 	for i in range(-4, 5):
 		for j in range(-9, 10):
 			for s in [-1, 1]:
@@ -137,13 +149,14 @@ func _ville() -> void:
 	var fl := Objets.foule("lampadaire", lamp, [], 260.0, true); add_child(fl); for k in lamp.size(): _metal("lampadaire", lamp[k], [], fl.multimesh, k)
 	Arbres.planter(self, arb)
 	# Un MultiMesh par genre et par quartier
-	var par := {}; var fm := _matiere("facade"); _photos(fm); fm.set_shader_parameter("enseignes", load("res://tex/enseignes.png"))
+	var par := {}; var fm := _matiere("facade"); _photos(fm); var dt := _matiere("detail"); _photos(dt); fm.set_shader_parameter("enseignes", load("res://tex/enseignes.png"))
 	for b in batiments: var k := "%d_%d_%d" % [b["g"], signf(b["pos"].x), signf(b["pos"].z)]; par.get_or_add(k, []).append(b)
 	for k in par:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true; mm.mesh = _bmesh[par[k][0]["g"]][0]; mm.instance_count = par[k].size(); var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = fm; add_child(o)
 		for i in par[k].size():
 			var b: Dictionary = par[k][i]; b["mm"] = mm; b["i"] = i; b["xf"] = Transform3D(Basis(Vector3.UP, b["rot"]) * Basis.from_scale(Vector3(1, b["sy"], 1)), b["pos"]); mm.set_instance_transform(i, b["xf"]); mm.set_instance_custom_data(i, b["cd"]); mm.set_instance_color(i, Color.WHITE)
-			b["corps"] = bloc(b["pos"] + Vector3(0, b["h"] / 2, 0), Vector3(b["l"], b["h"], b["p"]), b["rot"]); b["corps"].set_meta("bat", b)
+			_corps(b); var de: Mesh = _bmesh[b["g"]][5]; b["det"] = null
+			if de.get_surface_count() > 0: var dm := MultiMesh.new(); dm.transform_format = MultiMesh.TRANSFORM_3D; dm.use_custom_data = true; dm.use_colors = true; dm.mesh = de; dm.instance_count = 1; dm.set_instance_transform(0, Transform3D.IDENTITY); dm.set_instance_custom_data(0, b["cd"]); dm.set_instance_color(0, Color.WHITE); var dn := MultiMeshInstance3D.new(); dn.multimesh = dm; dn.material_override = dt; dn.transform = b["xf"]; dn.visibility_range_end = DETAIL + b["l"]; dn.visibility_range_end_margin = 4.0; dn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; dn.add_to_group("ornements"); add_child(dn); b["det"] = dn
 func _vert(r: RandomNumberGenerator) -> Color: return Color(0.5, 0.5, 0.5).lerp(Color(0.66, 0.55, 0.36), r.randf() * 0.5) * r.randf_range(0.85, 1.2)
 ## Rue vivante : voitures garées, feux, bancs, corbeilles, bornes, kiosques, alignements d'arbres ; tout métal se prend.
 func _mobilier(r: RandomNumberGenerator, arb: Array) -> void:
@@ -169,27 +182,34 @@ func bloc(c: Vector3, t: Vector3, rot := 0.0) -> StaticBody3D:
 ## Dégâts d'un immeuble ; s'écroule à zéro. Renvoie vrai s'il tombe.
 func frapper(b: Dictionary, deg: float) -> bool:
 	if b["chute"] >= 0: return false
-	b["pv"] -= deg; var cd: Color = b["cd"]; cd.b = clampf(1.0 - b["pv"] / (220.0 + b["h"] * 9.0), 0, 1); b["cd"] = cd; b["mm"].set_instance_custom_data(b["i"], cd)
+	b["pv"] -= deg; var cd: Color = b["cd"]; cd.b = clampf(1.0 - b["pv"] / (220.0 + b["h"] * 9.0), 0, 1); b["cd"] = cd; noircir(b)
 	if b["pv"] <= 0: b["chute"] = 0.0; b["corps"].queue_free(); return true
 	return false
 func restaurer(sans_tour: bool) -> void:
 	for m in metaux: m.revenir()
 	for b in batiments:
 		if b["chute"] >= 0 or b["pv"] < 220.0 + b["h"] * 9.0:
-			if b["chute"] >= 0: b["corps"] = bloc(b["pos"] + Vector3(0, b["h"] / 2, 0), Vector3(b["l"], b["h"], b["p"]), b["rot"]); b["corps"].set_meta("bat", b)
-			b["chute"] = -1.0; b["pv"] = 220.0 + b["h"] * 9.0; b["cd"].b = 0.0; b["mm"].set_instance_custom_data(b["i"], b["cd"]); b["mm"].set_instance_transform(b["i"], b["xf"])
-		if sans_tour and b["g"] == 13: b["chute"] = 99.0; b["corps"].queue_free(); b["mm"].set_instance_transform(b["i"], Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -80, 0)))
+			if b["chute"] >= 0: _corps(b)
+			b["chute"] = -1.0; b["pv"] = 220.0 + b["h"] * 9.0; b["cd"].b = 0.0; noircir(b); poser(b, b["xf"])
+		if sans_tour and b["g"] == 13: b["chute"] = 99.0; b["corps"].queue_free(); poser(b, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -80, 0)))
 ## Le ciel et l'herbe suivent la caméra, en jeu comme pendant les films.
 func suivre() -> void:
 	var c := get_viewport().get_camera_3d()
-	if c: dome.global_position = Vector3(c.global_position.x, 0, c.global_position.z); herbe.material_override.set_shader_parameter("centre", c.global_position - c.global_basis.z * 14.0); herbe.visible = c.global_position.y < h(c.global_position.x, c.global_position.z) + 45 and c.global_position.y > -50
+	if c:
+		var o := c.global_position; var av := -c.global_basis.z; var pl := Vector3(av.x, 0, av.z).normalized(); dome.global_position = Vector3(o.x, 0, o.z); var y := o.y - h(o.x, o.z); herbe.material_override.set_shader_parameter("centre", o + pl * 24.0); herbe.material_override.set_shader_parameter("oeil", o); var pre := _pre(o); herbe.visible = y < 45 and o.y > -50 and pre; gazon.material_override.set_shader_parameter("haute", 1.0 - smoothstep(6.0, 22.0, y)); gazon.visible = herbe.visible and y < 22; gazon.material_override.set_shader_parameter("centre", o + pl * 29.0); gazon.material_override.set_shader_parameter("oeil", o); brins.visible = y < 12 and herbe.visible; if not brins.visible: return
+		var mb: ShaderMaterial = brins.material_override; mb.set_shader_parameter("centre", o + pl * 7.2); mb.set_shader_parameter("oeil", o); if Jeu.moi and Jeu.moi.joueur: mb.set_shader_parameter("pas", Jeu.moi.joueur.global_position)
+## Y a-t-il de l'herbe autour ? (campagne, ou square à moins de 40 m)
+func _pre(o: Vector3) -> bool:
+	if Vector2(o.x, o.z).length() > 372: return true
+	for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: var i := int(floor((o.x + q.x * 34) / 80)); var j := int(floor((o.z + q.y * 34) / 80)); var d := Vector2((i + 0.5) * 80, (j + 0.5) * 80).length(); if (i * 7 + j * 13) % 11 == 0 and d > 100 and d <= 325: return true
+	return false
 func _process(dt: float) -> void:
 	regler(dt); _repousse(); suivre()
 	for b in batiments:
 		if b["chute"] >= 0 and b["chute"] < 6.0:
 			b["chute"] += dt; var t: float = b["chute"]; var k := minf(1.0, t * t / 14.0); var x: Transform3D = b["xf"]; x.basis = Basis(Vector3(1, 0, 0.4).normalized(), k * 0.3) * x.basis; x.origin += Vector3(sin(t * 31) * 0.25, -(b["h"] + 2) * k, cos(t * 27) * 0.25)
 			if t >= 6.0: x = x.scaled_local(Vector3.ONE * 0.001)
-			b["mm"].set_instance_transform(b["i"], x)
+			poser(b, x)
 
 func _metal(g: String, x: Transform3D, corps: Array, mm: MultiMesh = null, i := -1, noeud: Node3D = null, col := Color(0.5, 0.5, 0.5), k := 1.0) -> Metal:
 	var m := Metal.creer(g, x, corps, col, k); m.mm = mm; m.i = i; m.noeud = noeud; metaux.append(m); return m
@@ -268,4 +288,4 @@ func _nature() -> void:
 		if Vector2(x + 520, z + 560).length() < 100 or Vector2(x + 250, z + 762).length() < 50 : continue
 		var s := r.randf_range(0.62, 1.12); var fe: bool = c.r < 0.1 and y < 60 and sin(x * 0.009 + 2.0) + sin(z * 0.012) > 0.35 and r.randf() < 0.8
 		var te := (_vert(r) if fe else Color(0.5, 0.5, 0.5) * r.randf_range(0.75, 1.25)).lerp(Color(1.5, 1.7, 1.9), c.r * 0.35); l.append([Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * r.randf_range(0.9, 1.15), s)), Vector3(x, y - 0.2, z)), (3 + r.randi() % 2) if fe else r.randi() % 3, te]); n += 1
-	Arbres.planter(self, l); herbe = Arbres.herbe(tex_relief); add_child(herbe)
+	Arbres.planter(self, l); herbe = Arbres.herbe(tex_relief); add_child(herbe); brins = Arbres.brins(tex_relief); add_child(brins); gazon = Arbres.gazon(tex_relief); add_child(gazon)

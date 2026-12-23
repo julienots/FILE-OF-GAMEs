@@ -76,7 +76,7 @@ static func fissure(pos: Vector3, r: float, chaud := 1.0, d := 9.0) -> void:
 ## Mur du son : cônes de vapeur le long de la course.
 static func bang(pos: Vector3, dir: Vector3) -> void:
 	var u := dir.normalized(); for i in 3: anneau(pos - u * (1.0 + i * 1.6), 7.0 - i * 1.5, Color(0.95, 0.97, 1.0), 0.45 + 0.12 * i, u)
-	distord(pos, 11.0, 0.5); gerbe("neige", pos - u * 2.0, 1.4); secouer(0.7); Son.joue("explosion", -5, 1.7); Son.joue("tonnerre", -3, 1.3); Etat.vibrer(180)
+	distord(pos, 9.0, 0.26); gerbe("neige", pos - u * 2.0, 1.4); secouer(0.7); Son.joue("explosion", -5, 1.7); Son.joue("tonnerre", -3, 1.3); Etat.vibrer(180)
 ## Onde de choc qui déforme l'image.
 static func distord(pos: Vector3, r: float, d := 0.5) -> void:
 	if moi == null or Etat.opt["qualite"] == 0: return

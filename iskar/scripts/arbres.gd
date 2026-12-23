@@ -51,12 +51,29 @@ static func planter(parent: Node3D, l: Array, ombre := true) -> void:
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.5, 0, 0), Vector3(0.5, 0, 0), Vector3(-0.5, 1, 0), Vector3(0.5, 1, 0)]); a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]); a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 0)]); a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 1, 1, 2, 3]); var c := ArrayMesh.new(); c.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); c.custom_aabb = AABB(Vector3(-8, 0, -8), Vector3(16, 17, 16))
 	for k in loin: var i := _foule(loin[k], c, _mi); i.visibility_range_end = 1500; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(i)
 static func _foule(l: Array, me: Mesh, mat: Material) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.instance_count = l.size()
-	for i in l.size(): mm.set_instance_transform(i, l[i][0]); var c: Color = l[i][2]; c.a = l[i][1] / 8.0; mm.set_instance_custom_data(i, c)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true; mm.mesh = me; mm.instance_count = l.size() # sans couleurs d'instance, celles du maillage arrivent à zéro
+	for i in l.size(): mm.set_instance_color(i, Color.WHITE); mm.set_instance_transform(i, l[i][0]); var c: Color = l[i][2]; c.a = l[i][1] / 8.0; mm.set_instance_custom_data(i, c)
 	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = mat; return o
-static func herbe(relief: Texture2D, n := 7800) -> MultiMeshInstance3D:
+static func herbe(relief: Texture2D, n := 5000) -> MultiMeshInstance3D:
 	var m := M.new(); for i in 2: var an := i * PI / 2 + 0.3; var x := Vector3(cos(an), 0, sin(an)) * 0.42; var o := m.v.size(); m.p(-x, Vector3.UP, Vector2(0, 1), Color.WHITE); m.p(x, Vector3.UP, Vector2(1, 1), Color.WHITE); m.p(-x + Vector3.UP, Vector3.UP, Vector2(0, 0), Color.WHITE); m.p(x + Vector3.UP, Vector3.UP, Vector2(1, 0), Color.WHITE); m.ix.append_array([o, o + 2, o + 1, o + 1, o + 2, o + 3])
 	var r := RandomNumberGenerator.new(); r.seed = 4; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m.fin(); mm.instance_count = n
-	for i in n: mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.74, 0.66, 0.74) * r.randf_range(0.5, 1.0)), Vector3(r.randf() * 44, 0, r.randf() * 44))); mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf()))
+	for i in n: mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.74, 0.66, 0.74) * r.randf_range(0.5, 1.0)), Vector3(r.randf() * 60, 0, r.randf() * 60))); mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf()))
 	var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/herbe.gdshader"); mt.set_shader_parameter("relief", relief); mt.set_shader_parameter("biomes", load("res://tex/biomes.png")); mt.set_shader_parameter("feuilles", load("res://tex/feuillage.png")); mt.set_shader_parameter("bruit", load("res://tex/clouds.png"))
+	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = mt; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.custom_aabb = AABB(Vector3(-3000, -200, -3000), Vector3(6000, 800, 6000)); return o
+## Brins près de la caméra : touffes de neuf lames courbes.
+static func brins(relief: Texture2D, n := 6400) -> MultiMeshInstance3D:
+	var m := M.new(); var r := RandomNumberGenerator.new(); r.seed = 11
+	for i in 9:
+		var an := r.randf() * TAU; var d := Vector3(cos(an), 0, sin(an)); var H := r.randf_range(0.13, 0.36); var co := r.randf_range(0.15, 0.75) * H; var k := Color(r.randf(), r.randf(), r.randf()); var o := m.v.size()
+		for q in [[0.0, 0.0], [0.0, 1.0], [0.55, 0.0], [0.55, 1.0], [1.0, 0.5]]: var t: float = q[0]; m.p(d * co * t * t + Vector3.UP * H * (t - 0.16 * t * t * co / H), (d - Vector3.UP * 0.0), Vector2(q[1], t), k)
+		m.ix.append_array([o, o + 2, o + 1, o + 1, o + 2, o + 3, o + 2, o + 4, o + 3])
+	return _tapis("brins", m.fin(), relief, r, n, 19.0)
+static func gazon(relief: Texture2D, n := 5200) -> MultiMeshInstance3D:
+	var m := M.new(); var r := RandomNumberGenerator.new(); r.seed = 12
+	for i in 3: var an := i * PI / 3; var x := Vector3(cos(an), 0, sin(an)) * 0.62; var no := Vector3(-sin(an), 0, cos(an)) * 0.16 * (i - 1); var o := m.v.size(); m.p(-x + no, Vector3.UP, Vector2(0, 1), Color.WHITE); m.p(x + no, Vector3.UP, Vector2(1, 1), Color.WHITE); m.p(-x + no + Vector3.UP * 0.46, Vector3.UP, Vector2(0, 0), Color.WHITE); m.p(x + no + Vector3.UP * 0.46, Vector3.UP, Vector2(1, 0), Color.WHITE); m.ix.append_array([o, o + 2, o + 1, o + 1, o + 2, o + 3])
+	var g := _tapis("gazon", m.fin(), relief, r, n, 72.0); g.material_override.set_shader_parameter("gazon", load("res://tex/gazon.png")); return g
+static func _tapis(sh: String, me: Mesh, relief: Texture2D, r: RandomNumberGenerator, n: int, cote: float) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true; mm.mesh = me; mm.instance_count = n
+	for i in n: mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.75, 1.2)), Vector3(r.randf() * cote, 0, r.randf() * cote))); mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf())); mm.set_instance_color(i, Color.WHITE)
+	var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/%s.gdshader" % sh); mt.set_shader_parameter("relief", relief); mt.set_shader_parameter("biomes", load("res://tex/biomes.png")); mt.set_shader_parameter("bruit", load("res://tex/clouds.png")); mt.set_shader_parameter("cote", cote)
 	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = mt; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.custom_aabb = AABB(Vector3(-3000, -200, -3000), Vector3(6000, 800, 6000)); return o

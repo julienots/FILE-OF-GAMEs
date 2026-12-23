@@ -1,0 +1,26 @@
+shader_type spatial;
+render_mode cull_disabled;
+// Suite des brins au-delà de quelques mètres : rideaux de lames fines, même vent, mêmes teintes.
+#include "parc.gdshaderinc"
+uniform highp sampler2D relief : filter_nearest, repeat_disable;
+uniform sampler2D biomes : filter_linear, repeat_disable;
+uniform sampler2D bruit : filter_linear_mipmap, repeat_enable;
+uniform sampler2D gazon : filter_linear_mipmap, repeat_disable;
+uniform vec3 centre;
+uniform vec3 oeil;
+uniform float cote = 72.0;
+uniform float haute = 1.0;
+global uniform vec4 souffle;
+varying vec3 te;
+varying float pq;
+float hh(ivec2 p){ return texelFetch(relief, clamp(p, ivec2(0), ivec2(512)), 0).r; }
+void vertex(){
+	vec2 b = MODEL_MATRIX[3].xz; vec2 x = b + floor((centre.xz - b) / cote + 0.5) * cote; vec4 r = INSTANCE_CUSTOM; vec4 bi = textureLod(biomes, (x + 1026.0) / 2052.0, 0.0);
+	vec2 q = (x + 1024.0) / 4.0; ivec2 i = ivec2(floor(q)); vec2 f = fract(q); float a = hh(i), bb = hh(i + ivec2(1, 0)), c = hh(i + ivec2(0, 1)), e = hh(i + ivec2(1, 1)); bool ha = f.x > f.y; float g = ha ? a + (bb - a) * f.x + (e - bb) * f.y : a + (e - c) * f.x + (c - a) * f.y; vec2 pe = ha ? vec2(bb - a, e - bb) : vec2(e - c, c - a); pe *= 0.25;
+	float n1 = textureLod(bruit, x * 0.019, 0.0).r, n2 = textureLod(bruit, x * 0.05 + 0.4, 0.0).r, n3 = textureLod(bruit, x * 0.0041 + 0.3, 0.0).r; float bois = sin(x.x * 0.017) + sin(x.y * 0.021 + 1.3) + sin((x.x + x.y) * 0.011) + (n1 - 0.5) * 1.6; float pa = parc(x); pq = pa;
+	float ok = max(step(bi.b, 0.03) * step(bi.g + r.r * 0.25, 0.45) * step(bi.r, 0.32 + r.g * 0.2) * smoothstep(0.20, 0.27, bi.a) * step(3.0, g), pa) * step(max(abs(pe.x), abs(pe.y)), 0.75);
+	float d = distance(x, centre.xz), de = distance(x, oeil.xz); float haut = mix(0.42, 1.0, smoothstep(0.30, 0.68, n2 * 0.7 + r.g * 0.3)) * (bois > 0.3 ? 0.55 : 1.0) * mix(1.0, 0.42, pa); float k = ok * smoothstep(cote * 0.5, cote * 0.36, d + r.a * 4.0) * haut * smoothstep(5.0, 10.0, de + r.b * 2.0) * haute;
+	vec3 v = mat3(MODEL_MATRIX) * (VERTEX * vec3(1.0, k, 1.0)); float ht = 1.0 - UV.y; vec3 w = vec3(x.x, g - 0.03, x.y) + v; w.y += dot(v.xz, pe); float fo = smoothstep(0.32, 0.72, textureLod(bruit, x * 0.013 - TIME * vec2(0.045, 0.021), 0.0).r); vec2 ve = vec2(0.90, 0.42) * (0.04 + 0.30 * fo) + sin(TIME * 3.7 + r.r * 40.0) * 0.03 * fo; float ds = distance(souffle.xyz, w); ve += normalize(w.xz - souffle.xz + 0.001) * souffle.w * smoothstep(22.0, 2.0, ds) * 0.9; float l = min(length(ve), 1.0); w.xz += ve * ht * k * 0.42; w.y -= v.y * l * l * 0.4; if (k < 0.04) w = vec3(x.x, -90.0, x.y);
+	vec3 vert = mix(vec3(0.115, 0.170, 0.036), vec3(0.200, 0.205, 0.062), smoothstep(0.35, 0.7, n3)); vert = mix(vert, vec3(0.085, 0.150, 0.030), pa * 0.6); te = vert * (0.85 + 0.35 * r.r + 0.25 * fo * ht); NORMAL = normalize(vec3(-pe.x, 1.0, -pe.y)); MODELVIEW_MATRIX = VIEW_MATRIX; MODELVIEW_NORMAL_MATRIX = mat3(VIEW_MATRIX); VERTEX = w;
+}
+void fragment(){ vec4 t = texture(gazon, UV); vec2 dx = dFdx(UV) * vec2(1024.0, 512.0), dy = dFdy(UV) * vec2(1024.0, 512.0); float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))); if (t.a * (1.0 + lod * 0.10) < 0.40) discard; float o = mix(0.62, 1.0, smoothstep(0.0, 0.6, 1.0 - UV.y)); vec3 c = mix(te, vec3(0.38, 0.32, 0.15), step(0.96, t.g) * (1.0 - pq * 0.8)) * (0.62 + t.r * 0.75); ALBEDO = c * o; ROUGHNESS = 0.6; SPECULAR = 0.2; BACKLIGHT = c * vec3(1.05, 1.15, 0.45) * (1.0 - UV.y) * 0.8; if (!FRONT_FACING) NORMAL = -NORMAL; }

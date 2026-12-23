@@ -35,7 +35,10 @@ func simuler(dt: float) -> void:
 	if not _pret or att[4].distance_to(_x[4]) > 4.0:
 		var ar := p.global_basis.z.normalized(); for j in R: for i in C: var q := att[i] + Vector3.DOWN * _ly * j + ar * (0.02 + 0.015 * j) + (att[i] - att[4]) * (0.09 * j); _x[j * C + i] = q; _o[j * C + i] = q
 		_pret = true
-	var v := (att[4] - _x[4]) / h; var g := Vector3(0, -9.5, 0) * h * h; var inv := p.sk.global_transform; var cap := [["neck_01", "pelvis", 0.150], ["pelvis", "pelvis", 0.165], ["thigh_l", "calf_l", 0.105], ["thigh_r", "calf_r", 0.105], ["calf_l", "foot_l", 0.085], ["calf_r", "foot_r", 0.085]]; var K := []
+	var v := (att[4] - _x[4]) / h; var vm := v.length(); if vm > 7.0:
+		var tr := v * h * (1.0 - 7.0 / vm - 0.0); for a in C * R: _x[a] += tr; _o[a] += tr # grande vitesse : la nappe est emportée, seul le vent relatif reste
+		v = v / vm * (7.0 + minf(vm - 7.0, 60.0) * 0.12)
+	var g := Vector3(0, -9.5, 0) * h * h; var inv := p.sk.global_transform; var cap := [["neck_01", "pelvis", 0.150], ["pelvis", "pelvis", 0.165], ["thigh_l", "calf_l", 0.105], ["thigh_r", "calf_r", 0.105], ["calf_l", "foot_l", 0.085], ["calf_r", "foot_r", 0.085]]; var K := []
 	for q in cap: K.append([inv * p.sk.get_bone_global_pose(p._b[q[0]]).origin, inv * p.sk.get_bone_global_pose(p._b[q[1]]).origin, q[2] * p.sk.motion_scale])
 	var sol := p.global_position.y + 0.03 if p.mode != "vol" else -1e9; var ve := Vector3(sin(_t * 0.7), 0, cos(_t * 0.53)) * 1.2 - v * 0.0; var am := exp(-1.9 * h); var frein := 1.0 - exp(-(1.1 + 0.05 * v.length()) * h)
 	for j in range(1, R):

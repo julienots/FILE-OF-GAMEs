@@ -1,5 +1,6 @@
 shader_type spatial;
 // Relief de l'île : matières photographiques par biome, mélangées par relief ; ville : bitume, dalles, bordures, flaques.
+#include "parc.gdshaderinc"
 uniform highp sampler2D relief : filter_nearest, repeat_disable;
 uniform sampler2D biomes : filter_linear, repeat_disable;
 uniform sampler2DArray matieres : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -34,12 +35,12 @@ void fragment(){
 	float bois = smoothstep(-0.25, 0.35, sin(x.x * 0.017) + sin(x.y * 0.021 + 1.3) + sin((x.x + x.y) * 0.011) + (g - 0.5) * 1.6) * 0.85;
 	float bord = smoothstep(3.2, 0.9, w.y + (g - 0.5) * 2.0);
 	b.a = route(x); float d = b.a * 32.0; float rt = (1.0 - smoothstep(4.9, 5.4, d + (g3 - 0.5) * 0.9)) * step(b.a, 0.98) * (1.0 - step(length(x), 372.0));
-	float batie = b.b, rr = length(x);
-	float sa = max(b.g, bord), nat = (1.0 - batie) * (1.0 - rt), acc = smoothstep(9.0, 5.0, d + g3 * 3.0) * (1.0 - step(rr, 372.0));
+	float pq = rt < 0.5 && b.b > 0.01 ? parc(x) : 0.0; float batie = b.b * (1.0 - pq), rr = length(x);
+	float sa = max(b.g, bord), nat = (1.0 - batie) * (1.0 - rt), acc = smoothstep(9.0, 5.0, d + g3 * 3.0) * (1.0 - step(rr, 372.0)); bois *= 1.0 - pq; sa *= 1.0 - pq;
 	// Naturel
 	if (nat > 0.01) {
 		float k = nat * (1.0 - pente);
-		vec3 th = mix(vec3(0.50, 0.80, 1.35), vec3(0.85, 0.88, 1.5), smoothstep(0.35, 0.7, g2)) * (0.80 + 0.45 * g);
+		vec3 th = mix(vec3(0.46, 0.66, 0.62), vec3(0.78, 0.76, 0.86), smoothstep(0.35, 0.7, g2)) * (0.80 + 0.45 * g);
 		couche(C, Nn, Q, 0.0, x / 6.1, dx / 6.1, dy / 6.1, k * (1.0 - sa) * (1.0 - ne) * (1.0 - bois) * (1.0 - acc), th, 0.9);
 		couche(C, Nn, Q, 1.0, x / 3.7, dx / 3.7, dy / 3.7, k * (1.0 - sa) * (1.0 - ne) * max(bois, acc), mix(vec3(0.44, 0.50, 0.48), vec3(0.50, 0.55, 0.58), acc) * (0.7 + 0.6 * g), 1.0);
 		couche(C, Nn, Q, 4.0, x / 6.7, dx / 6.7, dy / 6.7, k * sa * (1.0 - ne), vec3(0.50, 0.58, 0.72) * (0.72 + 0.5 * g) * mix(0.55, 1.0, smoothstep(0.3, 1.6, w.y)), 1.0);
