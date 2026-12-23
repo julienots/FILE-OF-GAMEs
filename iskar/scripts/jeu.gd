@@ -209,7 +209,8 @@ func _presenter(h: Heros, ligne: String, reponse := "") -> void:
 func _plan(D: float, f: Callable) -> void:
 	var t := 0.0; var c := joueur.cam; var g := randf() * 40; c.make_current()
 	while t < D and not hud.passer and en_jeu:
-		t += get_process_delta_time(); var q: Array = f.call(clampf(t / D, 0, 1)); var p: Vector3 = q[0]; p.y = maxf(p.y, monde.h(p.x, p.z) + 0.3); var s := fx.secousse * 0.08; c.global_position = p + Vector3(sin(t * 1.1 + g), sin(t * 1.4 + g * 2), 0) * 0.008 + Vector3(randf_range(-s, s), randf_range(-s, s), randf_range(-s, s)); c.look_at(q[1], Vector3.UP); c.fov = q[2]; await get_tree().process_frame
+		t += get_process_delta_time(); var q: Array = f.call(clampf(t / D, 0, 1)); var p: Vector3 = q[0]; p.y = maxf(p.y, monde.h(p.x, p.z) + 0.3); var s := fx.secousse * 0.08; c.global_position = p + Vector3(sin(t * 1.1 + g), sin(t * 1.4 + g * 2), 0) * 0.008 + Vector3(randf_range(-s, s), randf_range(-s, s), randf_range(-s, s)); c.look_at(q[1], Vector3.UP); c.fov = q[2]; var mp := p.distance_to(q[1]); FX.flou(c, mp, clampf((46.0 - c.fov) / 10.0, 0, 1) if mp < 3.0 else 0.0); await get_tree().process_frame
+	FX.flou(c)
 ## Mise à terre d'un héros : pris par son propre métal, soulevé, puis écrasé au sol.
 func _achever(h: Heros, id: int) -> void:
 	joueur.finir_cine(); joueur.actif = false; joueur.dep = Vector2.ZERO; joueur.monte = 0; joueur.tient_eclats = false; joueur.veut_bouclier = false; joueur.suivi = false; joueur.velocity = Vector3.ZERO; joueur.invul = 9; hud.afficher(false); hud.bandes(true); tirs.l.clear(); for e in joueur.tenus.duplicate(): if is_instance_valid(e): e.lacher()
@@ -253,6 +254,7 @@ func _final(id: int) -> void:
 	joueur.actif = true; joueur.suivi = true; joueur.cam.make_current(); hud.afficher(true); hud.bandes(false); joueur.pv = Etat.vie_max(); joueur.flux = Etat.flux_max(); joueur.cd.erase("meteore"); Son.mus("combat"); Son.dire("z6")
 	_tour = true; joueur.cd.erase("meteore"); joueur.flux = Etat.flux_max(); objectif("Vise la tour de Vael et déclenche MÉTÉORE", Vector3(Monde.TOUR.x, 90, Monde.TOUR.y)); hud.surligner("meteore"); _salves(id); await _tant(id, func(): return _tour); if id != _partie: return
 	hud.surligner(""); tirs.l.clear(); joueur.actif = false; hud.afficher(false); hud.bandes(true); await film.chute(); if id != _partie: return
+	if scene.has_node("Lena"): scene.get_node("Lena").queue_free()
 	await film.fin(); if id != _partie: return
 	_cacher_monument(false); Etat.atteindre(12); Etat.etape = 4; Etat.sauver(); final_en_cours = false; orage_force = false; _monde_ouvert(id, false)
 ## Dernier duel : l'arme de Vael a son pouvoir, et son sang.
@@ -386,10 +388,10 @@ func _circuler(dt: float) -> void:
 	if _tv < 0:
 		_tv = 0.7
 		if p.length() < VILLE_R + 40:
-			if nt < [6, 10, 13][Etat.opt["qualite"]] and bas: _auto_ville(p)
+			if nt < [6, 11, 15][Etat.opt["qualite"]] and bas: _auto_ville(p)
 		elif nt < 3: _auto_route(p)
 	if _tc < 0:
-		_tc = 0.5; if bas and p.length() < VILLE_R and civils.size() < [4, 8, 12][Etat.opt["qualite"]]:
+		_tc = 0.5; if bas and p.length() < VILLE_R and civils.size() < [5, 11, 17][Etat.opt["qualite"]]:
 			var i := clampi(roundi(p.x / 80) + randi_range(-1, 1), -4, 4); var t := p.y + randf_range(38, 80) * (1 if randf() < 0.5 else -1); var v := randf() < 0.5; if not v: i = clampi(roundi(p.y / 80) + randi_range(-1, 1), -4, 4); t = p.x + randf_range(38, 80) * (1 if randf() < 0.5 else -1)
 			var c := i * 80 + (9.7 if randf() < 0.5 else -9.7); var q := Vector2(c, t) if v else Vector2(t, c); if q.length() < 330 and q.length() > 84: var s := 1.0 if randf() < 0.5 else -1.0; var k := Civil.creer(monde.sol(Vector3(q.x, 0, q.y)), Vector2(0, s) if v else Vector2(s, 0)); scene.add_child(k); civils.append(k)
 func _auto_ville(p: Vector2) -> void:

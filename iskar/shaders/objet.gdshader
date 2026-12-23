@@ -20,6 +20,9 @@ void fragment(){
 	float n = fract(sin(dot(floor(op * 6.0), vec3(12.98, 78.2, 37.7))) * 43758.5);
 	ALBEDO = c * (0.94 + 0.06 * n);
 	METALLIC = UV.x; ROUGHNESS = clamp(UV.y, 0.05, 1.0); SPECULAR = 0.5;
+	if (style == 0 && UV2.x > 0.5) { // carrosserie : vernis, paillettes, poussière de route en bas de caisse
+		float sale = smoothstep(0.75, 0.15, op.y) * (0.25 + 0.75 * texture(bruit, op.zy * 0.33).r); float pa = texture(bruit, op.xz * 9.0 + op.y * 5.0).r - 0.5; ALBEDO = mix(c * (1.0 + 0.10 * pa), vec3(0.105, 0.095, 0.082), sale * 0.42); ROUGHNESS = mix(0.20, 0.75, sale); METALLIC = 0.22 * (1.0 - sale); CLEARCOAT = 1.0 - sale; CLEARCOAT_ROUGHNESS = 0.05;
+	}
 	if (style > 0) { // matières des grandes structures : coulures, rouille, joints
 		vec3 an = abs(on); vec2 q = an.y > 0.7 ? op.xz : (an.x > an.z ? op.zy : op.xy); float co = texture(bruit, vec2(q.x * 0.31, q.y * 0.022)).r, ta = texture(bruit, q * 0.055).r, fi = texture(bruit, q * 0.61).r; float px = clamp(1.0 - fwidth(q.x) * 5.0, 0.0, 1.0); vec3 T = an.x > an.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0); float mur = step(an.y, 0.7); vec3 dn = vec3(0.0); vec3 k = ALBEDO;
 		if (style == 1) { float w = q.x * 6.2832 / 0.24; k *= 2.4 + 0.45 * sin(w) * px * mur; dn = T * cos(w) * 0.55 * px * mur; k = mix(k, vec3(0.20, 0.085, 0.045) * (0.7 + 0.6 * fi), smoothstep(0.50, 0.68, co * 0.6 + ta * 0.5) * 0.85); k = mix(k, k * 0.45, smoothstep(0.035, 0.0, abs(fract(q.y / 2.6) - 0.5) - 0.487) * mur); }

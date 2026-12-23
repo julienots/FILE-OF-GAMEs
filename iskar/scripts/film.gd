@@ -39,8 +39,9 @@ func plan(a: Vector3, b: Vector3, ra: Vector3, rb: Vector3, D: float, fov := 45.
 	while t < D and not saut():
 		var dt := get_process_delta_time(); t += dt; var k := clampf(t / D, 0, 1); if doux: k = lerpf(k, smoothstep(0, 1, k), 0.6)
 		var p := a.lerp(b, k); var r := ra.lerp(rb, k); var s := Vector3(sin(t * 0.9 + g), sin(t * 1.3 + g * 2), sin(t * 0.7)) * 0.012; var tr := tremble + _j().fx.secousse * 0.12; s += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * tr * 0.35; p += s; if p.y > -50: p.y = maxf(p.y, j_h(p) + 0.45)
-		c.global_position = p; c.look_at(r + s * 0.6, Vector3.UP); if f.is_valid(): f.call(t, dt)
+		c.global_position = p; c.look_at(r + s * 0.6, Vector3.UP); FX.flou(c, p.distance_to(r), clampf((50.0 - fov) / 14.0, 0, 1) if p.distance_to(r) < 4.0 else 0.0); if f.is_valid(): f.call(t, dt)
 		await get_tree().process_frame
+	FX.flou(c)
 func dire(id: String, qui: Perso = null) -> float:
 	if saut(): return 0.0
 	Son.dire(id); var d := Son.duree(id); if qui: qui.parle = d
@@ -223,7 +224,7 @@ func lena(h: Heros) -> void:
 	var T := Vector3(Monde.TOUR.x, 0, Monde.TOUR.y); T.y = j.monde.h(T.x, T.z); var dt_ := (T - o).normalized(); jo.p.regard = Vector3.INF; var D8 := dire("nx8"); await plan(o - dt_ * 7 + Vector3(2, 0.9, 2), o - dt_ * 4 + Vector3(1.4, 1.5, 1.4), T + Vector3(0, 90, 0), T + Vector3(0, 165, 0), D8 * 0.5, 50)
 	await plan(o + dt_ * 13 + Vector3(0, 15, 0), o + dt_ * 9 + Vector3(0, 11, 0), o + Vector3(0, 0.8, 2.3), o + Vector3(0, 0.8, 2.3), D8 * 0.5 + 0.5, 42)
 	jo.p.force_clip = ""; await plan(y + Vector3(0.6, -0.35, -1.6), y + Vector3(0.4, -0.25, -1.15), y, y + Vector3(0, 0.02, 0), 0.6 + dire("nx9", jo.p), 34); net(); jo.sans_eclats = false; _hud().passer = false; j.monde.set_process(true); jo.visible = true
-	var la := Perso.creer("nox_nue", Color(1, 0.3, 0.15)); la.position = o; la.rotation.y = PI; la.force_clip = "genou"; la.redresse = 1.0; la.regard = o + Vector3(0, 4.4, 4); j.scene.add_child(la)
+	var la := Perso.creer("nox_nue", Color(1, 0.3, 0.15)); la.position = o; la.rotation.y = PI; la.force_clip = "genou"; la.redresse = 1.0; la.regard = o + Vector3(0, 4.4, 4); la.name = "Lena"; j.scene.add_child(la)
 func debut_leger() -> void: var j := _j(); j.joueur.actif = false; j.joueur.suivi = false; j.joueur.dep = Vector2.ZERO; j.joueur.tient_eclats = false; j.joueur.veut_bouclier = false; _hud().afficher(false); _hud().bandes(true); _hud().passer = false
 func chute() -> void:
 	var j := _j(); var jo := j.joueur; debut_leger(); var T := Vector3(Monde.TOUR.x, 0, Monde.TOUR.y); T.y = j.monde.h(T.x, T.z); jo.global_position = T + Vector3(-30, 60, 100); jo.vol = true; jo.p.mode = "vol"; jo.velocity = Vector3.ZERO; jo.p.pench = 0; var vd := T - jo.global_position; jo.rotation.y = atan2(-vd.x, -vd.z); jo.lacet = jo.rotation.y; await get_tree().process_frame; Son.mus("perte")

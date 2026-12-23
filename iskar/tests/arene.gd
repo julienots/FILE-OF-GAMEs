@@ -17,6 +17,7 @@ func _acte(jo: Joueur) -> void:
 	if f == 5 and sc.begins_with("duel_"): _duel(sc.trim_prefix("duel_"))
 	if f == 5 and sc.begins_with("fin_"): _duel(sc.trim_prefix("fin_"), false)
 	if f == 5 and sc == "lena": _lena()
+	if sc.begins_with("vitrine"): _vitrine(jo)
 	match sc:
 		"courir": jo.dep = Vector2(0, 1)
 		"marcher": jo.dep = Vector2(0, 0.4)
@@ -48,6 +49,11 @@ func _duel(g: String, pres := true) -> void:
 	j.libre = false; var h := Heros.creer(g, j._place(12)); j.scene.add_child(h); j.boss = [h]; if g in ["aster", "nox"]: h.position.y += 3.0
 	if pres: await j._presenter(h, Heros.D[g]["v"][0], {"volta": "vo0", "cendre": "ce0", "bastion": "ba0", "aster": "as0", "nox": "nx2"}[g]); h.actif = true; return
 	await get_tree().process_frame; h.tomber_(); await get_tree().create_timer(0.3).timeout; await j._achever(h, j._partie)
+func _vitrine(jo: Joueur) -> void: # vitrine:objet[:couleur] : tour d'un objet, une vue tous les « pas »
+	var q := sc.split(":"); var c := Color(q[2]) if q.size() > 2 else Color(0.55, 0.08, 0.06); var o := jo.global_position + Vector3(0, 0, 6)
+	if f == 3: jo.visible = false; jo.suivi = false; var m := MeshInstance3D.new(); m.mesh = Objets.mesh(q[1]); m.material_override = Objets.mat(c, q[1]); m.name = "V"; j.scene.add_child(m); m.global_position = o; m.rotation.y = 0.5
+	if f < 4: return
+	var t: AABB = j.scene.get_node("V").mesh.get_aabb(); var r := t.size.length() * 0.62 + 0.6; var a := 0.35 + (t0 / int(self.a[3])) * TAU / 4.0; jo.cam.global_position = o + Vector3(cos(a) * r, t.size.y * float(OS.get_environment("VH") if OS.has_environment("VH") else "0.72") + 0.25, sin(a) * r); jo.cam.look_at(o + Vector3.UP * t.size.y * 0.42); jo.cam.fov = 48
 func _lena() -> void:
 	var h := Heros.creer("nox", j._place(12)); j.scene.add_child(h); await get_tree().process_frame; h.tomber_(); await j.film.lena(h)
 func _process(_dt: float) -> void:

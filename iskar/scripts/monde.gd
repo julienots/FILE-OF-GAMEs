@@ -19,6 +19,7 @@ var dome: MeshInstance3D
 var herbe: MultiMeshInstance3D
 var brins: MultiMeshInstance3D
 var gazon: MultiMeshInstance3D
+var vie: Vie
 var heure := 9.5
 var fige := false
 var orage := 0.0
@@ -49,7 +50,9 @@ func _ciel() -> void:
 	env.background_mode = Environment.BG_COLOR; env.sky = s; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; exterieur()
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.12; env.tonemap_white = 6.0; env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_sky_affect = 0.0
 	env.glow_enabled = true; env.glow_intensity = 0.55; env.glow_bloom = 0.03; env.glow_hdr_threshold = 1.15; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE; env.adjustment_enabled = true; env.adjustment_contrast = 1.07; env.adjustment_saturation = 1.22
-	var w := WorldEnvironment.new(); w.environment = env; add_child(w)
+	# Étalonnage : ombres bleu-vert, lumières chaudes, noirs profonds
+	var gr := Gradient.new(); gr.offsets = PackedFloat32Array([0.0, 0.18, 0.5, 0.8, 1.0]); gr.colors = PackedColorArray([Color(0.004, 0.012, 0.020), Color(0.158, 0.184, 0.200), Color(0.505, 0.502, 0.492), Color(0.830, 0.802, 0.770), Color(1.0, 0.985, 0.955)]); var gt := GradientTexture1D.new(); gt.gradient = gr; env.adjustment_color_correction = gt
+	var w := WorldEnvironment.new(); w.environment = env; add_child(w); vie = Vie.new(); add_child(vie)
 	dome = MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 2100; sp.height = 4200; sp.radial_segments = 48; sp.rings = 24; dome.mesh = sp; var md := ShaderMaterial.new(); md.shader = load("res://shaders/dome.gdshader"); md.render_priority = -100; _photos(md); md.set_shader_parameter("nuages", load("res://tex/clouds.png")); dome.material_override = md; dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; dome.custom_aabb = AABB(Vector3.ONE * -9000, Vector3.ONE * 18000); add_child(dome)
 	soleil = DirectionalLight3D.new(); soleil.shadow_enabled = true; soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; soleil.directional_shadow_max_distance = 130.0; soleil.directional_shadow_split_1 = 0.22; soleil.shadow_bias = 0.04; soleil.shadow_normal_bias = 1.4; soleil.directional_shadow_blend_splits = false; add_child(soleil)
 func _photos(m: ShaderMaterial) -> void: for k in ["jour", "soir", "voile"]: m.set_shader_parameter("photo_" + k, load("res://tex/ciel_%s.webp" % k))
@@ -196,6 +199,7 @@ func restaurer(sans_tour: bool) -> void:
 func suivre() -> void:
 	var c := get_viewport().get_camera_3d()
 	if c:
+		vie.suivre(c.global_position, self)
 		var o := c.global_position; var av := -c.global_basis.z; var pl := Vector3(av.x, 0, av.z).normalized(); dome.global_position = Vector3(o.x, 0, o.z); var y := o.y - h(o.x, o.z); herbe.material_override.set_shader_parameter("centre", o + pl * 24.0); herbe.material_override.set_shader_parameter("oeil", o); var pre := _pre(o); herbe.visible = y < 45 and o.y > -50 and pre; gazon.material_override.set_shader_parameter("haute", 1.0 - smoothstep(6.0, 22.0, y)); gazon.visible = herbe.visible and y < 22; gazon.material_override.set_shader_parameter("centre", o + pl * 29.0); gazon.material_override.set_shader_parameter("oeil", o); brins.visible = y < 12 and herbe.visible; if not brins.visible: return
 		var mb: ShaderMaterial = brins.material_override; mb.set_shader_parameter("centre", o + pl * 7.2); mb.set_shader_parameter("oeil", o); if Jeu.moi and Jeu.moi.joueur: mb.set_shader_parameter("pas", Jeu.moi.joueur.global_position)
 ## Y a-t-il de l'herbe autour ? (campagne, ou square à moins de 40 m)

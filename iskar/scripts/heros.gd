@@ -2,11 +2,11 @@ class_name Heros extends Node3D
 ## Le Zénith. Quatre façons de résister au métal, quatre faiblesses à trouver.
 signal vaincu(h: Heros)
 const D := {
-	"volta": {"nom": "VOLTA", "titre": "La foudre", "pv": 2300.0, "col": Color(0.35, 0.62, 1.0), "res": {"eclat": 0.36, "masse": 1.25, "onde": 0.7, "tempete": 0.8, "zone": 0.6}, "v": ["vo1", "vo2", "vo3"], "astuce": "Garde un objet en main : il attire la foudre. Lance-le ensuite."},
+	"volta": {"nom": "VOLTA", "titre": "La foudre", "pv": 3000.0, "col": Color(0.35, 0.62, 1.0), "res": {"eclat": 0.36, "masse": 1.25, "onde": 0.7, "tempete": 0.8, "zone": 0.6}, "v": ["vo1", "vo2", "vo3"], "astuce": "Garde un objet en main : il attire la foudre. Lance-le ensuite."},
 	"cendre": {"nom": "CENDRE", "titre": "Le verre", "pv": 2700.0, "col": Color(0.35, 1.0, 0.85), "res": {"eclat": 0.34, "masse": 1.0, "onde": 1.8, "tempete": 1.1, "zone": 0.7}, "v": ["ce1", "ce2", "ce3"], "astuce": "Ses lames traversent le bouclier. Brise sa charge avec l'Onde."},
-	"bastion": {"nom": "BASTION", "titre": "La muraille", "pv": 4200.0, "col": Color(1.0, 0.66, 0.30), "res": {"eclat": 0.16, "masse": 1.6, "onde": 0.5, "tempete": 0.8, "zone": 1.0}, "v": ["ba1", "ba2", "ba3"], "astuce": "Les éclats ne lui font presque rien. Frappe-le avec du lourd."},
-	"aster": {"nom": "ASTER", "titre": "La lumière", "pv": 4600.0, "col": Color(1.0, 0.84, 0.46), "res": {"eclat": 0.34, "masse": 1.2, "onde": 0.8, "tempete": 0.9, "zone": 0.7}, "v": ["as1", "as2", "as3"], "astuce": "Lève ton bouclier quand son rayon part : il lui revient."},
-	"nox": {"nom": "NOX", "titre": "L'arme de Vael", "pv": 5200.0, "col": Color(1.0, 0.20, 0.10), "res": {"eclat": 0.30, "masse": 0.9, "onde": 1.3, "tempete": 0.7, "zone": 0.8}, "v": ["nx1", "nx3", "nx5"], "astuce": "Elle tient le métal comme toi. Renvoie-lui ses éclats au bouclier, brise ses prises avec l'Onde."}}
+	"bastion": {"nom": "BASTION", "titre": "La muraille", "pv": 6200.0, "col": Color(1.0, 0.66, 0.30), "res": {"eclat": 0.16, "masse": 1.6, "onde": 0.5, "tempete": 0.8, "zone": 1.0}, "v": ["ba1", "ba2", "ba3"], "astuce": "Les éclats ne lui font presque rien. Frappe-le avec du lourd."},
+	"aster": {"nom": "ASTER", "titre": "La lumière", "pv": 6000.0, "col": Color(1.0, 0.84, 0.46), "res": {"eclat": 0.34, "masse": 1.2, "onde": 0.8, "tempete": 0.9, "zone": 0.7}, "v": ["as1", "as2", "as3"], "astuce": "Lève ton bouclier quand son rayon part : il lui revient."},
+	"nox": {"nom": "NOX", "titre": "L'arme de Vael", "pv": 7500.0, "col": Color(1.0, 0.20, 0.10), "res": {"eclat": 0.30, "masse": 0.9, "onde": 1.3, "tempete": 0.7, "zone": 0.8}, "v": ["nx1", "nx3", "nx5"], "astuce": "Elle tient le métal comme toi. Renvoie-lui ses éclats au bouclier, brise ses prises avec l'Onde."}}
 var genre := "volta"
 var p: Perso
 var pv := 1500.0

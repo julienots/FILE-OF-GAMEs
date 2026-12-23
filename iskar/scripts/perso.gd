@@ -174,7 +174,7 @@ func _dessus(dt: float) -> void:
 	_cl -= dt; var paup := 0.0
 	if _cl < 0: paup = sin(clampf(-_cl / 0.15, 0, 1) * PI); if _cl < -0.15: _cl = randf_range(1.6, 5.0) if randf() > 0.15 else 0.12
 	sk.set_bone_pose_rotation(_b["lids"], Quaternion(Vector3.RIGHT, -0.62 * paup)); parle = maxf(0, parle - dt)
-	if parle > 0: sk.set_bone_pose_rotation(_b["jaw"], Quaternion(Vector3.RIGHT, -0.26 * absf(sin(_t * 11.0) * sin(_t * 4.3 + 1.0)) * minf(1, parle * 6))); _tour("head", Quaternion(Vector3.RIGHT, sin(_t * 3.1) * 0.03) * Quaternion(Vector3.UP, sin(_t * 1.9) * 0.04))
+	if parle > 0: sk.set_bone_pose_rotation(_b["jaw"], Quaternion(Vector3.RIGHT, -0.17 * absf(sin(_t * 11.0) * sin(_t * 4.3 + 1.0)) * minf(1, parle * 6))); _tour("head", Quaternion(Vector3.RIGHT, sin(_t * 3.1) * 0.03) * Quaternion(Vector3.UP, sin(_t * 1.9) * 0.04))
 	var inv := sk.global_transform.basis.orthonormalized().inverse(); var ry := global_rotation.y; var om := angle_difference(_ry, ry) / maxf(dt, 0.004); _ry = ry; _om = lerpf(_om, clampf(om, -7, 7), 1 - exp(-7 * dt)); _acc = lerpf(_acc, clampf((vit - _vp) / maxf(dt, 0.004), -30, 30), 1 - exp(-8 * dt)); _vp = vit
 	_vol = move_toward(_vol, 1.0 if mode == "vol" else 0.0, dt * 3.5); _px = lerpf(_px, pench, 1 - exp(-6 * dt)); _rx = lerpf(_rx, roulis, 1 - exp(-5 * dt)); var sv := 1.0 - _vol
 	# Au sol : on se couche dans le virage, on se jette vers l'avant au départ, on freine en arrière. En vol : l'assiette suit la vitesse.

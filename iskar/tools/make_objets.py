@@ -5,7 +5,7 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 lin = lambda h: tuple((c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4) for c in (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)))
 # matière : couleur, métal, rugosité, peinture, lueur
-MAT = {"ambref": ("5a3a08", 0, .3, 0, .06), "vertf": ("0b3a1a", 0, .3, 0, .06), "vertp": ("1d3b2c", .3, .45, 0, 0), "paint": ("ffffff", .35, .30, 1, 0), "glass": ("0b1016", .1, .06, 0, 0), "gom": ("101012", 0, .9, 0, 0), "chrome": ("b8bcc0", 1, .22, 0, 0), "noir": ("17191c", .2, .55, 0, 0), "acier": ("6a6f76", 1, .42, 0, 0), "acierf": ("33373c", 1, .5, 0, 0),
+MAT = {"feur": ("6a0a06", 0, .12, 0, .22), "alu": ("a9adb2", .45, .34, 0, 0), "optique": ("c9d3da", .8, .08, 0, .10), "plastique": ("0d0e10", 0, .62, 0, 0), "ambref": ("5a3a08", 0, .3, 0, .06), "vertf": ("0b3a1a", 0, .3, 0, .06), "vertp": ("1d3b2c", .3, .45, 0, 0), "paint": ("ffffff", .35, .30, 1, 0), "glass": ("0b1016", .1, .06, 0, 0), "gom": ("101012", 0, .9, 0, 0), "chrome": ("b8bcc0", 1, .22, 0, 0), "noir": ("17191c", .2, .55, 0, 0), "acier": ("6a6f76", 1, .42, 0, 0), "acierf": ("33373c", 1, .5, 0, 0),
  "phare": ("fff4d8", 0, .3, 0, 1.), "feu": ("ff2a18", 0, .3, 0, .8), "rouge": ("a5261c", .2, .5, 0, 0), "kaki": ("4d5340", .3, .62, 0, 0), "kakif": ("363b2e", .3, .7, 0, 0), "beton": ("8d8a84", 0, .92, 0, 0), "bois": ("4a3626", 0, .9, 0, 0), "rouille": ("6b3a22", .5, .85, 0, 0),
  "ambre": ("ff9a3c", 0, .4, 0, 1.), "bleu": ("5ad0ff", 0, .3, 0, 1.), "blanc": ("d9d9d4", .1, .5, 0, 0), "or": ("d8a23c", .9, .35, 0, 0), "solaire": ("142a5c", .6, .2, 0, 0), "jaune": ("d8a21c", .2, .5, 0, 0), "neige": ("e4e9f0", 0, .8, 0, 0), "ardoise": ("2b2e36", 0, .85, 0, 0), "platre": ("a59a88", 0, .95, 0, 0), "fenetre": ("ffbe6a", 0, .5, 0, .7), "croix": ("c8372a", 0, .6, 0, .35)}
 class K:
@@ -56,22 +56,115 @@ class K:
         for i in range(n):
             for j in range(4): s.beam(L[i][j], L[i + 1][(j + 1) % 4], t * .7, mat); s.beam(L[i + 1][j], L[i + 1][(j + 1) % 4], t * .7, mat)
 
-def voiture(k):
-    k.loft([(-2.25, .62, .42, .66), (-2.18, .80, .32, .74), (-1.9, .88, .26, .84), (-1.2, .92, .24, .92), (-.4, .93, .22, .96), (.6, .93, .22, .97), (1.5, .92, .24, .99), (2.0, .87, .27, .97), (2.2, .80, .36, .88), (2.26, .6, .45, .74)], "paint", e=4.5)
-    k.loft([(-1.12, .74, .86, .92, 3, .9), (-.45, .77, .86, 1.36, 3.6, .80), (0, .78, .86, 1.44, 3.8, .78), (.7, .78, .86, 1.43, 3.8, .78), (1.35, .76, .88, 1.24, 3.4, .82), (1.85, .72, .90, .98, 3, .9)], "glass")
-    k.loft([(-.42, .56, 1.355, 1.375, 3), (-.1, .62, 1.40, 1.46, 3), (.7, .62, 1.40, 1.455, 3), (1.2, .55, 1.30, 1.33, 3)], "paint", n=20)
+def _itp(st, y, c): ys = [q[0] for q in st]; return float(np.interp(y, ys, [q[c] for q in st]))
+def _arbre(o): return BVHTree.FromPolygons([v.co[:] for v in o.data.vertices], [p.vertices[:] for p in o.data.polygons])
+def _nappe(k, tr, A, B, d, mat, off=.005, nu=10, nv=1):
+    """Pièce épousant la tôle : grille entre deux lignes A et B, projetée selon d (ou vers l'axe de la voiture si d est une hauteur)."""
+    def su(L, t):
+        L = [Vector(p) for p in L]; c = [0.]; [c.append(c[-1] + (q - p).length) for p, q in zip(L, L[1:])]; t *= c[-1]
+        for i in range(len(L) - 1):
+            if t <= c[i + 1] + 1e-9: return L[i].lerp(L[i + 1], (t - c[i]) / max(c[i + 1] - c[i], 1e-9))
+        return L[-1]
+    bm = bmesh.new(); G = []; moy = Vector()
+    for i in range(nu + 1):
+        r = []
+        for j in range(nv + 1):
+            p = su(A, i / nu).lerp(su(B, i / nu), j / nv); v = (Vector((0, p.y, d)) - p).normalized() if isinstance(d, (int, float)) else Vector(d).normalized(); h, n, _, _ = tr.ray_cast(p - v * 1.2, v, 3.)
+            if h is None: h, n = p, -v
+            if n.dot(v) > 0: n = -n
+            moy += n; r.append(bm.verts.new(h + n * off))
+        G.append(r)
+    for a, b in zip(G, G[1:]):
+        for j in range(nv): bm.faces.new((a[j], b[j], b[j + 1], a[j + 1]))
+    bm.normal_update()
+    if sum((f.normal.dot(moy) for f in bm.faces)) < 0: [f.normal_flip() for f in bm.faces]
+    return k.obj(bm, mat)
+def _fil(k, tr, L, d, mat, w=.011, off=.003, nu=None, u=None):
+    """Joint ou jonc : ruban de largeur w le long de L ; u = sens de la largeur."""
+    L = [Vector(p) for p in L]; n = nu or max(2, int(sum((b - a).length for a, b in zip(L, L[1:])) / .10)); A, B = [], []
+    for i, p in enumerate(L): t = (L[min(i + 1, len(L) - 1)] - L[max(i - 1, 0)]).normalized(); v = Vector(d).normalized() if not isinstance(d, (int, float)) else (Vector((0, p.y, d)) - p).normalized(); e = (Vector(u) if u else t.cross(v)).normalized() * w / 2; A.append(p + e); B.append(p - e)
+    return _nappe(k, tr, A, B, d, mat, off, n, 1 if w < .05 else 4)
+def _tour(k, x, y, z, prof, mat, n=26):
+    """Révolution autour de l'essieu : prof = (rayon, décalage vers l'extérieur)."""
+    sg = 1 if x > 0 else -1; bm = bmesh.new(); G = [[bm.verts.new((x + sg * o, y + r * math.cos(a), z + r * math.sin(a))) for r, o in prof] for a in np.arange(n) * 2 * math.pi / n]
+    for i in range(n):
+        for j in range(len(prof) - 1): bm.faces.new((G[i][j], G[(i + 1) % n][j], G[(i + 1) % n][j + 1], G[i][j + 1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.normal_update(); f = bm.faces[0] if len(prof) < 5 else max(bm.faces, key=lambda f: (f.calc_center_median() - Vector((x, y, z))).length)
+    return k.obj(bm, mat)
+def _roue(k, x, y, r, w, br=5):
+    sg = 1 if x > 0 else -1; h = w / 2; _tour(k, x, y, r, [(r * .68, -h * .8), (r * .90, -h), (r * .985, -h * .78), (r, 0), (r * .985, h * .78), (r * .90, h), (r * .70, h * .86), (r * .68, h * .6)], "gom", 24)
+    _tour(k, x, y, r, [(r * .71, h * .88), (r * .675, h * .92), (r * .64, h * .55), (r * .62, -h * .3)], "alu", 24); k.cyl((x - sg * h * .5, y, r), (x - sg * h * .25, y, r), r * .66, "plastique", n=18); k.cyl((x - sg * h * .1, y, r), (x + sg * h * .05, y, r), r * .46, "acier", n=18); k.box((x + sg * h * .1, y + r * .36, r + r * .1), (w * .3, r * .2, r * .42), "rouge", 0)
+    for i in range(br):
+        for e in (-.17, .17):
+            a = i * 2 * math.pi / br + e; bm = bmesh.new(); q = [(-.055, .10), (.055, .10), (.040, .66), (-.040, .66)]; f = [bm.verts.new((x + sg * (h * (.62 if z < .3 else .74)), y + (z * math.cos(a) - t * math.sin(a)) * r, r + (z * math.sin(a) + t * math.cos(a)) * r)) for t, z in q]; g = [bm.verts.new((v.co.x - sg * h * .35, v.co.y, v.co.z)) for v in f]
+            bm.faces.new(f); [bm.faces.new((f[j], g[j], g[(j + 1) % 4], f[(j + 1) % 4])) for j in range(4)]; bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); 
+            if bm.faces[0].normal.x * sg < 0: [t.normal_flip() for t in bm.faces]
+            k.obj(bm, "alu", smooth=False)
+    k.cyl((x + sg * h * .3, y, r), (x + sg * h * .78, y, r), r * .13, "alu", r * .10, 12)
+def _auto(k, P):
+    C, G = P["caisse"], P["serre"]; ro, (y1, y2), lx = P["roue"], P["ess"], P["lx"]; ca = k.loft(C, "paint", n=48, e=4.6)
+    for y in (y1, y2):
+        for x in (-1, 1): # passages de roue creusés dans la tôle
+            bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=28, radius1=ro + .055, radius2=ro + .055, depth=.60); me = bpy.data.meshes.new("c"); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new("c", me); bpy.context.scene.collection.objects.link(o); o.matrix_world = Matrix.Translation((x * (lx - .06), y, ro)) @ Matrix.Rotation(math.pi / 2, 4, "Y"); bpy.context.view_layer.update(); bpy.context.view_layer.objects.active = ca; m = ca.modifiers.new("b", "BOOLEAN"); m.operation = "DIFFERENCE"; m.object = o; m.solver = "EXACT"; bpy.ops.object.modifier_apply(modifier="b"); bpy.data.objects.remove(o)
+            k.cyl((x * (lx - .37), y, ro), (x * (lx - .33), y, ro), ro + .06, "plastique", n=22); _roue(k, x * (lx - .10), y, ro, P.get("larg", .215), P.get("br", 5))
+            g = bmesh.new(); N = 18; L = []
+            for i in range(N + 1): a = math.radians(-8 + 196 * i / N); L.append([g.verts.new((x * (_itp(C, y, 1) + e - .012), y + math.cos(a) * r, ro + math.sin(a) * r)) for r, e in ((ro + .050, -.05), (ro + .052, .012), (ro + .085, .010), (ro + .10, -.02))])
+            for a, b in zip(L, L[1:]): [g.faces.new((a[j], b[j], b[j + 1], a[j + 1])) for j in range(3)]
+            bmesh.ops.recalc_face_normals(g, faces=g.faces[:]); g.normal_update()
+            if sum(f.normal.x * x for f in g.faces) < 0: [f.normal_flip() for f in g.faces]
+            k.obj(g, P.get("aile", "paint"))
+    se = k.loft(G, "glass", n=40); T, V = _arbre(ca), _arbre(se); h = lambda y: _itp(C, y, 3); hv = lambda y: _itp(G, y, 3); a0, a1, b0, b1, c1, c0 = P["mont"]; zc = h(0) + .12; xh = P["xh"]; xb = P["xb"]
+    # pavillon, montants, joncs
+    _nappe(k, V, [(-xh, a1 - .02, 2), (0, a1 - .05, 2), (xh, a1 - .02, 2)], [(-xh, c1 + .02, 2), (0, c1 + .06, 2), (xh, c1 + .02, 2)], (0, 0, -1), "paint", .016, 12, 8)
     for x in (-1, 1):
-        for y in (-1.38, 1.36): k.cyl((x * .72, y, .35), (x * .945, y, .35), .40, "noir", n=24); k.wheel(x * .86, y, .335, .22)
-        k.box((x * .60, -2.16, .64), (.34, .12, .11), "phare", .04, (0, 0, x * -.25)); k.box((x * .62, 2.19, .78), (.32, .08, .09), "feu", .03, (0, 0, x * .2)); k.ball((x * 1.0, -.72, .98), .1, "paint", (1.1, .6, .7), 12); k.box((x * .935, .1, .80), (.012, .2, .03), "chrome", .004); k.box((x * .935, 1.0, .80), (.012, .2, .03), "chrome", .004)
-    k.box((0, -2.2, .42), (1.1, .1, .16), "noir", .04); k.box((0, 2.2, .45), (1.1, .1, .16), "noir", .04); k.box((0, -2.26, .60), (.5, .03, .05), "chrome", .01)
+        A, R = (x * xb, a0, h(a0) + .01), (x * xh, a1, hv(a1) - .02); Cb, Ch = (x * xb, c0, h(c0) + .01), (x * xh, c1, hv(c1) - .03)
+        _fil(k, V, [A, R], zc, "paint", .075, .016, 12); _fil(k, V, [R, (x * xh, (a1 + c1) / 2, hv((a1 + c1) / 2) - .02), Ch], zc, "paint", .10, .014, 8, u=(x * .5, 0, 1)); _fil(k, V, [Ch, Cb], zc, "paint", P.get("cu", .17), .016, 12)
+        _fil(k, V, [(x * xb, b0, h(b0)), (x * xh, b1, hv(b1) - .06)], zc, "plastique", .085, .012, 8)
+        if "dd" in P: _fil(k, V, [(x * xb, P["dd"], h(P["dd"])), (x * xh, P["dd"] - .02, hv(P["dd"]) - .06)], zc, "paint", .10, .014, 8)
+        _fil(k, V, [(x * xb, a0 + .12, h(a0) + .035), (x * xb, 0, h(0) + .03), (x * xb, c0 - .1, h(c0) + .03)], (-x, 0, 0), P.get("jonc", "chrome"), .022, .013, 14)
+        # portes
+        D = (-x, 0, 0); s0 = P["bas"]; d0, d1, d2 = P["portes"]; g = lambda *q: [(x * 1.2, y, z) for y, z in q]
+        _fil(k, T, g((d0, h(d0) - .035), (d0 - .03, h(d0) - .3), (d0 - .01, s0 + .06), (d0 + .05, s0)), D, "plastique"); _fil(k, T, g((d1 + .03, h(d1) - .035), (d1, h(d1) - .35), (d1, s0)), D, "plastique"); e = y2 - ro - .12
+        if d2: _fil(k, T, g((d2, h(d2) - .035), (d2 - .02, h(d2) - .18), (e + .02, ro + .28), (e, ro + .02), (e - .04, s0)), D, "plastique")
+        _fil(k, T, g((d0 + .05, s0), ((d0 + e) / 2, s0), ((e - .04) if d2 else d1, s0)), D, "plastique"); _fil(k, T, g((y1 + ro + .1, s0 - .034), (0, s0 - .034), (y2 - ro - .1, s0 - .034)), D, "plastique", .046, .006)
+        for y in ((d1 - .17, d2 - .22) if d2 else (d1 - .17,)): k.box((x * (_itp(C, y, 1) * .965), y, h(y) - .13), (.028, .19, .026), P.get("poi", "chrome"), .010)
+        _nappe(k, T, g((y1 + ro + .16, .66 + P["dz"]), (y1 + ro + .24, .66 + P["dz"])), g((y1 + ro + .15, .63 + P["dz"]), (y1 + ro + .23, .63 + P["dz"])), D, "ambref", .006, 2)
+        k.box((x * (xb + .13), a0 + .20, h(a0) + .10), (.15, .02, .05), "plastique", .008); k.ball((x * (xb + .24), a0 + .18, h(a0) + .13), .1, "paint", (1.05, .75, .72), 14); k.box((x * (xb + .24), a0 + .255, h(a0) + .13), (.15, .012, .095), "optique", .02)
+        # optiques
+        f = P["feuav"]; F = (-x * .5, .86, 0); m = lambda L: [(x * a, b, c) for a, b, c in L]; _nappe(k, T, m(f[0]), m(f[1]), F, "plastique", .008, 14, 4); U, W = m(f[0]), m(f[1]); mix = lambda i, t: Vector(U[i]).lerp(Vector(W[i]), t)
+        i0, i1 = mix(0, .16).lerp(mix(1, .16), .08), mix(0, .16).lerp(mix(1, .16), .93); j0, j1 = mix(0, .84).lerp(mix(1, .84), .08), mix(0, .84).lerp(mix(1, .84), .93); _nappe(k, T, [i0, i1], [j0, j1], F, "optique", .012, 14, 4)
+        for t in (.26, .56): q = i0.lerp(i1, t).lerp(j0.lerp(j1, t), .5); _nappe(k, T, [q + Vector((-.035 * x, 0, .026)), q + Vector((.035 * x, 0, .026))], [q + Vector((-.035 * x, 0, -.026)), q + Vector((.035 * x, 0, -.026))], F, "phare", .018, 2, 2)
+        r = P["feuar"]; F = (-x * .5, -.86, 0); _nappe(k, T, m(r[0]), m(r[1]), F, "feur", .012, 16, 6); U, W = m(r[0]), m(r[1]); _nappe(k, T, [mix(0, .2), mix(1, .2)], [mix(0, .45), mix(1, .45)], F, "feu", .017, 16, 3)
+        _nappe(k, T, m([(.50, -3, P["pc"] + .06), (.74, -3, P["pc"] + .07)]), m([(.52, -3, P["pc"] - .05), (.76, -3, P["pc"] - .03)]), (0, 1, 0), "plastique", .005, 3, 2); k.cyl((x * .48, C[-1][0] - .16, .27 + P["dz"] * .6), (x * .48, C[-1][0] + .015, .27 + P["dz"] * .6), .036, "chrome", n=14, cap=False)
+    # capot, coffre, calandre, pare-chocs
+    H = (0, 0, -1); c0_, c1_ = P["capot"]; cx = .70; _fil(k, T, [(-cx, c0_, 3), (-cx - .02, (c0_ + c1_) / 2, 3), (-cx + .02, c1_, 3), (0, c1_ - .05, 3), (cx - .02, c1_, 3), (cx + .02, (c0_ + c1_) / 2, 3), (cx, c0_, 3)], H, "plastique", .012, .003, 30); [_fil(k, T, [(x * .40, c0_ + .02, 3), (x * .54, c1_ - .06, 3)], H, "paint", .03, .010, 8) for x in (-1, 1)]
+    AV, AR = (0, 1, 0), (0, -1, 0); g0, g1, gx = P["cal"]; _nappe(k, T, [(-gx, -3, g1), (gx, -3, g1)], [(-gx * .86, -3, g0), (gx * .86, -3, g0)], AV, "plastique", .004, 10, 2); [_fil(k, T, [(-gx * .92, -3, g0 + (g1 - g0) * t), (gx * .92, -3, g0 + (g1 - g0) * t)], AV, "alu", .010, .012, 10) for t in (.25, .5, .75)]; _fil(k, T, [(-gx, -3, g1), (gx, -3, g1)], AV, "chrome", .018, .012, 10)
+    pc = P["pc"]; _nappe(k, T, [(-.44, -3, pc + .045), (.44, -3, pc + .045)], [(-.40, -3, pc - .06), (.40, -3, pc - .06)], AV, "plastique", .004, 10, 2); yv = C[0][0]; ya = C[-1][0]; k.box((0, yv - .012, g0 - .045), (.46, .018, .10), "blanc", .004); k.box((0, ya + .012, P["pl"]), (.46, .018, .10), "blanc", .004); k.ball((0, yv - .02, g1 + .035), .035, "chrome", (1, .4, 1), 12); k.ball((0, ya + .01, P["pl"] + .13), .03, "chrome", (1, .4, 1), 12)
+    q = P["hay"]; _fil(k, T, [(-.60, 3, q[1]), (-.60, 3, q[0]), (.60, 3, q[0]), (.60, 3, q[1])], AR, "plastique", .012, .003, 24); _nappe(k, T, [(-.62, 3, P["jup"] + .06), (.62, 3, P["jup"] + .06)], [(-.58, 3, P["jup"] - .07), (.58, 3, P["jup"] - .07)], AR, "plastique", .005, 10, 2)
+    for x in (-.42, .16): k.beam((x, a0 - .02, h(a0) + .022), (x + .50, a0 + .16, h(a0) + .115), .014, "plastique")
+    k.box((0, c1 - .12, hv(c1 - .12) + .055), (.035, .16, .055), "paint", .012, taper=(.4, .4, .03))
+    if P.get("spoiler"): k.box((0, c1 + .07, hv(c1) - .008), (1.02, .17, .026), "paint", .012, (-.10, 0, 0))
+    if P.get("rails"): [(k.cyl((x * xh * .96, a1 + .15, hv(0) + .06), (x * xh * .96, c1 - .1, hv(0) + .05), .018, "alu", n=8), [k.cyl((x * xh * .96, y, hv(0) - .02), (x * xh * .96, y, hv(0) + .06), .016, "alu", n=6) for y in (a1 + .2, (a1 + c1) / 2, c1 - .15)]) for x in (-1, 1)]
+def voiture(k): # berline
+    _auto(k, {"caisse": [(-2.24, .58, .38, .58, 3.4), (-2.20, .74, .27, .66, 3.8), (-2.06, .86, .20, .725), (-1.80, .905, .18, .785), (-1.38, .925, .18, .855, 4.6, .97), (-1.0, .92, .18, .905, 4.6, .96), (-.5, .915, .18, .93, 4.6, .95), (.2, .915, .18, .945, 4.6, .95), (.9, .925, .18, .965, 4.6, .95), (1.38, .93, .19, .975, 4.6, .95), (1.80, .905, .21, .965, 4.4, .95), (2.06, .85, .26, .945, 4.2, .95), (2.17, .78, .34, .90, 3.8), (2.21, .62, .44, .80, 3.4)],
+     "serre": [(-1.16, .74, .84, .92, 3, .9), (-.85, .76, .84, 1.12, 3.4, .84), (-.42, .77, .84, 1.36, 3.8, .79), (0, .775, .84, 1.435, 4, .77), (.55, .775, .84, 1.44, 4, .77), (.98, .77, .84, 1.36, 3.8, .79), (1.40, .75, .86, 1.15, 3.4, .84), (1.76, .71, .88, .98, 3, .9)],
+     "roue": .325, "ess": (-1.38, 1.38), "lx": .92, "mont": (-1.02, -.40, .22, .26, .98, 1.55), "xh": .60, "xb": .77, "bas": .255, "portes": (-.86, .22, 1.16), "dz": 0, "feuav": ([(.40, -2.24, .605), (.88, -1.84, .705)], [(.44, -2.25, .525), (.88, -1.86, .60)]), "feuar": ([(.40, 2.2, .885), (.90, 1.84, .90)], [(.46, 2.2, .765), (.90, 1.88, .775)]), "capot": (-2.06, -1.04), "cal": (.44, .585, .36), "pc": .315, "pl": .66, "hay": (.62, .93), "jup": .34})
+def voiture_b(k): # citadine
+    _auto(k, {"caisse": [(-1.98, .56, .38, .62, 3.4), (-1.94, .72, .27, .71, 3.8), (-1.80, .84, .20, .785), (-1.55, .875, .18, .85), (-1.24, .89, .18, .915, 4.6, .97), (-.9, .885, .18, .955, 4.6, .96), (-.3, .88, .18, .975, 4.6, .95), (.4, .885, .18, .995, 4.6, .95), (1.0, .895, .18, 1.02, 4.6, .95), (1.28, .90, .19, 1.03, 4.6, .95), (1.62, .875, .21, 1.03, 4.4, .95), (1.84, .82, .27, 1.02, 4.2, .95), (1.92, .74, .36, .96, 3.8), (1.95, .58, .46, .84, 3.4)],
+     "serre": [(-1.18, .70, .86, .96, 3, .9), (-.85, .725, .86, 1.20, 3.4, .84), (-.45, .735, .86, 1.42, 3.8, .79), (0, .74, .86, 1.505, 4, .77), (.7, .74, .86, 1.505, 4, .77), (1.25, .735, .88, 1.45, 3.9, .78), (1.52, .73, .90, 1.30, 3.6, .82), (1.76, .70, .94, 1.06, 3, .9)],
+     "roue": .305, "ess": (-1.24, 1.26), "lx": .885, "mont": (-1.04, -.44, .34, .38, 1.24, 1.60), "xh": .57, "xb": .735, "bas": .255, "portes": (-.72, .36, 0), "dz": .03, "feuav": ([(.42, -1.98, .66), (.84, -1.52, .80)], [(.45, -1.98, .555), (.85, -1.58, .665)]), "feuar": ([(.62, 1.9, 1.00), (.87, 1.62, 1.02)], [(.62, 1.9, .74), (.88, 1.68, .76)]), "capot": (-1.80, -1.06), "cal": (.47, .575, .30), "pc": .33, "pl": .60, "hay": (.52, .99), "jup": .35, "cu": .26, "spoiler": 1, "jonc": "plastique", "poi": "paint", "br": 6, "larg": .19})
+def voiture_c(k): # tout-terrain urbain
+    _auto(k, {"caisse": [(-2.18, .64, .50, .78, 3.8), (-2.14, .80, .38, .87, 4.2), (-2.00, .90, .32, .935), (-1.72, .935, .30, .985), (-1.34, .945, .30, 1.03, 5, .97), (-1.0, .94, .29, 1.06, 5, .96), (-.4, .935, .29, 1.075, 5, .96), (.4, .94, .29, 1.09, 5, .96), (1.0, .945, .29, 1.105, 5, .96), (1.36, .95, .30, 1.11, 5, .96), (1.78, .93, .32, 1.11, 4.8, .96), (2.02, .88, .38, 1.10, 4.6, .96), (2.12, .80, .46, 1.05, 4.2), (2.15, .66, .56, .94, 3.8)],
+     "serre": [(-1.14, .77, .98, 1.08, 3, .92), (-.85, .79, .98, 1.32, 3.6, .87), (-.50, .80, .98, 1.57, 4, .83), (-.1, .805, .98, 1.665, 4.4, .82), (.8, .805, .98, 1.67, 4.4, .82), (1.55, .80, 1.0, 1.62, 4.2, .83), (1.82, .79, 1.02, 1.44, 3.8, .87), (2.00, .75, 1.04, 1.16, 3, .92)],
+     "roue": .375, "ess": (-1.34, 1.36), "lx": .94, "mont": (-1.02, -.50, .22, .25, 1.50, 1.84), "xh": .65, "xb": .80, "bas": .385, "portes": (-.80, .20, 1.10), "dz": .17, "feuav": ([(.44, -2.18, .815), (.92, -1.76, .90)], [(.46, -2.18, .72), (.92, -1.78, .79)]), "feuar": ([(.66, 2.1, 1.06), (.92, 1.80, 1.07)], [(.66, 2.1, .80), (.93, 1.84, .81)]), "capot": (-2.00, -1.04), "cal": (.60, .79, .38), "pc": .47, "pl": .74, "hay": (.62, 1.06), "jup": .47, "cu": .15, "dd": 1.12, "rails": 1, "aile": "plastique", "larg": .24, "br": 5, "spoiler": 1})
 def camion(k):
-    k.loft([(-3.7, .95, .55, 1.5, 6), (-3.62, 1.12, .5, 1.9, 6), (-3.3, 1.18, .5, 2.55, 6, .94), (-2.9, 1.18, .5, 2.72, 7, .94), (-2.1, 1.18, .5, 2.72, 7, .94), (-2.0, 1.1, .6, 2.6, 6)], "paint"); k.box((0, -3.56, 1.98), (1.86, .2, .72), "glass", .06, (-.28, 0, 0)); [k.box((x * 1.15, -2.72, 2.0), (.06, .66, .6), "glass", .03) for x in (-1, 1)]
+    ca = k.loft([(-3.7, .95, .55, 1.5, 6), (-3.62, 1.12, .5, 1.9, 6), (-3.3, 1.18, .5, 2.55, 6, .94), (-2.9, 1.18, .5, 2.72, 7, .94), (-2.1, 1.18, .5, 2.72, 7, .94), (-2.0, 1.1, .6, 2.6, 6)], "paint"); k.box((0, -3.56, 1.98), (1.86, .2, .72), "glass", .06, (-.28, 0, 0)); [k.box((x * 1.15, -2.72, 2.0), (.06, .66, .6), "glass", .03) for x in (-1, 1)]
     k.box((0, .9, 2.0), (2.36, 5.5, 2.3), "kaki", .16, seg=3); [k.box((0, -1.7 + i * .87, 2.02), (2.42, .06, 2.32), "kakif", .02) for i in range(7)]; k.box((0, .3, .72), (1.0, 7., .24), "acierf"); k.box((0, -3.76, .72), (2.2, .16, .3), "acierf", .05)
-    for x in (-1, 1): [k.wheel(x * .98, y, .5, .34, "acier") for y in (-2.75, 1.6, 2.75)]; k.box((x * .82, -3.74, 1.05), (.3, .08, .2), "phare", .04); k.box((x * .95, 3.66, .95), (.26, .05, .14), "feu", .02); k.cyl((x * .98, -1.85, 1.0), (x * .98, -1.85, 3.0), .07, "chrome")
-    k.box((0, 3.66, 2.1), (.8, .03, .8), "croix", .01)
+    for x in (-1, 1): [_roue(k, x * .98, y, .5, .34, 6) for y in (-2.75, 1.6, 2.75)]; tr = _arbre(ca); _fil(k, tr, [(x * 2, -3.25, 1.02), (x * 2, -3.25, 2.45), (x * 2, -2.25, 2.45), (x * 2, -2.25, .8), (x * 2, -2.45, .62)], (-x, 0, 0), "plastique", .016); k.box((x * 1.17, -2.36, 1.55), (.03, .20, .035), "chrome", .01); k.box((x * 1.34, -3.42, 2.05), (.10, .16, .46), "plastique", .03); k.beam((x * 1.1, -3.38, 2.2), (x * 1.34, -3.42, 2.2), .03, "plastique"); k.box((x * .82, -3.74, 1.05), (.3, .08, .2), "phare", .04); k.box((x * .95, 3.66, .95), (.26, .05, .14), "feu", .02); k.cyl((x * .98, -1.85, 1.0), (x * .98, -1.85, 3.0), .07, "chrome")
+    k.box((0, 3.66, 2.1), (.8, .03, .8), "croix", .01); _nappe(k, tr, [(-.8, -5, 1.45), (.8, -5, 1.45)], [(-.75, -5, .95), (.75, -5, .95)], (0, 1, 0), "plastique", .006, 8, 2); [_fil(k, tr, [(-.78, -5, .95 + t), (.78, -5, .95 + t)], (0, 1, 0), "alu", .02, .015, 8) for t in (.12, .25, .38)]
 def bus(k):
-    k.loft([(-5.6, 1.0, .5, 2.6, 7), (-5.5, 1.2, .4, 2.95, 8, .96), (-5.0, 1.26, .38, 3.1, 9, .97), (5.0, 1.26, .38, 3.1, 9, .97), (5.5, 1.2, .42, 3.0, 8, .96), (5.6, 1.0, .6, 2.7, 7)], "paint"); k.box((0, -5.56, 2.0), (2.1, .16, 1.3), "glass", .08)
-    for x in (-1, 1): [k.box((x * 1.245, -4.2 + i * 1.42, 2.1), (.05, 1.28, .95), "glass", .06) for i in range(7)]; [k.wheel(x * 1.08, y, .5, .3, "acier") for y in (-3.7, 3.3)]; k.box((x * .85, -5.62, .9), (.34, .08, .18), "phare", .04); k.box((x * .9, 5.62, 1.1), (.24, .06, .3), "feu", .03); k.box((x * 1.265, 0, 1.2), (.02, 9.6, .10), "noir", .005)
+    ca = k.loft([(-5.6, 1.0, .5, 2.6, 7), (-5.5, 1.2, .4, 2.95, 8, .96), (-5.0, 1.26, .38, 3.1, 9, .97), (5.0, 1.26, .38, 3.1, 9, .97), (5.5, 1.2, .42, 3.0, 8, .96), (5.6, 1.0, .6, 2.7, 7)], "paint"); k.box((0, -5.56, 2.0), (2.1, .16, 1.3), "glass", .08)
+    for x in (-1, 1): [k.box((x * 1.245, -4.2 + i * 1.42, 2.1), (.05, 1.28, .95), "glass", .06) for i in range(7)]; [_roue(k, x * 1.10, y, .5, .3, 8) for y in (-3.7, 3.3)]; tr = _arbre(ca); [_fil(k, tr, [(x * 2, -4.91 + i * 1.42, .48), (x * 2, -4.91 + i * 1.42, 1.58), (x * 2, -4.91 + i * 1.42, 2.75)], (-x, 0, 0), "plastique", .014) for i in range(8)]; _fil(k, tr, [(x * 2, -5.0, .78), (x * 2, 5.0, .78)], (-x, 0, 0), "plastique", .014); _fil(k, tr, [(x * 2, -5.0, 2.72), (x * 2, 5.0, 2.72)], (-x, 0, 0), "chrome", .02); [k.box((x * 1.255, y, .60), (.02, .7, .20), "plastique", .01) for y in (-1.9, .2, 4.4)]; k.box((x * 1.40, -5.45, 2.3), (.10, .16, .5), "plastique", .03); k.beam((x * 1.15, -5.4, 2.6), (x * 1.40, -5.45, 2.5), .035, "plastique"); k.box((x * .85, -5.62, .9), (.34, .08, .18), "phare", .04); k.box((x * .9, 5.62, 1.1), (.24, .06, .3), "feu", .03); k.box((x * 1.265, 0, 1.2), (.02, 9.6, .10), "noir", .005)
     k.box((0, 1, 3.2), (1.6, 3., .26), "noir", .1); k.box((0, -5.58, 2.82), (1.5, .06, .2), "ambre", .02)
 def container(k):
     k.box((0, 0, 1.3), (2.36, 6., 2.52), "paint", .03); [k.box((x * 1.2, -2.8 + i * .28, 1.3), (.07, .13, 2.3), "paint", .02) for i in range(21) for x in (-1, 1)]; [k.box((x * 1.18, y * 2.98, 1.3), (.16, .16, 2.6), "acierf", .02) for x in (-1, 1) for y in (-1, 1)]; [k.cyl((x, 3.06, .2), (x, 3.06, 2.4), .03, "acier", n=8) for x in (-.8, -.3, .3, .8)]; [k.box((0, y * 2.98, z), (2.4, .16, .16), "acierf", .02) for y in (-1, 1) for z in (.08, 2.54)]

@@ -35,9 +35,9 @@ void fragment(){
 	vec3 c = (FRONT_FACING ? dehors.rgb : dedans.rgb) * (0.60 + 0.35 * mix(0.5, fil, d) + 0.5 * us * gr) * (0.86 + 0.14 * clamp(creux, -1.0, 1.0)); float m = 0.0, r = (FRONT_FACING ? 0.80 : 0.62) - 0.14 * us; float ht = 0.0; float em = 0.0;
 	if (FRONT_FACING) {
 		// Écailles de fer en pointe, de plus en plus rares vers le bas
-		float la = mix(1.0, 1.75, u.y); vec2 q = vec2((u.x - 0.5) * la * 24.0, u.y * 26.0); float ra = floor(q.y); float reste = 0.0;
+		float la = mix(1.0, 1.75, u.y); vec2 q = vec2((u.x - 0.5) * la * 24.0, u.y * 26.0); float ra = floor(q.y); float reste = 0.0; float pres = 1.0 - smoothstep(0.05, 0.16, fwidth(q.x) + fwidth(q.y) * 0.5);
 		for (int k = 0; k < 2; k++) { float l = ra - float(k); vec2 z = vec2(q.x + mod(l, 2.0) * 0.5, 0.0); float ci = floor(z.x); float x = fract(z.x) - 0.5; float y = q.y - l; float al = h(vec2(ci, l)); float lon = 1.25 + 0.6 * al; float forme = 0.52 - abs(x) - 0.52 * smoothstep(0.55, lon, y); float ici = step(0.0, forme) * step(l / 26.0 + 0.16 * al, 0.36 * lames - 0.28 * dc * lames) * (1.0 - reste);
-			if (ici > 0.5) { reste = 1.0; float ar = smoothstep(0.09, 0.02, forme); c = mix(vec3(0.075, 0.078, 0.088) * (0.6 + 0.8 * al), vec3(0.42, 0.44, 0.48), ar * (0.4 + 0.6 * us)); m = 0.92; r = 0.36 + 0.22 * us - 0.1 * ar; ht = (0.35 - abs(x)) * 0.010 + y * 0.005; em = smoothstep(0.93, 0.97, al) * ar * 0.6; } }
+			if (ici > 0.5) { reste = 1.0; float ar = smoothstep(0.09, 0.02, forme) * pres + 0.12 * (1.0 - pres); c = mix(vec3(0.075, 0.078, 0.088) * (0.6 + 0.8 * mix(0.5, al, pres)), vec3(0.42, 0.44, 0.48), ar * (0.4 + 0.6 * us)); m = 0.92; r = 0.36 + 0.22 * us - 0.1 * ar + 0.22 * (1.0 - pres); ht = ((0.35 - abs(x)) * 0.010 + y * 0.005) * pres; em = smoothstep(0.93, 0.97, al) * ar * 0.6; } }
 		c *= 1.0 - 0.45 * (1.0 - reste) * smoothstep(0.42 * lames + 0.001, 0.0, u.y);
 	}
 	float g = smoothstep(0.026, 0.022, bd) * smoothstep(0.012, 0.015, bd) * step(0.5, fract(u.x * 0.0 + 0.75)); c = mix(c, ourlet.rgb * (0.5 + 0.6 * us), g * (1.0 - 0.8 * dechire)); m = mix(m, 0.9, g * (1.0 - 0.8 * dechire));

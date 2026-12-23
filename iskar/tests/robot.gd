@@ -12,6 +12,8 @@ var _det := 0.0
 var _pp := Vector3.ZERO
 var lim := 1500.0
 var usages := {}
+var _duel := ""
+var _td := 0.0
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var v := float(a[0]) if a.size() > 0 else 4.0; Etat.sauver_actif = false; Etat.nouveau(); lim = float(a[2]) if a.size() > 2 else 1500.0
 	match int(a[1]) if a.size() > 1 else 0:
@@ -28,6 +30,9 @@ func _physics_process(dt: float) -> void:
 	for k in Etat.heros: note("héros " + k)
 	note("étape %d" % Etat.etape); if j.boss.size() == 4: note("zénith complet")
 	if j._tour: note("tour de Vael")
+	var nb := ""; for h in j.boss: if is_instance_valid(h) and h.vivant and h.actif: nb = "zénith" if j.boss.size() == 4 else h.genre
+	if nb != _duel: if _duel != "": print("%6.0f s  duel %s : %.0f s" % [t, _duel, t - _td])
+	if nb != _duel: _duel = nb; _td = t
 	if Etat.etape == 4 and j.libre and j.en_jeu: _finir(true); return
 	if t > lim: _finir(false); return
 	if int(t / 60) != int((t - dt) / 60): print("        . %4.0f s  %s  pos %s  objectif à %s  pv %d  hostiles %d  alerte %d" % [t, j.hud._obj, jo.global_position.round(), j.objectif_pos.round() if j.objectif_pos != Vector3.INF else "-", jo.pv, j._hostiles(), j.alerte])

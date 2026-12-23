@@ -128,3 +128,14 @@ func _process(dt: float) -> void:
 			p0 = p; s0 = s
 	_im.surface_set_color(Color(0, 0, 0, 0)); for i in 3: _im.surface_add_vertex(Vector3.ZERO)
 	_im.surface_end(); _tr = garde
+## Mise au point d'un gros plan : deux voiles flous derrière le sujet. ouv = 0 : net partout, et plus rien à calculer.
+static var _fl := []
+static func flou(cam: Camera3D, mise := 1.5, ouv := 0.0) -> void:
+	var on: bool = ouv > 0.01 and Etat.opt["qualite"] > 0
+	if _fl.is_empty() or not is_instance_valid(_fl[0]):
+		if not on: return
+		_fl = []; for i in 2: var q := QuadMesh.new(); q.size = Vector2.ONE; var o := MeshInstance3D.new(); o.mesh = q; var m := ShaderMaterial.new(); m.shader = load("res://shaders/flou.gdshader"); m.render_priority = 126 + i; o.material_override = m; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cam.add_child(o); _fl.append(o)
+	for i in 2:
+		var o: MeshInstance3D = _fl[i]; o.visible = on; if not on: continue
+		if o.get_parent() != cam: o.reparent(cam, false)
+		var d: float = mise * [1.35, 2.4][i] + 0.25; var h: float = 2.3 * d * tan(deg_to_rad(cam.fov) / 2); o.position = Vector3(0, 0, -d); o.rotation = Vector3.ZERO; o.scale = Vector3(h * 2.6, h, 1); o.material_override.set_shader_parameter("r", [0.006, 0.014][i] * ouv)
