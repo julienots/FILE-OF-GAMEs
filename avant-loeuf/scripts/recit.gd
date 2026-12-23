@@ -17,7 +17,8 @@ func lance() -> void:
 	j = jeu.joueuse; hud = jeu.hud; vue = jeu.vue
 	if int(Etat.partie["etape"]) >= ETAPES.size(): Etat.partie["etape"] = ETAPES.size() - 1
 	while true:
-		var i := int(Etat.partie["etape"]); Etat.partie["chapitre"] = [1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 4, 4, 4, 4, 5][i]; j.bloquee = false; hud.jauges = i >= 4; jeu.gloutonne = i >= 13
+		var i := int(Etat.partie["etape"]); Etat.partie["chapitre"] = [1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 4, 4, 4, 4, 5][i]; cinema(false); hud.jauges = i >= 4; jeu.gloutonne = i >= 13
+		if i >= 9: jeu.parti("Rousse")
 		if i > 0: Etat.sauve()
 		hud.bouton("gratte", "gratte", "Gratter", i >= 4); hud.bouton("saut", "aile", "Battre", i >= 2); hud.bouton("cri", "cri", "", i >= 2)
 		await call(ETAPES[i]); nettoie()
@@ -208,10 +209,10 @@ func nuit_du_renard() -> void:
 	Son.ambiance({"a_nuit": .6, "m_renard": 1.0}); var victimes: Array = gens.filter(func(p): return p.nom != "Bulle"); var suivant := 0; hud.objectif("Le renard ! Rattrape-le"); tache = {"proie": r}
 	while true:
 		var v = victimes[suivant % victimes.size()]; r.corps.etat = "auto"; r.va(v.global_position, 2.4, .55); hud.but = r.global_position
-		while r.but != null and not r.avale: hud.but = r.global_position; await image()
-		if r.avale: break
+		while r.but != null and not r.avale and not jeu.devore_en_cours: hud.but = r.global_position; await image()
+		if r.avale or jeu.devore_en_cours: break
 		r.corps.etat = "bond"; Son.joue("renard_grogne", r.global_position, 3.0); await attends(.35)
-		if r.avale: break
+		if r.avale or jeu.devore_en_cours: break
 		r.prend(v); v.peur = 0.0; for p in gens: if p != v and p.visible: p.dirigee = false; p.panique(r.global_position, 6.0)
 		hud.dit(v.nom, "Il m’a ! Il m’a !"); hud.objectif("Il emporte %s ! Rattrape-le" % v.nom); await attends(.5)
 		for p in [Vector3(-4.0, 0, 7.0), Vector3(-9.5, 0, 3.0), trou, dehors]:

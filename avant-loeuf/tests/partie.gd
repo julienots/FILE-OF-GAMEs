@@ -11,6 +11,9 @@ var ok := true
 var _dern := Vector3.ZERO
 var _immo := 0.0
 var _oeuf := 0.0
+var _im: Array = []
+var _iv := 0.0
+var _ip := 0.0
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var dep := int(a[1]) if a.size() > 1 else 0; fin = int(a[2]) if a.size() > 2 else 16; var v := float(a[3]) if a.size() > 3 else 6.0
 	load("res://scripts/main.gd").rapide = true; main = load("res://main.tscn").instantiate(); add_child(main)
@@ -21,11 +24,13 @@ func _ready() -> void:
 func _process(dt: float) -> void:
 	if jeu == null or jeu.recit == null or not jeu.en_jeu: return
 	if Engine.time_scale == 1.0: Engine.time_scale = get_meta("v", 6.0)
-	var e := int(Etat.partie["etape"]); _ec += dt
+	var e := int(Etat.partie["etape"]); _ec += dt; _ip -= dt
+	if OS.has_environment("VUES") and _ip < 0.0: _ip = float(OS.get_environment("PAS")) if OS.has_environment("PAS") else 5.0; _photo()
 	if e != _e:
 		if _e >= 0: print("  étape %d %s finie en %.0f s de jeu" % [_e, jeu.recit.ETAPES[_e], _ec])
 		_e = e; _ec = 0.0
 		if e >= fin: _bilan(true); return
+	if OS.has_environment("FIN") and (Time.get_ticks_msec() - t0) / 1000.0 > float(OS.get_environment("FIN")): _bilan(true); return
 	if _ec > 260.0: print("BLOQUÉ à l'étape %d %s, tache %s, joueuse %s objectif « %s »" % [e, jeu.recit.ETAPES[e], jeu.recit.tache, jeu.joueuse.global_position, jeu.hud._obj.text]); _bilan(false); return
 	var j = jeu.joueuse; var t: Dictionary = jeu.recit.tache; j.commande = Vector2.ZERO; j.course = false; _k -= dt
 	if t.has("oeuf"):
@@ -55,6 +60,15 @@ func _process(dt: float) -> void:
 				if _k < 0.0: _k = .5; jeu.presse("action")
 			else: _vers(jeu.hud.but, dt)
 		elif jeu.graines.is_empty() and _ec > 60.0 and "À suivre" in jeu.hud._ct.text: _bilan(true)
+## VUES=planche.png PAS=secondes : une photo du jeu à intervalle régulier.
+func _photo() -> void:
+	await RenderingServer.frame_post_draw; var g := get_viewport().get_texture().get_image(); g.convert(Image.FORMAT_RGB8); g.resize(960, 540, Image.INTERPOLATE_LANCZOS); _im.append(g)
+	if _im.size() > 12: _im.pop_front()
+func _planche() -> void:
+	if _im.is_empty(): return
+	var p := Image.create(1920, 540 * ceili(_im.size() / 2.0), false, Image.FORMAT_RGB8)
+	for i in _im.size(): p.blit_rect(_im[i], Rect2i(0, 0, 960, 540), Vector2i(i % 2 * 960, i / 2 * 540))
+	p.save_png(OS.get_environment("VUES"))
 func _lache() -> void: if jeu._tient: jeu.relache("action")
 func _bec(p: Vector3, dt: float) -> void:
 	var j = jeu.joueuse
@@ -74,4 +88,4 @@ func _vers(p: Vector3, dt: float, m := 1.0) -> void:
 	if _immo > 1.2: j.commande = j.commande.rotated(1.3 if fmod(_immo, 4.0) < 2.6 else -1.3); j.saut = fmod(_immo, 1.0) < .5
 	else: j.saut = false
 func _bilan(b: bool) -> void:
-	print("%s en %.0f s réelles ; partie %s" % ["RÉUSSI" if b else "ÉCHEC", (Time.get_ticks_msec() - t0) / 1000.0, JSON.stringify(Etat.partie)]); set_process(false); get_tree().quit(0 if b else 1)
+	print("%s en %.0f s réelles ; partie %s" % ["RÉUSSI" if b else "ÉCHEC", (Time.get_ticks_msec() - t0) / 1000.0, JSON.stringify(Etat.partie)]); _planche(); set_process(false); get_tree().quit(0 if b else 1)

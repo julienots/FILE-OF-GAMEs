@@ -65,6 +65,7 @@ func hauteur_sol(p: Vector3, marge := 1.3) -> float:
 func pose(p: Vector3, marge := 1.3) -> Vector3: return Vector3(p.x, hauteur_sol(p, marge), p.z)
 func au_sol(p: Vector3) -> Vector3: return Vector3(p.x, monde.hauteur(p.x, p.z), p.z)
 func sol_nom(p: Vector3) -> String: return monde.sol(p.x, p.z)
+func sain(p: Node3D) -> void: if p.visible and not p.libre and p != joueuse: p.descend(pose(p.global_position), p.cap)
 func couleur(r: String) -> Color: return (Matieres.ROBES[r]["corps"] as Color).lightened(.25)
 func nuit() -> float: return clampf(maxf((heure - 20.6) / 1.2, (5.9 - heure) / .9), 0, 1)
 func menace() -> Vector3:

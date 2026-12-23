@@ -29,7 +29,7 @@ func _ready() -> void:
 	_voile = ColorRect.new(); _voile.color = Color(0, 0, 0, 0); _voile.set_anchors_preset(Control.PRESET_FULL_RECT); _voile.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_voile)
 	_carton = Control.new(); _carton.set_anchors_preset(Control.PRESET_FULL_RECT); _carton.mouse_filter = Control.MOUSE_FILTER_IGNORE; _carton.modulate.a = 0; add_child(_carton)
 	_ct = _label(titre, 78, COQ); _cs = _label(texte, 28, COQ); _carton.add_child(_ct); _carton.add_child(_cs)
-	_boutons = {"action": {"icone": "bec", "texte": "Picorer", "r": 62.0, "vis": true, "a": 1.0}, "gratte": {"icone": "gratte", "texte": "Gratter", "r": 41.0, "vis": true, "a": 1.0}, "saut": {"icone": "aile", "texte": "Battre", "r": 47.0, "vis": true, "a": 1.0}, "cri": {"icone": "cri", "texte": "", "r": 35.0, "vis": true, "a": 1.0}, "pause": {"icone": "pause", "texte": "", "r": 30.0, "vis": true, "a": 1.0}}
+	_boutons = {"action": {"icone": "bec", "texte": "Picorer", "r": 62.0, "vis": true, "a": 1.0}, "gratte": {"icone": "gratte", "texte": "Gratter", "r": 44.0, "vis": true, "a": 1.0}, "saut": {"icone": "aile", "texte": "Battre", "r": 47.0, "vis": true, "a": 1.0}, "cri": {"icone": "cri", "texte": "", "r": 42.0, "vis": true, "a": 1.0}, "pause": {"icone": "pause", "texte": "", "r": 30.0, "vis": true, "a": 1.0}}
 	get_viewport().size_changed.connect(_range); _range()
 
 func _label(f: Font, t: int, c: Color) -> Label:
@@ -76,7 +76,7 @@ func _input(e: InputEvent) -> void:
 		if e.pressed:
 			for n in _boutons:
 				var b: Dictionary = _boutons[n]
-				if b.vis and e.position.distance_to(b.pos) < b.r + 14.0 and not (bandes and n != "pause"):
+				if b.vis and e.position.distance_to(b.pos) < zone(b) and not (bandes and n != "pause"):
 					_doigts[e.index] = [n, e.position, e.position]; b.tenu = true; _presse(n); get_viewport().set_input_as_handled(); return
 			_doigts[e.index] = ["manche" if e.position.x < s.x * .45 else "camera", e.position, e.position]
 		else: _leve(e.index)
@@ -86,6 +86,7 @@ func _input(e: InputEvent) -> void:
 		elif d[0] == "manche":
 			var v: Vector2 = d[2] - d[1]; if v.length() > 86.0: d[1] = d[2] - v.normalized() * 86.0
 	_manche()
+func zone(b: Dictionary) -> float: return maxf(b.r + 12.0, 48.0)      # 48 dp au moins sous le doigt
 func _leve(i: int) -> void:
 	if not _doigts.has(i): return
 	var n: String = _doigts[i][0]; _doigts.erase(i)

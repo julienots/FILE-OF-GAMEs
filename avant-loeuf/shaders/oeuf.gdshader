@@ -38,11 +38,11 @@ void fragment() {
 	for (int i = 0; i < nb; i++) {
 		vec2 d = p - fissures[i].xy; float a = fissures[i].z; float l = length(d); float R = .10 + .50 * a; float gi = float(i) * 1.9;
 		if (l > R * 2.2) continue;
-		float an0 = atan(d.y, d.x); float pas = l * 13.0 + gi; float k0 = floor(pas); float se = floor(an0 * 1.2 + gi); float c0 = fract(sin(k0 * 41.3 + se * 7.7 + gi) * 9341.7) - .5; float c1 = fract(sin((k0 + 1.0) * 41.3 + se * 7.7 + gi) * 9341.7) - .5; float casse = mix(c0, c1, fract(pas)); vec2 q = tourne(d, casse * .62 * smoothstep(.02, .10, l) + (texture(bruit, d * 4.0 + gi).r - .5) * .22);
+		float an0 = atan(d.y, d.x); float pas = l * 13.0 + gi; float k0 = floor(pas); float se = floor(an0 * 1.2 + gi); float c0 = fract(sin(k0 * 41.3 + se * 7.7 + gi) * 9341.7) - .5; float c1 = fract(sin((k0 + 1.0) * 41.3 + se * 7.7 + gi) * 9341.7) - .5; float casse = mix(c0, c1, fract(pas)); vec2 q = tourne(d, casse * .40 * smoothstep(.02, .10, l) + (texture(bruit, d * 3.0 + gi).r - .5) * .12);
 		float nr = 5.0 + mod(float(i), 3.0); float an = atan(q.y, q.x) + gi; float k = floor(an / 6.2832 * nr + .5); float ec = abs(sin((an - k * 6.2832 / nr) * .5)) * 2.0 * l;
 		float long_ = R * (.55 + .75 * fract(sin(k * 12.9898 + gi * 7.1) * 43758.5)); float larg = (.0025 + .0125 * a) * smoothstep(long_, 0.0, l);
-		f = max(f, smoothstep(larg, larg * .25, ec) * step(l, long_));
-		bordn = max(bordn, smoothstep(larg * 3.4, larg * 1.1, ec) * step(l, long_ * .96));
+		f = max(f, smoothstep(larg, larg * .25, ec) * smoothstep(long_, long_ * .78, l));
+		bordn = max(bordn, smoothstep(larg * 3.4, larg * 1.1, ec) * smoothstep(long_, long_ * .70, l));
 		halo += exp(-ec * 30.0) * smoothstep(long_ * 1.25, 0.0, l) * .20 * a + exp(-l * 7.0) * .30 * a;
 		float bord = l + (texture(bruit, vec2(an * .4 + gi, float(i) * .13)).r - .5) * .10; trou = max(trou, smoothstep(.0, -.010, l + .10 * abs(casse) + (fract(sin(se * 3.7 + gi) * 77.7) - .5) * .09 - .12 * smoothstep(.55, 1.0, a)));
 	}
