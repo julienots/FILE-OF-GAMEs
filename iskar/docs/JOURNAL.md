@@ -33,3 +33,6 @@
 Clé de signature hors du dépôt. Variables `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER`, `_PASSWORD`, puis
 `godot --headless --path iskar --export-release Android build/Iskar.apk`. Sans la même clé, une mise à jour demande de désinstaller le jeu.
 Après ajout d'images : `python3 tools/reglages_textures.py`, puis `godot --headless --import`.
+
+## Équilibrage
+Vagues ennemies espacées, accalmie après un combat, petits gains réduits quand on est en avance sur l'histoire. Trois parties complètes du robot sur la version finale : 468 à 522 s de jeu, terminées sans erreur. Suites d'histoire verrouillées : une région et un héros tombés dans la même seconde lançaient deux fois la fin.

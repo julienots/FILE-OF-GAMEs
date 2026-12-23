@@ -5,6 +5,7 @@ signal message(t: String)
 var p: Perso
 var cam: Camera3D
 var lacet := 0.0
+var sans_eclats := false       # gros plans du film
 var tangage := -0.12
 var dep := Vector2.ZERO        # manche : x droite, y avant
 var monte := 0.0
@@ -262,7 +263,7 @@ func relever(pos: Vector3) -> void: global_position = pos; velocity = Vector3.ZE
 func _process(dt: float) -> void:
 	_ang += dt; var c := centre(); _taper = maxf(0, _taper - dt * 3)
 	# Éclats en orbite
-	var n := 0 if modele == "evade" and Etat.xp < 20 else mini(38, 6 + Etat.niveau * 3); if not visible: n = 0
+	var n := 0 if modele == "evade" and Etat.xp < 20 else mini(38, 6 + Etat.niveau * 3); if not visible or sans_eclats: n = 0
 	for i in n:
 		var a := i * 2.39996 + _ang * (0.9 + (i % 3) * 0.25); var r := 1.15 + (i % 5) * 0.16; var y := sin(i * 1.7 + _ang * 0.8) * 0.75; var o := c + Vector3(cos(a) * r, y - 0.1, sin(a) * r); _mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(_ang + i, a, i)).scaled(Vector3.ONE * (0.45 + 0.1 * (i % 4))), o))
 	_mm.visible_instance_count = n

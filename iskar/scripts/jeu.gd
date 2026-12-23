@@ -74,7 +74,7 @@ func voix(id: String) -> void:
 func vider() -> void:
 	for n in scene.get_children(): n.queue_free()
 	for c in cibles.duplicate(): if not (c is Structure and c.genre == "relais"): cibles.erase(c)
-	engins.clear(); civils.clear(); tirs.l.clear(); boss.clear(); _garn.clear(); _chal = 0; alerte = 0; final_en_cours = false; objectif_pos = Vector3.INF; joueur.tenus.clear(); joueur.tempete = 0; joueur.bat = null; if hud: hud.boss([]); hud.objectif("")
+	engins.clear(); civils.clear(); tirs.l.clear(); boss.clear(); _garn.clear(); _chal = 0; alerte = 0; final_en_cours = false; _suite = false; objectif_pos = Vector3.INF; joueur.tenus.clear(); joueur.tempete = 0; joueur.bat = null; if hud: hud.boss([]); hud.objectif("")
 func debuter(pos: Vector3, lacet := 0.0, m := "iskar") -> void:
 	if joueur.modele != m: joueur.habiller(m)
 	joueur.relever(pos); joueur.lacet = lacet; joueur.rotation.y = lacet; joueur.tangage = -0.1; joueur.visible = true; joueur.actif = true; joueur.suivi = true; joueur.cam.make_current(); en_jeu = true; hud.afficher(true); hud.bandes(false); hud.fondu(0.0, 0.8)
@@ -119,11 +119,16 @@ func _monde_ouvert(id: int, debut: bool) -> void:
 		Son.dire("r01"); Son.dire("r02"); await attendre(3); hud.bandeau("LE RÈGNE DU FER", "Cinq régions à prendre"); await attendre(22); if id == _partie: Son.dire("v01")
 	elif Etat.etape == 4: hud.bandeau("RÈGNE LIBRE", "La Terre est à toi. Elle résiste encore.")
 	_suivre(id)
+## Une seule suite à la fois : une région et un héros peuvent tomber dans la même seconde.
+var _suite := false
 func _suivre(id: int) -> void:
+	if id != _partie or _suite or final_en_cours or not boss.is_empty(): return
 	# Reprise d'un héros non encore affronté
 	var n := mini(Etat.regions.size(), 4)
 	if Etat.etape == 2:
-		if Etat.heros.size() < n: await attendre(6); if id == _partie: await _duel(id, ZEN[Etat.heros.size()])
+		if Etat.heros.size() < n:
+			_suite = true; await attendre(6); if id != _partie: return
+			_suite = false; _duel(id, ZEN[Etat.heros.size()]); return
 		if id == _partie and Etat.regions.size() >= 5 and Etat.heros.size() >= 4: _final(id); return
 	elif Etat.etape == 3: _final(id); return
 	if id == _partie: _cap()
@@ -200,7 +205,8 @@ func _final(id: int) -> void:
 	Son.dire("z2"); for h in boss: h.actif = true
 	hud.boss(boss); objectif("Bats le Zénith"); Son.mus("zenith"); await attendre(6); Son.dire("p_meteore"); hud.surligner("meteore"); await attendre(4); hud.surligner("")
 	await _tant(id, func(): return boss.any(func(h): return is_instance_valid(h) and h.vivant)); if id != _partie: return
-	hud.boss([]); Engine.time_scale = 0.35; await get_tree().create_timer(1.1, false, false, true).timeout; Engine.time_scale = _ech; tirs.l.clear(); Etat.bilan["zenith"] = 1; Etat.gagner(900); joueur.actif = false; hud.afficher(false); hud.bandes(true); Son.mus("perte"); await film.zenith_vaincu(boss); if id != _partie: return
+	if joueur.pv <= 0: joueur.relever(joueur.global_position); hud.fondu(0.0, 0.3)
+	joueur.invul = 8.0; hud.boss([]); Engine.time_scale = 0.35; await get_tree().create_timer(1.1, false, false, true).timeout; Engine.time_scale = _ech; tirs.l.clear(); Etat.bilan["zenith"] = 1; Etat.gagner(900); joueur.actif = false; hud.afficher(false); hud.bandes(true); Son.mus("perte"); await film.zenith_vaincu(boss); if id != _partie: return
 	for h in boss: if is_instance_valid(h): h.partir()
 	boss.clear(); joueur.actif = true; joueur.suivi = true; joueur.cam.make_current(); hud.afficher(true); hud.bandes(false); joueur.pv = Etat.vie_max(); joueur.flux = Etat.flux_max(); joueur.cd.erase("meteore"); Son.mus("combat"); Son.dire("z6")
 	_tour = true; joueur.cd.erase("meteore"); joueur.flux = Etat.flux_max(); objectif("Vise la tour de Vael et déclenche MÉTÉORE", Vector3(Monde.TOUR.x, 90, Monde.TOUR.y)); hud.surligner("meteore"); await _tant(id, func(): return _tour); if id != _partie: return
@@ -249,7 +255,7 @@ func _niveau(n: int) -> void:
 	for p in Etat.POUVOIRS: if Etat.POUVOIRS[p] == n and T_P.has(p) and Etat.etape >= 2: Son.dire(T_P[p])
 const T_P := {"vol": "p_vol", "broyer": "p_broyer", "tempete": "p_tempete", "arrache": "p_arrache"}
 func _mort() -> void:
-	var id := _partie; Son.dire("i8", true); hud.bandeau("À TERRE", "Le fer te relève"); hud.fondu(1.0, 2.2); await attendre(2.8); if id != _partie: return
+	var id := _partie; Son.dire("i8", true); hud.bandeau("À TERRE", "Le fer te relève"); hud.fondu(1.0, 2.2); await attendre(2.8); if id != _partie or joueur.pv > 0: return
 	for c in cibles.duplicate(): if is_instance_valid(c) and (c is Soldat or c is Engin) and c.global_position.distance_to(joueur.global_position) < 90 and Etat.etape > 1: c.retirer()
 	tirs.l.clear(); _chal *= 0.4; for h in boss: if is_instance_valid(h) and h.vivant: h.pv = minf(h.pvm, h.pv + h.pvm * 0.12)
 	joueur.relever(monde.sol(joueur.global_position) + Vector3.UP * 0.3); hud.fondu(0.0, 0.8)
@@ -262,10 +268,10 @@ func _process(dt: float) -> void:
 	Etat.bilan["temps"] += dt; _ambiance(dt); _adapter(dt)
 	if not libre: _chal = maxf(_chal, 15 if Etat.etape == 1 else 0); alerte = 1; return
 	_sauve -= dt; if _sauve < 0: _sauve = 20; Etat.sauver(); if boss.is_empty(): _cap()
-	_chal = maxf(0, _chal - dt * (0.9 if _hostiles() == 0 else 0.35)); alerte = 0 if _chal < 6 else (1 if _chal < 20 else (2 if _chal < 38 else (3 if _chal < 58 else (4 if _chal < 80 else 5)))); if Etat.etape == 4 and _chal < 25: _chal += dt * 0.6
+	_chal = maxf(0, _chal - dt * (2.4 if _hostiles() == 0 else 0.8)); alerte = 0 if _chal < 6 else (1 if _chal < 20 else (2 if _chal < 38 else (3 if _chal < 58 else (4 if _chal < 80 else 5)))); if Etat.etape == 4 and _chal < 25: _chal += dt * 0.6
 	_regions(); _circuler(dt); _clous_(dt)
 	if boss.is_empty() and not final_en_cours:
-		_vague -= dt; if alerte > 0 and _vague < 0: _vague = 15.0 - alerte; _renfort()
+		_vague -= dt; if alerte > 0 and _vague < 0: _vague = 26.0 - alerte * 1.6; _renfort()
 var _t := 0.0
 func _ambiance(dt: float) -> void:
 	_mus -= dt; if _mus > 0: return
@@ -302,7 +308,7 @@ func _autour(d: float) -> Vector2:
 		else: q.y = roundf(q.y / 80) * 80
 	return _degage(q)
 func _renfort() -> void:
-	var n := _hostiles(); if n >= 8 + alerte * 2: return
+	var n := _hostiles(); if n >= 6 + alerte: return
 	var q := _autour(randf_range(52, 74)); for i in 3 + mini(alerte, 3): _soldat(_degage(q + Vector2(randf_range(-6, 6), randf_range(-6, 6))), true)
 	if randf() < 0.3: Son.crier(["s1", "s5", "s8"][randi() % 3])
 	if alerte >= 2: for i in alerte - 1: _engin("drone", _autour(48), 14)

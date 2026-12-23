@@ -28,7 +28,9 @@ func masse() -> float: return MASSE[niveau - 1] * (1.0 + 0.04 * clous.size())
 func degats() -> float: return (1.0 + 0.22 * (niveau - 1)) * (1.0 + 0.15 * force)
 func vie_max() -> float: return 120.0 + 22.0 * (niveau - 1) + 40.0 * peau
 func flux_max() -> float: return 100.0 + 9.0 * (niveau - 1) + 20.0 * flux
+## Les petits combats rapportent moins quand on est en avance sur l'histoire : la puissance vient des régions et des héros.
 func gagner(n: int) -> void:
+	if etape == 2 and n < 200 and niveau > 3 + regions.size() + heros.size() * 0.6: n = ceili(n * 0.3)
 	xp += n
 	while niveau < XP.size() and xp >= XP[niveau]: niveau += 1; points += 1; niveau_gagne.emit(niveau)
 	change.emit()
