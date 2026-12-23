@@ -115,9 +115,11 @@ func aspect() -> void:
 # --- Gestes
 func action_tient(icone: String, texte: String, duree: float, fait: Callable, ou = null, r := 1.0) -> void: contexte = {"icone": icone, "texte": texte, "tenir": duree, "fait": fait, "ou": ou, "r": r}; tenu = 0.0
 func a_portee() -> bool: return not contexte.is_empty() and (contexte.ou == null or Vector2(contexte.ou.x - joueuse.global_position.x, contexte.ou.z - joueuse.global_position.z).length() < contexte.r)
+## Rien de solide entre deux points (mur, clôture).
+func libre(a: Vector3, b: Vector3) -> bool: return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1)).is_empty()
 func proie_proche(d := 2.4) -> Node3D:
 	var m: Node3D = null
-	for r in renards: if is_instance_valid(r) and not r.avale and r.visible: var k: float = r.plat(joueuse.global_position); if k < d * maxf(1.0, joueuse.ech): d = k; m = r
+	for r in renards: if is_instance_valid(r) and not r.avale and r.visible: var k: float = r.plat(joueuse.global_position); if k < d * maxf(1.0, joueuse.ech) and libre(joueuse.global_position + Vector3.UP * .3, r.global_position + Vector3.UP * .3): d = k; m = r
 	return m
 func presse(n: String) -> void:
 	if joueuse.bloquee or devore_en_cours: return
@@ -167,17 +169,33 @@ func pond_ver(p: Vector3) -> void:
 	var v := Accessoires.ver(); add_child(v); var q := p + Vector3(randf_range(-.05, .05), 0, randf_range(-.05, .05)); q.y = hauteur_sol(q, .3); v.global_position = q; v.rotation.y = randf() * TAU; _vers.append([v, q])
 
 # --- La gueule
+## Plan de profil sur la gueule : on prend le côté le plus dégagé, au ras du sol, avec un contre-jour.
+func plan_gueule(r: Node3D) -> Array:
+	var a: Vector3 = joueuse.global_position; var f: Vector3 = r.global_position - a; f.y = 0.0; f = f.normalized() if f.length() > .05 else -joueuse.global_basis.z
+	var ec: float = clampf(Vector2(r.global_position.x - a.x, r.global_position.z - a.z).length(), .6, 2.6); var m: Vector3 = a + f * ec * .52 + Vector3.UP * .38; var e := get_world_3d().direct_space_state; var choix := Vector3.ZERO; var mieux := -1.0; var large := 0.0; var recul: float = 1.35 + ec * .55
+	for g in [78.0, -78.0, 108.0, -108.0, 50.0, -50.0, 140.0, -140.0]:
+		var d: Vector3 = f.rotated(Vector3.UP, deg_to_rad(g)); var q := PhysicsRayQueryParameters3D.create(m, m + d * (recul + .15) + Vector3.DOWN * .12, 1); var t := e.intersect_ray(q)
+		var l: float = recul if t.is_empty() else m.distance_to(t.position) - .15
+		var o: Vector3 = m + d * l * .8; var note: float = l + (1.0 if libre(o, a + Vector3.UP * .3) else 0.0) + (1.0 if libre(o, r.global_position + Vector3.UP * .3) else 0.0)
+		if note > mieux + .05: mieux = note; large = l; choix = d
+	mieux = maxf(large, .7); hud.relache_tout(); hud.bandes = true; vue.plan(m + choix * mieux + Vector3.DOWN * .16, m + choix * mieux * .80 + Vector3.DOWN * .20, m, 1.9, 46.0 if mieux > 1.2 else 64.0)
+	var nuit: float = 1.0 - smoothstep(5.8, 7.5, heure) * (1.0 - smoothstep(18.8, 20.8, heure)); var lum: Array = []
+	for x in [[m - choix * 1.1 + Vector3.UP * .75, Color(.55, .70, 1.0), .5 + 2.6 * nuit, 3.2], [m + choix * 1.0 + Vector3.UP * .5 + f * .4, Color(1.0, .80, .62), .15 + .75 * nuit, 2.6]]:
+		var o := OmniLight3D.new(); o.light_color = x[1]; o.light_energy = 0.0; o.omni_range = x[3]; o.shadow_enabled = false; add_child(o); o.global_position = x[0]; lum.append(o); create_tween().set_ignore_time_scale().tween_property(o, "light_energy", x[2], .25)
+	return lum
 func devore(r: Node3D) -> void:
 	if devore_en_cours: return
 	devore_en_cours = true; joueuse.bloquee = true; joueuse.lache(); r.stop(); r.dirige = true; r.libre = false; joueuse.cap = atan2(-(r.global_position.x - joueuse.global_position.x), -(r.global_position.z - joueuse.global_position.z)); var j := joueuse
-	r.lache(); r.corps.etat = "peur"; Engine.time_scale = .30; Son.etouffe(.8); joueuse.corps.regard = r.global_position + Vector3.UP * .3; await get_tree().create_timer(.5, true, false, true).timeout
+	r.lache(); r.corps.etat = "peur"; Engine.time_scale = .30; Son.etouffe(.8); joueuse.corps.regard = r.global_position + Vector3.UP * .3; var lum := plan_gueule(r); await get_tree().create_timer(.5, true, false, true).timeout
 	Son.joue("machoire_ouvre", j.global_position, 3.0); vue.secoue(1.0); if Etat.reglages["vibre"]: Input.vibrate_handheld(420)
 	j.corps.gueule_ouvre = 1.15; var w := create_tween().set_ignore_time_scale(); w.tween_property(j, "machoire", 1.18, .13).set_ease(Tween.EASE_OUT); w.tween_property(j, "machoire", 1.0, .12); fx.plumes(j.tete(), couleur("rousse"), .8); await w.finished
 	await get_tree().create_timer(.35, true, false, true).timeout; Engine.time_scale = 1.0; Son.etouffe(0.0); r.corps.etat = "cri"; Son.joue("renard_cri", r.global_position, 3.0); r.avale = true; Son.joue("devore", j.global_position, 2.0)
 	var d := r.global_position; w = create_tween(); w.tween_method(func(x: float): var g: Vector3 = j.gorge(); r.corps.aspire = g; r.corps.mange(x); r.global_position = d.lerp(Vector3(g.x, d.y, g.z) - (g - d).normalized() * .35, minf(1.0, x * 1.2)), 0.0, 1.0, 1.05).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); await pause(.55); fx.sang(j.gorge(), -j.global_basis.z); await w.finished
 	j.corps.gueule_ouvre = 0.0; Son.joue("machoire_claque", j.global_position, 4.0); vue.secoue(.9); if Etat.reglages["vibre"]: Input.vibrate_handheld(160)
 	fx.plumes(j.gorge(), Color(.75, .33, .12), .8); fx.sang(j.gorge()); r.visible = false; renards.erase(r); r.queue_free(); Etat.partie["devores"] += 1; Etat.partie["faim"] = 1.0; await pause(.5); Son.joue("avale", j.global_position, 2.0, .7)
-	w = create_tween(); w.tween_property(j, "machoire", 0.0, .38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN); await w.finished; j.corps.gueule_ouvre = 1.0; aspect(); Son.joue("secoue", j.global_position); j.corps.regard = null; j.corps.crie(.2); await pause(.4); Son.joue("gloussement", j.global_position); devore_en_cours = false; j.bloquee = false; if recit: recit.devoree.emit()
+	w = create_tween(); w.tween_property(j, "machoire", 0.0, .38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN); await w.finished; j.corps.gueule_ouvre = 1.0; aspect(); Son.joue("secoue", j.global_position); j.corps.regard = null; j.corps.crie(.2); await pause(.4); Son.joue("gloussement", j.global_position); devore_en_cours = false; j.bloquee = false; hud.bandes = false; vue.rend()
+	for o in lum: var tl := create_tween(); tl.tween_property(o, "light_energy", 0.0, .6); tl.tween_callback(o.queue_free)
+	if recit: recit.devoree.emit()
 
 # --- Boucle
 func _process(dt: float) -> void:

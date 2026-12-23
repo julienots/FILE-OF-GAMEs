@@ -25,7 +25,7 @@ func _process(dt: float) -> void:
 	if jeu == null or jeu.recit == null or not jeu.en_jeu: return
 	if Engine.time_scale == 1.0: Engine.time_scale = get_meta("v", 6.0)
 	var e := int(Etat.partie["etape"]); _ec += dt; _ip -= dt
-	if OS.has_environment("VUES") and _ip < 0.0: _ip = float(OS.get_environment("PAS")) if OS.has_environment("PAS") else 5.0; _photo()
+	if OS.has_environment("VUES") and _ip < 0.0 and (not OS.has_environment("GUEULE") or jeu.devore_en_cours): _ip = float(OS.get_environment("PAS")) if OS.has_environment("PAS") else 5.0; _photo()
 	if e != _e:
 		if _e >= 0: print("  étape %d %s finie en %.0f s de jeu" % [_e, jeu.recit.ETAPES[_e], _ec])
 		_e = e; _ec = 0.0
@@ -63,7 +63,7 @@ func _process(dt: float) -> void:
 ## VUES=planche.png PAS=secondes : une photo du jeu à intervalle régulier.
 func _photo() -> void:
 	await RenderingServer.frame_post_draw; var g := get_viewport().get_texture().get_image(); g.convert(Image.FORMAT_RGB8); g.resize(960, 540, Image.INTERPOLATE_LANCZOS); _im.append(g)
-	if _im.size() > 12: _im.pop_front()
+	if _im.size() > (int(OS.get_environment("MAXI")) if OS.has_environment("MAXI") else 12): _im.pop_front()
 func _planche() -> void:
 	if _im.is_empty(): return
 	var p := Image.create(1920, 540 * ceili(_im.size() / 2.0), false, Image.FORMAT_RGB8)

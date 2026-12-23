@@ -1,6 +1,6 @@
 # Avant l'œuf : fiche concept
 
-État : maquette livrée, **en attente du OUI de Julien** avant tout code du jeu. Projet autonome dans `avant-loeuf/`, comme `malnuit/` ou `brume/` sur leurs branches : aucun fichier de « The Thing in the Woods » n'est touché.
+État : validée par le développeur le 2026-12-23 (« Go le jeu »), en **paysage**. Projet autonome dans `avant-loeuf/`, comme `malnuit/` ou `brume/` sur leurs branches : aucun fichier de « The Thing in the Woods » n'est touché.
 
 Maquette et comparatif : `maquette.html`, à ouvrir dans un navigateur.
 
@@ -24,7 +24,7 @@ On se demande depuis toujours qui était là d'abord. C'était elle.
 
 ## Décisions proposées
 - Yeux : noirs à la ferme, rouges pour les champs, le ciel et la ville, blancs pour la fin.
-- Portrait par défaut, jouable en paysage.
+- Paysage uniquement (consigne du développeur).
 - Monde ouvert : ferme, champs, forêt, étang, village, une ville. Planète et cosmos : grandes scènes jouables séparées.
 - Mort du fermier suggérée par l'ombre, le son et le hors-champ.
 - Fin en boucle : le dernier œuf ramène au premier plan du film.

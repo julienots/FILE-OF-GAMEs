@@ -24,13 +24,18 @@ func derriere(c: float) -> void: lacet = c; tangage = -.20; _libre = 0.0
 
 ## Plan de film : de a vers b en t secondes, en regardant cible (point ou noeud).
 func plan(a: Vector3, b: Vector3, cible, t: float, f := 42.0, dec := Vector3.ZERO) -> void:
-	film = true; if _tw: _tw.kill()
+	film = true; _efface(0.0)
+	if _tw: _tw.kill()
 	regarde = cible if cible is Node3D else null; decal = dec; global_position = a; fov = f
 	var p: Vector3 = (cible.global_position if cible is Node3D else cible) + dec
 	if a.distance_to(p) > .01: look_at(p, Vector3.UP if absf((p - a).normalized().y) < .99 else Vector3.FORWARD)
 	_tw = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT); _tw.tween_property(self, "global_position", b, t)
 	if regarde == null: _pf.origin = p
 	else: _pf.origin = Vector3.INF
+## La poule s'efface quand la caméra la touche ; jamais pendant un plan de film.
+func _efface(v: float) -> void:
+	var j = jeu.joueuse
+	if j and j.corps: for i in 2: j.corps.mats[i].set_shader_parameter("efface", v)
 func rend(t := .0) -> void:
 	if _tw: _tw.kill()
 	film = false; _c = jeu.joueuse.global_position; _d = 0.0 if t > 0 else recul * jeu.joueuse.ech
@@ -58,4 +63,4 @@ func _process(dt: float) -> void:
 		if r: L = minf(L, _c.distance_to(r.position) - .07)
 	L = maxf(L, .16 * E); _d = L if L < _d else lerpf(_d, L, 1.0 - exp(-3.5 * dt))
 	global_transform = Transform3D(b, _c + dir * _d)
-	j.corps.mats[0].set_shader_parameter("efface", clampf(1.0 - (_d / E - .22) / .22, 0.0, .85)); j.corps.mats[1].set_shader_parameter("efface", clampf(1.0 - (_d / E - .22) / .22, 0.0, .85))
+	_efface(clampf(1.0 - (_d / E - .22) / .22, 0.0, .85))

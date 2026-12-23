@@ -1,6 +1,6 @@
 # Avant l'œuf : cahier des charges
 
-OUI de Julien le 2026-12-23 (« Go le jeu »), avec une consigne en plus : **paysage**.
+OUI du développeur le 2026-12-23 (« Go le jeu »), avec une consigne en plus : **paysage**.
 
 ## 1. Le jeu
 3D réaliste, troisième personne, Android paysage, hors ligne, sans publicité ni achat. On vit la vie d'une poule de l'œuf au monstre.
@@ -51,4 +51,4 @@ Réaliste, chaud à l'aube, inquiétant la nuit. Interface : Caprasimo pour les 
 - Vision : très large sur les côtés, faible la nuit.
 
 ## 8. Vérification avant livraison
-Grille du skill `qualite-jeu-mobile`, robot qui joue la partie entière, captures relues à l'œil, reprise de sauvegarde, trois formats d'écran paysage (16:9, 19,5:9, 20:9). La fluidité réelle se mesure sur le téléphone de Julien.
+Grille du skill `qualite-jeu-mobile`, robot qui joue la partie entière, captures relues à l'œil, reprise de sauvegarde, trois formats d'écran paysage (16:9, 19,5:9, 20:9). La fluidité réelle se mesure sur le téléphone du développeur.
