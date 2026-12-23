@@ -42,6 +42,21 @@ func attends(f: Callable, t := 12.0) -> bool:
 		await get_tree().process_frame
 	return false
 
+func _lance(r: Dictionary) -> void:
+	m.lancer(r)
+	await attends(func(): return m.partie != null and m.partie._etape == "presente" and not m._occupe, 20)
+	m.partie._passe = true
+	await attends(func(): return m.partie._etape == "compte", 5)
+	m.partie._go()
+	await attends(func(): return m.voile.k <= 0.0)
+
+func _tape_jusqu(e: String) -> bool:
+	for i in 40:
+		if m.menus.ecran == e and not m.menus._bloque: return true
+		await tape(Vector2(800, 360))
+		await att(0.6 if m.menus._bloque else 0.1)
+	return false
+
 func _ready() -> void:
 	# sauvegarde abîmée
 	var bak := {}
@@ -113,10 +128,16 @@ func _ready() -> void:
 		await att(0.45)
 		v("retour vers l'accueil", m.menus.ecran == "accueil")
 	v("bouton JOUER", await appuie("JOUER"))
+	await attends(func(): return m.partie != null and m.partie._etape == "presente", 20)
+	m.partie._passe = true
+	await attends(func(): return m.partie._etape == "compte", 5)
+	touche(1, Vector2(250, 520), true)
 	v("partie lancée", await attends(func(): return m.partie != null and m.partie._etape == "jeu", 20))
-	await attends(func(): return m.voile.k <= 0.0)
 	h = m.partie.hud; c = m.partie.c; j = c.joueur
-	touche(1, Vector2(250, 520), true); glisse(1, Vector2(250, 430))
+	glisse(1, Vector2(250, 430))
+	await att(0.2)
+	v("pouce posé pendant le décompte", j.veut.length() > 0.5)
+	await attends(func(): return m.voile.k <= 0.0)
 	touche(2, h.centre_tir(), true); glisse(2, h.centre_tir() + Vector2(70, 0))
 	await att(0.3)
 	v("deux doigts : court et vise", j.veut.length() > 0.5 and h.manche_d.vise and (c.fx.visee.visible or c.fx.visee2.visible))
@@ -132,6 +153,8 @@ func _ready() -> void:
 	await tape(h.rect_pause().get_center())
 	v("bouton pause", get_tree().paused)
 	v("abandonner", await appuie("Abandonner"))
+	m.partie.pauser()
+	v("pause refusée pendant le voile", not get_tree().paused)
 	v("retour à l'accueil", await attends(func(): return m.partie == null and m.menus.ecran == "accueil" and not m._occupe, 14))
 	await attends(func(): return m.voile.k <= 0.0)
 	# fin de partie et gains
@@ -139,6 +162,8 @@ func _ready() -> void:
 	await attends(func(): return m.partie != null and m.partie._etape == "jeu", 20)
 	var g0: int = Sauve.p.graines
 	m.partie.c._score(0, 55)
+	await att(0.05)
+	v("gains enregistrés dès la fin", Sauve.p.graines > g0)
 	v("résultats affichés", await attends(func(): return m.menus.visible and m.menus.ecran == "resultats" and not m._occupe, 16))
 	v("gains crédités", Sauve.p.graines > g0 and Sauve.petales(Sauve.p.choix) >= 8)
 	await attends(func(): return m.voile.k <= 0.0)
@@ -146,6 +171,30 @@ func _ready() -> void:
 	v("continuer", await appuie("Continuer"))
 	await att(0.3)
 	v("accueil final", m.menus.ecran == "accueil")
+	# la nuit s'arrête avec un résultat
+	await _lance({"mode": "nuit", "arene": "chene", "difficulte": 0.5, "equipes": [Menus.regle_rapide("braise", "nuit", "chene").equipes[0]]})
+	m.partie.c.vague = 6
+	g0 = Sauve.p.graines
+	m.retour(); await att(0.1)
+	v("nuit : terminer", await appuie("Terminer"))
+	v("nuit : résultat et record", await attends(func(): return m.menus.visible and m.menus.ecran == "resultats" and not m._occupe, 14) and Sauve.p.nuit_record == 6 and Sauve.p.graines > g0)
+	await attends(func(): return m.voile.k <= 0.0)
+	await att(0.4)
+	await appuie("Continuer"); await att(0.3)
+	# un chapitre gagné : dialogue, aventure, puis accueil sans boucle
+	m.menus.va("aventure"); m.menus.chapitre = 0; m.menus.va("chapitre")
+	await _lance(m.menus._regle_chapitre())
+	m.partie.c._score(0, 60)
+	await attends(func(): return m.menus.visible and m.menus.ecran == "resultats" and not m._occupe, 16)
+	await attends(func(): return m.voile.k <= 0.0)
+	await att(0.4)
+	await appuie("Continuer")
+	await att(0.2)
+	v("chapitre : dialogue de fin", m.menus.ecran == "dialogue")
+	v("chapitre : retour à l'aventure", await _tape_jusqu("aventure"))
+	await att(0.4)
+	m.retour(); await att(0.3)
+	v("aventure : retour à l'accueil", m.menus.ecran == "accueil" and Sauve.p.chapitre == 1)
 	# écrans larges et carrés : aucun bouton hors champ
 	if m.menus.resultat.is_empty(): m.menus.resultat = {"gagnant": 0, "score": [55, 20], "mode": "floraison", "joueurs": [], "vague": 0, "points": 0, "duree": 100.0, "verse": 0}
 	for t in [Vector2i(1280, 720), Vector2i(1600, 720), Vector2i(1024, 768)]:

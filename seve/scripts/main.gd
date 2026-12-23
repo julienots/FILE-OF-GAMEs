@@ -10,6 +10,7 @@ var partie: Partie
 var _lent := 0.0
 var _mesure := 0.0
 var _occupe := false
+var _gains := {}
 
 func _ready() -> void:
 	moi = self
@@ -48,6 +49,8 @@ func _accueil(ecran := "accueil") -> void:
 	if partie:
 		partie.queue_free()
 		partie = null
+	get_tree().paused = false
+	Son.etouffer(false)
 	await get_tree().process_frame
 	if vitrine == null:
 		vitrine = Vitrine.new()
@@ -87,6 +90,9 @@ func _demarre(r: Dictionary) -> void:
 	add_child(partie)
 	partie.demarrer(r)
 	partie.c.arene.qualite(mini(Sauve.p.reglages.qualite, 1))
+	_gains = {}
+	# les gains sont enregistrés dès le coup de sifflet, pas après la fête
+	partie.c.fini.connect(func(x: Dictionary): _gains = gagne(x, r))
 	partie.terminee.connect(_fin)
 	partie.quittee.connect(_quitte)
 	partie.set_process(false)
@@ -97,7 +103,16 @@ func _demarre(r: Dictionary) -> void:
 
 func _quitte() -> void:
 	if _occupe: return
+	partie.fermer()
+	if partie.regle.mode == "nuit" and not partie.regle.has("chapitre") and partie.c.vague > 0:
+		# la nuit n'a pas de fin : s'arrêter vaut un résultat
+		var x := partie.c.resultat()
+		_gains = gagne(x, partie.regle)
+		await _fin(x)
+		return
 	_occupe = true
+	quetes(partie.c.resultat(), partie.regle)
+	Sauve.sauver()
 	if partie.regle.mode == "entrainement" and not Sauve.p.entraine:
 		Sauve.p.entraine = true
 		Sauve.sauver()
@@ -115,32 +130,34 @@ func _quitte() -> void:
 func _fin(r: Dictionary) -> void:
 	if _occupe: return
 	_occupe = true
-	var g := gagne(r, partie.regle)
 	menus.resultat = r
-	menus.gains = g
+	menus.gains = _gains
 	await voile.ferme("", "")
 	await _accueil("resultats")
 	menus.vitrine.montre(Sauve.p.choix, Sauve.porte(Sauve.p.choix))
 	voile.ouvre()
 	_occupe = false
 
+## Avance les quêtes du jour et renvoie les chiffres du joueur.
+static func quetes(r: Dictionary, regle: Dictionary) -> Dictionary:
+	var s := {}
+	for j in r.joueurs:
+		if j.humain: s = j.stats
+	var v: bool = r.gagnant == 0
+	if regle.mode == "entrainement": return s
+	for q in [["depot", s.depots], ["ko", s.ko], ["super", s.supers], ["vol", s.vols], ["cosse", s.cosses]]: Sauve.avance_quete(q[0], q[1])
+	if r.mode == "floraison":
+		Sauve.avance_quete("soin", r.stades[0])
+		if v: Sauve.avance_quete("victoire")
+	if r.mode == "nuit": Sauve.avance_quete("vague", maxi(0, r.vague - (0 if v else 1)))
+	return s
+
 ## Calcule et enregistre ce que rapporte une partie.
 static func gagne(r: Dictionary, regle: Dictionary) -> Dictionary:
 	var g := {"petales": 0, "graines": 0}
-	var moi_: Dictionary = {}
-	for j in r.joueurs:
-		if j.humain: moi_ = j
 	var v: bool = r.gagnant == 0
 	var id: String = Sauve.p.choix
-	var s: Dictionary = moi_.stats
-	for q in [["depot", s.depots], ["ko", s.ko], ["super", s.supers], ["vol", s.vols], ["cosse", s.cosses]]: Sauve.avance_quete(q[0], q[1])
-	if r.mode == "floraison":
-		var st := 0
-		for i in range(1, 5):
-			if r.score[0] >= roundf(Donnees.SEUILS[i] * regle.get("objectif", 55) / 55.0): st = i
-		Sauve.avance_quete("soin", st)
-		if v: Sauve.avance_quete("victoire")
-	if r.mode == "nuit": Sauve.avance_quete("vague", r.vague - (0 if v else 1))
+	var s := quetes(r, regle)
 	if regle.has("chapitre"):
 		var n: int = regle.chapitre
 		g["chapitre"] = n

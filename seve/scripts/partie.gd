@@ -92,7 +92,7 @@ func _process(dt: float) -> void:
 				v.sous = _raison()
 				v.col = Style.OR if b else Color("9fb4c4")
 				couche.add_child(v)
-				Son.musique("victoire" if b else "defaite", 0.25)
+				Son.musique(("final" if c.mode == "final" else "victoire") if b else "defaite", 0.25)
 				Sauve.vibre(60 if b else 25)
 			if _t > (5.2 if c.mode != "final" else 7.0):
 				_etape = "fini"
@@ -106,14 +106,14 @@ func _go() -> void:
 	c.phase = "jeu"
 	hud.actif = true
 	if regle.mode != "entrainement":
-		hud.compte = {"nuit": "Tenez bon !", "final": "À boire !"}.get(regle.mode, "Ça pousse !")
+		hud.compte = {"nuit": "Tiens bon !", "final": "À boire !"}.get(regle.mode, "Ça pousse !")
 		hud.compte_t = 0.0
 		Son.jouer("partez")
 
 func _raison() -> String:
 	match c.mode:
 		"floraison":
-			if _res.gagnant == 0: return "Votre arbre est en fleur" if c.score[0] >= c.objectif else "Votre arbre est le plus grand"
+			if _res.gagnant == 0: return "Ton arbre est en fleur" if c.score[0] >= c.objectif else "Ton arbre est le plus grand"
 			return "Leur arbre a fleuri le premier" if c.score[1] >= c.objectif else "Leur arbre est le plus grand"
 		"nuit": return "Le chêne a tenu" if _res.gagnant == 0 else "Le chêne est tombé à la vague %d" % c.vague
 		"final": return "Il a bu" if _res.gagnant == 0 else "Il a encore soif"
@@ -156,9 +156,16 @@ func pauser() -> void:
 			Son.volumes(Sauve.p.reglages.musique, Sauve.p.reglages.effets)))
 		y += 70
 	p.add_child(Galet.neuf("Reprendre", "jouer", Style.VERT, Rect2(70, 250, 440, 84), reprendre, 34))
-	p.add_child(Galet.neuf("Abandonner" if regle.mode != "entrainement" else "Passer la leçon", "", Color("b8574a"), Rect2(130, 352, 320, 66), func():
+	p.add_child(Galet.neuf({"entrainement": "Passer la leçon", "nuit": "Abandonner" if regle.has("chapitre") else "Terminer"}.get(regle.mode, "Abandonner"), "", Color("b8574a"), Rect2(130, 352, 320, 66), func():
 		reprendre()
 		quittee.emit(), 26))
+
+## Plus rien ne répond : la partie va être rangée.
+func fermer() -> void:
+	_etape = "fini"
+	c.phase = "fin"
+	hud.relache_tout()
+	hud.actif = false
 
 func reprendre() -> void:
 	get_tree().paused = false

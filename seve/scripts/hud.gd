@@ -88,16 +88,20 @@ func _input(e: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				pause.emit()
 				return
-			if not actif: return
+			if not actif:
+				# le pouce posé pendant le décompte servira au départ
+				if c.phase != "fin": _pouce(e.index, p)
+				return
 			if montre_super and manche_s.i < 0 and p.distance_to(centre_super()) < 80.0:
 				if c.joueur.charge >= 1.0: manche_s = {"i": e.index, "o": centre_super(), "p": p, "vise": false}
 				return
 			var droite := (p.x > size.x * 0.52) != gaucher
 			if droite and montre_tir and manche_d.i < 0: manche_d = {"i": e.index, "o": p if p.distance_to(centre_tir()) > 130.0 else centre_tir(), "p": p, "vise": false}
-			elif not droite and manche_g.i < 0: manche_g = {"i": e.index, "o": p, "p": p}
+			else: _pouce(e.index, p)
 		else: _leve(e.index)
 	elif e is InputEventScreenDrag:
 		var p := _local(e.position)
+		if manche_g.i < 0 and e.index != manche_d.i and e.index != manche_s.i and c.phase != "fin": _pouce(e.index, p)
 		if e.index == manche_g.i:
 			manche_g.p = p
 			var d: Vector2 = p - manche_g.o
@@ -106,6 +110,9 @@ func _input(e: InputEvent) -> void:
 			if e.index == m.i:
 				m.p = p
 				if (p - m.o).length() > RAY * 0.3: m.vise = true
+
+func _pouce(i: int, p: Vector2) -> void:
+	if manche_g.i < 0 and (p.x > size.x * 0.52) == gaucher: manche_g = {"i": i, "o": p, "p": p}
 
 func _local(p: Vector2) -> Vector2:
 	return get_global_transform_with_canvas().affine_inverse() * p
@@ -233,8 +240,7 @@ func _draw() -> void:
 	_annonces()
 	if compte != "":
 		var k := minf(1.0, compte_t / 0.18)
-		var t := int(lerpf(230, 140, k))
-		Style.ecrit(self, Vector2(size.x / 2, size.y * 0.5), compte, t, Style.OR if compte.length() > 1 else Color.WHITE, 26, null, 1)
+		Style.anime(self, Vector2(size.x / 2, size.y * 0.5), lerpf(1.64, 1.0, k), compte, 140, Style.OR if compte.length() > 1 else Color.WHITE, 26, null, 1)
 	if aide != "": _aide()
 
 func _acteurs() -> void:
@@ -271,10 +277,10 @@ func _nombres() -> void:
 	for n in c.fx.nombres:
 		var k: float = n.t / 0.85
 		var p := ecran(n.p) + Vector2(n.dx * 46, -62.0 * (1.0 - pow(1.0 - k, 2.5)))
-		var t := int((24 + minf(12.0, n.v / 130.0)) * (1.35 - 0.35 * minf(1.0, n.t / 0.1)))
+		var t := (24 + minf(12.0, n.v / 130.0)) * (1.35 - 0.35 * minf(1.0, n.t / 0.1)) / 30.0
 		var col: Color = n.c
 		col.a = 1.0 - maxf(0.0, (k - 0.6) / 0.4)
-		Style.ecrit(self, p, str(int(n.v)), t, col, 7, null, 1, Color(Style.ENCRE, col.a))
+		Style.anime(self, p, t, str(int(n.v)), 30, col, 7, null, 1, Color(Style.ENCRE, col.a))
 
 func _fleche(p: Vector3, ic: String, col: Color, fort: float) -> void:
 	var cam := c.fx.cam
@@ -300,6 +306,8 @@ func _reperes() -> void:
 	if c.mode == "floraison":
 		if j.gouttes > 0: _fleche(c.arene.arbres[0] + Vector3(0, 1, 0), "arbre", Donnees.ALLIE, 1.0)
 		elif alerte > 0.0: _fleche(c.arene.arbres[0] + Vector3(0, 1, 0), "arbre", Donnees.ADVERSE, 2.0)
+	elif c.mode == "entrainement":
+		if j.gouttes > 0: _fleche(c.arene.arbres[0] + Vector3(0, 1, 0), "arbre", Donnees.ALLIE, 1.0)
 	elif c.mode == "nuit": _fleche(c.arene.arbres[0] + Vector3(0, 1, 0), "arbre", Donnees.ADVERSE if alerte > 0.0 else Donnees.ALLIE, 1.0)
 	elif c.mode == "final" and c.boss: _fleche(c.boss.p3(1.5), "arbre", Donnees.SEVE, 1.0)
 
@@ -420,7 +428,7 @@ func _annonces() -> void:
 	var k := 1.0 + 0.5 * pow(1.0 - e, 2.0)
 	var a := clampf((2.3 - n.t) / 0.35, 0.0, 1.0) * e
 	var y := size.y * 0.27
-	Style.ecrit(self, Vector2(size.x / 2, y), n.txt, int(58 * k), Color((n.c as Color).lightened(0.25), a), 14, null, 1, Color(Style.ENCRE, a))
+	Style.anime(self, Vector2(size.x / 2, y), k, n.txt, 58, Color((n.c as Color).lightened(0.25), a), 14, null, 1, Color(Style.ENCRE, a))
 	if n.sous != "": Style.ecrit(self, Vector2(size.x / 2, y + 38), n.sous, 26, Color(1, 1, 1, a), 7, Style.gras(), 1, Color(Style.ENCRE, a))
 
 func _aide() -> void:

@@ -8,7 +8,7 @@ signal evenement(nom: String, info: Dictionary)
 class Tir extends RefCounted:
 	var genre: String; var pos: Vector2; var dir: Vector2; var v: float; var reste: float; var portee: float; var r: float
 	var degats: float; var equipe: int; var de: Acteur; var touches: Array = []; var h := 0.9; var age := 0.0; var bonus := 0.0
-	var depuis: Vector2; var but: Vector2; var duree := 0.0; var perce := false; var tour := 0.0; var est_super := false; var mort := false
+	var depuis: Vector2; var but: Vector2; var duree := 0.0; var perce := false; var tour := 0.0; var est_super := false; var mort := false; var arbre := false
 
 class Zone extends RefCounted:
 	var genre: String; var pos: Vector2; var r: float; var duree: float; var age := 0.0; var degats: float; var tic := 0.0; var pas := 0.5; var equipe: int; var de: Acteur; var vue: Node3D; var est_super := false
@@ -355,7 +355,7 @@ func _vague() -> void:
 	for i in maxi(0, n - 1): l.append("sec_cracheur")
 	for i in maxi(0, (n - 1) / 2): l.append("sec_colosse")
 	l.shuffle()
-	var gros := n % 5 == 0
+	var gros: bool = n % 5 == 0 and (vagues_max == 0 or regle.get("boss", false))
 	if gros:
 		l = l.slice(0, 6 + n / 2)
 		l.insert(2, "grand_sec")
@@ -532,8 +532,9 @@ func _touche(t: Tir) -> bool:
 			if g.sol and g.pos.distance_to(t.pos) < t.r + 0.4: g.vit = t.dir * 7.0
 	if mode == "floraison":
 		var e := 1 - t.equipe
-		if t.pos.distance_to(arbre2(e)) < 1.75 + t.r:
-			frappe_arbre(e, t.degats, t.de)
+		if not t.arbre and t.pos.distance_to(arbre2(e)) < 1.75 + t.r:
+			t.arbre = true
+			frappe_arbre(e, t.degats, t.de, t.est_super)
 			if visuel: fx.impact(t, null)
 			return t.genre != "vent"
 	for o in cosses:
@@ -574,7 +575,7 @@ func _souffle(p: Vector2, r: float, d: float, de: Acteur, recul: float, sup := f
 		n += 1
 	if mode == "floraison":
 		var e := 1 - de.equipe
-		if arbre2(e).distance_to(p) < r + 1.5: frappe_arbre(e, d, de)
+		if arbre2(e).distance_to(p) < r + 1.5: frappe_arbre(e, d, de, sup)
 	_casse_zone(p, r, de)
 	return n
 
@@ -602,7 +603,7 @@ func _zones(dt: float) -> void:
 			elif a.equipe != z.equipe and a.hauteur < 1.0: blesse(a, z.degats, z.de, z.est_super)
 		if z.genre == "spores" and mode == "floraison":
 			var e := 1 - z.equipe
-			if arbre2(e).distance_to(z.pos) < z.r + 1.5: frappe_arbre(e, z.degats, z.de)
+			if arbre2(e).distance_to(z.pos) < z.r + 1.5: frappe_arbre(e, z.degats, z.de, z.est_super)
 	for i in range(zones.size() - 1, -1, -1):
 		if zones[i].age >= zones[i].duree:
 			if visuel: fx.zone_fin(zones[i])
@@ -785,7 +786,7 @@ func super_avance(a: Acteur, dt: float) -> void:
 				var e := 1 - a.equipe
 				if a.pos.distance_to(arbre2(e)) < 2.6 and x.t - float(x.touches.get("arbre", -9.0)) > 0.5:
 					x.touches["arbre"] = x.t
-					frappe_arbre(e, x.d, a)
+					frappe_arbre(e, x.d, a, true)
 			_casse_zone(a.pos, 0.6, a)
 			if x.t > 2.2: a.actes = {}
 		"grondement":
@@ -954,9 +955,9 @@ func _score(e: int, n: int, muet := false) -> void:
 		if visuel and not muet and st < 4:
 			son("arbre_stade", arene.arbres[e], 0.0 if e == 0 else -4.0)
 			fx.stade(arene.arbres[e], Donnees.ALLIE if e == 0 else Donnees.ADVERSE)
-			var b: String = ["", "Votre arbre vous soigne", "Votre équipe court plus vite", "Votre équipe frappe plus fort", ""][st]
+			var b: String = ["", "Il soigne ton équipe", "Ton équipe court plus vite", "Ton équipe frappe plus fort", ""][st]
 			if e == 1: b = "Ils prennent des forces"
-			annonce.emit(("Notre arbre : " if e == 0 else "Leur arbre : ") + Donnees.STADES[st].to_lower(), b, Donnees.ALLIE if e == 0 else Donnees.ADVERSE)
+			annonce.emit(("Ton arbre : " if e == 0 else "Leur arbre : ") + Donnees.STADES[st].to_lower(), b, Donnees.ALLIE if e == 0 else Donnees.ADVERSE)
 		evenement.emit("stade", {"equipe": e, "stade": st})
 	_montre_arbre(e)
 	if score[e] >= objectif and phase == "jeu": termine(e)
@@ -998,7 +999,7 @@ func _arbres(dt: float) -> void:
 		if mode == "floraison" and stades[a.equipe] >= 1 and d < 4.6 and a.pv < a.pv_max and a.calme > 0.8:
 			a.pv = minf(a.pv_max, a.pv + a.pv_max * 0.11 * dt)
 
-func frappe_arbre(e: int, d: float, de: Acteur) -> void:
+func frappe_arbre(e: int, d: float, de: Acteur, sup := false) -> void:
 	if mode != "floraison" or phase != "jeu": return
 	fissure[e] += d
 	if visuel:
@@ -1012,7 +1013,7 @@ func frappe_arbre(e: int, d: float, de: Acteur) -> void:
 		if de: de.stats.vols += 1
 		var dir := (de.pos - arbre2(e)).normalized() if de else Vector2.RIGHT
 		lache(arbre2(e) + dir * 1.9, 1, dir * 3.0, 1.6, 5.0)
-	if de: _charge(de, d * 0.35, false)
+	if de: _charge(de, d * 0.35, sup)
 
 func frappe_chene(d: float) -> void:
 	if phase != "jeu" or mode != "nuit": return
@@ -1072,7 +1073,7 @@ func resultat() -> Dictionary:
 	var l: Array = []
 	for a in acteurs:
 		if not a.sec and not a.fixe: l.append({"id": a.id, "nom": a.nom, "equipe": a.equipe, "humain": a.humain, "habillage": a.habillage, "stats": a.stats})
-	return {"gagnant": gagnant, "score": score.duplicate(), "mode": mode, "joueurs": l, "vague": vague, "points": points, "duree": ecoule, "verse": verse}
+	return {"gagnant": gagnant, "score": score.duplicate(), "stades": stades.duplicate(), "mode": mode, "joueurs": l, "vague": vague, "points": points, "duree": ecoule, "verse": verse}
 
 func son(n: String, p = null, vol := 0.0, h := 1.0) -> void:
 	if visuel: Son.jouer(n, p, vol, h)

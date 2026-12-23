@@ -20,12 +20,19 @@ var _bloque := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	get_viewport().size_changed.connect(func(): if ecran != "" and visible: va.call_deferred(ecran, false))
+	get_viewport().size_changed.connect(_retaille)
+
+## Refait l'écran si la taille a vraiment changé ; une récompense affichée d'abord se termine.
+func _retaille() -> void:
+	var v := get_viewport().get_visible_rect().size
+	if ecran != "" and visible and not _bloque and v != Vector2(W, H): va.call_deferred(ecran, false)
 
 func va(nom: String, empile := true) -> void:
-	if empile and ecran != "" and ecran != nom: pile.append(ecran)
+	if empile and not ecran in ["", nom, "dialogue", "resultats"]: pile.append(ecran)
 	ecran = nom
-	if nom == "accueil": pile.clear()
+	if nom in ["accueil", "resultats"]: pile.clear()
+	elif nom == "aventure": pile.assign(["accueil"])
+	_bloque = false
 	for e in get_children():
 		e.hide()
 		e.queue_free()
@@ -183,7 +190,7 @@ func _modes() -> void:
 	var l := minf(560.0, (W - 160) / 2)
 	var y := H / 2 - 210
 	var infos := [["floraison", "Floraison", "arbre", Color("3a9f5a"), "3 contre 3", "Ramasse la sève au centre, verse-la au pied de ton arbre. Premier arbre en fleur : gagné.", Donnees.ARENES[_arene_du_moment()].nom],
-		["nuit", "Nuit blanche", "lune", Color("4a56c9"), "3 contre la nuit", "Les Secs veulent boire le vieux chêne. Tenez le plus de vagues possible.", "Record : vague %d" % Sauve.p.nuit_record]]
+		["nuit", "Nuit blanche", "lune", Color("4a56c9"), "3 contre la nuit", "Les Secs veulent boire le vieux chêne. Tiens le plus de vagues possible.", "Record : vague %d" % Sauve.p.nuit_record]]
 	for i in 2:
 		var o: Array = infos[i]
 		var g := b("", "", o[3], Rect2(W / 2 + (i * 2 - 1) * (l / 2 + 18) - l / 2, y, l, 430), func():
@@ -263,7 +270,7 @@ func _fiche() -> void:
 		var y := 176.0
 		var pr := float(s.degats) * int(s.n)
 		for i in 3:
-			var q: Array = [["coeur", "Vie", int(s.pv * f), s.pv / 6300.0, Color("6fe04a")], ["cible", "Coup", int(pr * f), pr / 2300.0, Color("ff7a5a")], ["vitesse", "Course", "%.1f" % s.vitesse, (s.vitesse - 3.4) / 1.3, Color("6fc4ff")]][i]
+			var q: Array = [["coeur", "Vie", int(s.pv * f), s.pv / 6300.0, Color("6fe04a")], ["cible", "Coup", int(pr * f) if s.genre != "nuage" else "%d ×6" % int(pr * f), pr / 2300.0, Color("ff7a5a")], ["vitesse", "Course", "%.1f" % s.vitesse, (s.vitesse - 3.4) / 1.3, Color("6fc4ff")]][i]
 			var xx := 34 + i * (l - 60) / 3
 			Style.image(c, q[0], Vector2(xx + 18, y), 36)
 			Style.ecrit(c, Vector2(xx + 44, y - 2), str(q[2]), 26, Color.WHITE, 6)
@@ -679,9 +686,11 @@ func _chapitre() -> void:
 
 var _dial: Array = []
 var _suite: Callable
+var _dial_i := 0
 func dialogue(l: Array, suite: Callable) -> void:
 	_dial = l
 	_suite = suite
+	_dial_i = 0
 	va("dialogue")
 
 func _dialogue() -> void:
@@ -690,7 +699,7 @@ func _dialogue() -> void:
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	v.mouse_filter = MOUSE_FILTER_STOP
 	add_child(v)
-	var e := {"i": 0, "t": 0.0, "son": 0.0}
+	var e := {"i": _dial_i, "t": 0.0, "son": 0.0}
 	var d := Dessin.new()
 	d.anime = true
 	d.mouse_filter = MOUSE_FILTER_IGNORE
@@ -736,6 +745,7 @@ func _dialogue() -> void:
 			if (d.t - e.t) * 46.0 < _dial[e.i][1].length(): e.t = d.t - 100.0
 			else:
 				e.i += 1
+				_dial_i = e.i
 				e.t = d.t
 				e.son = 0.0
 				Son.jouer("ui_clic", null, -8.0)

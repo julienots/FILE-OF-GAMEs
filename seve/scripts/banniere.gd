@@ -29,5 +29,5 @@ func _draw() -> void:
 		draw_texture_rect(FX.tex("petale" if i % 2 else "feuille"), Rect2(-20, -20, 40, 40), false, Color(col.lightened(0.2) if i % 2 else Color("8fdc5a"), 0.9 * a))
 	draw_set_transform(Vector2.ZERO)
 	var e := 1.0 + 0.9 * exp(-7.0 * t) * cos(15.0 * t)
-	Style.ecrit(self, c + Vector2(0, 30), texte, int(118 * maxf(0.2, e)), col, 24, null, 1)
+	Style.anime(self, c + Vector2(0, 30), maxf(0.2, e), texte, 118, col, 24, null, 1)
 	if sous != "": Style.ecrit(self, c + Vector2(0, 84), sous, 32, Color(1, 1, 1, clampf(t * 3 - 1, 0, 1)), 8, Style.gras(), 1)

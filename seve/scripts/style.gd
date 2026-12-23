@@ -16,6 +16,8 @@ static var _titre: Font
 static var _texte: Font
 static var _gras: Font
 static var _ico := {}
+static var _galets := {}
+static var _boites := {}
 
 static func titre() -> Font:
 	if _titre == null: _titre = load("res://ui/BagelFatOne-Regular.ttf")
@@ -44,6 +46,8 @@ static func ico(n: String) -> Texture2D:
 ## Contour de galet : rectangle très arrondi, bords légèrement vivants.
 static func galet(r: Rect2, rayon: float, graine := 0, jeu := 2.5) -> PackedVector2Array:
 	rayon = minf(rayon, minf(r.size.x, r.size.y) / 2)
+	var cle := [r, rayon, graine, jeu]
+	if _galets.has(cle): return _galets[cle]
 	var l := PackedVector2Array()
 	var o := [Vector2(r.end.x - rayon, r.position.y + rayon), Vector2(r.end.x - rayon, r.end.y - rayon), Vector2(r.position.x + rayon, r.end.y - rayon), Vector2(r.position.x + rayon, r.position.y + rayon)]
 	for k in 4:
@@ -60,6 +64,8 @@ static func galet(r: Rect2, rayon: float, graine := 0, jeu := 2.5) -> PackedVect
 		var q := l[i] - c
 		var a := q.angle()
 		l[i] += q.normalized() * jeu * (sin(a * 3.0 + graine * 1.7) + 0.6 * sin(a * 5.0 + graine * 2.9))
+	if _galets.size() > 400: _galets.clear()
+	_galets[cle] = l
 	return l
 
 static func plein(ci: CanvasItem, l: PackedVector2Array, haut: Color, bas: Color) -> void:
@@ -104,6 +110,12 @@ static func ecrit(ci: CanvasItem, p: Vector2, t: String, taille: int, col := Col
 		ci.draw_string_outline(f, p + Vector2(0, contour * 0.35), t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, contour, enc)
 	ci.draw_string(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, col)
 
+## Texte grossi par transformation : une seule taille de police en mémoire.
+static func anime(ci: CanvasItem, p: Vector2, k: float, t: String, taille: int, col := Color.WHITE, contour := 6, f: Font = null, align := 0, enc := ENCRE) -> void:
+	ci.draw_set_transform(p, 0.0, Vector2.ONE * k)
+	ecrit(ci, Vector2.ZERO, t, taille, col, contour, f, align, enc)
+	ci.draw_set_transform(Vector2.ZERO)
+
 static func largeur(t: String, taille: int, f: Font = null) -> float:
 	return (f if f else titre()).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
 
@@ -111,23 +123,24 @@ static func image(ci: CanvasItem, n: String, c: Vector2, t: float, col := Color.
 	ci.draw_texture_rect(ico(n), Rect2(c - Vector2(t, t) / 2, Vector2(t, t)), false, col)
 
 static func barre(ci: CanvasItem, r: Rect2, k: float, col: Color, fond := Color(0.05, 0.12, 0.12, 0.85), bord := 3.0) -> void:
-	var a := StyleBoxFlat.new()
-	a.bg_color = fond
-	a.set_corner_radius_all(int(r.size.y / 2 + bord))
-	a.anti_aliasing_size = 0.8
-	ci.draw_style_box(a, r.grow(bord))
+	ci.draw_style_box(_boite(fond, int(r.size.y / 2 + bord)), r.grow(bord))
 	k = clampf(k, 0.0, 1.0)
 	if k <= 0.0: return
+	var l := maxf(r.size.y, r.size.x * k)
+	ci.draw_style_box(_boite(col, int(r.size.y / 2)), Rect2(r.position, Vector2(l, r.size.y)))
+	if r.size.y >= 9.0:
+		ci.draw_style_box(_boite(Color(1, 1, 1, 0.32), int(r.size.y / 6)), Rect2(r.position + Vector2(r.size.y * 0.35, r.size.y * 0.16), Vector2(maxf(1.0, l - r.size.y * 0.7), r.size.y * 0.26)))
+
+static func _boite(col: Color, rayon: int) -> StyleBoxFlat:
+	var cle := Vector2i(col.to_rgba32(), rayon)
+	if _boites.has(cle): return _boites[cle]
+	if _boites.size() > 300: _boites.clear()
 	var b := StyleBoxFlat.new()
 	b.bg_color = col
-	b.set_corner_radius_all(int(r.size.y / 2))
+	b.set_corner_radius_all(rayon)
 	b.anti_aliasing_size = 0.8
-	var l := maxf(r.size.y, r.size.x * k)
-	ci.draw_style_box(b, Rect2(r.position, Vector2(l, r.size.y)))
-	if r.size.y >= 9.0:
-		b.bg_color = Color(1, 1, 1, 0.32)
-		b.set_corner_radius_all(int(r.size.y / 6))
-		ci.draw_style_box(b, Rect2(r.position + Vector2(r.size.y * 0.35, r.size.y * 0.16), Vector2(maxf(1.0, l - r.size.y * 0.7), r.size.y * 0.26)))
+	_boites[cle] = b
+	return b
 
 ## Étiquette de texte à retours à la ligne
 static func etiquette(t: String, taille: int, col := CREME, f: Font = null, align := HORIZONTAL_ALIGNMENT_LEFT, contour := 0) -> Label:

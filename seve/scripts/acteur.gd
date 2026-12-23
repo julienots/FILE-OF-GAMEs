@@ -174,7 +174,7 @@ func encaisse(n: float, de: Acteur) -> float:
 	n *= actes.get("resiste", 1.0)
 	calme = 0.0
 	revele = maxf(revele, 0.6)
-	if de: dernier = de
+	if de and not fixe: dernier = de
 	var r := n
 	if bouclier > 0.0:
 		var a := minf(bouclier, r)

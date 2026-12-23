@@ -59,14 +59,12 @@ func prepare(combat: Combat) -> void:
 	visee2 = _forme(2, Color.WHITE)
 	visee.visible = false
 	visee2.visible = false
-	if c.mode != "entrainement":
-		var n := 2 if c.arene.arbres.size() > 1 else 1
-		for e in n:
-			if c.mode == "final": break
-			var d := _forme(7, Donnees.ALLIE if e == 0 else Donnees.ADVERSE)
-			_taille(d, Vector2(3.2, 3.2))
-			d.position = c.arene.arbres[e] + Vector3(0, 0.05, 0)
-			_depots.append(d)
+	var nd := 0 if c.mode == "final" else (1 if c.mode == "entrainement" else c.arene.arbres.size())
+	for e in nd:
+		var d := _forme(7, Donnees.ALLIE if e == 0 else Donnees.ADVERSE)
+		_taille(d, Vector2(3.2, 3.2))
+		d.position = c.arene.arbres[e] + Vector3(0, 0.05, 0)
+		_depots.append(d)
 	cible_cam = Vector2.ZERO
 
 func _boule(r: float) -> SphereMesh:

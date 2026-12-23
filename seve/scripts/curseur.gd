@@ -19,7 +19,9 @@ func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		_tenu = e.pressed
 		if e.pressed: _met(e.position.x)
-		else: Son.jouer("ui_clic")
+		else:
+			Son.jouer("ui_clic")
+			Sauve.sauver()
 		accept_event()
 	elif e is InputEventMouseMotion and _tenu:
 		_met(e.position.x)
