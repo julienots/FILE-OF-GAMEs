@@ -52,7 +52,7 @@ func place(a: String, p: Vector3, c := 0.0) -> void: j.devient(a); jeu.aspect();
 
 # ================================================================ 1. L’oeuf
 func ouverture() -> void:
-	hud.jauges = false; boutons(false); cinema(true); j.visible = false; jeu.heure = 23.4; Son.ambiance({"a_nuit": .7, "m_film": 1.0}); await noir(1.0, 0.0)
+	hud.jauges = false; boutons(false); cinema(true); j.visible = false; jeu.heure = 23.4; Son.ambiance({"a_nuit": 1.0}); await noir(1.0, 0.0)
 	var o := preload("res://scripts/oeuf.gd").new(); o.jeu = jeu; _n.append(o)
 	# La nuit où c’est tombé
 	var c: Vector3 = jeu.au_sol(Vector3(16, 0, 30)); vue.plan(c + Vector3.UP * 2.2, c + Vector3(-3, 1.4, -5), jeu.au_sol(Vector3.ZERO) + Vector3.UP * 7.0, 11.0, 50.0); noir(0.0, 2.2)

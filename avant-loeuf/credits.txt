@@ -1,1 +1,29 @@
-Avant l'œuf
+AVANT L’ŒUF
+Un jeu Super Essence Studio.
+Idée et direction : le développeur.
+Conception, code, modèles, animation et musiques écrits pour le jeu avec Claude.
+
+MOTEUR
+Godot Engine, © Juan Linietsky, Ariel Manzur et contributeurs, licence MIT. godotengine.org/license
+
+POLICES
+Caprasimo et Figtree, SIL Open Font License 1.1.
+
+SONS : ATTRIBUTIONS (extraits modifiés)
+Chouette hulotte : david m, « Luttons, UK - tawny owl calling », archive.org, CC BY 3.0.
+Poule qui couve, fond du poulailler : georgescastagne, « Aix-les-Bains, France - Poule », archive.org, CC BY 3.0.
+Vaches au loin : Vincent Duseigne, « Les Bondons, France - Hungry cows », archive.org, CC BY 3.0.
+Renard : Ghostomelon (iNaturalist, observation 263952120), Andrew Skotnicki (332507156), Andrejus Gaidamavičius (341566866), er-birds (45312133), CC BY 4.0.
+Licences : creativecommons.org/licenses/by/3.0 et creativecommons.org/licenses/by/4.0
+Chœur, voix, accordéon, célesta, boîte à musique : banque FluidR3 GM, © 2000-2002, 2008 Frank Wen, © 2008 Toby Smithe, licence MIT.
+
+SONS LIBRES (CC0 ou domaine public), merci à
+Versilian Studios (VSCO 2 CE, VCSL), USC Cinema et Craig Smith, Nicholas A. Judy, Charlie Farrell, Damien Wallace, Felicity Ford, Flavien Gillié, Frank Schulte, Guillaume Capsowl Voisin, LibriVox, Jean-François Cavro, Jillis Molenaar, Peter Stets, Rel, Rudy Warhole, Vincent Duseigne, david.j.pitt, maciej janasik, prdlamey.
+
+DÉCORS ET MATIÈRES (CC0)
+Poly Haven, polyhaven.com
+Corps humains : MakeHuman, CC0.
+La poule, le poussin, la gueule et le renard ont été modelés pour ce jeu.
+
+LICENCE MIT
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files, to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, subject to the following conditions: the above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
