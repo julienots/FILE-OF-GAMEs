@@ -54,9 +54,9 @@ static func _foule(l: Array, me: Mesh, mat: Material) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.instance_count = l.size()
 	for i in l.size(): mm.set_instance_transform(i, l[i][0]); var c: Color = l[i][2]; c.a = l[i][1] / 8.0; mm.set_instance_custom_data(i, c)
 	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = mat; return o
-static func herbe(relief: Texture2D, n := 5200) -> MultiMeshInstance3D:
+static func herbe(relief: Texture2D, n := 7800) -> MultiMeshInstance3D:
 	var m := M.new(); for i in 2: var an := i * PI / 2 + 0.3; var x := Vector3(cos(an), 0, sin(an)) * 0.42; var o := m.v.size(); m.p(-x, Vector3.UP, Vector2(0, 1), Color.WHITE); m.p(x, Vector3.UP, Vector2(1, 1), Color.WHITE); m.p(-x + Vector3.UP, Vector3.UP, Vector2(0, 0), Color.WHITE); m.p(x + Vector3.UP, Vector3.UP, Vector2(1, 0), Color.WHITE); m.ix.append_array([o, o + 2, o + 1, o + 1, o + 2, o + 3])
 	var r := RandomNumberGenerator.new(); r.seed = 4; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m.fin(); mm.instance_count = n
-	for i in n: mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.95, 0.62, 0.95) * r.randf_range(0.5, 1.0)), Vector3(r.randf() * 44, 0, r.randf() * 44))); mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf()))
+	for i in n: mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.80, 0.56, 0.80) * r.randf_range(0.5, 1.0)), Vector3(r.randf() * 44, 0, r.randf() * 44))); mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf()))
 	var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/herbe.gdshader"); mt.set_shader_parameter("relief", relief); mt.set_shader_parameter("biomes", load("res://tex/biomes.png")); mt.set_shader_parameter("feuilles", load("res://tex/feuillage.png")); mt.set_shader_parameter("bruit", load("res://tex/clouds.png"))
 	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = mt; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.custom_aabb = AABB(Vector3(-3000, -200, -3000), Vector3(6000, 800, 6000)); return o

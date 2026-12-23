@@ -9,6 +9,8 @@ global uniform float nuit;
 varying vec3 w;
 varying float jupe;
 float hh(ivec2 p){ return texelFetch(relief, clamp(p, ivec2(0), ivec2(512)), 0).r; }
+// Distance à la route lissée en virgule flottante : le filtrage 8 bits du matériel fait des marches d'escalier.
+float route(vec2 x){ vec2 q = clamp((x + 1024.0) / 4.0, vec2(0.0), vec2(511.99)); ivec2 i = ivec2(q); vec2 f = fract(q); return mix(mix(texelFetch(biomes, i, 0).a, texelFetch(biomes, i + ivec2(1, 0), 0).a, f.x), mix(texelFetch(biomes, i + ivec2(0, 1), 0).a, texelFetch(biomes, i + ivec2(1, 1), 0).a, f.x), f.y); }
 void vertex(){
 	jupe = VERTEX.y; vec3 v = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 1.0)).xyz;
 	ivec2 p = ivec2(round((v.xz + 1024.0) / 4.0));
@@ -31,7 +33,7 @@ void fragment(){
 	float ne = smoothstep(0.25, 0.60, b.r + (g3 - 0.5) * 0.35) * (1.0 - pente * 0.75);
 	float bois = smoothstep(-0.25, 0.35, sin(x.x * 0.017) + sin(x.y * 0.021 + 1.3) + sin((x.x + x.y) * 0.011) + (g - 0.5) * 1.6) * 0.85;
 	float bord = smoothstep(3.2, 0.9, w.y + (g - 0.5) * 2.0);
-	float d = b.a * 32.0; float rt = (1.0 - smoothstep(4.9, 5.4, d + (g3 - 0.5) * 0.9)) * step(b.a, 0.98) * (1.0 - step(length(x), 372.0));
+	b.a = route(x); float d = b.a * 32.0; float rt = (1.0 - smoothstep(4.9, 5.4, d + (g3 - 0.5) * 0.9)) * step(b.a, 0.98) * (1.0 - step(length(x), 372.0));
 	float batie = b.b, rr = length(x);
 	float sa = max(b.g, bord), nat = (1.0 - batie) * (1.0 - rt), acc = smoothstep(9.0, 5.0, d + g3 * 3.0) * (1.0 - step(rr, 372.0));
 	// Naturel

@@ -177,7 +177,7 @@ func _dessus(dt: float) -> void:
 		bras[c][1] = maxf(0, bras[c][1] - dt); var actif: bool = bras[c][1] > 0; _w[c] = move_toward(_w[c], 1.0 if actif else 0.0, dt * (9.0 if actif else 4.0))
 		if actif: _d[c] = _d[c].lerp(bras[c][0].normalized(), 1 - exp(-16 * dt)).normalized() if _d[c].dot(bras[c][0]) > -0.95 else bras[c][0].normalized()
 		if _w[c] > 0.01 and not fusil:
-			var d: Vector3 = inv * _d[c]; var w := smoothstep(0, 1, _w[c]); _vise("upperarm_" + c, "lowerarm_" + c, d + Vector3((-0.20 if c == "l" else 0.20), -0.24, 0), w * 0.92); _vise("lowerarm_" + c, "hand_" + c, d + Vector3(0, 0.05, 0), w * 0.96); if _an == "": _vise("hand_" + c, "fingers_a_" + c, d + Vector3(0, 0.75, 0), w * 0.9)
+			var d: Vector3 = inv * _d[c]; var w := smoothstep(0, 1, _w[c]); _vise("upperarm_" + c, "lowerarm_" + c, d + Vector3((-0.20 if c == "l" else 0.20), -0.24, 0), w * 0.92); _vise("lowerarm_" + c, "hand_" + c, d + Vector3(0, 0.05, 0), w * 0.96); if _an == "": _vise("hand_" + c, "fingers_a_" + c, d + Vector3(0, -0.55 if saisit else 0.75, 0), w * 0.9)
 	if fusil and arme and arme.visible:
 		if bras["r"][1] > 0: var a: Vector3 = inv * _d["r"]; _tour("spine_03", Quaternion(Vector3.RIGHT, clampf(asin(clampf(a.normalized().y, -0.9, 0.9)), -0.7, 0.9) * 0.8 * _w["r"]))
 		var r := sk.get_bone_global_pose(_b["hand_r"]); var l := sk.get_bone_global_pose(_b["hand_l"]); var o := r.origin.lerp(l.origin, 0.12) + Vector3(0, 0.045, 0); var v := l.origin - r.origin
@@ -196,6 +196,7 @@ func _pieds(dt: float) -> void:
 	for c in ["l", "r"]:
 		var h := sk.get_bone_global_pose(_b["thigh_" + c]).origin; var g := sk.get_bone_global_pose(_b["calf_" + c]).origin; var fp := sk.get_bone_global_pose(_b["foot_" + c]); var but := fp.origin + Vector3(0, (e[c] - _pd) / s, 0); var l1 := h.distance_to(g); var l2 := g.distance_to(fp.origin); var v := but - h; var d := clampf(v.length(), 0.2, (l1 + l2) * 0.998); v = v.normalized(); var a := acos(clampf((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)); var pl := g - h; pl = (pl - v * pl.dot(v)); pl = pl.normalized() if pl.length() > 0.01 else Vector3.FORWARD
 		_vise("thigh_" + c, "calf_" + c, v * cos(a) + pl * sin(a), 1.0); _vise("calf_" + c, "foot_" + c, but - sk.get_bone_global_pose(_b["calf_" + c]).origin, 1.0); var pg := sk.get_bone_global_pose(_b["calf_" + c]).basis.orthonormalized(); sk.set_bone_pose_rotation(_b["foot_" + c], (pg.inverse() * fp.basis.orthonormalized()).get_rotation_quaternion())
+var saisit := false   # la main se referme sur quelqu'un au lieu de repousser
 func centre_() -> Vector3: return global_position + Vector3.UP * 1.3
 func main_(c: String) -> Vector3: return (sk.global_transform * sk.get_bone_global_pose(_b["hand_" + c])).origin
 func os_(n: String) -> Vector3: return (sk.global_transform * sk.get_bone_global_pose(_b[n])).origin

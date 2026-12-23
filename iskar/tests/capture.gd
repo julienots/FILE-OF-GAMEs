@@ -8,7 +8,10 @@ func _ready() -> void:
 		"evasion": Etat.etape = 1; Etat.sauver_actif = false; j.jouer(false)
 		"monde": Etat.etape = 2; Etat.gagner(int(mode.get_slice(":", 1)) if ":" in mode else 0); j.jouer(false)
 		"heros": Etat.etape = 2; Etat.gagner(3000); j.jouer(false); await get_tree().create_timer(2).timeout; j._duel(j._partie, mode.get_slice(":", 1))
-		"chute", "fin", "mine": Etat.etape = 2; Etat.gagner(9000); j.jouer(false); await get_tree().create_timer(2).timeout; j._partie += 1; j.film.call({"chute": "chute", "fin": "fin", "mine": "_fin_intro"}[mode])
+		"chute", "fin", "mine":
+			Etat.etape = 2; Etat.gagner(9000); j.jouer(false); await get_tree().create_timer(2).timeout; j._partie += 1
+			if mode == "mine": j.vider(); j.film.debut()
+			j.film.call({"chute": "chute", "fin": "fin", "mine": "_fin_intro"}[mode])
 		"final": Etat.etape = 3; Etat.regions = Monde.REGIONS.keys(); Etat.heros = Jeu.ZEN.duplicate(); Etat.gagner(12000); j.jouer(false)
 	if a.size() > 4: await get_tree().create_timer(float(a[4])).timeout
 	if a.size() > 5: var f := FileAccess.open(a[5], FileAccess.READ).get_as_text(); var g := GDScript.new(); g.source_code = f; g.reload(); var o = g.new(); add_child(o); o.go(j)

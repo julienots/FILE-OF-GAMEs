@@ -179,9 +179,12 @@ func restaurer(sans_tour: bool) -> void:
 			if b["chute"] >= 0: b["corps"] = bloc(b["pos"] + Vector3(0, b["h"] / 2, 0), Vector3(b["l"], b["h"], b["p"]), b["rot"]); b["corps"].set_meta("bat", b)
 			b["chute"] = -1.0; b["pv"] = 220.0 + b["h"] * 9.0; b["cd"].b = 0.0; b["mm"].set_instance_custom_data(b["i"], b["cd"]); b["mm"].set_instance_transform(b["i"], b["xf"])
 		if sans_tour and b["g"] == 13: b["chute"] = 99.0; b["corps"].queue_free(); b["mm"].set_instance_transform(b["i"], Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -80, 0)))
-func _process(dt: float) -> void:
-	regler(dt); _repousse(); var c := get_viewport().get_camera_3d()
+## Le ciel et l'herbe suivent la caméra, en jeu comme pendant les films.
+func suivre() -> void:
+	var c := get_viewport().get_camera_3d()
 	if c: dome.global_position = Vector3(c.global_position.x, 0, c.global_position.z); herbe.material_override.set_shader_parameter("centre", c.global_position - c.global_basis.z * 14.0); herbe.visible = c.global_position.y < h(c.global_position.x, c.global_position.z) + 45 and c.global_position.y > -50
+func _process(dt: float) -> void:
+	regler(dt); _repousse(); suivre()
 	for b in batiments:
 		if b["chute"] >= 0 and b["chute"] < 6.0:
 			b["chute"] += dt; var t: float = b["chute"]; var k := minf(1.0, t * t / 14.0); var x: Transform3D = b["xf"]; x.basis = Basis(Vector3(1, 0, 0.4).normalized(), k * 0.3) * x.basis; x.origin += Vector3(sin(t * 31) * 0.25, -(b["h"] + 2) * k, cos(t * 27) * 0.25)

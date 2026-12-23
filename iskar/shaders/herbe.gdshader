@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, shadows_disabled;
+render_mode cull_disabled;
 // Tapis d'herbe qui suit la caméra : chaque touffe se replie dans une dalle, se pose sur le relief et disparaît hors des prés.
 uniform highp sampler2D relief : filter_nearest, repeat_disable;
 uniform sampler2D biomes : filter_linear, repeat_disable;
@@ -20,6 +20,6 @@ void vertex(){
 	float sp = bois > 0.1 ? (r.b > 0.45 ? 2.0 : 0.0) : (r.b > 0.90 ? 1.0 : r.b < 0.04 ? 3.0 : 0.0); if (sp == 3.0) k *= 1.5; if (sp == 0.0) k *= bois > 0.1 ? 0.6 : 0.9;
 	vec2 at = sp < 0.5 ? vec2(0.5, 0.5) : sp < 1.5 ? vec2(0.75, 0.5) : sp < 2.5 ? vec2(0.5, 0.75) : vec2(0.75, 0.75); UV = at + (UV * 0.984 + 0.008) * 0.25; ht = VERTEX.y;
 	vec3 v = mat3(MODEL_MATRIX) * VERTEX * k * vec3(1.0, sp == 2.0 ? 0.75 : 1.0, 1.0); vec3 w = vec3(x.x, g - 0.03, x.y) + v; w.y += (v.x * dx + v.z * dz) / 1.5; float t = TIME * 1.7 + x.x * 0.35 + x.y * 0.21; vec2 ve = vec2(sin(t) + 0.5 * sin(t * 2.3), cos(t * 0.8)) * 0.075 * ht; float ds = distance(souffle.xyz, w); ve += normalize(w.xz - souffle.xz + 0.001) * (souffle.w * smoothstep(22.0, 3.0, ds) * 0.7 + smoothstep(1.1, 0.2, distance(w.xz, centre.xz)) * 0.3) * ht; w.xz += ve; w.y -= length(ve) * 0.35 * ht; if (k < 0.05) w = vec3(x.x, -90.0, x.y);
-	te = mix(vec3(0.92, 1.0, 0.95), vec3(1.25, 1.10, 0.95), smoothstep(0.35, 0.7, textureLod(bruit, x * 0.0041 + 0.3, 0.0).r)) * (0.50 + 0.34 * r.r); NORMAL = normalize(vec3(-dx, 1.9, -dz)); MODELVIEW_MATRIX = VIEW_MATRIX; MODELVIEW_NORMAL_MATRIX = mat3(VIEW_MATRIX); VERTEX = w;
+	te = mix(vec3(0.62, 0.86, 0.66), vec3(0.92, 0.92, 0.66), smoothstep(0.35, 0.7, textureLod(bruit, x * 0.0041 + 0.3, 0.0).r)) * (0.50 + 0.34 * r.r); NORMAL = normalize(vec3(-dx, 1.9, -dz)); MODELVIEW_MATRIX = VIEW_MATRIX; MODELVIEW_NORMAL_MATRIX = mat3(VIEW_MATRIX); VERTEX = w;
 }
-void fragment(){ vec4 t = texture(feuilles, UV); vec2 dx = dFdx(UV) * 2048.0, dy = dFdy(UV) * 2048.0; float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))); if (t.a * (1.0 + lod * 0.3) < 0.40) discard; ALBEDO = t.rgb * te * mix(0.50, 1.05, ht); ROUGHNESS = 0.85; SPECULAR = 0.15; BACKLIGHT = t.rgb * vec3(0.22, 0.26, 0.08) * ht; if (!FRONT_FACING) NORMAL = -NORMAL; }
+void fragment(){ vec4 t = texture(feuilles, UV); vec2 dx = dFdx(UV) * 2048.0, dy = dFdy(UV) * 2048.0; float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))); if (t.a * (1.0 + lod * 0.3) < 0.40) discard; ALBEDO = t.rgb * te * mix(0.42, 1.0, ht); ROUGHNESS = 0.85; SPECULAR = 0.15; BACKLIGHT = t.rgb * vec3(0.22, 0.26, 0.08) * ht; if (!FRONT_FACING) NORMAL = -NORMAL; }
