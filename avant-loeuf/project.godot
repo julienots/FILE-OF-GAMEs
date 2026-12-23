@@ -1,0 +1,45 @@
+config_version=5
+
+[application]
+config/name="Avant l'œuf"
+config/description="Tu nais poule. L'univers finit dans ton ventre."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.5", "GL Compatibility")
+config/quit_on_go_back=false
+config/icon="res://icon.png"
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/show_image=false
+
+[autoload]
+Etat="*res://scripts/etat.gd"
+Son="*res://scripts/son.gd"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+textures/default_filters/anisotropic_filtering_level=2
+limits/opengl/max_lights_per_object=6
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/size.mobile=2048
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)
+
+[shader_globals]
+wet={
+"type": "float",
+"value": 0.1
+}
+wind={
+"type": "float",
+"value": 0.35
+}
