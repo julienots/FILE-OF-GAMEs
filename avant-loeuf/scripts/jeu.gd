@@ -34,6 +34,12 @@ var _plafond := 2; var _bons := 0; var ips := 0.0
 var _cpt := Vector2.ZERO
 var qualite := 2
 var devore_en_cours := false
+# --- Les mondes : la ferme reste en mémoire, la ville et le cosmos se chargent quand on y va.
+var ici := "ferme"                    # ferme, ville, terre, espace, vide
+var ville: Node3D
+var cosmos: Node3D
+var chantier: Node                    # règles de la géante (ville.gd du jeu) : reçoit les boutons
+var _dernier_sol := Vector3.ZERO
 var _coup := 0.0
 var heure: float:
 	get: return Etat.partie["heure"]
@@ -62,15 +68,39 @@ func _note_niveau() -> void: Etat.reglages["niveau"] = float(qualite); _applique
 func _applique() -> void:
 	Corps.portee = [2.4, 3.4, 4.5, 8.0][qualite]
 	for p in poules + poussins: p.corps.regle_portee()
-	monde.qualite(qualite); ciel.qualite(qualite); var v := get_viewport(); v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][qualite]; v.scaling_3d_scale = [.62, .75, .9, 1.0][qualite]
+	monde.qualite(qualite); ciel.qualite(qualite); if ville: ville.qualite(qualite)
+	if cosmos: cosmos.qualite(qualite)
+	var v := get_viewport(); v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][qualite]; v.scaling_3d_scale = [.62, .75, .9, 1.0][qualite]
+
+## Change de monde derrière un écran noir. L’attente s’affiche avec une phrase du lore.
+func va_au(n: String) -> void:
+	if ici == n and (n == "ferme" or (n == "ville" and ville) or (n != "ville" and cosmos)): return
+	for x in [ville, cosmos]:
+		if x and is_instance_valid(x): x.queue_free()
+	ville = null; cosmos = null; ici = n
+	for x in [monde, ciel]:
+		if n == "ferme" and x.get_parent() == null: add_child(x)
+	if n != "ferme" and monde.get_parent(): remove_child(monde)
+	if n in ["terre", "espace", "vide"] and ciel.get_parent(): remove_child(ciel)
+	elif n == "ville" and ciel.get_parent() == null: add_child(ciel)
+	await get_tree().process_frame
+	if n == "ferme": return
+	var x: Node3D = load("res://ville/ville.gd" if n == "ville" else "res://cosmos/%s.gd" % n).new()
+	if n == "ville": ville = x; x.cible = joueuse
+	else: cosmos = x
+	hud._lore += 1; hud.charge = 0.0; await get_tree().process_frame; await get_tree().process_frame; add_child(x)
+	while not x.pret: hud.charge = x.progres; await get_tree().process_frame
+	x.qualite(qualite); hud.charge = 1.0; await get_tree().create_timer(.2, true, false, true).timeout; hud.charge = -1.0
 
 # --- Repères
-func lieu(n: String) -> Vector3: return monde.lieu(n)
+func lieu(n: String) -> Vector3: return monde.lieu(n) if ici == "ferme" else ville.lieu(n)
 func hauteur_sol(p: Vector3, marge := 1.3) -> float:
-	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * marge, p - Vector3.UP * (marge + .6), 1)); return r.position.y if r else monde.hauteur(p.x, p.z)
+	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * marge, p - Vector3.UP * (marge + .6), 1)); return r.position.y if r else haut(p.x, p.z)
 func pose(p: Vector3, marge := 1.3) -> Vector3: return Vector3(p.x, hauteur_sol(p, marge), p.z)
-func au_sol(p: Vector3) -> Vector3: return Vector3(p.x, monde.hauteur(p.x, p.z), p.z)
-func sol_nom(p: Vector3) -> String: return monde.sol(p.x, p.z)
+func au_sol(p: Vector3) -> Vector3: return Vector3(p.x, haut(p.x, p.z), p.z)
+func sol_nom(p: Vector3) -> String: return monde.sol(p.x, p.z) if ici == "ferme" else (ville.sol(p.x, p.z) if ici == "ville" else "")
+func haut(x: float, z: float) -> float: return monde.hauteur(x, z) if ici == "ferme" else (ville.hauteur(x, z) if ici == "ville" else -1e6)
+func repli() -> Vector3: return lieu("mangeoire") if ici == "ferme" else (au_sol(Vector3(_dernier_sol.x, 0, _dernier_sol.z)) if ici == "ville" else Vector3.ZERO)
 func sain(p: Node3D) -> void: if p.visible and not p.libre and p != joueuse: p.descend(pose(p.global_position), p.cap)
 func couleur(r: String) -> Color: return (Matieres.ROBES[r]["corps"] as Color).lightened(.25)
 func nuit() -> float: return clampf(maxf((heure - 20.6) / 1.2, (5.9 - heure) / .9), 0, 1)
@@ -85,7 +115,8 @@ func range_tout() -> void:
 	for p in poules + poussins: cache(p)
 	cache(fermier); for r in renards: if is_instance_valid(r): r.queue_free()
 	renards.clear(); fx.vide(); contexte = {}; tenu = 0.0; _tient = false; for v in _vers: v[0].queue_free()
-	_vers.clear(); joueuse.lache(); joueuse.machoire = 0.0; joueuse.lente = 1.0; joueuse.bloquee = false; Engine.time_scale = 1.0; devore_en_cours = false; hud.but = null; hud.objectif(""); hud.avance = 0.0; hud.tais(); hud.bandes = false; coule = false; monde.trou_ouvert(false); monde.ouvre("trappe", true); monde.ouvre("porte", false); monde.fenetres(false); for g in graines: g.n.queue_free()
+	_vers.clear(); joueuse.ailes = 0.0; joueuse.pose_toi(); joueuse.lache(); joueuse.machoire = 0.0; joueuse.lente = 1.0; joueuse.bloquee = false; Engine.time_scale = 1.0; devore_en_cours = false; hud.but = null; hud.objectif(""); hud.avance = 0.0; hud.vu = 0.0; hud.chrono = ""; hud.geante = false; hud._choix = []; hud.charge = -1.0; chantier = null; if vue: vue.recul = 1.25
+	hud.tais(); hud.bandes = false; coule = false; monde.trou_ouvert(false); monde.ouvre("trappe", true); monde.ouvre("porte", false); monde.fenetres(false); for g in graines: g.n.queue_free()
 	graines.clear(); if ciel: ciel.rouge = 0.0
 func cache(a: Node3D) -> void: a.visible = false; a.libre = false; a.process_mode = Node.PROCESS_MODE_DISABLED; a.stop(); a.collision_layer = 0
 func montre(a: Node3D, p: Vector3, c := 0.0) -> void:
@@ -140,6 +171,7 @@ func proie_proche(d := 2.4) -> Node3D:
 	return m
 func presse(n: String) -> void:
 	if joueuse.bloquee or devore_en_cours: return
+	if chantier and not (n == "action" and a_portee()): chantier.presse(n); return
 	if n == "action":
 		if a_portee():
 			if contexte.tenir > 0.0:
@@ -225,7 +257,8 @@ func _process(dt: float) -> void:
 	if p: hud.bouton("action", contexte.icone, contexte.texte)
 	elif r: if hud._boutons.action.icone != "machoire": hud.pulse("action"); Son.joue("coeur", null, -6.0)
 	if not p and r: hud.bouton("action", "machoire", "Dévorer")
-	elif not p: hud.bouton("action", "bec", "Picorer")
+	elif not p and chantier: hud.bouton("action", chantier.icone, chantier.mot)
+	elif not p and not r: hud.bouton("action", "bec", "Picorer", not joueuse.en_vol)
 	if _tient and p:
 		tenu += dt; hud.avance = tenu / contexte.tenir
 		if tenu >= contexte.tenir: _tient = false; hud.avance = 0.0; joueuse.lache(); var f: Callable = contexte.fait; contexte = {}; f.call()
@@ -239,13 +272,17 @@ func _process(dt: float) -> void:
 			var m := _mes.y / _mes.x; _mes = Vector2(-1.5, 0); _bons = _bons + 1 if m > 55.0 else 0
 			if m < 36.0 and qualite > 0: qualite -= 1; _plafond = qualite; _note_niveau()
 			elif _bons >= 4 and qualite < _plafond: qualite += 1; _bons = 0; _note_niveau()
-	monde.marcheur(joueuse.global_position); fermier.Human.focus = joueuse
+	if ici == "ferme": monde.marcheur(joueuse.global_position)
+	if joueuse.is_on_floor(): _dernier_sol = joueuse.global_position
+	fermier.Human.focus = joueuse
 	_sauve += dt; if _sauve > 20.0 and recit and recit.libre: _sauve = 0.0; sauve()
 func sauve() -> void: var p := joueuse.global_position; Etat.partie["pos"] = [p.x, p.y, p.z]; Etat.sauve()
 
 func commence() -> void:
 	if recit: recit.queue_free(); recit = null
-	range_tout(); en_jeu = true; hud.visible = true; hud.actif = true; recit = preload("res://scripts/recit.gd").new(); recit.jeu = self; add_child(recit); recit.lance()
+	if ici != "ferme": await va_au("ferme")
+	range_tout(); en_jeu = true; hud.visible = true; hud.actif = true; recit = preload("res://scripts/recit_suite.gd").new(); recit.jeu = self; add_child(recit); recit.lance()
 func arrete() -> void:
 	en_jeu = false; if recit: recit.queue_free(); recit = null
-	hud.relache_tout(); hud.actif = false; hud.visible = false; range_tout(); Son.filtre(0.0); Son.etouffe(0.0)
+	hud.relache_tout(); hud.actif = false; hud.visible = false; if ici != "ferme": va_au("ferme")
+	range_tout(); Son.filtre(0.0); Son.etouffe(0.0)

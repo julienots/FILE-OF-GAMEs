@@ -19,10 +19,18 @@ var but = null                        # Vector3 : repère à l’écran
 var faim := .8; var forme := 1.0; var jauges := true
 var _anneau := 0.0
 var _bandes := 0.0; var bandes := false
+var charge := -1.0                    # 0..1 : un autre monde se charge derrière le noir
+var vu := 0.0                         # 0..1 : à quel point le fermier l’a repérée
+var chrono := ""                      # grand chiffre en haut (durée du vol)
+var geante := false                   # jauges de la géante : croissance et vie
+var taille := 0.0; var croit := 0.0; var vie := 1.0; var _flash := 0.0
+var _choix: Array = []; var _choisi := -1; var _choix_a := 0.0
+const LORE := ["Les villes ne savent pas qu’elles sont comestibles.", "On se demande depuis toujours qui était là d’abord.", "La faim laisse tomber des miettes.", "Un œuf ne sait pas qu’il est un œuf.", "Quelque chose, là-haut, attend que ce soit mûr."]
+var _lore := 0
 
 func _ready() -> void:
 	layer = 10; gras.base_font = load("res://polices/Figtree.ttf"); gras.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 740}
-	for n in ["machoire", "bec", "gratte", "aile", "cri", "nid", "dodo", "poussiere", "graine", "pause", "but"]: _ic[n] = load("res://ui/%s.svg" % n)
+	for n in ["machoire", "bec", "gratte", "aile", "cri", "nid", "dodo", "poussiere", "graine", "pause", "but", "oeil", "coeur", "serre", "souffle"]: _ic[n] = load("res://ui/%s.svg" % n)
 	pad = Control.new(); pad.set_anchors_preset(Control.PRESET_FULL_RECT); pad.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(pad); pad.draw.connect(_dessine)
 	_objc = _panneau(); pad.add_child(_objc); _obj = _label(texte, 25, COQ); _objc.add_child(_obj); _obj.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_boite = Control.new(); pad.add_child(_boite); _nom = _label(titre, 24, PAILLE); _dit = _label(texte, 29, COQ); _boite.add_child(_nom); _boite.add_child(_dit)
@@ -66,6 +74,14 @@ func carton(a: String, b := "", t := 3.2) -> void:
 	var w := create_tween(); w.tween_property(_carton, "modulate:a", 1.0, .9); w.tween_interval(t); w.tween_property(_carton, "modulate:a", 0.0, .9); await w.finished
 func bouton(n: String, icone: String, t: String, vis := true) -> void:
 	var b: Dictionary = _boutons[n]; b.icone = icone; b.texte = t; b.vis = vis
+## Deux réponses possibles ; rend 0 ou 1.
+func choix(a: String, b: String) -> int:
+	_choix = [a, b]; _choisi = -1; _choix_a = 0.0; Son.joue("choix", null, -6.0)
+	while _choisi < 0: await get_tree().process_frame
+	Son.joue("ui_touche", null, -4.0); var r := _choisi; _choix = []; return r
+func repond(i: int) -> void: if not _choix.is_empty() and _choix_a > .6: _choisi = i
+func _rect_choix(i: int) -> Rect2: var s := get_viewport().get_visible_rect().size; return Rect2(s.x * .5 + (-396.0 if i == 0 else 16.0), s.y - 128.0, 380.0, 78.0)
+func touche_coup(f := 1.0) -> void: _flash = maxf(_flash, clampf(f, .2, 1.0))
 func pulse(n: String) -> void: _boutons[n].pulse = 1.0
 
 # --- Doigts
@@ -74,6 +90,7 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		var s := get_viewport().get_visible_rect().size
 		if e.pressed:
+			for i in _choix.size(): if _rect_choix(i).grow(8).has_point(e.position): repond(i); return
 			for n in _boutons:
 				var b: Dictionary = _boutons[n]
 				if b.vis and e.position.distance_to(b.pos) < zone(b) and not (bandes and n != "pause"):
@@ -111,14 +128,26 @@ func _relache(n: String) -> void:
 
 func _process(dt: float) -> void:
 	_dit_t -= dt; _boite.modulate.a = move_toward(_boite.modulate.a, 1.0 if _dit_t > 0 else 0.0, dt * 4.0); _obj_a = move_toward(_obj_a, 1.0 if _obj.text != "" and not bandes else 0.0, dt * 2.0); _objc.modulate.a = _obj_a
+	_choix_a = move_toward(_choix_a, 1.0 if not _choix.is_empty() else 0.0, dt * 2.5); _flash = maxf(0.0, _flash - dt * 1.6)
 	_bandes = move_toward(_bandes, 1.0 if bandes else 0.0, dt * 2.5)
 	for n in _boutons: var b: Dictionary = _boutons[n]; b.a = move_toward(b.a, 1.0 if b.vis and actif and (not bandes or n == "pause") else 0.0, dt * 5.0); b.pulse = maxf(0.0, b.get("pulse", 0.0) - dt * 1.5)
 	pad.queue_redraw()
 
+func _dessine_charge(s: Vector2) -> void:
+	pad.draw_rect(Rect2(Vector2.ZERO, s), Color.BLACK); var c := s * .5 + Vector2(0, -34); var bat := 1.0 + .03 * sin(Time.get_ticks_msec() * .005); var p := PackedVector2Array()
+	for i in 49: var a := TAU * i / 48.0; p.append(c + Vector2(sin(a) * 46.0 * (1.0 + .13 * cos(a)), cos(a) * 60.0) * bat)
+	pad.draw_colored_polygon(p, Color("cbb79c")); pad.draw_polyline(p, Color("8a755c"), 2.0, true)
+	pad.draw_rect(Rect2(c + Vector2(-130, 92), Vector2(260, 6)), Color(COQ, .16)); pad.draw_rect(Rect2(c + Vector2(-130, 92), Vector2(260 * clampf(charge, 0, 1), 6)), PAILLE)
+	var t: String = LORE[_lore % LORE.size()]; var l := texte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x; pad.draw_string(texte, Vector2((s.x - l) * .5, c.y + 142), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color(COQ, .85))
 func _dessine() -> void:
 	var s := pad.size
 	if _bandes > 0.0: var h := s.y * .085 * smoothstep(0, 1, _bandes); pad.draw_rect(Rect2(0, 0, s.x, h), Color.BLACK); pad.draw_rect(Rect2(0, s.y - h, s.x, h), Color.BLACK)
 	if _obj_a > 0.0: pad.draw_circle(_objc.position + Vector2(12, 17), 7.0, Color(PAILLE, _obj_a), true, -1, true); pad.draw_arc(_objc.position + Vector2(12, 17), 11.5, 0, TAU, 24, Color(PAILLE, _obj_a * .5), 2.0, true)
+	if charge >= 0.0: _dessine_charge(s)
+	if _flash > 0.0: pad.draw_rect(Rect2(Vector2.ZERO, s), Color(CRETE, _flash * .30))
+	for i in _choix.size():
+		var q := _rect_choix(i); var ca := smoothstep(0, 1, _choix_a); var bo := StyleBoxFlat.new(); bo.bg_color = Color(CRETE if i == 1 else Color("2c2126"), .94 * ca); bo.set_corner_radius_all(39); bo.border_width_bottom = 6; bo.border_color = Color(Color("6b080f") if i == 1 else PLUME, ca); bo.anti_aliasing = true; pad.draw_style_box(bo, q)
+		var lc := titre.get_string_size(_choix[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x; pad.draw_string(titre, q.position + Vector2((q.size.x - lc) * .5, 47), _choix[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Color(COQ, ca))
 	if not actif: return
 	if Etat.reglages["compteur"]: var ti := "%d images/s   %s" % [roundi(jeu.ips), ["Bas", "Moyen", "Haut", "Maximum"][jeu.qualite]]; var li := gras.get_string_size(ti, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x; pad.draw_string_outline(gras, Vector2((s.x - li) * .5, 34), ti, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color(0, 0, 0, .7)); pad.draw_string(gras, Vector2((s.x - li) * .5, 34), ti, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, COQ)
 	var vis := 1.0 - _bandes
@@ -139,7 +168,17 @@ func _dessine() -> void:
 		if b.texte != "":
 			var w := gras.get_string_size(b.texte, HORIZONTAL_ALIGNMENT_CENTER, -1, 19).x; var q := p + Vector2(-w * .5, r + 21); pad.draw_string_outline(gras, q, b.texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 6, Color(0, 0, 0, .6 * a)); pad.draw_string(gras, q, b.texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(COQ, a))
 	# Jauges : deux arcs autour d’un oeuf, en haut à droite.
-	if jauges and vis > 0.0:
+	if vu > .01 and vis > 0.0:
+		var ov := Vector2(s.x * .5, marge().y + 46); var cv := PAILLE.lerp(CRETE.lightened(.15), smoothstep(.35, .9, vu)); pad.draw_circle(ov, 36, Color(PLUME, .62 * vis), true, -1, true); pad.draw_arc(ov, 33, -PI / 2, -PI / 2 + TAU * clampf(vu, 0, 1), 48, Color(cv, vis), 6.0, true); pad.draw_texture_rect(_ic.oeil, Rect2(ov - Vector2(21, 21), Vector2(42, 42)), false, Color(cv.lightened(.4), vis))
+	if chrono != "" and vis > 0.0: var lt := titre.get_string_size(chrono, HORIZONTAL_ALIGNMENT_LEFT, -1, 54).x; pad.draw_string_outline(titre, Vector2((s.x - lt) * .5, marge().y + 116), chrono, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, 10, Color(PLUME, .7 * vis)); pad.draw_string(titre, Vector2((s.x - lt) * .5, marge().y + 116), chrono, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Color(COQ, vis))
+	if geante and vis > 0.0:
+		var cg := Vector2(s.x - marge().x - 116, marge().y + 36)
+		for k in 2:
+			var v: float = [croit, vie][k]; var col: Color = [PAILLE, CRETE.lightened(.18)][k]; var o := cg - Vector2(k * 82, 0); if k == 1 and v < .3: col = col.lightened(.25 + .25 * sin(Time.get_ticks_msec() * .012))
+			pad.draw_circle(o, 37, Color(PLUME, .66 * vis), true, -1, true); pad.draw_arc(o, 32, 0, TAU, 48, Color(PLUME, .5 * vis), 8.0, true); pad.draw_arc(o, 32, -PI / 2, -PI / 2 + TAU * clampf(v, 0, 1), 48, Color(col, vis), 7.0, true)
+			if k == 1: pad.draw_texture_rect(_ic.coeur, Rect2(o - Vector2(15, 14), Vector2(30, 30)), false, Color(1, 1, 1, .9 * vis))
+			else: var tt := ("%.1f" % taille if taille < 9.95 else "%d" % roundi(taille)).replace(".", ",") + " m" if taille < 1000.0 else "∞"; var lx := gras.get_string_size(tt, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x; pad.draw_string(gras, o + Vector2(-lx * .5, 7), tt, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(COQ, vis))
+	elif jauges and vis > 0.0:
 		var c := Vector2(s.x - marge().x - 108, marge().y + 28)
 		for k in 2:
 			var v: float = [faim, forme][k]; var col: Color = [PAILLE, Color("9DB36A")][k]; if v < .25: col = CRETE.lightened(.2 + .2 * sin(Time.get_ticks_msec() * .008))
@@ -147,7 +186,8 @@ func _dessine() -> void:
 	# Repère du but
 	if but != null and vis > 0.0 and not bandes:
 		var cam := get_viewport().get_camera_3d(); if cam == null: return
-		var g: Vector3 = but + Vector3.UP * .45; var d := cam.global_position.distance_to(g); var p := cam.unproject_position(g); var dehors := cam.is_position_behind(g); if dehors: p = s - p
+		var g: Vector3 = but + Vector3.UP * .45 * maxf(1.0, jeu.joueuse.ech * .5); var d := cam.global_position.distance_to(g); var p := cam.unproject_position(g); var dehors := cam.is_position_behind(g); if dehors: p = s - p
 		var bord := Rect2(Vector2(90, 90), s - Vector2(180, 260)); if dehors or not bord.has_point(p): var o := p - s * .5; o = o.normalized() * 2000.0 if dehors and o.length() > .1 else o; var kx := (bord.size.x * .5) / maxf(absf(o.x), 1); var ky := (bord.size.y * .5) / maxf(absf(o.y), 1); p = s * .5 + o * minf(1.0, minf(kx, ky))
+		if p.x > s.x - marge().x - 330.0 and p.y > s.y - 330.0: p.y = s.y - 330.0     # jamais sous les boutons
 		var a := vis * (.95 if d > 1.2 * jeu.joueuse.ech + .4 else .35); var by := 5.0 * sin(Time.get_ticks_msec() * .004); pad.draw_texture_rect(_ic.but, Rect2(p + Vector2(-19, -38 + by), Vector2(38, 38)), false, Color(PAILLE, a))
 		if d > 6.0: var t := "%d m" % roundi(d); var w := gras.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x; pad.draw_string_outline(gras, p + Vector2(-w * .5, 22), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color(0, 0, 0, .6 * a)); pad.draw_string(gras, p + Vector2(-w * .5, 22), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(COQ, a))

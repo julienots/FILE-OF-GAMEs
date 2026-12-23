@@ -15,7 +15,7 @@ var _im: Array = []
 var _iv := 0.0
 var _ip := 0.0
 func _ready() -> void:
-	var a := OS.get_cmdline_user_args(); var dep := int(a[1]) if a.size() > 1 else 0; fin = int(a[2]) if a.size() > 2 else 16; var v := float(a[3]) if a.size() > 3 else 6.0
+	var a := OS.get_cmdline_user_args(); var dep := int(a[1]) if a.size() > 1 else 0; fin = int(a[2]) if a.size() > 2 else 33; var v := float(a[3]) if a.size() > 3 else 6.0
 	load("res://scripts/main.gd").rapide = true; main = load("res://main.tscn").instantiate(); add_child(main)
 	while main.jeu == null or not main.jeu.pret or main.etat != "titre": await get_tree().process_frame
 	print("titre atteint en %.1f s" % (Time.get_ticks_msec() / 1000.0)); jeu = main.jeu; jeu.robot = true; Etat.nouvelle(); Etat.partie["etape"] = dep; if dep > 0: Etat.partie["chapitre"] = 2; Etat.sauve(); main._choix("continue")
@@ -36,7 +36,12 @@ func _process(dt: float) -> void:
 	if t.has("oeuf"):
 		_oeuf -= dt
 		if _oeuf < 0.0: _oeuf = .4; var s := get_viewport().get_visible_rect().size; t.oeuf.tape(s * Vector2(randf_range(.35, .65), randf_range(.3, .6)))
+	if not jeu.hud._choix.is_empty(): jeu.hud.repond(int(t.get("choix", 0)))
 	if j.bloquee: _lache(); return
+	j.saut = false
+	if t.has("vole"): j.commande = Vector2(.15, 1); j.saut = fmod(_ec, 1.1) > .12 if j.is_on_floor() or j.velocity.y < .5 or j.souffle > .5 else false; return
+	if t.has("suit"): var w: Vector3 = t.suit - j.global_position; j.commande = Vector2(w.x, -w.z).normalized().rotated(-jeu.vue.lacet) * (1.0 if w.length() > 6.0 else .4); j.saut = w.y > .5; if jeu.a_portee() and _k < 0.0 and _ec > 40.0: _k = 4.0; jeu.presse("action")
+	if t.has("suit"): return
 	if t.has("va") and t.va != null:
 		var p: Vector3 = t.va.global_position if t.va is Node3D else t.va
 		if Vector2(p.x - j.global_position.x, p.z - j.global_position.z).length() > float(t.r) * .85: _vers(p, dt); return
@@ -61,7 +66,7 @@ func _process(dt: float) -> void:
 			if jeu.a_portee():
 				if _k < 0.0: _k = .5; jeu.presse("action")
 			else: j.course = true; _vers(_contourne(jeu.hud.but, dt), dt)
-		elif jeu.graines.is_empty() and _ec > 60.0 and "À suivre" in jeu.hud._ct.text: _bilan(true)
+		
 ## VUES=planche.png PAS=secondes : une photo du jeu à intervalle régulier.
 func _photo() -> void:
 	await RenderingServer.frame_post_draw; var g := get_viewport().get_texture().get_image(); g.convert(Image.FORMAT_RGB8); g.resize(960, 540, Image.INTERPOLATE_LANCZOS); _im.append(g)

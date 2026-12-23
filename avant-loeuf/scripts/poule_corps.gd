@@ -4,6 +4,7 @@ extends Node3D
 ## La tête reste fixe dans l'espace puis se projette en avant ; les pattes sont posées au sol par cinématique inverse.
 signal pas(cote: int)                 # une patte se pose
 signal bec                            # le bec touche le sol
+signal battement                      # en vol, les ailes s’abaissent
 signal griffe                         # coup de patte en arrière
 const M = preload("res://scripts/matieres.gd")
 const ETATS := ["auto", "picore", "gratte", "couve", "dort", "poussiere", "vol", "toilette", "alerte", "chante", "peur", "porte", "mort", "boit"]
@@ -22,6 +23,10 @@ var bat := 0.0                        # 0 ailes repliées, 1 ailes ouvertes qui 
 var ouvre := 0.0                      # bec
 var gueule := 0.0                     # 0 cachée, 1 surgie
 var gueule_ouvre := 1.0               # écartement des mâchoires
+var plane := 0.0                      # en vol : 0 elle bat, 1 ailes tendues, elle glisse
+var envergure := 1.0                  # ailes du monstre : plus grandes que celles d’une poule
+var lourd := 1.0                      # cadence des battements : 1 poule, .2 géante
+var pique := 0.0                      # en vol : -1 elle monte, 1 elle plonge
 var fixe := false                     # vrai : _process ne fait rien, appeler anime(dt)
 var sk: Skeleton3D
 var mats: Array = []
@@ -32,6 +37,7 @@ var _t := 0.0
 var _te := 0.0
 var _ph := 0.0
 var _coup := false
+var _wt := 0.0; var _wn := 0.0; var _pl := 0.0
 var _due := 0.0
 var _hasard := RandomNumberGenerator.new()
 # Paramètres de pose lissés
@@ -140,7 +146,7 @@ func anime(dt: float) -> void:
 		"peur":
 			y = .150; tang = -.12; tete = Vector3(0, .235, -.165); ty = _sac_c.x * .6; gonfle = -.05
 		"vol":
-			tang = -.10 - .12 * clampf(_v / 4.0, 0, 1); tete = Vector3(0, .345, -.185); y = .215 + .010 * sin(_t * 30.0)
+			tang = -.30 - .34 * pique + .05 * sin(_wt) * (1.0 - plane); tete = Vector3(0, .315 - .05 * pique, -.235); y = .215 + .022 * sin(_wt - .7) * (1.0 - plane); roul = virage * -.32; vl = 6.0
 		"porte":
 			tete = Vector3(.05 * sin(_te * 5.0), .30 + .02 * sin(_te * 6.0), -.155); roul = .3 * sin(_te * 4.1); lac = .25 * sin(_te * 5.3); bo = maxf(bo, .5 + .5 * sin(_te * 11.0)); vif = 20.0; tr = .4 * sin(_te * 6.0)
 		"mort":
@@ -180,7 +186,7 @@ func anime(dt: float) -> void:
 		var h := _h(Vector3(pied.x, 0, pied.z)) if au_sol > .5 else 0.0
 		pied.y += h + leve
 		if au_sol < 1.0:
-			var pend: Vector3 = hanche + Vector3(.004 * x, -.128 - .012 * sin(_t * 9.0 + x), .062 if et == "vol" else .030) * e
+			var pend: Vector3 = hanche + Vector3(.004 * x, -.128 - .012 * sin(_t * 9.0 + x), .105 if et == "vol" else .030) * e; if et == "vol": pend.y += .035 * e
 			if et == "porte": pend += Vector3(0, .02 * sin(_te * 13.0 + x), .04 * sin(_te * 13.0 + x)) * e
 			if et == "mort": pend = hanche + Vector3(-.03, -.03 + .02 * x, .10) * e
 			pied = pied.lerp(pend, 1.0 - au_sol); th = lerpf(th, 1.0, 1.0 - au_sol); doigts = lerpf(doigts, -.9, 1.0 - au_sol)
@@ -217,16 +223,19 @@ func anime(dt: float) -> void:
 	# --- Queue et ailes
 	_q = _l(_q, -.10 * bal + _tang * -.35 + (.25 if et in ["alerte", "chante"] else 0.0) - .35 * float(et in ["couve", "dort", "peur"]), 7.0, dt)
 	_rot("queue", Quaternion(Vector3.RIGHT, _q * -1.0) * Quaternion(Vector3.UP, .06 * sin(_t * 1.3)))
-	var vo := smoothstep(.0, .5, _bat); var fr := 34.0 if et != "vol" else 21.0; var am := .95 if et != "vol" else .80; var w := sin(_t * fr); var w2 := sin(_t * fr - .9)
+	var vo := smoothstep(.0, .5, _bat); var am := .95; var gl := 0.0
+	if et == "vol": _pl = _l(_pl, plane, 5.0, dt); gl = _pl; am = lerpf(.86, .035, gl)
+	_wt += dt * lerpf(34.0 if et != "vol" else 17.0, 2.2, gl) * lourd; var w := sin(_wt); var w2 := sin(_wt - .9)
+	if et == "vol" and gl < .6 and floorf((_wt - PI * .5) / TAU) != _wn: _wn = floorf((_wt - PI * .5) / TAU); battement.emit()
 	for c: String in ["d", "g"]:
 		var x := 1.0 if c == "d" else -1.0
-		sk.set_bone_pose_scale(_b["aile_" + c], Vector3.ONE * maxf(1.0 - vo * 1.15, .001)); sk.set_bone_pose_scale(_b["bras_" + c], Vector3.ONE * maxf(vo, .001))
+		sk.set_bone_pose_scale(_b["aile_" + c], Vector3.ONE * maxf(1.0 - vo * 1.15, .001)); sk.set_bone_pose_scale(_b["bras_" + c], Vector3.ONE * maxf(vo * envergure, .001))
 		var ecart := 0.0
 		if et == "poussiere": ecart = .35 + .30 * sin(_te * 15.0 + x)
 		elif et == "porte": ecart = .3
 		_rot("aile_" + c, Quaternion(Vector3.BACK, x * (ecart + .03 * bal * x)) * Quaternion(Vector3.UP, -x * ecart * .5))
-		_rot("bras_" + c, Quaternion(Vector3.BACK, x * (.18 + am * w * vo)) * Quaternion(Vector3.RIGHT, -.35 * cos(_t * fr) * vo))
-		_rot("coude_" + c, Quaternion(Vector3.BACK, x * (.25 * w2 - .10)) * Quaternion(Vector3.UP, x * .35 * maxf(0.0, w2))); _rot("main_" + c, Quaternion(Vector3.BACK, x * .42 * sin(_t * fr - 1.6)) * Quaternion(Vector3.UP, -x * .55 * maxf(0.0, w2)))
+		_rot("bras_" + c, Quaternion(Vector3.BACK, x * (.18 - .06 * gl + am * w * vo)) * Quaternion(Vector3.RIGHT, -.35 * cos(_wt) * vo * (1.0 - gl) - .06 * gl))
+		_rot("coude_" + c, Quaternion(Vector3.BACK, x * ((.25 * w2 - .10) * (1.0 - gl) - .05 * gl)) * Quaternion(Vector3.UP, x * .35 * maxf(0.0, w2) * (1.0 - gl))); _rot("main_" + c, Quaternion(Vector3.BACK, x * (.42 * sin(_wt - 1.6) * (1.0 - gl) + .10 * gl)) * Quaternion(Vector3.UP, -x * .55 * maxf(0.0, w2) * (1.0 - gl)))
 	# --- Yeux et plumes
 	_pro -= dt; if _pro < -.10: _pro = _hasard.randf_range(1.2, 4.5)
 	_cligne = _l(_cligne, maxf(cl, 1.0 if _pro < 0.0 else 0.0), 30.0, dt)

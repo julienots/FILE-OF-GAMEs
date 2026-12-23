@@ -3,7 +3,8 @@ extends Node
 signal mange(quoi: String)
 signal gratte(p: Vector3)
 signal devoree
-const ETAPES := ["ouverture", "eclosion", "premiers_grains", "buse", "grandir", "rang", "bain", "ponte", "seau_bleu", "perchoir", "sous_le_plancher", "graine_noire", "rien_n_a_de_gout", "nuit_du_renard", "fais_la_poule", "les_trois_ombres", "libre_ferme"]
+const ETAPES := ["ouverture", "eclosion", "premiers_grains", "buse", "grandir", "rang", "bain", "ponte", "seau_bleu", "perchoir", "sous_le_plancher", "graine_noire", "rien_n_a_de_gout", "nuit_du_renard", "fais_la_poule", "les_trois_ombres", "libre_ferme",
+	"il_compte", "dans_le_noir", "personne_ne_compte", "les_ailes", "la_route", "le_village", "les_faubourgs", "la_capitale", "la_tour", "la_coquille", "le_jaune", "les_grains", "le_soleil", "les_etoiles", "qui_etait_la", "avant_l_oeuf"]
 var jeu: Node3D
 var libre := false
 var tache := {}                       # ce qu’on attend du joueur : lu par le robot de test
@@ -17,10 +18,11 @@ func lance() -> void:
 	j = jeu.joueuse; hud = jeu.hud; vue = jeu.vue
 	if int(Etat.partie["etape"]) >= ETAPES.size(): Etat.partie["etape"] = ETAPES.size() - 1
 	while true:
-		var i := int(Etat.partie["etape"]); Etat.partie["chapitre"] = [1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 4, 4, 4, 4, 5][i]; cinema(false); hud.jauges = i >= 4; jeu.gloutonne = i >= 13
+		var i := int(Etat.partie["etape"]); Etat.partie["chapitre"] = [1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 4, 4, 4, 4, 5, 6, 6, 6, 7, 7, 8, 8, 8, 8, 9, 9, 10, 10, 10, 10, 11][i]; Etat.partie["atteint"] = maxi(int(Etat.partie["atteint"]), i); cinema(false); hud.jauges = i >= 4; jeu.gloutonne = i >= 13
 		if i >= 9: jeu.parti("Rousse")
+		if i >= 17: Etat.partie["graines"] = maxi(7, int(Etat.partie["graines"])); Etat.partie["devores"] = maxi(4, int(Etat.partie["devores"]))
 		if i > 0: Etat.sauve()
-		hud.bouton("gratte", "gratte", "Gratter", i >= 4); hud.bouton("saut", "aile", "Battre", i >= 2); hud.bouton("cri", "cri", "", i >= 2)
+		jeu.gloutonne = i >= 13 and i < 22; hud.bouton("gratte", "gratte", "Gratter", i >= 4); hud.bouton("saut", "aile", "Battre", i >= 2); hud.bouton("cri", "cri", "", i >= 2)
 		await call(ETAPES[i]); nettoie()
 		if i + 1 >= ETAPES.size(): return
 		Etat.partie["etape"] = i + 1
@@ -277,18 +279,18 @@ func libre_ferme() -> void:
 	for c in CACHES: if not Etat.partie["vu"].has("graine_" + c): _cache_graine(c)
 	for i in TERRIERS.size(): jeu.renard(jeu.au_sol(TERRIERS[i])).dirige = false
 	_garde_fermier(); if not reprend: await pense("Il en est tombé d’autres. Tu les sens.")
-	var amb := ""; var t := 0.0; var fin := false; tache = {"libre": true}
+	var amb := ""; var t := 0.0; tache = {"libre": true}
 	while true:
 		await image(); t += get_process_delta_time(); var n := int(Etat.partie["graines"]) - 1; var h: float = jeu.heure; var lieu_: String = jeu.sol_nom(j.global_position); var a := "nuit" if h > 21.0 or h < 5.5 else ("aube" if h < 8.0 else ("soir" if h > 18.5 else "jour")); if lieu_ == "chaume": a = "ble"
 		elif j.global_position.z < -75.0: a = "foret"
 		if a != amb: amb = a; Son.ambiance({"nuit": {"a_nuit": 1.0, "m_nuit": .5}, "aube": {"a_aube": .9, "m_ferme": .4}, "soir": {"a_soir": .9, "m_ferme": .35}, "jour": {"a_jour": .9, "m_ferme": .5}, "ble": {"a_vent_ble": 1.0, "a_jour": .4, "m_ferme": .4}, "foret": {"a_foret": 1.0, "m_nuit": .35}}[a]); jeu.monde.fenetres(a == "nuit")
-		hud.objectif("Graines noires  %d / 6     Renards  %d" % [n, int(Etat.partie["devores"])] if not fin else "Tu as mangé la campagne. Continue si tu veux.")
+		hud.objectif("Graines noires  %d / 6     Renards  %d" % [n, int(Etat.partie["devores"])])
 		if t > .5:
 			t = 0.0; var m := 1e9; hud.but = null; for g in jeu.graines: var d: float = g.p.distance_to(j.global_position); if d < m: m = d; hud.but = g.p; if d < .95 * maxf(1.0, j.ech) and jeu.contexte.is_empty(): jeu.action_tient("graine", "Avaler", 0.0, _avale.bind(g), g.p, 1.0 * maxf(1.0, j.ech))
 			if hud.but != null: hud.but = jeu.passage(hud.but)
-			if m > 1.6 and not jeu.contexte.is_empty(): jeu.contexte = {}
-		if jeu.renards.size() < 3: await attends(1.0); jeu.renard(jeu.au_sol(TERRIERS.filter(func(q): return q.distance_to(j.global_position) > 40.0).pick_random())).dirige = false
-		if n >= 6 and not fin and not jeu.devore_en_cours: fin = true; await _suspendu()
+			if m > 1.6 * maxf(1.0, j.ech) and not jeu.contexte.is_empty(): jeu.contexte = {}
+		if jeu.renards.size() < 3 and n < 6: await attends(1.0); jeu.renard(jeu.au_sol(TERRIERS.filter(func(q): return q.distance_to(j.global_position) > 40.0).pick_random())).dirige = false
+		if n >= 6 and not jeu.devore_en_cours: await attends(2.2); break
 func _cache_graine(c: String) -> void:
 	var p: Vector3 = jeu.lieu(c); p = jeu.au_sol(p + Vector3(1.4 if c in ["puits", "pommier"] else (3.0 if c == "grange" else (5.5 if c == "etang" else 0.0)), 0, 1.4 if c in ["puits", "pommier"] else 2.0)); var s := Accessoires.graine(); jeu.add_child(s); s.global_position = p + Vector3.UP * .035; s.scale = Vector3.ONE * 1.6; jeu.graines.append({"n": s, "p": p, "c": c}); _pouls(s, [true])
 func _avale(g: Dictionary) -> void:
@@ -302,5 +304,3 @@ func _garde_fermier() -> void:
 		if f.but == null: i = (i + 1) % ronde.size(); await attends(randf_range(2.0, 6.0)); f.porte(jeu.nuit() > .3); f.va(jeu.au_sol(ronde[i]), 1.2, .8); if randf() < .3: Son.joue("siffle", f.global_position, -4.0)
 		if f.plat(j.global_position) < 4.0 and randf() < .08: hud.dit("Le fermier", ["T’es sortie toute seule, toi ?", "Rentre, y a une bête qui rôde.", "T’as grossi, non ?", "Faut que je compte. Faut que je recompte."].pick_random()); Son.joue("homme_marmonne", f.global_position); f.stop(); f.vers(j.global_position); await attends(3.0)
 		await attends(.5)
-func _suspendu() -> void:
-	cinema(true); await noir(1.0, 1.0); jeu.heure = 23.6; jeu.monde.fenetres(true); var m: Vector3 = jeu.au_sol(jeu.lieu("maison_porte")); var d := (m - Vector3(0, m.y, 0)).normalized(); j.place(jeu.pose(m - Vector3(d.x, 0, d.z) * 6.0), atan2(-d.x, -d.z)); Son.ambiance({"a_nuit": .7, "graine_pulse": .9}); vue.plan(j.global_position - Vector3(d.x, 0, d.z) * 1.6 + Vector3.UP * .4, j.global_position - Vector3(d.x, 0, d.z) * 1.1 + Vector3.UP * .5, m + Vector3.UP * 1.6, 8.0, 46.0); await noir(0.0, 1.5); j.corps.mats[1].set_shader_parameter("lueur_force", 3.5); await attends(1.5); await dit("Le fermier", "Dix-huit poules. Dix-sept. Seize."); await dit("Le fermier", "Laquelle c’est ?"); await noir(1.0, 1.2); await hud.carton("À suivre", "Chapitre 4 : le fermier", 3.4); cinema(false); boutons(true); noir(0.0, 1.0); hud.jauges = true
