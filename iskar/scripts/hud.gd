@@ -60,7 +60,8 @@ func taille() -> Vector2: return d.size
 func _pos(n: String) -> Vector2: return Vector2(taille().x - _marge + B[n][0], taille().y + B[n][1])
 
 # ---------- Appels du jeu ----------
-func afficher(b: bool) -> void: visible_jeu = b; if not b: _relacher()
+var discret := false            # plan de caméra en jeu : les commandes restent actives, l'écran se vide
+func afficher(b: bool) -> void: visible_jeu = b; discret = false; if not b: _relacher()
 func bandes(b: bool) -> void: _bv = b; passer = false
 func fondu(a: float, du: float) -> void: _fb = a; _fv = 1.0 / maxf(du, 0.01)
 func objectif(t: String) -> void: if t != _obj: _obj = t; _objt = 0.0
@@ -164,7 +165,7 @@ func retour() -> void:
 
 # ---------- Dessin ----------
 func _process(dt: float) -> void:
-	_t += dt; var u := dt; _fondu = move_toward(_fondu, _fb, dt * _fv); _bandes = move_toward(_bandes, 1.0 if _bv else 0.0, dt * 2.6); _rouge = maxf(0, _rouge - dt * 1.3); _flash = maxf(0, _flash - dt * 1.1); _alpha = move_toward(_alpha, 1.0 if visible_jeu and _ecran == "" else 0.0, dt * 4)
+	_t += dt; var u := dt; _fondu = move_toward(_fondu, _fb, dt * _fv); _bandes = move_toward(_bandes, 1.0 if _bv else 0.0, dt * 2.6); _rouge = maxf(0, _rouge - dt * 1.3); _flash = maxf(0, _flash - dt * 1.1); _alpha = move_toward(_alpha, 1.0 if visible_jeu and not discret and _ecran == "" else 0.0, dt * 4)
 	if get_tree().paused: u = 0
 	for a in [_band]: a[2] = maxf(0, a[2] - u)
 	_court[1] = maxf(0, _court[1] - u); _st[2] = maxf(0, _st[2] - u); _nomh[3] = maxf(0, _nomh[3] - u); _aide[1] = maxf(0, _aide[1] - u); _niv[1] = maxf(0, _niv[1] - u); _objt += u

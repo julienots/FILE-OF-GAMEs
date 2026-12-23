@@ -53,7 +53,7 @@ func desarmer() -> void:
 	if not arme or not vivant: return
 	arme = false; hostile = false; p.fusil = false; if p.arme: p.arme.visible = false
 	FX.trait_(centre(), Jeu.moi.joueur.centre(), Color(1, 0.55, 0.2), 0.08, 0.3, 0, 1.2); FX.gerbe("etincelles", centre(), 0.4); Etat.gagner(6); Jeu.moi.abattu(self); _fin = 16.0
-	if randf() < 0.5: Son.crier(["s3", "s4", "s7"][randi() % 3])
+	if randf() < 0.5: Son.crier(["s3", "s4", "s7", "s10", "s12"][randi() % 5])
 func _physics_process(dt: float) -> void:
 	var j := Jeu.moi; var m := j.monde; var g := global_position; var ec := j.joueur.global_position - g; var d := Vector2(ec.x, ec.z).length()
 	if tenu and vivant:

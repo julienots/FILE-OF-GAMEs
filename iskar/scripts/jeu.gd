@@ -182,20 +182,59 @@ func _place(d: float, av := true) -> Vector3:
 func _duel(id: int, g: String) -> void:
 	for c in cibles.duplicate(): if is_instance_valid(c) and (c is Soldat or c is Engin): c.retirer()
 	_chal = 0; var h := Heros.creer(g, _place(20)); scene.add_child(h); boss = [h]; if g == "aster": h.position.y += 9
-	await _presenter(h, Heros.D[g]["v"][0]); if id != _partie: return
+	await _presenter(h, Heros.D[g]["v"][0], {"volta": "vo0", "cendre": "ce0", "bastion": "ba0", "aster": "as0"}[g]); if id != _partie: return
 	h.actif = true; Son.mus("zenith"); hud.boss(boss); objectif("Bats %s" % Heros.D[g]["nom"]); hud.astuce(Heros.D[g]["astuce"]); var dit := false; var t0 := 0.0
 	while id == _partie and is_instance_valid(h) and h.vivant: await attendre(0.25); t0 += 0.25; if not dit and t0 > 14: dit = true; Son.dire(Heros.D[g]["v"][1])
 	if id != _partie: return
 	hud.boss([]); Engine.time_scale = minf(Engine.time_scale, 1.0) * 0.35; await get_tree().create_timer(1.1, false, false, true).timeout; Engine.time_scale = _ech; if id != _partie: return
-	Etat.heros.append(g); Etat.gagner(420 + 160 * Etat.heros.size()); hud.bandeau(Heros.D[g]["nom"] + " À TERRE", "Le Zénith a perdu un des siens"); Son.dire({"volta": "vo4", "cendre": "ce4", "bastion": "ba4", "aster": "as4"}[g]); Etat.sauver(); await attendre(4.0); if id != _partie: return
+	await _achever(h, id); if id != _partie: return
+	Etat.heros.append(g); Etat.gagner(420 + 160 * Etat.heros.size()); hud.bandeau(Heros.D[g]["nom"] + " À TERRE", "Le Zénith a perdu un des siens"); Son.dire({"volta": "vo4", "cendre": "ce4", "bastion": "ba4", "aster": "as4"}[g]); Etat.sauver(); if g != "bastion": Son.dire({"volta": "vo5", "cendre": "ce5", "aster": "as5"}[g])
+	await attendre(5.0); if id != _partie: return
 	if is_instance_valid(h): h.partir()
-	boss.clear(); Son.mus("monde"); if g == "bastion": await attendre(3); Son.dire("v04")
+	boss.clear(); Son.mus("monde"); if g == "bastion": Son.dire("ba5"); await attendre(3); Son.dire("v04")
 	if id == _partie: await attendre(2.0); _suivre(id)
-func _presenter(h: Heros, ligne: String) -> void:
-	joueur.actif = false; joueur.dep = Vector2.ZERO; joueur.tient_eclats = false; joueur.veut_bouclier = false; joueur.suivi = false; hud.afficher(false); hud.bandes(true); var c := joueur.cam; Son.mus("zenith"); await attendre(0.05); hud.nom_heros(Heros.D[h.genre]["nom"], Heros.D[h.genre]["titre"], Heros.D[h.genre]["col"]); Son.dire(ligne, true); h.p.parle = Son.duree(ligne); var t := 0.0; var D := maxf(3.4, Son.duree(ligne) + 0.7)
-	while t < D and is_instance_valid(h) and not hud.passer:
-		var dt := get_process_delta_time(); t += dt; var v := (joueur.centre() - h.centre()); v.y = 0; v = v.normalized(); var a := lerpf(0.75, 0.25, t / D); var u := v.rotated(Vector3.UP, a); var r := lerpf(4.4, 2.7, smoothstep(0, D, t)); var q := h.centre() + u * r + Vector3.UP * lerpf(-0.5, 0.15, t / D); q.y = maxf(q.y, monde.h(q.x, q.z) + 0.35); c.global_position = q; c.look_at(h.centre() + Vector3.UP * 0.25); c.fov = 46; await get_tree().process_frame
+## Entrée d'un adversaire : contre-plongée, visage, puis la réponse d'Iskar.
+func _presenter(h: Heros, ligne: String, reponse := "") -> void:
+	joueur.finir_cine(); joueur.actif = false; joueur.dep = Vector2.ZERO; joueur.tient_eclats = false; joueur.veut_bouclier = false; joueur.suivi = false; hud.afficher(false); hud.bandes(true); Son.mus("zenith"); await attendre(0.05); if joueur.vol: joueur.velocity = Vector3.ZERO
+	var v := h.centre() - joueur.centre(); joueur.lacet = atan2(-v.x, -v.z); joueur.rotation.y = joueur.lacet; hud.nom_heros(Heros.D[h.genre]["nom"], Heros.D[h.genre]["titre"], Heros.D[h.genre]["col"]); var L := Son.duree(ligne); var pl := func(k: float) -> Array: # du sol jusqu'au visage
+		var u := (joueur.centre() - h.centre()); u.y = 0; u = u.normalized(); return [h.centre() + u.rotated(Vector3.UP, 0.62 - 0.2 * k) * (3.9 - 0.5 * k) + Vector3.UP * (-1.0 + 0.15 * k), h.centre().lerp(h.p.os_("head"), smoothstep(0, 0.8, k)) - Vector3.UP * 0.7 * (1 - k), 52.0]
+	await _plan(1.5, pl); if is_instance_valid(h): Son.dire(ligne, true); h.p.parle = L
+	await _plan(L * 0.55, func(k: float) -> Array: var u := (joueur.centre() - h.centre()); u.y = 0; u = u.normalized(); var te := h.p.os_("head") + Vector3.UP * 0.06; return [te + u.rotated(Vector3.UP, 0.42 - 0.12 * k) * (1.55 - 0.25 * k) * h.p.scale.y - Vector3.UP * 0.10, te - Vector3.UP * 0.04, 34.0])
+	await _plan(L * 0.45 + 0.35, func(k: float) -> Array: var u := (h.centre() - joueur.centre()).normalized(); var la := u.cross(Vector3.UP).normalized(); return [joueur.centre() - u * (1.9 - 0.2 * k) + la * 0.75 + Vector3.UP * 0.55, h.centre() + Vector3.UP * 0.2, 44.0])
+	if reponse != "" and not hud.passer:
+		var r := Son.duree(reponse); Son.dire(reponse, true); joueur.p.parle = r; joueur.p.puiss = 1.0
+		await _plan(r + 0.4, func(k: float) -> Array: joueur._pic = 1.0; var u := (h.centre() - joueur.centre()); u.y = 0; u = u.normalized(); return [joueur.centre() + u.rotated(Vector3.UP, -0.42 + 0.18 * k) * (1.55 - 0.25 * k) + Vector3.UP * 0.32, joueur.centre() + Vector3.UP * 0.50, 36.0])
 	hud.passer = false; joueur.suivi = true; joueur.actif = true; hud.afficher(true); hud.bandes(false)
+## Un plan pendant le jeu : f(k) → [position, regard, focale].
+func _plan(D: float, f: Callable) -> void:
+	var t := 0.0; var c := joueur.cam; var g := randf() * 40; c.make_current()
+	while t < D and not hud.passer and en_jeu:
+		t += get_process_delta_time(); var q: Array = f.call(clampf(t / D, 0, 1)); var p: Vector3 = q[0]; p.y = maxf(p.y, monde.h(p.x, p.z) + 0.3); var s := fx.secousse * 0.08; c.global_position = p + Vector3(sin(t * 1.1 + g), sin(t * 1.4 + g * 2), 0) * 0.008 + Vector3(randf_range(-s, s), randf_range(-s, s), randf_range(-s, s)); c.look_at(q[1], Vector3.UP); c.fov = q[2]; await get_tree().process_frame
+## Mise à terre d'un héros : pris par son propre métal, soulevé, puis écrasé au sol.
+func _achever(h: Heros, id: int) -> void:
+	joueur.finir_cine(); joueur.actif = false; joueur.dep = Vector2.ZERO; joueur.monte = 0; joueur.tient_eclats = false; joueur.veut_bouclier = false; joueur.suivi = false; joueur.velocity = Vector3.ZERO; joueur.invul = 9; hud.afficher(false); hud.bandes(true); tirs.l.clear(); for e in joueur.tenus.duplicate(): if is_instance_valid(e): e.lacher()
+	joueur.tenus.clear(); joueur.tempete = 0; joueur.bouclier = 0; var u := h.global_position - joueur.global_position; u.y = 0; u = u.normalized() if u.length() > 0.5 else Vector3.FORWARD
+	var so := h._sol(h.global_position); var jp := monde.sol(so - u * 4.8); if absf(jp.y - so.y) > 3 or get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(so + Vector3.UP * 1.5, jp + Vector3.UP * 1.5, 1)): jp = so - u * 4.8 + Vector3.UP * 0.5
+	joueur.global_position = jp; joueur.vol = false; joueur.p.mode = "sol"; joueur.p.pench = 0; joueur.p.roulis = 0; joueur.lacet = atan2(-u.x, -u.z); joueur.rotation.y = joueur.lacet; h.couche = false; h.p.mode = "vol"; h.p.force_clip = "souleve"; h.global_position = so + Vector3.UP * 0.2
+	var la := u.cross(Vector3.UP).normalized(); var ec := []; for i in 26: var o := Objets.noeud("eclat", Color(0.42, 0.43, 0.46)); scene.add_child(o); ec.append(o)
+	var etau := func(k: float, y: float): # les éclats convergent, puis serrent
+		h.global_position = so + Vector3.UP * y; var c := h.centre(); joueur.p.tenir("tient", true); joueur._pic = 1.2; if randf() < 0.35: FX.trait_(joueur.p.main_("r"), c + Vector3(randf_range(-0.4, 0.4), randf_range(-0.8, 0.8), randf_range(-0.4, 0.4)), Color(1, 0.45, 0.15), 0.04, 0.10, 0, 0.6)
+		for i in ec.size(): var a := i * 2.39996 + k * 9.0 * (1.0 - k * 0.6); var r := lerpf(7.0, 0.42, smoothstep(0, 0.8, k)) + 0.1 * (i % 3); ec[i].global_position = c + Vector3(cos(a) * r, lerpf(-1.0, 0.0, k) + (i / 26.0 - 0.5) * 1.8, sin(a) * r); ec[i].global_basis = Basis(Vector3.UP, -a) * Basis(Vector3.RIGHT, 0.6) * Basis.from_scale(Vector3.ONE * (0.32 + 0.1 * (i % 3)))
+	Son.la("saisir", so, 6, 0.6); FX.fissure(so, 3.0, 0.7); FX.distord(h.centre(), 5, 0.6)
+	await _plan(1.5, func(k: float) -> Array: etau.call(k * 0.7, 0.2 + 2.6 * smoothstep(0, 1, k)); return [joueur.centre() - u * (2.4 - 0.5 * k) + la * 1.0 + Vector3.UP * (-0.7 + 0.3 * k), h.centre() + Vector3.UP * 0.1, 50.0])
+	var x: String = ["x1", "x2"][Etat.heros.size() % 2]; Son.dire(x, true); joueur.p.parle = Son.duree(x)
+	await _plan(maxf(1.1, Son.duree(x) + 0.25), func(k: float) -> Array: etau.call(0.7 + 0.3 * k, 2.8 + 0.1 * sin(k * 40)); return [joueur.centre() + u.rotated(Vector3.UP, 0.40) * (1.35 - 0.2 * k) + Vector3.UP * 0.22, joueur.centre() + Vector3.UP * 0.50, 38.0])
+	joueur.p._an = ""; joueur.p.action("abat", 1.9, true); joueur.p._at = 0.75; var fait := [false]
+	await _plan(2.7, func(k: float) -> Array:
+		var q := clampf((k - 0.07) / 0.085, 0, 1); if q < 1: h.global_position = so + Vector3.UP * lerpf(3.4, 0.0, q * q)
+		elif not fait[0]:
+			fait[0] = true; h.global_position = so; h.couche = true; h.p.mode = "sol"; h.p.force_clip = "genou"; FX.fissure(so, 7.0, 1.4, 14.0); FX.gerbe("poussiere", so - la * 1.5, 1.1); FX.gerbe("debris", so + Vector3.UP * 0.4, 0.9); FX.gerbe("etincelles", so + Vector3.UP, 1.8); FX.anneau(so + Vector3.UP * 0.4, 22, Color(1, 0.65, 0.4), 0.8); FX.distord(so + Vector3.UP, 12, 0.7); FX.eclair_lum(so + Vector3.UP * 2, Color(1, 0.6, 0.3), 14, 40); FX.secouer(1.0); Son.la("explosion", so, 8, 0.6); Son.la("lourd", so, 8, 0.5); Etat.vibrer(500)
+			for o: MeshInstance3D in ec: var tw := o.create_tween().set_parallel(); tw.tween_property(o, "global_position", o.global_position + Vector3(randf_range(-6, 6), randf_range(-1, 1), randf_range(-6, 6)), 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); tw.tween_property(o, "scale", Vector3.ONE * 0.01, 1.4)
+		var e := smoothstep(0.25, 1.0, k); return [so + la * lerpf(5.6, 3.4, e) - u * lerpf(2.0, -0.6, e) + Vector3.UP * lerpf(0.7, 0.9, k), so + Vector3.UP * lerpf(2.2, 0.8, smoothstep(0.05, 0.25, k)) - u * lerpf(1.6, 0.9, e), 50.0])
+	for o in ec: if is_instance_valid(o): o.queue_free()
+	if is_instance_valid(h): h.couche = true; h.global_position = so; h.p.mode = "sol"; h.p.force_clip = "genou"
+	if id != _partie: return
+	hud.passer = false; joueur.p._an = ""; joueur.p._tenu = -1; joueur.suivi = true; joueur.actif = true; joueur.cam.make_current(); hud.afficher(true); hud.bandes(false)
 
 func _final(id: int) -> void:
 	final_en_cours = true; Etat.etape = 3; Etat.sauver(); _cacher_monument(true); objectif("Rejoins la place de Concorde", monde.sol(Vector3(0, 0, 40)) + Vector3.UP * 4); hud.bandeau("LE ZÉNITH AU COMPLET", "Ils t'attendent à Concorde"); await _tant(id, func(): return Vector2(joueur.global_position.x, joueur.global_position.z).length() > 95); if id != _partie: return
@@ -210,11 +249,31 @@ func _final(id: int) -> void:
 	if joueur.pv <= 0: joueur.relever(joueur.global_position); hud.fondu(0.0, 0.3)
 	joueur.invul = 8.0; hud.boss([]); Engine.time_scale = 0.35; await get_tree().create_timer(1.1, false, false, true).timeout; Engine.time_scale = _ech; tirs.l.clear(); Etat.bilan["zenith"] = 1; Etat.gagner(900); joueur.actif = false; hud.afficher(false); hud.bandes(true); Son.mus("perte"); await film.zenith_vaincu(boss); if id != _partie: return
 	for h in boss: if is_instance_valid(h): h.partir()
-	boss.clear(); joueur.actif = true; joueur.suivi = true; joueur.cam.make_current(); hud.afficher(true); hud.bandes(false); joueur.pv = Etat.vie_max(); joueur.flux = Etat.flux_max(); joueur.cd.erase("meteore"); Son.mus("combat"); Son.dire("z6")
-	_tour = true; joueur.cd.erase("meteore"); joueur.flux = Etat.flux_max(); objectif("Vise la tour de Vael et déclenche MÉTÉORE", Vector3(Monde.TOUR.x, 90, Monde.TOUR.y)); hud.surligner("meteore"); await _tant(id, func(): return _tour); if id != _partie: return
-	hud.surligner(""); joueur.actif = false; hud.afficher(false); hud.bandes(true); await film.chute(); if id != _partie: return
+	boss.clear(); hud.passer = false; await _nox(id); if id != _partie: return
+	joueur.actif = true; joueur.suivi = true; joueur.cam.make_current(); hud.afficher(true); hud.bandes(false); joueur.pv = Etat.vie_max(); joueur.flux = Etat.flux_max(); joueur.cd.erase("meteore"); Son.mus("combat"); Son.dire("z6")
+	_tour = true; joueur.cd.erase("meteore"); joueur.flux = Etat.flux_max(); objectif("Vise la tour de Vael et déclenche MÉTÉORE", Vector3(Monde.TOUR.x, 90, Monde.TOUR.y)); hud.surligner("meteore"); _salves(id); await _tant(id, func(): return _tour); if id != _partie: return
+	hud.surligner(""); tirs.l.clear(); joueur.actif = false; hud.afficher(false); hud.bandes(true); await film.chute(); if id != _partie: return
 	await film.fin(); if id != _partie: return
 	_cacher_monument(false); Etat.atteindre(12); Etat.etape = 4; Etat.sauver(); final_en_cours = false; orage_force = false; _monde_ouvert(id, false)
+## Dernier duel : l'arme de Vael a son pouvoir, et son sang.
+func _nox(id: int) -> void:
+	joueur.pv = Etat.vie_max(); joueur.flux = Etat.flux_max(); joueur.vol = false; joueur.velocity = Vector3.ZERO; joueur.visible = true; joueur.cam.make_current(); Son.dire("nx0", true); hud.bandes(true); await _plan(Son.duree("nx0") + 0.2, func(k: float) -> Array: return [joueur.centre() + joueur._rep(1.7 - 0.3 * k, 0.7, 0.3), joueur.centre() + Vector3.UP * 0.5, 38.0]); if id != _partie: return
+	var h := Heros.creer("nox", _place(18), 1.0); scene.add_child(h); boss = [h]; h.position.y += 2.5; joueur.actif = true; await _presenter(h, "nx1", "nx2"); if id != _partie: return
+	h.actif = true; Son.mus("zenith"); hud.boss(boss); objectif("Arrête Nox"); hud.astuce(Heros.D["nox"]["astuce"]); var t0 := 0.0; var dit := false
+	while id == _partie and is_instance_valid(h) and h.vivant: await attendre(0.25); t0 += 0.25; if not dit and t0 > 12 and h._phase == 0: dit = true; Son.dire("nx3")
+	if id != _partie: return
+	if joueur.pv <= 0: joueur.relever(joueur.global_position); hud.fondu(0.0, 0.3)
+	joueur.invul = 8.0; hud.boss([]); tirs.l.clear(); Engine.time_scale = 0.35; await get_tree().create_timer(0.9, false, false, true).timeout; Engine.time_scale = _ech; if id != _partie: return
+	Etat.bilan["nox"] = 1; Etat.gagner(700); joueur.actif = false; hud.afficher(false); hud.bandes(true); Son.mus("perte"); await film.lena(h)
+	if is_instance_valid(h): cibles.erase(h); h.queue_free()
+	boss.clear()
+## La tour vide ses batteries sur la place tant qu'elle tient debout.
+func _salves(id: int) -> void:
+	var n := 0
+	while id == _partie and _tour:
+		await attendre(2.6 if n == 0 else 6.0); if id != _partie or not _tour: return
+		n += 1; if n == 1: hud.bandeau_court("MISSILES : LÈVE TON BOUCLIER")
+		for k in 5: if _tour and id == _partie: var o := Vector3(Monde.TOUR.x, 60 + k * 5, Monde.TOUR.y); var u := joueur.centre() - o; u.y = 0; o += u.normalized() * 30 + u.normalized().cross(Vector3.UP) * (k - 2) * 7; tirs.tirer("roquette", o, joueur.centre() - o, 9.0, 1); Son.la("lancer", o, 6, 0.6); await attendre(0.16)
 func meteore(c: Vector3) -> void:
 	var tv := Vector3(Monde.TOUR.x, 0, Monde.TOUR.y)
 	var vt := Vector2(tv.x - joueur.global_position.x, tv.z - joueur.global_position.z).normalized(); if _tour and (Vector2(c.x - tv.x, c.z - tv.z).length() < 75 or vt.dot(Vector2(-sin(joueur.lacet), -cos(joueur.lacet))) > 0.7): _tour = false; return
@@ -248,10 +307,13 @@ func _ecroule(b: Dictionary) -> void:
 func dif_deg() -> float: return 0.6 if Etat.etape == 1 else (0.8 if not boss.is_empty() else 0.9)
 func bruit() -> void: chaleur(0.25)
 func chaleur(x: float) -> void: _chal = clampf(_chal + x, 0, 100); if x > 2: _barks = 0
+var _serie := 0
+var _ts := 0.0
 func abattu(e) -> void:
+	_serie = _serie + 1 if _t - _ts < 0.8 else 1; _ts = _t; if _serie == 3 and boss.is_empty(): FX.ralenti(0.5, 0.30); if _barks <= 0: _barks = 9; Son.crier(["i9", "i10", "i11", "i7"][randi() % 4])
 	chaleur(4.0); if e is Engin: hud.point("+%d" % Engin.T[e.genre]["xp"], e.global_position)
 	else: hud.point("+10", e.centre())
-	if _barks <= 0 and randf() < 0.22 and boss.is_empty(): _barks = 11; Son.crier("i%d" % randi_range(1, 7))
+	if _barks <= 0 and randf() < 0.22 and boss.is_empty(): _barks = 11; Son.crier("i%d" % [1, 2, 3, 4, 5, 6, 7, 10, 11][randi() % 9])
 func _niveau(n: int) -> void:
 	if not en_jeu: return
 	joueur.pv = Etat.vie_max(); joueur.flux = Etat.flux_max(); hud.niveau(n); Son.joue("niveau", 2); FX.anneau(joueur.centre(), 14, Color(1, 0.6, 0.25), 1.0); FX.eclair_lum(joueur.centre(), Color(1, 0.6, 0.25), 10, 30); FX.gerbe("etincelles", joueur.centre(), 1.6); Etat.vibrer(160)
@@ -313,7 +375,7 @@ func _autour(d: float) -> Vector2:
 func _renfort() -> void:
 	var n := _hostiles(); if n >= 6 + alerte: return
 	var q := _autour(randf_range(52, 74)); for i in 3 + mini(alerte, 3): _soldat(_degage(q + Vector2(randf_range(-6, 6), randf_range(-6, 6))), true)
-	if randf() < 0.3: Son.crier(["s1", "s5", "s8"][randi() % 3])
+	if randf() < 0.3: Son.crier(["s1", "s5", "s8", "s11"][randi() % 4])
 	if alerte >= 2: for i in alerte - 1: _engin("drone", _autour(48), 14)
 	if alerte >= 3: _engin("blinde", _autour(80))
 	if alerte >= 4: _engin("helico", _autour(150), 50); if randf() < 0.5: Son.crier("s6")

@@ -54,6 +54,10 @@ var lev: Levitation            # rue en lévitation
 var _champ := 0.0
 var _eau_t := 0.0
 var _cote := "r"
+var champ_: Champ
+var _cine := {}                # plan de caméra bref pendant un grand pouvoir
+var _cfin := 0.0
+var _cxf := Transform3D()
 var turbo := 0.0               # élan : au-delà du mur du son
 var pique := false             # chute choisie, poing vers le sol
 var _bang := false
@@ -74,6 +78,7 @@ func _ready() -> void:
 	var g := Objets.foule("eclat", [], [], 0, false); g.top_level = true; g.custom_aabb = AABB(Vector3.ONE * -4000, Vector3.ONE * 8000); add_child(g); _plaques = g.multimesh; _plaques.instance_count = 14; _plaques.visible_instance_count = 0
 	var h := Objets.foule("eclat", [], [], 0, false); h.top_level = true; h.custom_aabb = AABB(Vector3.ONE * -4000, Vector3.ONE * 8000); add_child(h); _debris = h.multimesh; _debris.instance_count = 150; _debris.visible_instance_count = 0; var ma := StandardMaterial3D.new(); ma.albedo_color = Color(0.50, 0.52, 0.56); ma.metallic = 0.55; ma.roughness = 0.38; for q in [f, g, h]: q.material_override = ma
 	for m in [_mm, _plaques, _debris]: for i in m.instance_count: m.set_instance_custom_data(i, Color(0.5, 0.5, 0.5)); m.set_instance_color(i, Color.WHITE)
+	champ_ = Champ.new(); add_child(champ_)
 	_dome = MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 2.2; s.height = 4.4; s.radial_segments = 40; s.rings = 20; _dome.mesh = s; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/bouclier.gdshader"); _dome.material_override = sm; _dome.position.y = 1.0; _dome.visible = false; _dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_dome)
 	pv = Etat.vie_max(); flux = Etat.flux_max()
 func habiller(n: String) -> void:
@@ -350,6 +355,7 @@ func lancer_tempete() -> void:
 	if tempete > 0.5: tempete = 0.01; return
 	if not _user("tempete"): return
 	lev = Levitation.new(); Jeu.moi.scene.add_child(lev); if not vol: decoller()
+	cine(1.9, func(k): return [centre() + _rep(3.4 - 0.6 * k, -1.5 + 1.2 * k, -1.7 + 0.5 * k), centre() + Vector3.UP * (0.15 + 0.4 * k), 54.0 - 8 * k], 0.45); Son.crier("i9")
 	velocity.y = 6; FX.distord(centre(), 40, 1.2); p._an = ""; tempete = 9.0; Son.joue("onde", 0, 0.6); Son.joue("tonnerre", 0); FX.secouer(0.6); Etat.vibrer(150)
 func _souffle(dt: float) -> void:
 	var av := tempete; tempete -= dt; var R := 17.0; var j := Jeu.moi; j.monde.orage = move_toward(j.monde.orage, 0.62, dt * 0.6); Son.boucle("b_tempete", 0.9); FX.secouer(0.16)
@@ -371,6 +377,7 @@ func arrachement() -> void:
 	if b["g"] == 13 and Etat.etape < 4: message.emit("La tour est trop bien ancrée"); return
 	if b["h"] * 24.0 > Etat.masse() * 1.05: message.emit("Trop lourd : %d t" % int(b["h"] * 24)); return
 	if not _user("arrache"): return
+	cine(1.7, func(k): return [centre() + _rep(-2.6 + 0.8 * k, 2.6 - 0.9 * k, -0.9), centre() + _rep(5.0, -0.4, 2.2 + 2.6 * k), 58.0], 0.55)
 	b["chute"] = 99.0; b["corps"].queue_free(); bat = {"b": b, "t": 0.0, "xf": b["xf"], "phase": 0, "v": Vector3.ZERO}; Son.la("lourd", b["pos"], 10, 0.5); Son.la("broyer", b["pos"], 8, 0.6); FX.secouer(0.9); Etat.vibrer(400); Etat.bilan["immeubles"] += 1; Jeu.moi.chaleur(12)
 	for k in 6: var a := TAU * k / 6; var q := Jeu.moi.monde.sol(b["pos"] + Vector3(cos(a) * b["l"] * 0.6, 0, sin(a) * b["p"] * 0.6)); FX.gerbe("poussiere", q, 3.4); if k % 2 == 0: FX.gerbe("debris", q, 2.4)
 func _arracher(dt: float) -> void:
@@ -398,7 +405,7 @@ func meteore() -> void:
 	var c: Vector3 = cible.centre() if cible and is_instance_valid(cible) else Vector3.INF
 	if c == Vector3.INF: var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, _point(300), 1)); c = r["position"] if r else _point(110)
 	if not _user("meteore"): return
-	Jeu.moi.meteore(c); p._an = ""; p.action("appelle", 0.8, true)
+	cine(1.5, func(k): return [centre() + _rep(2.3 - 0.4 * k, 1.1 - 0.5 * k, -1.5 + 0.2 * k), centre() + Vector3.UP * (0.4 + 0.9 * k), 56.0], 0.7); Jeu.moi.meteore(c); p._an = ""; p.action("appelle", 0.8, true)
 func bouclier_choc(q: Vector3) -> void: _taper = 1.0; _dome.material_override.set_shader_parameter("impact", _dome.to_local(q))
 func blesser(deg: float, _dir := Vector3.ZERO, src := "") -> void:
 	if invul > 0 or pv <= 0 or not actif: return
@@ -426,7 +433,25 @@ func _process(dt: float) -> void:
 		var k := smoothstep(0, 1.5, 9.0 - tempete) * smoothstep(0, 1.2, tempete); _debris.visible_instance_count = 150 if tempete > 0 else 0
 		if tempete > 0: for i in 150: var h := fmod(i * 0.137 + _ang * 0.12 * (1 + i % 3), 1.0); var a := i * 2.4 + _ang * (2.6 - h * 0.9); var r := (5.0 + 13.0 * pow(h, 0.7) + (i % 7) * 0.5) * (0.4 + 0.6 * k); var o := global_position + Vector3(cos(a) * r, h * 26 - 0.5, sin(a) * r); _debris.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(_ang * 4 + i, a, i)).scaled(Vector3.ONE * (0.45 + (i % 5) * 0.32) * k), o))
 	if tempete <= 0 and Jeu.moi.monde.orage > 0 and not Jeu.moi.orage_force: Jeu.moi.monde.orage = move_toward(Jeu.moi.monde.orage, 0, dt * 0.2)
-	main_cam += dt; if suivi: _suivre_boss(dt); _camera(dt)
+	champ_.f = p.puiss if visible and pv > 0 else 0.0; champ_.suivre(c, dt)
+	main_cam += dt; if suivi: _suivre_boss(dt); _camera(dt); _jouer_cine(dt)
+## Plan de coupe : f(k, dt) → [position, regard, focale]. Le jeu continue, au ralenti ; le geste reste lisible.
+func cine(d: float, f: Callable, lent := 0.4) -> void:
+	if not suivi or not actif or not _cine.is_empty() or Jeu.moi.fige_qualite and not OS.has_environment("CINE"): return
+	_cine = {"t": 0.0, "d": d, "f": f, "l": lent}; Jeu.moi.hud.bandes(true); Jeu.moi.hud.discret = true; if Engine.time_scale == Jeu.moi._ech: Engine.time_scale = lent * Jeu.moi._ech
+func _jouer_cine(dt: float) -> void:
+	if _cine.is_empty():
+		if _cfin > 0: _cfin = maxf(0, _cfin - dt * 2.6); cam.global_transform = cam.global_transform.interpolate_with(_cxf, smoothstep(0, 1, _cfin))
+		return
+	var r := dt / maxf(Engine.time_scale, 0.01) * Jeu.moi._ech; _cine["t"] += r; var k := clampf(_cine["t"] / _cine["d"], 0, 1); var q: Array = _cine["f"].call(k); var es := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(centre(), q[0], 1)); var po: Vector3 = q[0]; if es: po = es["position"] + (centre() - po).normalized() * 0.3
+	po.y = maxf(po.y, Jeu.moi.monde.h(po.x, po.z) + 0.25); var s := Jeu.moi.fx.secousse * 0.05; cam.global_position = po + Vector3(randf_range(-s, s), randf_range(-s, s), randf_range(-s, s)); cam.look_at(q[1], Vector3.UP); cam.fov = q[2]; p.visible = true
+	if k >= 1 or pv <= 0 or not actif: finir_cine()
+func finir_cine() -> void:
+	if _cine.is_empty(): return
+	if Engine.time_scale == _cine["l"] * Jeu.moi._ech: Engine.time_scale = Jeu.moi._ech
+	_cine = {}; _cfin = 1.0; _cxf = cam.global_transform; Jeu.moi.hud.discret = false; if actif: Jeu.moi.hud.bandes(false)
+## Repère du plan : avant, droite, haut par rapport au regard.
+func _rep(a: float, d: float, h: float) -> Vector3: return Vector3(-sin(lacet), 0, -cos(lacet)) * a + Vector3(cos(lacet), 0, -sin(lacet)) * d + Vector3.UP * h
 ## Caméra assistée : sans geste du joueur, elle revient doucement sur le héros affronté ou la cible.
 func _suivre_boss(dt: float) -> void:
 	if main_cam < 0.9 or pv <= 0 or not actif: return

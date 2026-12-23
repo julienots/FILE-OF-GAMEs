@@ -56,6 +56,8 @@ var _rg := Vector2.ZERO
 var puiss := 0.0                # effort magnétique 0 à 1 : les joints rougeoient, les yeux brûlent
 var _pu := 0.0
 var turbo := 0.0
+var redresse := 0.0            # buste relevé, tête haute, par-dessus la pose à genoux
+var _red := 0.0
 var tonneau := 0.0             # vrille en cours, en radians
 static var _pistes := []
 const ALLURES := ["walk", "run", "sprint", "walk_rifle", "run_rifle"]
@@ -178,6 +180,7 @@ func _dessus(dt: float) -> void:
 	# Au sol : on se couche dans le virage, on se jette vers l'avant au départ, on freine en arrière. En vol : l'assiette suit la vitesse.
 	racine.rotation = Vector3(-_px * 0.30 * _vol - clampf(_acc * 0.012, -0.22, 0.20) * sv, 0, (_rx + tonneau) * _vol + clampf(_om * vit * 0.012, -0.30, 0.30) * sv); racine.position.y = lerpf(racine.position.y, _info[nom]["lift"] + (0.07 * sin(_t * 1.25) * _vol * (1.0 - clampf(_px, 0, 1))), 1 - exp(-10 * dt))
 	if clip == "idle_b": _vise("spine_01", "neck_01", Vector3(0, 1, -0.05), 0.85); _vise("neck_01", "head", Vector3(0, 1, -0.22), 0.8)
+	_red = move_toward(_red, redresse, dt * 0.9); if _red > 0.01: var rw := smoothstep(0, 1, _red); _vise("spine_01", "neck_01", Vector3(0, 1, -0.10), rw * 0.9); _vise("neck_01", "head", Vector3(0, 1, -0.18), rw * 0.9); for c in ["l", "r"]: _vise("upperarm_" + c, "lowerarm_" + c, Vector3(-0.18 if c == "l" else 0.18, -1, -0.10), rw * 0.9); _vise("lowerarm_" + c, "hand_" + c, Vector3(0, -1, -0.55), rw * 0.9)
 	for c in ["l", "r"]:
 		bras[c][1] = maxf(0, bras[c][1] - dt); var actif: bool = bras[c][1] > 0; _w[c] = move_toward(_w[c], 1.0 if actif else 0.0, dt * (9.0 if actif else 4.0))
 		if actif: _d[c] = _d[c].lerp(bras[c][0].normalized(), 1 - exp(-16 * dt)).normalized() if _d[c].dot(bras[c][0]) > -0.95 else bras[c][0].normalized()

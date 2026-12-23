@@ -14,6 +14,9 @@ func _physics_process(_dt: float) -> void:
 	if t0 == 0: return
 	var jo := j.joueur; f += 1; jo.pv = Etat.vie_max(); jo.flux = Etat.flux_max(); jo.main_cam = 0.0 if sc != "tirer" else 9.0; _acte(jo)
 func _acte(jo: Joueur) -> void:
+	if f == 5 and sc.begins_with("duel_"): _duel(sc.trim_prefix("duel_"))
+	if f == 5 and sc.begins_with("fin_"): _duel(sc.trim_prefix("fin_"), false)
+	if f == 5 and sc == "lena": _lena()
 	match sc:
 		"courir": jo.dep = Vector2(0, 1)
 		"marcher": jo.dep = Vector2(0, 0.4)
@@ -41,6 +44,12 @@ func _acte(jo: Joueur) -> void:
 	if sc == "cargo" and f == 10: jo.emprise()
 	if sc == "cargo" and f == 330: jo.lancer()
 	if sc == "broyer" and f == 45: jo.broyer()
+func _duel(g: String, pres := true) -> void:
+	j.libre = false; var h := Heros.creer(g, j._place(12)); j.scene.add_child(h); j.boss = [h]; if g in ["aster", "nox"]: h.position.y += 3.0
+	if pres: await j._presenter(h, Heros.D[g]["v"][0], {"volta": "vo0", "cendre": "ce0", "bastion": "ba0", "aster": "as0", "nox": "nx2"}[g]); h.actif = true; return
+	await get_tree().process_frame; h.tomber_(); await get_tree().create_timer(0.3).timeout; await j._achever(h, j._partie)
+func _lena() -> void:
+	var h := Heros.creer("nox", j._place(12)); j.scene.add_child(h); await get_tree().process_frame; h.tomber_(); await j.film.lena(h)
 func _process(_dt: float) -> void:
 	if t0 == 0: return
 	var pas := int(a[3]); t0 += 1

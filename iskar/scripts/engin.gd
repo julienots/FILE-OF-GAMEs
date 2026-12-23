@@ -66,6 +66,7 @@ func texte_masse() -> String: return texte_t(masse)
 static func texte_t(m: float) -> String: return "%d kg" % int(round(m * 100) * 10) if m < 1 else (("%.1f t" % m).replace(".", ",") if m < 10 else ("%d t" % int(m) if m < 1000 else "%d %03d t" % [int(m) / 1000, int(m) % 1000]))
 func _emprise(k: float) -> void: for m in _mats: m.set_shader_parameter("emprise", k)
 
+var lanceur = null           # Nox, quand c'est elle qui l'a jeté
 func saisir() -> void:
 	if hostile and vivant: vivant = false; _compter()
 	ia = ""; tenu = true; freeze = false; gravity_scale = 0.0; collision_layer = 0; collision_mask = 0 if rayon > 3.2 else 1; lance = 0; sleeping = false; can_sleep = false; _fin = -1; _emprise(0.35); lourd = clampf(masse / Etat.masse(), 0, 1.6); linear_velocity = Vector3.UP * 4; angular_velocity = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1))
@@ -100,7 +101,12 @@ func exploser(dir := Vector3.UP) -> void:
 func _contact(b: Node) -> void:
 	if lance <= 0 or b == Jeu.moi.joueur: return
 	impact(b)
+## Une masse jetée par Nox arrive sur lui : bouclier levé, il l'attrape au vol.
+func _sur_joueur(jo: Joueur) -> void:
+	lanceur = null; if jo.bouclier > 0.5 and jo.tenus.size() < jo.capacite(): lance = 0; saisir(); jo.tenus.append(self); jo.bouclier_choc(global_position); jo.message.emit("Attrapé : renvoie-le-lui"); FX.distord(global_position, rayon * 2 + 1, 0.4); FX.ralenti(0.35, 0.35); FX.secouer(0.5); Son.la("saisir", global_position, 4, 0.8); Etat.vibrer(120); return
+	jo.blesser(18.0 + 5.0 * pow(masse, 0.4), _av.normalized(), "choc"); jo.velocity += _av.normalized() * 14 + Vector3.UP * 5; exploser(_av.normalized())
 func impact(b) -> void:
+	lanceur = null
 	var v := maxf(_av.length(), linear_velocity.length()); if v < 9: return
 	var deg := 80.0 * pow(masse, 0.42) * (v / 42.0) * Etat.degats() * (1.5 if boule else 1.0) * (1.7 if charge > 0 else 1.0); var p := global_position; var d := _av.normalized()
 	if is_instance_valid(b) and b.has_method("blesser") and not (b is Joueur): b.blesser(deg, d, "masse")
@@ -119,7 +125,10 @@ func _physics_process(dt: float) -> void:
 		return
 	if lance > 0:
 		lance -= dt; var v := linear_velocity; _av = v
-		if v.length() > 9:
+		if lanceur != null:
+			var jo := Jeu.moi.joueur; var cj := jo.centre(); var sj := v * dt; var kj := clampf((cj - global_position).dot(sj) / maxf(sj.length_squared(), 0.001), 0, 1)
+			if (global_position + sj * kj).distance_to(cj) < rayon * 0.8 + 1.0 and jo.pv > 0: _sur_joueur(jo); return
+		elif v.length() > 9:
 			for c in Jeu.moi.cibles:
 				if not is_instance_valid(c) or c == self or not c.vivant: continue
 				var cc: Vector3 = c.centre(); var seg := v * dt; var k := clampf((cc - global_position).dot(seg) / maxf(seg.length_squared(), 0.001), 0, 1)

@@ -149,23 +149,31 @@
 ],
 "vo1": [
 "Volta",
-"C'est toi qui fais sauter mon réseau ? Moi, c'est Volta. Et toi, tu es fini."
+"Enfin un jouet qui résiste. Moi, c'est Volta. Toi, tu vas griller. Lentement."
 ],
 "vo2": [
 "Volta",
-"Tu conduis le courant, mon grand. Très mauvaise idée."
+"Crie plus fort ! J'ai fait couper les caméras."
 ],
 "vo3": [
 "Volta",
-"Aster... Il est trop fort. Il apprend."
+"Non. Non ! Personne ne me touche !"
 ],
 "vo4": [
 "Iskar",
 "La foudre cherche toujours le métal. Merci de m'avoir trouvé."
 ],
+"vo0": [
+"Iskar",
+"J'ai vu tes affiches. Tu souris moins, dans les villages que tu brûles."
+],
+"vo5": [
+"Volta",
+"Aster va t'arracher le cœur. Et moi, je regarderai."
+],
 "ce1": [
 "Cendre",
-"Mes lames sont en verre. Tu ne les sentiras pas venir."
+"Trois cents Éveillés sur ma liste. Trois cents noms barrés. Il me reste le tien."
 ],
 "ce2": [
 "Cendre",
@@ -173,15 +181,23 @@
 ],
 "ce3": [
 "Cendre",
-"Je ne t'ai même pas touché."
+"Tu saignes. Moi, jamais."
 ],
 "ce4": [
 "Iskar",
 "Tu cours sur mon sol. Et mon sol est plein de fer."
 ],
+"ce0": [
+"Iskar",
+"Alors barre-le. Si tu peux."
+],
+"ce5": [
+"Cendre",
+"Mon sang... C'est donc ça."
+],
 "ba1": [
 "Bastion",
-"Pas un gramme de métal sur moi. On va faire ça à l'ancienne."
+"C'est moi qui fermais la porte de ta cellule. Tous les soirs. Tu te souviens du bruit ?"
 ],
 "ba2": [
 "Bastion",
@@ -189,31 +205,47 @@
 ],
 "ba3": [
 "Bastion",
-"Quinze ans dans un trou. On ne savait pas, petit. Je te le jure."
+"Attends ! La montagne, au Puits neuf... Ce n'était pas un accident ! C'était Aster !"
 ],
 "ba4": [
 "Iskar",
 "Sur toi, il n'y a pas de métal. Mais il y en a tout autour."
 ],
+"ba0": [
+"Iskar",
+"Je me souviens de chaque tour de clé."
+],
+"ba5": [
+"Iskar",
+"Aster. C'est elle qui a fait tomber la montagne."
+],
 "as1": [
 "Aster",
-"Je ne suis pas venue te tuer. Je suis venue t'arrêter."
+"À genoux, petit mineur. Le monde entier me regarde. Et le monde entier m'aime."
 ],
 "as2": [
 "Aster",
-"Regarde cette ville ! Regarde ce que tu fais !"
+"Onze survivants. J'avais pourtant visé juste."
 ],
 "as3": [
 "Aster",
-"Si tu deviens comme eux, elles seront mortes pour rien."
+"Je suis leur lumière ! Sans moi, ils n'ont plus rien !"
 ],
 "as4": [
 "Iskar",
-"Vous arrivez quinze ans trop tard."
+"Ta lumière s'éteint."
+],
+"as0": [
+"Iskar",
+"Tu as fait tomber une montagne sur des enfants."
+],
+"as5": [
+"Aster",
+"Tu ne sais rien. Demande à Vael... Demande-lui ce qu'il garde sous sa tour."
 ],
 "z1": [
 "Aster",
-"Zénith, tous ensemble ! Maintenant !"
+"Zénith, tous ensemble ! Tuez-le !"
 ],
 "z2": [
 "Iskar",
@@ -225,11 +257,11 @@
 ],
 "z4": [
 "Aster",
-"Alors promets-moi une chose. Épargne ceux qui n'ont rien fait."
+"Arrête ! Ta sœur. Lena. Vael l'a gardée. Elle est vivante."
 ],
 "z5": [
 "Iskar",
-"Je ne suis pas eux."
+"Tu mens."
 ],
 "z6": [
 "Directeur Vael",
@@ -243,6 +275,46 @@
 "Directeur Vael",
 "Qu'est-ce que c'est ? Non. Non !"
 ],
+"nx0": [
+"Directeur Vael",
+"Pour une fois, elle dit vrai. Nox. Montre-lui ce que j'ai fait de toi."
+],
+"nx1": [
+"Nox",
+"Cible, Iskar. Ordre, effacer."
+],
+"nx2": [
+"Iskar",
+"Non. Pas toi."
+],
+"nx3": [
+"Nox",
+"Le fer m'obéit. À moi aussi."
+],
+"nx4": [
+"Iskar",
+"Lena ! C'est moi ! Regarde-moi !"
+],
+"nx5": [
+"Nox",
+"J'ai froid. Il fait noir. Pourquoi il fait noir ?"
+],
+"nx6": [
+"Lena",
+"Iskar ? Tu es resté avec moi ?"
+],
+"nx7": [
+"Iskar",
+"Toujours, Lena. Toujours."
+],
+"nx8": [
+"Directeur Vael",
+"Quel gâchis. Effacez-les. Tous les deux."
+],
+"nx9": [
+"Iskar",
+"Ferme les yeux, petite sœur. Ça va être bruyant."
+],
 "n1": [
 "Iskar",
 "Ce soir-là, le ciel de la Directive est tombé."
@@ -253,7 +325,11 @@
 ],
 "n3": [
 "Iskar",
-"Lena. Il ne fait plus noir."
+"Maman. Je te l'ai ramenée."
+],
+"n5": [
+"Lena",
+"Regarde, Iskar. Il ne fait plus noir."
 ],
 "n4": [
 "Iskar",
@@ -315,6 +391,30 @@
 "Iskar",
 "Debout. Pas encore."
 ],
+"i9": [
+"Iskar",
+"Regardez bien. Vous ne verrez ça qu'une fois."
+],
+"i10": [
+"Iskar",
+"Je n'ai même pas commencé."
+],
+"i11": [
+"Iskar",
+"Restez à terre. C'est un conseil."
+],
+"i12": [
+"Iskar",
+"Plus haut."
+],
+"x1": [
+"Iskar",
+"C'est fini."
+],
+"x2": [
+"Iskar",
+"Reste à terre."
+],
 "s1": [
 "Soldat",
 "Cible en vue !"
@@ -347,6 +447,22 @@
 "Soldat",
 "Ouvrez le feu !"
 ],
+"s9": [
+"Soldat",
+"Il soulève le camion ! Reculez !"
+],
+"s10": [
+"Soldat",
+"Mon gilet ! Il m'écrase !"
+],
+"s11": [
+"Soldat",
+"Je ne suis pas payé pour ça !"
+],
+"s12": [
+"Soldat",
+"Il ne nous regarde même pas."
+],
 "c1": [
 "Passant",
 "C'est lui ! Courez !"
@@ -370,5 +486,13 @@
 "c6": [
 "Passant",
 "Il est du côté de qui, lui ?"
+],
+"c7": [
+"Passante",
+"Il m'a regardée, et il m'a laissée passer."
+],
+"c8": [
+"Passant",
+"Vous avez vu ses yeux ?"
 ]
 }

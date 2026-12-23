@@ -5,7 +5,8 @@ const D := {
 	"volta": {"nom": "VOLTA", "titre": "La foudre", "pv": 2300.0, "col": Color(0.35, 0.62, 1.0), "res": {"eclat": 0.36, "masse": 1.25, "onde": 0.7, "tempete": 0.8, "zone": 0.6}, "v": ["vo1", "vo2", "vo3"], "astuce": "Garde un objet en main : il attire la foudre. Lance-le ensuite."},
 	"cendre": {"nom": "CENDRE", "titre": "Le verre", "pv": 2700.0, "col": Color(0.35, 1.0, 0.85), "res": {"eclat": 0.34, "masse": 1.0, "onde": 1.8, "tempete": 1.1, "zone": 0.7}, "v": ["ce1", "ce2", "ce3"], "astuce": "Ses lames traversent le bouclier. Brise sa charge avec l'Onde."},
 	"bastion": {"nom": "BASTION", "titre": "La muraille", "pv": 4200.0, "col": Color(1.0, 0.66, 0.30), "res": {"eclat": 0.16, "masse": 1.6, "onde": 0.5, "tempete": 0.8, "zone": 1.0}, "v": ["ba1", "ba2", "ba3"], "astuce": "Les éclats ne lui font presque rien. Frappe-le avec du lourd."},
-	"aster": {"nom": "ASTER", "titre": "La lumière", "pv": 4600.0, "col": Color(1.0, 0.84, 0.46), "res": {"eclat": 0.34, "masse": 1.2, "onde": 0.8, "tempete": 0.9, "zone": 0.7}, "v": ["as1", "as2", "as3"], "astuce": "Lève ton bouclier quand son rayon part : il lui revient."}}
+	"aster": {"nom": "ASTER", "titre": "La lumière", "pv": 4600.0, "col": Color(1.0, 0.84, 0.46), "res": {"eclat": 0.34, "masse": 1.2, "onde": 0.8, "tempete": 0.9, "zone": 0.7}, "v": ["as1", "as2", "as3"], "astuce": "Lève ton bouclier quand son rayon part : il lui revient."},
+	"nox": {"nom": "NOX", "titre": "L'arme de Vael", "pv": 5200.0, "col": Color(1.0, 0.20, 0.10), "res": {"eclat": 0.30, "masse": 0.9, "onde": 1.3, "tempete": 0.7, "zone": 0.8}, "v": ["nx1", "nx3", "nx5"], "astuce": "Elle tient le métal comme toi. Renvoie-lui ses éclats au bouclier, brise ses prises avec l'Onde."}}
 var genre := "volta"
 var p: Perso
 var pv := 1500.0
@@ -35,16 +36,17 @@ func _ready() -> void:
 func centre() -> Vector3: return global_position + Vector3.UP * 1.2 * p.scale.y
 func nom_() -> String: return D[genre]["nom"]
 func _entree() -> void:
+	if genre == "nox": Son.la("onde", global_position, 6, 0.6); FX.fissure(global_position, 5.0, 1.0); FX.distord(centre(), 14, 0.8)
 	Son.la("eclair" if genre == "volta" else ("rayon" if genre == "aster" else "lourd"), global_position, 6); FX.gerbe("lumiere", centre(), 2.0, _coul); FX.anneau(global_position + Vector3.UP * 0.3, 9, _coul, 0.8); FX.eclair_lum(centre(), _coul, 9, 26)
 	if genre == "volta": FX.trait_(global_position + Vector3.UP * 70, global_position, _coul, 0.7, 0.35, 3.0)
 	if genre == "bastion": FX.gerbe("poussiere", global_position, 2.6); FX.gerbe("debris", global_position, 2); FX.secouer(0.8, global_position)
-	if genre in ["aster", "volta"]: p.mode = "vol"
+	if genre in ["aster", "volta", "nox"]: p.mode = "vol"
 func blesser(deg: float, dir: Vector3, src := "zone") -> void:
 	if not vivant or not actif: return
 	var k: float = D[genre]["res"].get(src, 0.6); if etat == "sonne": k *= 1.4
 	deg = minf(deg * k, pvm * 0.11); pv -= deg; p.choc(clampf(deg / 80, 0.15, 1)); velocity += dir * minf(9, deg * 0.03) * (0.3 if genre == "bastion" else 1.0); Jeu.moi.hud.touche(centre(), deg)
 	if etat != "sonne" and _imm <= 0 and ((src == "masse" and deg > pvm * 0.035 and genre != "bastion") or (src == "masse" and deg > pvm * 0.09) or (src == "onde" and genre == "cendre")): sonner(2.4)
-	if pv < pvm * 0.5 and _phase == 0: _phase = 1; if not Jeu.moi.final_en_cours: Son.dire(D[genre]["v"][2])
+	if pv < pvm * 0.5 and _phase == 0: _phase = 1; if not Jeu.moi.final_en_cours or genre == "nox": Son.dire(D[genre]["v"][2]); if genre == "nox": sonner(3.2); Son.dire("nx4")
 	if pv <= 0: pv = 0; tomber_()
 func sonner(d: float) -> void: _imm = d + 6.0; etat = "sonne"; t = d; p.force_clip = "cower" if genre != "bastion" else "worry"; p.mode = "sol"; Son.la("coup", centre(), 5); FX.gerbe("lumiere", centre(), 1.2, _coul); FX.secouer(0.35, centre()); Jeu.moi.hud.bandeau_court("%s EST SONNÉ%s" % [nom_(), "" if genre == "bastion" else "E"])
 func tomber_() -> void:
@@ -68,7 +70,7 @@ func _physics_process(dt: float) -> void:
 	if etat == "sonne":
 		global_position.y = move_toward(global_position.y, y, dt * 20); velocity = Vector3.ZERO; p.vit = 0
 		if randf() < 0.15: FX.gerbe("lumiere", centre() + Vector3.UP * 0.8, 0.3, _coul)
-		if t <= 0: p.force_clip = ""; _suivant("choix", 0.2); if genre in ["aster", "volta"]: p.mode = "vol"
+		if t <= 0: p.force_clip = ""; _suivant("choix", 0.2); if genre in ["aster", "volta", "nox"]: p.mode = "vol"
 		return
 	if etat == "intro": _suivant("choix", 0.6)
 	match genre:
@@ -76,6 +78,7 @@ func _physics_process(dt: float) -> void:
 		"cendre": _cendre(dt, j, jo, ec, d, y)
 		"bastion": _bastion(dt, j, jo, ec, d, y)
 		"aster": _aster(dt, j, jo, ec, d, y)
+		"nox": _nox(dt, j, jo, ec, d, y)
 
 func _volta(dt: float, j: Jeu, jo: Joueur, ec: Vector3, d: float, y: float) -> void:
 	_vers(ec, dt); p.mode = "vol"; var hv := maxf(y + 0.5, jo.global_position.y - (0.0 if jo.vol else 0.6)); velocity = velocity.lerp(ec.cross(Vector3.UP).normalized() * 5 * _cote + ec.normalized() * clampf(d - 15, -6, 9), 1 - exp(-2 * dt)); var n := global_position + velocity * dt; n.y = lerpf(global_position.y, hv, 1 - exp(-3 * dt)); global_position = n
@@ -195,3 +198,52 @@ func _aster(dt: float, j: Jeu, jo: Joueur, ec: Vector3, d: float, y: float) -> v
 				if pr and jo.bouclier > 0.5: FX.trait_(fin, centre(), _coul, 0.5, 0.11); blesser(34 * Etat.degats(), -_rayon_dir, "masse"); jo.bouclier_choc(fin); jo.flux -= 1.2
 				elif pr: jo.blesser(_degats(6.5), _rayon_dir, "rayon")
 			if t <= 0 and etat == "rayon": _suivant("choix", 1.3)
+
+# ---------- Nox : le même pouvoir que lui ----------
+var _prise = null              # voiture ou épave qu'elle tient
+func _nox(dt: float, j: Jeu, jo: Joueur, ec: Vector3, d: float, y: float) -> void:
+	p.mode = "vol"; _h += dt; var a := _h * 0.6 * _cote; var but := jo.global_position + Vector3(cos(a) * 15, 3.5 + sin(_h * 1.1) * 2.2, sin(a) * 15); but.y = maxf(but.y, y + 2.0)
+	if etat in ["choix", "volee"]:
+		velocity = velocity.lerp((but - global_position).limit_length(20), 1 - exp(-2.2 * dt)); if Engine.get_physics_frames() % 6 == 0 and not _libre(centre(), centre() + velocity.normalized() * 5): _cote = -_cote; velocity.y += 9
+		var lo := global_basis.inverse() * velocity; p.pench = clampf(-lo.z / 22, -0.2, 0.8); p.roulis = clampf(-lo.x / 26, -0.8, 0.8)
+	else: velocity = velocity.lerp(Vector3.ZERO, 1 - exp(-4 * dt)); p.pench = 0; p.roulis = 0
+	_vers(ec, dt, 8); global_position += velocity * dt; global_position.y = maxf(global_position.y, y + 0.6)
+	if randf() < 0.10: var c := centre(); var u := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized(); FX.trait_(c + u * 1.7, c - u * 0.4, _coul, 0.03, 0.12, 0, 1.2)
+	match etat:
+		"choix":
+			if t <= 0:
+				_n += 1; match _n % 4:
+					1, 3: _suivant("volee", 0.3)
+					2: _suivant("prend", 0.1)
+					0: _suivant("onde", 0.75) if d < 20 else _suivant("fer", 0.7)
+		"volee": # éventail d'éclats : le bouclier les fige et les renvoie
+			p.geste("r" if int(_tic) % 2 == 0 else "l", ec, 0.25)
+			if t <= 0:
+				_tic += 1; var o := p.main_("r" if int(_tic) % 2 == 0 else "l"); var u := (jo.centre() + jo.velocity * d / 88.0 * 0.6 - o).normalized(); for k in 3: j.tirs.tirer("eclat", o + Vector3(randf_range(-0.5, 0.5), randf_range(-0.3, 0.6), randf_range(-0.5, 0.5)), u.rotated(Vector3.UP, (k - 1) * 0.055) + Vector3(0, randf_range(-0.015, 0.015), 0), _degats(6.5), 1, null, self)
+				Son.la("lancer", o, -3, 1.4); t = 0.26; if _tic >= (4 if _phase == 0 else 6): _suivant("choix", randf_range(0.9, 1.5)); _cote = -_cote if randf() < 0.4 else _cote
+		"prend": # arrache une voiture et la jette
+			if _tic == 0:
+				_tic = 1; _prise = null; var bd := 60.0; for e in j.engins + j.monde.metaux: if is_instance_valid(e) and not e.tenu and not (e is Metal and e.pris) and e.masse > 0.3 and e.masse < 14 and e.global_position.distance_to(global_position) < bd: bd = e.global_position.distance_to(global_position); _prise = e
+				if _prise == null: _prise = Engin.creer("voiture", _sol(global_position + ec.cross(Vector3.UP).normalized() * 6) + Vector3.UP * 0.8, 0.0, "", Color(0.2, 0.2, 0.22)); j.scene.add_child(_prise)
+				if _prise is Metal: _prise = _prise.eveiller()
+				if is_instance_valid(_prise) and _prise is Engin: _prise.ia = ""; _prise.saisir(); Son.la("saisir", _prise.global_position, 3, 0.7); FX.gerbe("poussiere", _prise.global_position, 1.6)
+				t = 1.25 if _phase == 0 else 0.95
+			if not is_instance_valid(_prise) or not _prise.tenu: _suivant("choix", 0.6); return
+			_prise.but = centre() + Vector3.UP * 3.6 - ec.normalized() * 0.5; p.geste("l", Vector3.UP + ec.normalized() * 0.3, 0.2); p.geste("r", Vector3.UP + ec.normalized() * 0.3, 0.2); if Engine.get_physics_frames() % 3 == 0: FX.trait_(p.main_("l" if randf() < 0.5 else "r"), _prise.global_position, _coul, 0.05, 0.12, 0, 1.0)
+			if t <= 0: _jet(jo); _suivant("choix", randf_range(1.0, 1.6))
+		"onde":
+			p.geste("l", Vector3(0, -1, 0) + ec.normalized(), 0.2); p.geste("r", Vector3(0, -1, 0) + ec.normalized(), 0.2); if _tic == 0: _tic = 1; FX.anneau(centre(), 13, _coul * 0.6, 0.7)
+			if t <= 0:
+				FX.anneau(centre(), 16, _coul, 0.5); FX.distord(centre(), 15, 0.5); FX.eclair_lum(centre(), _coul, 9, 26); FX.secouer(0.5, centre()); Son.la("onde", centre(), 5, 0.8); if d < 14: jo.blesser(_degats(20) * (0.35 if jo.bouclier > 0.5 else 1.0), ec.normalized(), "choc"); jo.velocity += ec.normalized() * 24 + Vector3.UP * 5
+				_suivant("choix", 1.2)
+		"fer": # le sol se hérisse sous lui
+			if _tic == 0: _tic = 1; _but = _sol(jo.global_position + jo.velocity * 0.35); FX.anneau(_but + Vector3.UP * 0.3, 6, _coul, 0.7)
+			p.geste("r", Vector3.DOWN + ec.normalized() * 0.5, 0.2); if Engine.get_physics_frames() % 5 == 0: FX.gerbe("debris", _but + Vector3(randf_range(-3, 3), 0.1, randf_range(-3, 3)), 0.5)
+			if t <= 0:
+				FX.fissure(_but, 5.0); FX.gerbe("poussiere", _but, 2.4); FX.gerbe("debris", _but, 2.0); FX.secouer(0.5, _but); Son.la("lourd", _but, 5, 0.7)
+				for k in 9: var an := k * 2.39996; j.tirs.tirer("eclat", _but + Vector3(cos(an), 0, sin(an)) * sqrt(k) * 1.2 + Vector3.UP * 0.4, Vector3(randf_range(-0.1, 0.1), 1, randf_range(-0.1, 0.1)), _degats(5), 1, null, self)
+				if Vector2(jo.global_position.x - _but.x, jo.global_position.z - _but.z).length() < 5.5 and jo.global_position.y - _but.y < 7: jo.blesser(_degats(22), Vector3.UP, "choc"); jo.velocity.y += 12
+				_suivant("choix", 1.2)
+func _jet(jo: Joueur) -> void:
+	var e = _prise; _prise = null; if not is_instance_valid(e): return
+	var c := jo.centre(); var o: Vector3 = e.global_position; var v := 40.0; var u := (c + jo.velocity * o.distance_to(c) / v * 0.7 - o).normalized(); e.lancer(u, v); e.lanceur = self; p._an = ""; p.action("abat", 1.8, true); p._at = 0.8; Son.la("lancer", o, 3, 0.7)
