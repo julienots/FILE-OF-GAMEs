@@ -53,5 +53,6 @@ void fragment(){
 	ROUGHNESS = mix(.62, .5, noir); SPECULAR = .28 + .25 * noir * irise;
 	BACKLIGHT = c * .55 * (.3 + .7 * COLOR.a);
 	RIM = .22; RIM_TINT = .6;
-	EMISSION = braise_c * braise * (pow(m.r, 5.) * 2.2 + .15 * m.g) * ombre;
+	float veine = braise > .01 ? .35 + .65 * pow(.5 + .5 * sin(TIME * 1.7 - reg * 9. + has * 2.5), 3.) : 0.;     // la chaleur court sous les plumes
+	EMISSION = braise_c * braise * veine * (pow(m.r, 5.) * 2.6 + .30 * m.g + .10 * f) * ombre;
 }

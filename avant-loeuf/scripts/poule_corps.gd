@@ -90,6 +90,7 @@ func _process(dt: float) -> void:
 func crie(duree := .25) -> void: _crie = maxf(_crie, duree)
 
 func tete_monde() -> Vector3: return sk.global_transform * sk.get_bone_global_pose(_b["tete"]).origin
+func oeil() -> Transform3D: return sk.global_transform * sk.get_bone_global_pose(_b["tete"])
 func bec_monde() -> Vector3: return sk.global_transform * (sk.get_bone_global_pose(_b["tete"]) * (Vector3(0, -.004, -.055) * ech))
 
 func _l(a: float, b: float, v: float, dt: float) -> float: return lerpf(a, b, 1.0 - exp(-v * dt))

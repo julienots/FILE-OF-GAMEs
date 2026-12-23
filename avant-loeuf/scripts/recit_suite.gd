@@ -90,9 +90,11 @@ func personne_ne_compte() -> void:
 	for q in jeu.poules: if "Duchesse" in q.nom: du = q
 	for q in jeu.poules: if q.visible and q != b: q.zone = Rect2(-9, 4, 9, 4)
 	jeu.montre(b, jeu.pose(Vector3(1.4, 0, 5.4)), 0.0); b.dirigee = true; b.vers(j.global_position); b.rotation.y = b.cap; b.corps.regard = j.tete(); noir(0.0, 1.6); await attends(1.0); hud.dit("", "Six heures. Le seau n’est pas venu."); await rejoins(b.global_position, 1.5, "Va voir Bulle")
-	cinema(true); hud.objectif(""); var c: Vector3 = b.global_position; var dj: Vector3 = (j.global_position - c).normalized(); j.cap = atan2(dj.x, dj.z); b.vers(j.global_position); vue.plan(j.global_position + dj * .75 + Vector3(-dj.z, 0, dj.x) * .42 + Vector3.UP * .62, j.global_position + dj * .62 + Vector3(-dj.z, 0, dj.x) * .40 + Vector3.UP * .60, b, 14.0, 40.0, Vector3.UP * .26)
-	await dit("Bulle", "Il va revenir, le fermier ?"); await attends(.5); await dit("Bulle", "T’es grande, maintenant. T’es toujours toi ?"); b.fait("couve"); await dit("Bulle", "J’ai plus peur, moi. C’est bizarre, non ?"); tache = {"choix": randi() % 2}; var r: int = await hud.choix("La laisser vivre", "La manger"); tache = {}; Etat.partie["bulle"] = ["laissee", "mangee"][r]
-	if r == 0: j.fait("alerte", 1.5); Son.joue("contente", j.global_position, 0.0, .7); await attends(1.0); await dit("Bulle", "Alors je te garde une place."); await pense("C’est la seule chose que tu n’as pas mangée.")
+	cinema(true); hud.objectif(""); var c: Vector3 = b.global_position; var dj: Vector3 = (j.global_position - c).normalized(); j.cap = atan2(dj.x, dj.z); b.vers(j.global_position); if j.global_position.distance_to(c) < 1.25: j.place(jeu.pose(c + dj * 1.25), j.cap)
+	var mi: Vector3 = (c + j.global_position) * .5; var pr := Vector3(-dj.z, 0, dj.x); if pr.z < 0.0: pr = -pr
+	j.corps.regard = b.tete_m(); vue.plan(mi + pr * 1.75 + dj * .25 + Vector3.UP * .30, mi + pr * 1.45 + dj * .1 + Vector3.UP * .27, mi + Vector3.UP * .33, 16.0, 42.0)
+	await dit("Bulle", "Il va revenir, le fermier ?"); await attends(.5); await dit("Bulle", "T’es grande, maintenant. T’es toujours toi ?"); b.fait("couve"); await dit("Bulle", "J’ai plus peur, moi. C’est bizarre, non ?"); tache = {"choix": randi() % 2}; var r: int = await hud.choix("La laisser vivre", "La manger"); tache = {}; j.corps.regard = null; Etat.partie["bulle"] = ["laissee", "mangee"][r]
+	if r == 0: j.fait("alerte", 1.5); Son.joue("contente", j.global_position, 0.0, .7); await attends(1.0); await dit("Bulle", "Alors je te garde une place."); await pense("C’est la première fois que tu n’as pas faim.")
 	else:
 		create_tween().tween_property(j, "machoire", .8, .5); Son.joue("mue", null, -4.0); await attends(.4); await dit("Bulle", "Ah."); hud.voile(1.0, .03); Son.joue("machoire_claque", null, 3.0); await attends(.3); Son.ambiance({}); jeu.parti(b.nom); jeu.cache(b); j.machoire = 0.0; await attends(1.6); Etat.partie["devores"] += 1; await pense("Elle avait le goût du poulailler."); vue.plan(j.global_position + dj * .9 + Vector3.UP * .5, j.global_position + dj * 1.6 + Vector3.UP * .9, du, 6.0, 46.0, Vector3.UP * .25); noir(0.0, 1.0); Son.ambiance({"a_aube": .7}); await dit("Duchesse", "On n’a rien vu. Personne n’a rien vu.")
 	await noir(1.0, 1.0)
@@ -136,7 +138,8 @@ func _gobe(o: Node3D) -> void:
 # ================================================================ 6. La ville
 ## Ce qu’elle est devenue : plus noire, braises sous les plumes, yeux rouges puis blancs.
 func _monstre(k: float, yeux := Color(1.0, .04, .02), force := 4.0) -> void:
-	jeu.aspect(); var m: Array = j.corps.mats; m[0].set_shader_parameter("braise", .35 + .65 * k); m[1].set_shader_parameter("noirceur", .55 + .3 * k); m[1].set_shader_parameter("teinte_patte", Color(.20, .15, .14)); m[1].set_shader_parameter("teinte_peau", Color(.62, .30, .28)); m[1].set_shader_parameter("lueur", yeux); m[1].set_shader_parameter("iris", yeux * .6); m[1].set_shader_parameter("lueur_force", force); j.corps.envergure = 1.6
+	jeu.aspect(); var m: Array = j.corps.mats; m[0].set_shader_parameter("braise", .8 + .7 * k); m[1].set_shader_parameter("noirceur", .55 + .3 * k); m[1].set_shader_parameter("teinte_patte", Color(.20, .15, .14)); m[1].set_shader_parameter("teinte_peau", Color(.62, .30, .28)); m[1].set_shader_parameter("lueur", yeux); m[1].set_shader_parameter("iris", yeux * .6); m[1].set_shader_parameter("lueur_force", force); j.corps.envergure = 1.6
+	var au := preload("res://scripts/aura.gd").new(); au.j = j; au.couleur = yeux; au.force = .7 + .5 * k; j.get_parent().add_child(au); _n.append(au)
 func _etape_ville(d: Dictionary) -> void:
 	var neuf: bool = jeu.ici != "ville"; jeu.gloutonne = false
 	if neuf: await noir(1.0, .4); await jeu.va_au("ville"); j.devient("poule"); j.visible = true; jeu.crainte = 1.0
