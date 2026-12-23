@@ -6,7 +6,6 @@ signal pas(cote: int)                 # une patte se pose
 signal bec                            # le bec touche le sol
 signal griffe                         # coup de patte en arrière
 const M = preload("res://scripts/matieres.gd")
-const PRES := 7.0
 const ETATS := ["auto", "picore", "gratte", "couve", "dort", "poussiere", "vol", "toilette", "alerte", "chante", "peur", "porte", "mort", "boit"]
 var modele := "poule"
 var robe := "rousse"
@@ -43,7 +42,9 @@ var _sacc := Vector2.ZERO; var _sac_c := Vector2.ZERO; var _sac_t := 0.0
 var _crie := 0.0
 var _g: Node3D; var _gs: Skeleton3D
 var _pose := {"d": true, "g": true}
-var _pres: MeshInstance3D; var _loin: MeshInstance3D
+var _pres: MeshInstance3D; var _loin: MeshInstance3D; var _ombre: MeshInstance3D
+## Distance (m) où l’on passe au modèle allégé ; réglée par la qualité.
+static var portee := 5.0
 static var _n := 0
 
 func _ready() -> void:
@@ -55,11 +56,18 @@ func _ready() -> void:
 	mats = M.habille(s, robe, propre)
 	_pres = s.find_child("pres", true, false); _loin = s.find_child("loin", true, false)
 	for m in [_pres, _loin]: m.extra_cull_margin = .5
+	# L'ombre vient du modèle allégé : la même silhouette pour cinq fois moins de triangles.
+	_ombre = _loin.duplicate(); _loin.get_parent().add_child(_ombre); _ombre.name = "ombre"; _ombre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; _pres.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _loin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _ombre.visibility_range_end = 26.0 * maxf(ech, .4)
 	if propre: _loin.visible = false
 	else:
-		_pres.visibility_range_end = PRES * maxf(ech, .5); _loin.visibility_range_begin = PRES * maxf(ech, .5); _loin.visibility_range_end = 70.0 * maxf(ech, .4)
+		_pres.visibility_range_end = portee * maxf(ech, .5); _loin.visibility_range_begin = portee * maxf(ech, .5); _loin.visibility_range_end = 70.0 * maxf(ech, .4)
 	_y = _r["corps"].y; _tete = _r["tete"]
 	anime(.02)
+
+## Change la distance du modèle allégé (réglage de qualité).
+func regle_portee() -> void:
+	if propre or _pres == null: return
+	_pres.visibility_range_end = portee * maxf(ech, .5); _loin.visibility_range_begin = portee * maxf(ech, .5)
 
 func _process(dt: float) -> void:
 	if fixe or not is_visible_in_tree(): return

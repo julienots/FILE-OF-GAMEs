@@ -6,7 +6,7 @@ const REGLAGES := "user://reglages.json"
 const VERSION := 1
 const NEUVE := {"version": VERSION, "chapitre": 0, "etape": 0, "heure": 6.5, "jour": 1, "faim": 0.8, "forme": 1.0, "grains": 0, "oeufs": 0, "rang": 5, "devores": 0, "graines": 0, "perdues": 0, "pos": [0, 0, 0], "vu": {}}
 var partie := NEUVE.duplicate(true)
-var reglages := {"musique": 0.7, "sons": 0.9, "qualite": -1, "lumiere": 1.0, "sensibilite": 1.0, "vibre": true, "intro_vue": false}
+var reglages := {"musique": 0.7, "sons": 0.9, "qualite": -1, "lumiere": 1.0, "sensibilite": 1.0, "vibre": true, "intro_vue": false, "niveau": 1.0, "compteur": false}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS

@@ -1,4 +1,5 @@
 extends Node3D
+const Corps := preload("res://scripts/poule_corps.gd")
 ## La ferme en vie : monde, heure, bêtes, gestes de la joueuse, transformation. Le récit (recit.gd) mène l’histoire.
 signal vide                           # retour au titre demandé
 const Matieres = preload("res://scripts/matieres.gd")
@@ -29,6 +30,8 @@ var _vers: Array = []                 # [noeud, point]
 var _cible = null                     # ver ou grain visé par le bec
 var _sauve := 0.0
 var _mes := Vector2(-3.0, 0.0)
+var _plafond := 2; var _bons := 0; var ips := 0.0
+var _cpt := Vector2.ZERO
 var qualite := 2
 var devore_en_cours := false
 var _coup := 0.0
@@ -54,8 +57,11 @@ func _precharge() -> void:
 	joueuse.devient("poule"); joueuse.place(Vector3(0, hauteur_sol(Vector3(0, 0, 6)) + .1, 6)); joueuse.machoire = .5; await get_tree().create_timer(.25).timeout; joueuse.machoire = 0.0
 
 func regle_qualite() -> void:
-	var q := int(Etat.reglages["qualite"]); qualite = q if q >= 0 else 2; _applique(); _mes = Vector2(-3.0, 0.0); ciel.luminosite = Etat.reglages["lumiere"]
+	var q := int(Etat.reglages["qualite"]); qualite = q if q >= 0 else clampi(int(Etat.reglages["niveau"]), 0, 2); _plafond = 2; _bons = 0; _applique(); _mes = Vector2(-3.0, 0.0); ciel.luminosite = Etat.reglages["lumiere"]
+func _note_niveau() -> void: Etat.reglages["niveau"] = float(qualite); _applique(); Etat._ecrit(Etat.REGLAGES, Etat.reglages)
 func _applique() -> void:
+	Corps.portee = [2.4, 3.4, 4.5, 8.0][qualite]
+	for p in poules + poussins: p.corps.regle_portee()
 	monde.qualite(qualite); ciel.qualite(qualite); var v := get_viewport(); v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][qualite]; v.scaling_3d_scale = [.62, .75, .9, 1.0][qualite]
 
 # --- Repères
@@ -224,10 +230,15 @@ func _process(dt: float) -> void:
 		tenu += dt; hud.avance = tenu / contexte.tenir
 		if tenu >= contexte.tenir: _tient = false; hud.avance = 0.0; joueuse.lache(); var f: Callable = contexte.fait; contexte = {}; f.call()
 	elif not contexte.is_empty() and contexte.tenir > 0.0: tenu = maxf(0.0, tenu - dt * .5); hud.avance = tenu / contexte.tenir; _tient = false
-	# Mesure de fluidité : la qualité automatique ne fait que descendre.
+	_cpt += Vector2(dt / maxf(Engine.time_scale, .01), 1.0)
+	if _cpt.x > .5: ips = _cpt.y / _cpt.x; _cpt = Vector2.ZERO
+	# Qualité automatique : elle part du dernier niveau tenu, descend dès que ça rame, remonte après 20 s fluides, et ne retente pas un niveau raté.
 	if int(Etat.reglages["qualite"]) < 0 and not robot:
 		_mes.x += dt; if _mes.x > 0.0: _mes.y += 1.0
-		if _mes.x > 5.0: var ips := _mes.y / _mes.x; _mes = Vector2(-1.5, 0); if ips < 38.0 and qualite > 0: qualite -= 1; _applique()
+		if _mes.x > 5.0:
+			var m := _mes.y / _mes.x; _mes = Vector2(-1.5, 0); _bons = _bons + 1 if m > 55.0 else 0
+			if m < 36.0 and qualite > 0: qualite -= 1; _plafond = qualite; _note_niveau()
+			elif _bons >= 4 and qualite < _plafond: qualite += 1; _bons = 0; _note_niveau()
 	monde.marcheur(joueuse.global_position); fermier.Human.focus = joueuse
 	_sauve += dt; if _sauve > 20.0 and recit and recit.libre: _sauve = 0.0; sauve()
 func sauve() -> void: var p := joueuse.global_position; Etat.partie["pos"] = [p.x, p.y, p.z]; Etat.sauve()

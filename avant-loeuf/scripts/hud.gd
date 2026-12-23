@@ -120,6 +120,7 @@ func _dessine() -> void:
 	if _bandes > 0.0: var h := s.y * .085 * smoothstep(0, 1, _bandes); pad.draw_rect(Rect2(0, 0, s.x, h), Color.BLACK); pad.draw_rect(Rect2(0, s.y - h, s.x, h), Color.BLACK)
 	if _obj_a > 0.0: pad.draw_circle(_objc.position + Vector2(12, 17), 7.0, Color(PAILLE, _obj_a), true, -1, true); pad.draw_arc(_objc.position + Vector2(12, 17), 11.5, 0, TAU, 24, Color(PAILLE, _obj_a * .5), 2.0, true)
 	if not actif: return
+	if Etat.reglages["compteur"]: var ti := "%d images/s   %s" % [roundi(jeu.ips), ["Bas", "Moyen", "Haut", "Maximum"][jeu.qualite]]; var li := gras.get_string_size(ti, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x; pad.draw_string_outline(gras, Vector2((s.x - li) * .5, 34), ti, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color(0, 0, 0, .7)); pad.draw_string(gras, Vector2((s.x - li) * .5, 34), ti, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, COQ)
 	var vis := 1.0 - _bandes
 	# Manche
 	var base := Vector2(marge().x + 116, s.y - marge().y - 118); var bout := base; var fort := .32
