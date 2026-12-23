@@ -127,7 +127,7 @@ func suit(cam: Camera3D) -> void:
 func _visite(x: float, z: float, c: float, l: int) -> void:
 	# Hors du champ (côtés gauche, droit, haut et bas) : rien.
 	var m := Vector3(x + c * 0.5, 0, z + c * 0.5)
-	m.y = hauteur(m.x, m.z); var r := c * 0.82 + (3.5 if c < 100 else 45.0)
+	m.y = hauteur(m.x, m.z); var r := c * 0.78 + (1.6 if c < 100 else 45.0)
 	for i in range(2, 6):
 		if _plans[i].distance_to(m) > r: return
 	if l > 0:

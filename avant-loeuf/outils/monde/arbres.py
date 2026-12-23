@@ -13,18 +13,27 @@ def pas01(t): t = min(1, max(0, t)); return t * t * (3 - 2 * t)
 # ---------- rameaux : 4 cases de 512, dessinées en 1024 ----------
 S = 1024
 def feuille(d, p, a, L, w, c, ner):
-	co, si = math.cos(a), math.sin(a); f = lambda t, k: (p[0] + co * t * L - si * k * w, p[1] + si * t * L + co * k * w); prof = [(0, 0), (.12, .30), (.32, .50), (.55, .46), (.78, .26), (1, 0)]
-	h, b = [f(t, k) for t, k in prof], [f(t, -k) for t, k in prof]; g = lambda m: tuple(int(max(0, min(255, x * m))) for x in c) + (255,)
-	d.polygon(h + [f(.5, 0)], fill=g(1.13)); d.polygon(b + [f(.5, 0)], fill=g(.86)); d.line([f(0, 0), f(.95, 0)], fill=tuple(int(min(255, x)) for x in ner) + (255,), width=3)
-	for t in (.25, .45, .65): d.line([f(t, 0), f(t + .16, .32)], fill=g(1.0), width=2); d.line([f(t, 0), f(t + .16, -.32)], fill=g(.76), width=2)
-def rameau(L, w, pal, ouvre, br=(92, 70, 46)):
+	"""Limbe denté, dégradé du pétiole à la pointe, deux moitiés inégalement éclairées, nervures fines."""
+	co, si = math.cos(a), math.sin(a); f = lambda t, k: (p[0] + co * t * L - si * k * w, p[1] + si * t * L + co * k * w); g = lambda m, x=0.: tuple(int(max(0, min(255, v * m * (1 + x * q)))) for v, q in zip(c, (.9, .25, -.6))) + (255,)
+	larg = lambda t: .5 * math.sin(math.pi * min(1, max(0, t)) ** .78) ** .82; N = 11; jau = u(-.02, .11); cb = u(-.05, .05)
+	for sg, cl in ((1, 1.12), (-1, .84)):
+		B = [f(0, 0)]
+		for i in range(1, N): t = i / N; B += [f(t - .018, sg * larg(t) * .90 + cb * t), f(t + .012, sg * larg(t) * 1.02 + cb * t)]
+		B.append(f(1, cb)); d.polygon(B + [f(.5, cb * .5)], fill=g(cl))
+		for i in range(6):   # intervalles entre nervures : bombés, donc clairs au milieu
+			t = .10 + .14 * i; k = larg(t + .10); d.polygon([f(t + .03, sg * .03), f(t + .17, sg * k * .80), f(t + .22, sg * k * .62), f(t + .13, sg * .03)], fill=g(cl * (1.10 + .10 * (i % 2)), jau))
+	for i in range(6):
+		t = .08 + .14 * i; k = larg(t + .13)
+		for sg in (1, -1): d.line([f(t, 0), f(t + .07, sg * k * .45), f(t + .16, sg * k * .92)], fill=g(1.34 if sg > 0 else 1.10, .25), width=2)
+	d.line([f(-.10, 0), f(.5, cb * .4), f(.97, cb)], fill=tuple(int(min(255, x * 1.12)) for x in ner) + (255,), width=4)
+def rameau(L, w, pal, ouvre, br=(92, 70, 46), dense=.5):
 	im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); F = []
 	def brin(p, a, l, e, o):
 		k = max(3, int(l / 46)); q = tuple(p)
 		for i in range(k):
 			a += u(-.16, .16); r = (q[0] + math.cos(a) * l / k, q[1] + math.sin(a) * l / k); d.line([q, r], fill=br + (255,), width=max(2, int(e * (1 - .7 * i / k)))); q = r
 			if o == 0 and i > 0: brin(q, a + (1 if i % 2 else -1) * u(.5, 1.0), l * u(.42, .62) * (1 - .3 * i / k), e * .6, 1)
-			if o or i > k * .5:
+			if o or i > k * dense:
 				for s in (-1, 1): F.append((q, a + s * u(.45, 1.35) * ouvre, u(.7, 1.1)))
 		F.append((q, a + u(-.2, .2), 1.05))
 	brin((S / 2, S - 6), -math.pi / 2, S * .74, 13, 0); F = [F[i] for i in R.permutation(len(F))]
@@ -40,11 +49,12 @@ def sapin():
 			for s in (-1, 1): g = u(.6, 1.15); b = a + s * u(.5, .95); m = 34 * (1 - .45 * t) * (1 if o else .8); d.line([tuple(q), (q[0] + math.cos(b) * m, q[1] + math.sin(b) * m)], fill=(int(62 * g), int(84 * g), int(48 * g), 255), width=4)
 			d.ellipse([q[0] - e / 2, q[1] - e / 2, q[0] + e / 2, q[1] + e / 2], fill=(78, 58, 40, 255))
 	brin((S / 2, S - 4), -math.pi / 2, S * .93, 9, 0); return im
-C1 = [(104, 128, 52), (118, 140, 58), (92, 118, 48), (132, 144, 62), (142, 138, 64)]; C2 = [(96, 124, 58), (110, 136, 64), (84, 112, 52), (122, 142, 66)]; C3 = [(116, 136, 60), (128, 146, 64), (100, 124, 54), (140, 148, 72)]
+C1 = [(104, 128, 52), (118, 140, 58), (92, 118, 48), (128, 142, 62)]; C2 = [(96, 124, 58), (110, 136, 64), (84, 112, 52), (122, 142, 66)]; C3 = [(116, 136, 60), (128, 146, 64), (100, 124, 54), (134, 148, 70)]
+C4 = [(96, 118, 52), (112, 130, 56), (84, 106, 50), (126, 136, 62), (102, 124, 66)]
 AT = Image.new('RGBA', (1024, 1024))
-for i, im in enumerate([rameau(150, 62, C1, 1.0), rameau(118, 60, C2, 1.1), sapin(), rameau(108, 92, C3, 1.15)]):
+for i, im in enumerate([rameau(150, 62, C1, 1.0), rameau(118, 60, C2, 1.1), sapin(), rameau(92, 66, C4, 1.15, dense=.12)]):
 	# Couleur étalée hors des feuilles, pour des bords propres à toutes les distances
-	im = im.resize((512, 512), Image.BOX); a = np.asarray(im, np.float32) / 255; al = a[..., 3:]; x = a[..., :3] * al; fond = x.sum((0, 1)) / al.sum(); r, rw = x.copy(), al.copy(); fl = gaussian_filter
+	im = im.resize((512, 512), Image.BOX); a = np.asarray(im, np.float32) / 255; gr = gaussian_filter(R.normal(0, 1, (512, 512)), 1.1); gr2 = gaussian_filter(R.normal(0, 1, (512, 512)), 9); a = np.concatenate([np.clip(a[..., :3] * (1 + .07 * gr / gr.std() + .10 * gr2 / gr2.std())[..., None], 0, 1), a[..., 3:]], -1).astype(np.float32); al = a[..., 3:]; x = a[..., :3] * al; fond = x.sum((0, 1)) / al.sum(); r, rw = x.copy(), al.copy(); fl = gaussian_filter
 	for s in (2, 6, 18, 50): bx = np.stack([fl(x[..., k], s) for k in range(3)], -1); bw = fl(al[..., 0], s)[..., None]; m = np.clip(1 - rw, 0, 1); r = r + m * bx; rw = rw + m * bw
 	c = np.where(rw > 1e-3, r / np.maximum(rw, 1e-3), fond); AT.paste(Image.fromarray((np.clip(np.concatenate([c, al], -1), 0, 1) * 255).astype(np.uint8)), ((i % 2) * 512, (i // 2) * 512))
 AT.save(P_ + '/matieres/feuillage.png')
@@ -64,6 +74,13 @@ class Me:
 			d = nor(pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]); a = nor(np.cross(d, V(.3, .1, 1))); b = np.cross(d, a); L += np.linalg.norm(p - pts[i - 1]) if i else 0; t = i / (n - 1)
 			for j in range(cot + 1): h = 2 * math.pi * j / cot; e = a * math.cos(h) + b * math.sin(h); s.v.append(p + e * r); s.n.append(e); s.c.append((*c, a0 * (.6 + .4 * min(1, i * .8)))); s.t.append((j / cot * max(1, round(ray[0] * 6.28 / .6)), L / .9)); s.k.append((souple[0] * (1 - t) + souple[1] * t, 1))
 		for i in range(n - 1):
+			for j in range(cot): o = k + i * (cot + 1) + j; s.f += [(o, o + cot + 1, o + 1), (o + 1, o + cot + 1, o + cot + 2)]
+	def souche(s, r, haut, cot, c, nb=5):
+		"""Pied du tronc : côtes de racines qui s'écartent et plongent."""
+		k = len(s.v); H = (-.30, -.02, .10, .28, .60, 1.05); E = (2.5, 2.05, 1.62, 1.34, 1.14, .88); ph = u(0, 6); L = [(j / cot * max(1, round(r * 1.45 * 6.28 / .6))) for j in range(cot + 1)]
+		for y, e in zip(H, E):
+			for j in range(cot + 1): h = 2 * math.pi * j / cot; q = V(math.cos(h), 0, math.sin(h)); lob = (.5 + .5 * math.cos(nb * h + ph + .7 * math.sin(h))) ** 1.4; ra = r * (1.04 + (e - 1.04) * (.35 + .95 * lob if e > 1.04 else 1)); s.v.append(q * ra + V(0, y * haut, 0)); s.n.append(nor(q + V(0, .45 * (e - 1), 0))); s.c.append((*c, .8 * (.45 + .55 * min(1, max(0, y * 2.5 + .2))))); s.t.append((L[j], y * haut / .9)); s.k.append((0, 1))
+		for i in range(len(H) - 1):
 			for j in range(cot): o = k + i * (cot + 1) + j; s.f += [(o, o + cot + 1, o + 1), (o + 1, o + cot + 1, o + cot + 2)]
 def courbe(p, d, L, n, tire, gig):
 	q = [p]; d = nor(d)
@@ -88,8 +105,8 @@ def feuillu(nom, H, h0, ray, nb, L, case, tr, charp, tein, forme=1., pommes=0, b
 	for k in range(nb):
 		y = 1 - 2 * (k + .5) / nb; a = 2.39996 * k; s = math.sqrt(1 - y * y); d = V(s * math.cos(a), y, s * math.sin(a)); r = bord(d) * (.55 + .45 * u(0, 1) ** .55); q = cen + d * rr * r; q[1] = max(q[1], h0 * .82 + u(0, .3)); CA.append((q, nor(d * .9 + V(u(-.7, .7), u(-.35, .7), u(-.7, .7))), u(.78, 1.18)))
 	ao = lambda k: (.30 + .75 * min(1.1, np.linalg.norm((k - cen) / rr)) ** 1.8) * (.70 + .30 * pas01((k[1] - h0 * .7) / (H - h0)))
-	for niv, pasn, gr, cot in (('pres', 1, 1., 7), ('milieu', 4, 1.85, 4)):
-		pr = niv == 'pres'; m = Me(f'{nom}_{niv}'); ra = [tr * (1.45 if i == 0 else 1.05 - .13 * i) for i in range(7)]; m.tube(ax[:7] if pr else ax[:7:2], ra if pr else ra[::2], cot, brun, .8, (0, .1))
+	for niv, pasn, gr, cot in (('pres', 1, 1., 9), ('milieu', 4, 1.85, 4)):
+		pr = niv == 'pres'; m = Me(f'{nom}_{niv}'); ra = [tr * (1.45 if i == 0 else 1.05 - .13 * i) for i in range(7)]; m.tube(ax[:7] if pr else ax[:7:2], [q / 1.35 if i == 0 else q for i, q in enumerate(ra)] if pr else ra[::2], cot, brun, .8, (0, .1)); pr and m.souche(tr, min(1.3, .5 + tr * 2.2), 15, brun)
 		for b, r0 in BR[::1 if pr else 2]: b2 = b if pr else b[::2]; m.tube(b2, [max(.012, r0 * (1 - .8 * i / (len(b2) - 1))) for i in range(len(b2))], 5 if pr else 3, brun, .6, (.05, .3))
 		for q, out, g in CA[::pasn]: n = nor(np.cross(out, V(u(-1, 1), u(-1, 1), u(-1, 1)))); l = L * gr * u(.85, 1.2); carte(m, q - out * l * .55, out, n, l, l * .95, case, tuple(np.array(tein) * g * (.92 + .16 * R.uniform(0, 1, 3))), cen, rr, ao)
 		if pr:
@@ -98,7 +115,7 @@ def feuillu(nom, H, h0, ray, nb, L, case, tr, charp, tein, forme=1., pommes=0, b
 def conif(nom, H, ray, tiers, br, tein):
 	st = [(k, j, u(-.25, .25), u(.7, 1.2), u(.8, 1.15)) for k in range(tiers) for j in range(br)]
 	for niv in ('pres', 'milieu'):
-		pr = niv == 'pres'; m = Me(f'{nom}_{niv}'); m.tube([V(0, -.3, 0), V(0, H * .3, 0), V(0, H * .98, 0)], [.02 * H, .014 * H, .01], 6 if pr else 4, (.85, .70, .58), .6)
+		pr = niv == 'pres'; m = Me(f'{nom}_{niv}'); m.tube([V(0, -.3, 0), V(0, H * .3, 0), V(0, H * .98, 0)], [.02 * H, .014 * H, .01], 8 if pr else 4, (.85, .74, .64), .6); pr and m.souche(.0175 * H, .9, 13, (.85, .74, .64))
 		for k, j, da, l, g in st:
 			if not pr and (k % 2 or j % 2): continue
 			t = k / (tiers - 1); y = H * (.09 + .89 * t ** .92) + da * .5; L = ray * (1 - t) ** .78 * l + .35; W = L * .62 * (1.6 if pr else 2.5); a = 2 * math.pi * (j + .5 * (k % 2)) / br + da; d = nor(V(math.cos(a), -.32 + .75 * t, math.sin(a))); s = V(-math.sin(a), 0, math.cos(a)); A = V(0, y, 0); B = A + d * L; f = V(0, -W * .34, 0); e = .006; c = tuple(np.array(tein) * g)
@@ -106,10 +123,12 @@ def conif(nom, H, ray, tiers, br, tein):
 	print(nom, len(M[nom + '_pres'].f), len(M[nom + '_milieu'].f))
 def buisson(nom, H, ray, nb, L, case, tein):
 	cen = V(0, H * .35, 0); rr = V(ray, H * .68, ray); CA = []
-	for k in range(nb): a = 2.39996 * k; y = u(-.3, 1); s = math.sqrt(max(0, 1 - y * y)); d = V(s * math.cos(a), y, s * math.sin(a)); CA.append((cen + d * rr * u(.45, .85), nor(d + V(u(-.5, .5), u(0, .9), u(-.5, .5))), u(.78, 1.18)))
-	ao = lambda k: (.28 + .8 * min(1.1, np.linalg.norm((k - cen) / rr)) ** 1.6) * (.45 + .55 * pas01(k[1] / H * 1.6))
+	for k in range(nb): a = 2.39996 * k; y = u(-.52, 1); s = math.sqrt(max(0, 1 - y * y)); d = V(s * math.cos(a), y, s * math.sin(a)); CA.append((cen + d * rr * u(.45, .85), nor(d + V(u(-.5, .5), u(0, .9), u(-.5, .5))), u(.78, 1.18)))
+	ao = lambda k: (.28 + .8 * min(1.1, np.linalg.norm((k - cen) / rr)) ** 1.6) * (.52 + .48 * pas01(k[1] / H * 1.6))
 	for niv, pasn, gr in (('pres', 1, 1.), ('milieu', 4, 1.75)):
 		m = Me(f'{nom}_{niv}')
+		if niv == 'pres':
+			for k in range(9): h = 2.4 * k + u(-.3, .3); d = V(math.cos(h) * u(.35, .9), 1, math.sin(h) * u(.35, .9)); q = courbe(V(.10 * math.cos(h), -.1, .10 * math.sin(h)), d, H * u(.55, .85), 4, V(0, .03, 0), .16); m.tube(q, [.022, .017, .013, .009, .005], 4, (.9, .82, .72), .55, (0, .5))
 		for q, out, g in CA[::pasn]: n = nor(np.cross(out, V(u(-1, 1), u(-1, 1), u(-1, 1)))); l = L * gr * u(.85, 1.2); carte(m, q - out * l * .5, out, n, l, l * .95, case, tuple(np.array(tein) * g), cen, rr, ao)
 	print(nom, len(M[nom + '_pres'].f), len(M[nom + '_milieu'].f))
 feuillu('pommier', 4.3, 1.55, 2.15, 330, .62, 1, .15, 7, (1.0, 1.0, .92), 1.3, 34)
@@ -117,7 +136,7 @@ feuillu('chene', 11.5, 3.0, 4.6, 460, 1.45, 0, .36, 9, (.90, .92, .82), 1.1)
 feuillu('hetre', 13.5, 4.0, 3.9, 440, 1.40, 1, .27, 9, (1.05, 1.02, .82), .9, brun=(1.1, 1.06, 1.0))
 feuillu('peuplier', 17.0, 1.8, 1.75, 420, 1.15, 3, .24, 10, (.98, 1.0, .88), .35, brun=(1.05, 1.0, .9))
 conif('sapin', 15.0, 3.0, 26, 7, (.95, 1.0, .95))
-buisson('buisson', 2.3, 1.55, 130, .80, 3, (.90, .92, .82))
+buisson('buisson', 2.3, 1.55, 200, .66, 3, (.90, .92, .82))
 pomme(Me('pomme'), V(0, .028, 0), .036, 1.)
 m = Me('roseau')
 for k in range(16):
@@ -135,6 +154,7 @@ bpy.ops.export_scene.gltf(filepath=P_ + '/matieres/arbres.glb', export_yup=False
 
 # ---------- emplacements : [x, z, espèce, taille, tour] ----------
 src = open(os.path.dirname(os.path.abspath(__file__)) + '/terrain.py').read().split('def grille(g)')[0].replace("OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True)", ""); T = {}; exec(src, T); rx = T['route_x']
+R = np.random.default_rng(77)     # le semis ne dépend pas des dessins qui précèdent
 ESP = ['pommier', 'chene', 'hetre', 'peuplier', 'sapin', 'buisson']; A = []
 def pose(x, z, e, s, r=None): A.append([round(float(x), 2), round(float(z), 2), ESP.index(e), round(float(s), 3), round(u(0, 6.28) if r is None else r, 2)])
 libre = lambda x, z, d: all((a[0] - x) ** 2 + (a[1] - z) ** 2 > d * d for a in A)

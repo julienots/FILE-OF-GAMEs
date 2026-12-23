@@ -17,7 +17,7 @@ void vertex() {
 		float s = clamp(ti.y * 0.85 + max(ti.x - 0.8, 0.0) * 0.6, 0.0, 1.0) * vert;
 		c = mix(c, dot(c, vec3(0.5, 0.45, 0.05)) * vec3(1.75, 1.38, 0.74), s) * br;
 		float ao = mix(1.0 - ombre, 1.0, smoothstep(0.0, 0.8, COLOR.a));
-		coul = eclaire(c * (1.0 - 0.25 * wet) * mix(1.0, ao, 0.6), n, v, CAMERA_POSITION_WORLD, ao, trans * ao);
+		coul = eclaire(c * (1.0 - 0.25 * wet) * mix(1.0, ao, 0.4), n, v, CAMERA_POSITION_WORLD, ao, trans * ao);
 		VERTEX = (VIEW_MATRIX * vec4(v, 1.0)).xyz;
 	} else VERTEX = vec3(0.0, 0.0, 9e4);
 }

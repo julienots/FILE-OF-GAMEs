@@ -82,7 +82,7 @@ void fragment() {
 		c1 = mix(c1, c2, t); n1 = mix(n1, n2, t); ru = mix(ru, RUDE[i2], t);
 	}
 	vec3 a = c1;
-	a *= 1.0 - 0.45 * m.r;             // ombre de la forêt
+	a *= 1.0 - 0.18 * m.r;             // ombre de la forêt
 	// Grandes variations, humidité, creux sombres.
 	a *= 0.74 + 0.34 * bl.a + 0.22 * bm.r;
 	a = mix(a, a * vec3(1.08, 1.0, 0.82), bl.g * 0.6 * (1.0 - m.r));
@@ -94,7 +94,7 @@ void fragment() {
 	a = mix(a, vec3(0.022, 0.017, 0.011), flaque * 0.75);
 	float prof = 1.0 - smoothstep(18.0, 60.0, loin);
 	vec3 nm = vec3(mix(n1.xy, vec2(0.5), flaque), 1.0);
-	a = mix(a, vec3(0.36, 0.25, 0.10) * (0.75 + 0.5 * bm.g), smoothstep(0.3, 0.8, m.g) * smoothstep(45.0, 105.0, loin));   // blé vu de loin
+	a = mix(a, vec3(0.36, 0.25, 0.10) * (0.75 + 0.5 * bm.g), smoothstep(0.3, 0.8, m.g) * max(smoothstep(45.0, 105.0, loin), smoothstep(8.0, 16.0, CAMERA_POSITION_WORLD.y - wp.y)));   // blé vu de loin
 	// Au loin : le bocage peint d'avance.
 	float t = smoothstep(150.0, 330.0, loin) * smoothstep(0.0, 1.0, max(abs(p.x), abs(p.y)) / 330.0);
 	t = max(t, smoothstep(340.0, 380.0, max(abs(p.x), abs(p.y))));
@@ -104,7 +104,7 @@ void fragment() {
 		a = mix(a, lc, t);
 	}
 	ALBEDO = a;
-	EMISSION = a * rebond * smoothstep(3.3, 2.7, abs(p.x)) * smoothstep(2.4, 1.8, abs(p.y));
+	EMISSION = a * rebond * max(smoothstep(3.3, 2.7, abs(p.x)) * smoothstep(2.4, 1.8, abs(p.y)), 6.0 * smoothstep(0.1, 0.7, m.r));   // jour qui filtre : sous le plancher, sous les arbres
 	ROUGHNESS = mix(mix(ru, 0.5, eau * 0.6), 0.10, flaque);
 	SPECULAR = mix(mix(0.22, 0.45, eau), 0.30, flaque);
 	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = 1.35 * mix(0.35, 1.0, prof);

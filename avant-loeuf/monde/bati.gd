@@ -2,7 +2,7 @@ extends Node3D
 ## Les constructions (outils/blender/batiments.py) : maillages, matières, collisions, pièces mobiles.
 const GLB := "res://matieres/batiments.glb"
 ## Portée d'affichage des morceaux de détail (m).
-const PORTEE := {"poulailler_detail": 14.0, "litiere": 30.0, "grange_foin": 42.0, "grillage": 90.0, "linge": 120.0, "vitres_poulailler": 40.0}
+const PORTEE := {"poulailler_detail": 7.5, "litiere": 9.5, "grange_foin": 27.0, "grillage": 90.0, "linge": 120.0, "vitres_poulailler": 40.0, "cour": 60.0, "charrette": 45.0, "bois": 45.0, "abords": 45.0}
 const SANS_OMBRE := ["poulailler_detail", "litiere", "grillage", "grillage_portail", "vitres_poulailler", "vitres_maison", "eaux", "grange_foin"]
 
 var points := {}
@@ -62,7 +62,7 @@ func _ombres(l: Array) -> void:
 	for x: float in [26.2, 27.8]: _cube(st, Vector3(.12, 2.3, .12), Transform3D(Basis.IDENTITY, Vector3(x, 1.2, -19)))
 	_cube(st, Vector3(2.3, .06, 1.7), Transform3D(Basis.IDENTITY, Vector3(27, 2.5, -19)))
 	var mi := MeshInstance3D.new(); mi.name = "Ombres"; mi.mesh = st.commit(); var mt := ShaderMaterial.new(); mt.shader = load("res://monde/ombre.gdshader"); mi.material_override = mt; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; add_child(mi); pieces["Ombres"] = mi
-	for n: String in ["poulailler", "maison", "grange", "cour"]: pieces[n].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for n: String in ["poulailler", "maison", "grange", "cour", "puits", "bois", "charrette", "abords"]: pieces[n].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 static func _cube(st: SurfaceTool, t: Vector3, x: Transform3D) -> void:
 	for f in 3:

@@ -15,7 +15,7 @@ func batit(sol: Node3D, bati: Node3D, arbre: ShaderMaterial) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 21
 	var sc: Node = (load("res://matieres/arbres.glb") as PackedScene).instantiate(); var ro: Mesh = (sc.find_child("roseau") as MeshInstance3D).mesh; sc.free(); var t: Array[Transform3D] = []
 	for i in 2600:
-		if t.size() >= 170: break
+		if t.size() >= 110: break
 		var a := r.randf() * TAU; var d := r.randf_range(11, 22); var x := -70 + 1.25 * d * cos(a); var z := 90 + d * sin(a); var h: float = sol.hauteur(x, z)
 		if h > -.60 or h < -1.0 or sin(a * 3.0 + 1.0) + .6 * sin(a * 7.0) < -.1: continue
 		t.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(.75, 1.2)), Vector3(x, h, z)))
@@ -60,10 +60,10 @@ func batit(sol: Node3D, bati: Node3D, arbre: ShaderMaterial) -> void:
 func _met(n: String, me: Mesh, m: Material, p: Vector3) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.name = n; mi.mesh = me; mi.material_override = m; mi.position = p; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); return mi
 
-func _semis(n: String, me: Mesh, m: Material, t: Array[Transform3D], _loin: float, c: Color, ombre := false) -> MultiMeshInstance3D:
+func _semis(n: String, me: Mesh, m: Material, t: Array[Transform3D], loin: float, c: Color, ombre := false) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = me; mm.instance_count = t.size()
 	for i in t.size(): mm.set_instance_transform(i, t[i]); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, Color(fposmod(i * .377, 1.0), c.g, c.b))
-	var mi := MultiMeshInstance3D.new(); mi.name = n; mi.multimesh = mm; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ombre else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); return mi
+	var mi := MultiMeshInstance3D.new(); mi.name = n; mi.multimesh = mm; mi.visibility_range_end = loin; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ombre else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); return mi
 
 func _cylindre(p: Vector3, r: float, h: float) -> void:
 	if not has_node("Corps"): var b := StaticBody3D.new(); b.name = "Corps"; b.collision_layer = 1; b.collision_mask = 0; add_child(b)

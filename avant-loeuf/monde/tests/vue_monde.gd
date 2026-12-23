@@ -27,6 +27,10 @@ const VUES := {
 	"sol_midi": [12.5, Vector3(4.5, .55, 5.2), Vector3(3.2, 0, 3.0), 60],
 	"fleurs": [9.0, Vector3(6, .5, 14), Vector3(3, .2, 11), 60],
 	"gros_plan": [9.0, Vector3(6, .28, 13), Vector3(5, .06, 12.2), 60],
+	"buisson": [11.0, Vector3(-14.2, .55, -11.3), Vector3(-15.8, .75, -13), 60],
+	"tronc": [11.0, Vector3(1.2, .5, -33.9), Vector3(4.6, .9, -36.6), 60],
+	"sous_bois": [15.0, Vector3(-12, .8, -92), Vector3(-20, 1.1, -103), 62],
+	"etang_midi": [12.0, Vector3(-53.5, .7, 93), Vector3(-68, -.4, 89), 62],
 	"cloture": [12.5, Vector3(0, .8, 7), Vector3(13, .6, 2), 60],
 	"puits": [16.5, Vector3(23, 1.0, -15), Vector3(27, .8, -19), 60],
 }

@@ -69,8 +69,9 @@ func _process(dt: float) -> void:
 		_tour = ciel.tour; var l: Dictionary = ciel.lampe_ciel; 
 		for k in _verts: k.set_shader_parameter("l_dir", l["dir"]); k.set_shader_parameter("l_dir_c", l["direct"]); k.set_shader_parameter("l_haut", l["haut"]); k.set_shader_parameter("l_cote", l["cote"]); k.set_shader_parameter("l_bas", l["bas"])
 		decor.lumiere(l, _dedans)
-		terrain.mat.set_shader_parameter("rebond", (l["haut"] + l["cote"]) * .16 * Vector3(1.10, .98, .80) + l["direct"] * .10 + Vector3(.018, .024, .036))
-		bati.mat.set_shader_parameter("rebond", ((l["haut"] + l["cote"]) * .46 + l["direct"] * .24) * Vector3(1.12, .98, .78) + Vector3(.045, .060, .088))
+		var dd: Vector3 = l["direct"]; dd = dd.lerp(Vector3.ONE * (dd.x + dd.y + dd.z) / 3.0, .55)     # dedans, le soleil bas a déjà rebondi : moins orange
+		terrain.mat.set_shader_parameter("rebond", (l["haut"] + l["cote"]) * .16 * Vector3(1.10, .98, .80) + dd * .10 + Vector3(.018, .024, .036))
+		bati.mat.set_shader_parameter("rebond", ((l["haut"] + l["cote"]) * .46 + dd * .34) * Vector3(1.12, .98, .78) + Vector3(.045, .060, .088))
 
 static func _couvert(p: Vector3) -> float:
 	if absf(p.x) < 3.05 and absf(p.z) < 2.05: return 1.0 if p.y > .55 and p.y < 3.2 else (.85 if p.y <= .55 else 0.0)
@@ -124,5 +125,5 @@ func marcheur(p: Vector3) -> void:
 
 func qualite(n: int) -> void:
 	n = clampi(n, 0, 3)
-	semis.qualite(n); arbres.qualite(n); terrain.finesse = [2.4, 3.0, 3.6, 5.0][n]; terrain.mat.set_shader_parameter("fin", 0.0 if n == 0 else 1.0); terrain._oeil = Vector3(1e9, 0, 0)
+	semis.qualite(n); arbres.qualite(n); terrain.finesse = [2.1, 2.3, 2.7, 4.2][n]; terrain.mat.set_shader_parameter("fin", 0.0 if n == 0 else 1.0); terrain._oeil = Vector3(1e9, 0, 0)
 	bati.qualite(n)

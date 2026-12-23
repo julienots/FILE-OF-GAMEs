@@ -28,5 +28,5 @@ void fragment() {
 	vec2 dx = dFdx(uv) * vec2(1020.0, 768.0), dy = dFdy(uv) * vec2(1020.0, 768.0);
 	vec4 c = texture(image, uv);
 	if (c.a * (1.0 + max(0.5 * log2(max(dot(dx, dx), dot(dy, dy))), 0.0) * 0.12) < 0.46) discard;
-	ALBEDO = c.rgb * lum;
+	ALBEDO = c.rgb * lum * vec3(0.87, 1.02, 1.0);
 }

@@ -27,11 +27,11 @@ VERT = [(.180, .215, .062), (.215, .235, .075), (.155, .195, .056), (.260, .250,
 def touffe(n, nb, ray, w, seg, pli=(.15, .75), sec=.22, h=(.55, 1.0)):
 	m = Me(n)
 	for k in range(nb):
-		a = 2.4 * k + u(-.4, .4); r = ray * math.sqrt((k + .5) / nb); c = np.array(VERT[int(R.integers(5))]) if u(0, 1) > sec else np.array(SEC); m.lame((r * math.cos(a), 0, r * math.sin(a)), a + u(-1, 1), u(*h), w * u(.8, 1.25), u(*pli), c * .55, c * V(1.32, 1.26, 1.15), seg, tw=u(-.6, .6))
+		a = 2.4 * k + u(-.4, .4); r = ray * math.sqrt((k + .5) / nb); c = np.array(VERT[int(R.integers(5))]) if u(0, 1) > sec else np.array(SEC); m.lame((r * math.cos(a), 0, r * math.sin(a)), a + u(-1, 1), u(*h), w * u(.8, 1.25), u(*pli), c * .74, c * V(1.36, 1.30, 1.18), seg, tw=u(-.6, .6))
 touffe('touffe_a', 6, .11, .0066, 2); touffe('touffe_b', 4, .17, .0175, 2, sec=.24); touffe('touffe_c', 10, .42, .054, 1, sec=.26); touffe('touffe_d', 9, 1.0, .17, 1, sec=.26)
 # Gazon court entre les grands brins : des triangles simples
 for n, nb, ray, w in (('touffe_a', 15, .17, .0066), ('touffe_b', 10, .24, .0165)):
-	for k in range(nb): a = 2.4 * k + u(-.5, .5); r = ray * math.sqrt((k + .5) / nb); c = np.array(VERT[int(R.integers(5))]) if u(0, 1) > .28 else np.array(SEC); M[n].lame((r * math.cos(a), 0, r * math.sin(a)), a + u(-1.5, 1.5), u(.22, .55), w * u(.8, 1.3), u(.3, 1.1), c * .55, c * V(1.3, 1.24, 1.15), 1, tw=u(-1, 1))
+	for k in range(nb): a = 2.4 * k + u(-.5, .5); r = ray * math.sqrt((k + .5) / nb); c = np.array(VERT[int(R.integers(5))]) if u(0, 1) > .28 else np.array(SEC); M[n].lame((r * math.cos(a), 0, r * math.sin(a)), a + u(-1.5, 1.5), u(.22, .55), w * u(.8, 1.3), u(.3, 1.1), c * .74, c * V(1.34, 1.28, 1.18), 1, tw=u(-1, 1))
 # Graminées montées en épi (hauteur 1)
 m = Me('graminee')
 for k in range(4):
@@ -44,12 +44,17 @@ def rosette(m, n, L, w, c0, c1, lev=.35):
 	for k in range(n):
 		a = 2 * math.pi * k / n + u(-.25, .25); l = L * u(.75, 1.1); d = V(math.cos(a), 0, math.sin(a)); c = V(-d[2], 0, d[0]); H = l * lev * u(.7, 1.2); p1 = d * l * .6 + V(0, H, 0); p2 = d * l + V(0, H * .8, 0); hi = tuple(np.array(c1) * 1.2)
 		nl = d * .3 + V(0, 1, 0); m.poly([V(0, .003, 0), p1 + c * w * .5, p1 - c * w * .5], [c0, c1, tuple(np.array(c1) * .85)], nl, [.1, .5, .5]); m.poly([p1 + c * w * .5, p2, p1 - c * w * .5], [c1, hi, tuple(np.array(c1) * .85)], nl + d * .3, [.5, .7, .5])
-def corolle(m, o, n, r, c, cn, k=8, coupe=.0, rn=.25, cc=(.75, .48, .03), dome=0):
+def corolle(m, o, n, r, c, cn, k=8, coupe=.0, rn=.25, cc=(.75, .48, .03), dome=0, ligule=0):
 	o = V(*o); n = nor(V(*n)); a = nor(np.cross(n, V(.2, .1, 1))); b = np.cross(n, a)
-	for i in range(k):
+	for i in range(k if ligule else 0):   # ligules étroites à bout rond autour d'un coeur bombé
+		t = 2 * math.pi * i / k; e = a * math.cos(t) + b * math.sin(t); g = np.cross(n, e); l = r * (1 + .10 * math.sin(i * 2.4)); w = r * .19; z = n * r * (.05 + .07 * math.sin(i * 1.7)); m.poly([o + e * r * .2 - g * w * .5, o + e * l * .8 - g * w + z, o + e * l + z, o + e * l * .8 + g * w + z, o + e * r * .2 + g * w * .5], [cn, c, c, c, cn], n + V(0, .5, 0), 1)
+	for i in range(0 if ligule else k):
 		t0, t1 = 2 * math.pi * (i + .08) / k, 2 * math.pi * (i + .92) / k; q = lambda t, rr: o + (a * math.cos(t) + b * math.sin(t)) * rr; m.poly([q((t0 + t1) / 2, r * rn * .6), q(t0, r * .92) + n * coupe * r, q((t0 + t1) / 2, r) + n * coupe * r * 1.1, q(t1, r * .92) + n * coupe * r], [cn, c, c, c], n + V(0, .5, 0), 1)
 	if dome:
 		for i in range(k): t = 2 * math.pi * (i + .5) / k; e = a * math.cos(t) + b * math.sin(t); g = a * math.cos(t + .5) + b * math.sin(t + .5); h = a * math.cos(t - .5) + b * math.sin(t - .5); m.poly([o + n * r * .5 + e * r * .15, o + n * r * .42 + h * r * .62, o + n * r * .30 + e * r * .80, o + n * r * .42 + g * r * .62], [cc, c, c, c], n + e * .7, 1)
+	if ligule:
+		for i in range(6): t = i * math.pi / 3; e = (a * math.cos(t) + b * math.sin(t)) * r * rn; f = (a * math.cos(t + math.pi / 3) + b * math.sin(t + math.pi / 3)) * r * rn; m.poly([o + n * r * .30, o + e + n * r * .10, o + f + n * r * .10], [cc, tuple(np.array(cc) * .75), tuple(np.array(cc) * .75)], n + e / r, 1)
+		return
 	m.poly([o + n * (.003 + r * .5 * dome) + (a * math.cos(t) + b * math.sin(t)) * r * rn for t in np.arange(6) * math.pi / 3], [cc] * 6, n, 1)
 def tige(m, p, q, w, c):
 	p, q = V(*p), V(*q); k = V(1, 0, .3) * w / 2; mi = (p + q) / 2 + V(.008, 0, .006); m.poly([p - k, p + k, mi + k, mi - k], [c] * 4, (0, 1, .5), [0, 0, .5, .5]); m.poly([mi - k, mi + k, q + k * .8, q - k * .8], [c] * 4, (0, 1, .5), [.5, .5, 1, 1])
@@ -59,17 +64,17 @@ for h, x, z in ((.13, .01, .02), (.09, -.03, .0), (.16, .02, -.03)): tige(m, (0,
 m = Me('aigrette'); rosette(m, 7, .10, .020, (.10, .15, .040), (.155, .215, .055)); tige(m, (0, 0, 0), (.015, .21, .01), .0045, (.20, .19, .10))
 for k in range(12): a = 2.4 * k; y = 1 - 2 * (k + .5) / 12; r = math.sqrt(1 - y * y); d = V(r * math.cos(a), y, r * math.sin(a)); c = nor(np.cross(d, V(.1, 1, .2))); o = V(.015, .225, .01); m.poly([o + d * .021 + c * .0085, o + d * .021 - c * .0085, o + d * .004], [(.80, .79, .74), (.80, .79, .74), (.4, .36, .28)], d + V(0, .6, 0), 1)
 m = Me('paquerette'); rosette(m, 7, .04, .013, (.10, .15, .040), (.155, .215, .055), .2)
-for k in range(4): a = 1.6 * k + u(-.3, .3); h = u(.05, .10); x, z = .035 * math.cos(a), .035 * math.sin(a); tige(m, (0, 0, 0), (x, h, z), .0035, (.12, .16, .05)); corolle(m, (x, h, z), (x * 6, 1, z * 6), .0125, (.88, .87, .84), (.85, .84, .80), 9, .1, .38)
+for k in range(4): a = 1.6 * k + u(-.3, .3); h = u(.05, .10); x, z = .035 * math.cos(a), .035 * math.sin(a); tige(m, (0, 0, 0), (x, h, z), .0035, (.12, .16, .05)); corolle(m, (x, h, z), (x * 4, 1, z * 4), .0135, (.84, .83, .79), (.70, .70, .60), 13, .04, .36, (.80, .52, .03), 0, 1)
 m = Me('bouton_or')
 for k in range(4): a = 1.7 * k; h = u(.22, .42); x, z = .09 * math.cos(a), .09 * math.sin(a); tige(m, (x * .2, 0, z * .2), (x, h, z), .004, (.10, .14, .04)); corolle(m, (x, h, z), (x * 2, 1, z * 2), .014, (.88, .62, .02), (.80, .50, .01), 5, .5, .3, (.6, .5, .05))
 rosette(m, 6, .09, .024, (.10, .15, .040), (.155, .215, .055), .8)
-m = Me('ortie')   # touffe d'orties : tiges droites, feuilles dentées opposées en croix
-for k in range(4):
-	a = 1.7 * k + u(-.3, .3); r = u(.03, .13); h = u(.55, .95); p = V(r * math.cos(a), 0, r * math.sin(a)); q = p * 1.7 + V(0, h, 0); w = V(.003, 0, .001); C = (.13, .15, .05); m.poly([p - w, p + w, q + w * .4, q - w * .4], [C] * 4, (0, 1, .4), [0, 0, 1, 1])
-	for i in range(6):
-		t = .26 + .74 * i / 5.5; o = p + (q - p) * min(t, 1); L = .105 * (1.15 - t) + .028
+m = Me('ortie')   # touffe d'orties : tiges droites, étages serrés de feuilles pointues opposées en croix
+for k in range(3):
+	a = 2.1 * k + u(-.3, .3); r = u(.03, .10); h = u(.55, .95); p = V(r * math.cos(a), 0, r * math.sin(a)); q = p * 1.8 + V(0, h, 0); w = V(.003, 0, .001); C = (.16, .19, .07); m.poly([p - w, p + w, q + w * .4, q - w * .4], [C] * 4, (0, 1, .4), [.2, .2, 1, 1])
+	for i in range(9):
+		t = .16 + .84 * i / 8; o = p + (q - p) * t; L = .135 * (1.12 - t) ** .8 + .018
 		for sg in (0, math.pi):
-			b = a + (i % 2) * 1.57 + sg + u(-.2, .2); d = V(math.cos(b), u(-.45, -.1), math.sin(b)); s = V(-d[2], 0, d[0]) * L * .30; g = u(.8, 1.15); c0, c1 = (.055 * g, .095 * g, .028 * g), (.115 * g, .175 * g, .048 * g); mi = o + d * L * .38 + V(0, L * .10, 0); m.poly([o, mi + s, o + d * L, mi - s], [c0, c1, c1, tuple(np.array(c1) * .8)], d * .25 + V(0, 1, 0), [t * .9, t, t, t])
+			b = a + (i % 2) * 1.57 + sg + u(-.25, .25); d = V(math.cos(b), u(-.55, -.15) + .5 * t, math.sin(b)); s = V(-d[2], 0, d[0]) * L * .27; g = u(.85, 1.15); c0, c1 = (.10 * g, .16 * g, .05 * g), (.19 * g, .275 * g, .085 * g); mi = o + d * L * .40 + V(0, L * .10, 0); e = o + d * L - V(0, L * .12, 0); f = .45 + .55 * t; m.poly([o, mi + s, e, mi - s], [c0, c1, c1, tuple(np.array(c1) * .82)], d * .25 + V(0, 1, 0), [f, f, f, f])
 m = Me('trefle')
 for k in range(16):
 	a, r = 2.4 * k, .13 * math.sqrt((k + .5) / 16); x, z = r * math.cos(a), r * math.sin(a); h = u(.035, .07); m.poly([(x * .9, 0, z * .9), (x + .0015, h, z), (x - .0015, h, z)], [(.10, .13, .04)] * 3, (0, 1, 0), [0, .3, .3]); f = u(0, 2)

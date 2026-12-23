@@ -53,33 +53,32 @@ class M:
 		a, b = V(*a), V(*b); L = np.linalg.norm(b - a); B = base(b - a, face)
 		if teinte is None: g = u(.80, 1.12); teinte = (g * u(.97, 1.03), g, g * u(.96, 1.03))
 		w, e, r = larg / 2, ep / 2, min(arrond, ep * .3, larg * .3)
-		sec = [(-w + r, e), (w - r, e), (w, e - r), (w, -e + r), (w - r, -e), (-w + r, -e), (-w, -e + r), (-w, e - r)]
-		n = max(1, round(L / seg)) if seg else 1; ech = ECH[couche]
+		sec = [(-w, -e), (-w, e - r), (-w + r, e), (w - r, e), (w, e - r), (w, -e)]     # chanfreins du côté vu seulement
+		n = max(1, round(L / seg / 1.35)) if seg else 1; ech = ECH[couche]
 		if couche in LAMES:
 			q = LAMES[couche]; x0, x1 = q[int(R.integers(len(q))) if lame is None else lame % len(q)]; x0, x1 = x0 / 1024, x1 / 1024; dv = u(0, 1)
 			if u(0, 1) < .5: x0, x1 = x1, x0
 			us = lambda x: x0 + (x1 - x0) * min(max((x + w) / (2 * w), 0), 1)
 		else: x0 = u(0, 1); dv = u(0, 1); us = lambda x: x0 + x / ech
 		dl = u(-1, 1) * bh; ph = u(0, 3); jx, jz = u(-1, 1) * bh * .6, u(-1, 1) * bh
-		def pt(i, x, z):
-			t = i / n; y = t * L
-			if i == n: y += coupe[0] * (1 - (x + w) / (2 * w)) + coupe[1] * (x + w) / (2 * w)
-			if i == 0: y += coupe0[0] * (1 - (x + w) / (2 * w)) + coupe0[1] * (x + w) / (2 * w)
+		def pt(t, x, z):
+			y = t * L
+			if t == 1: y += coupe[0] * (1 - (x + w) / (2 * w)) + coupe[1] * (x + w) / (2 * w)
+			if t == 0: y += coupe0[0] * (1 - (x + w) / (2 * w)) + coupe0[1] * (x + w) / (2 * w)
 			cb = math.sin(t * math.pi + ph * .2) * bh * .5 * math.sin(ph)
 			return a + B @ V(x + jx * t, y, z + cb + jz * (t - .3)), y
-		# Pourtour de la section : chaque pan suit sa lame, les chanfreins prennent le bord.
-		per = [us(-w + r), us(w - r), us(w), us(w * .82), us(w * .82), us(-w * .82), us(-w * .82), us(-w)]
-		for i in range(n):
-			for k in range(8):
-				(xa, za), (xb, zb) = sec[k], sec[(k + 1) % 8]
-				P = [pt(i, xa, za), pt(i, xb, zb), pt(i + 1, xb, zb), pt(i + 1, xa, za)]
-				ua, ub = (us(xa), us(xb)) if k in (0, 4) else ((us(w * .98), us(w * .7)) if k in (1, 2, 3) else (us(-w * .98), us(-w * .7)))
-				T = [(ua, 1 - (P[0][1] / ech + dv)), (ub, 1 - (P[1][1] / ech + dv)), (ub, 1 - (P[2][1] / ech + dv)), (ua, 1 - (P[3][1] / ech + dv))]
-				q = [p for p, _ in P]; te = teinte if k == 0 or k == 4 else tuple(v * (1.12 if k in (1, 7) else .82) for v in teinte)
-				s.face(q, T, couche, te, [crasse(p) for p in q] if callable(crasse) else crasse)
-		for i, o in ((0, 1), (n, 0)):
-			q = [pt(i, *c)[0] for c in (sec if i else sec[::-1])]; T = [(us(c[0]) , dv + c[1] / ech * .5) for c in (sec if i else sec[::-1])]
-			s.face(q, T, couche, tuple(v * .62 for v in teinte), .3)
+		# Pans : flanc, chanfrein, face, chanfrein, flanc, dos. La face suit la longueur de près, le dos de loin.
+		fin = r > .0015 and larg > .03
+		for k, (ka, kb, uv, te_, nk) in enumerate(((0, 1, (-w * .7, -w * .98), .86, 1), (1, 2, (-w * .98, -w + r), 1.12, n), (2, 3, None, 1., n), (3, 4, (w - r, w * .98), 1.12, n), (4, 5, (w * .98, w * .7), .86, 1), (5, 0, None, .95, max(1, n // 2)))):
+			if not fin and k in (1, 3): continue
+			(xa, za), (xb, zb) = sec[ka], sec[kb]
+			if not fin: za, zb = max(za, e - r) if za > 0 else za, max(zb, e - r) if zb > 0 else zb; xa, xb = (-w if xa < 0 else w), (-w if xb < 0 else w)
+			ua, ub = (us(xa), us(xb)) if uv is None else (us(uv[0]), us(uv[1])); te = tuple(v * te_ for v in teinte)
+			for i in range(nk):
+				P = [pt(i / nk, xa, za), pt(i / nk, xb, zb), pt((i + 1) / nk, xb, zb), pt((i + 1) / nk, xa, za)]; T = [(q, 1 - (P[l][1] / ech + dv)) for l, q in enumerate((ua, ub, ub, ua))]
+				q = [p for p, _ in P]; s.face(q, T, couche, te, [crasse(p) for p in q] if callable(crasse) else crasse)
+		for t, S in ((0, ((-w, e), (-w, -e), (w, -e), (w, e))), (1, ((w, e), (w, -e), (-w, -e), (-w, e)))):
+			s.face([pt(t, *c)[0] for c in S], [(us(c[0]), dv + c[1] / ech * .5) for c in S], couche, tuple(v * .62 for v in teinte), .3)
 	def boite(s, c, t, couche, B=None, teinte=(1, 1, 1), crasse=0., ech=None, faces='xXyYzZ'):
 		"""Boîte à texture en mètres (pierre, dalle)."""
 		c, t = V(*c), V(*t) / 2; B = np.eye(3) if B is None else B; e = ech or ECH[couche]; ox, oy = u(0, 1), u(0, 1)
@@ -94,29 +93,21 @@ class M:
 		for x in (-1, 1):
 			for y in (-1, 1):
 				for z in (-1, 1): G[x, y, z] = V(x, y, z) * t * (1 + np.array([u(-usure, usure) for _ in range(3)]))
-		def co(k, ax):  # sommet du coin k pour la face d'axe ax
-			p = G[k].copy(); 
-			for i in range(3):
-				if i != ax: p[i] -= k[i] * r
+		def co(k, ax):  # sommet du coin k pour la face d'axe ax : seules les arêtes debout sont rognées
+			p = G[k].copy(); i = 2 - ax
+			if usure > .05: p[i] -= k[i] * r
 			return p
 		uvp = lambda p, ax: ((p[(ax + 1) % 3] if ax != 1 else p[0]) / e + ox, -(p[1] if ax != 1 else p[2]) / e + oy) if ax != 0 else (p[2] / e + ox, -p[1] / e + oy)
 		def f(P, ax, te=1.):
 			P = [np.asarray(p) for p in P]; n = np.cross(P[1] - P[0], P[2] - P[0])
 			if np.dot(n, sum(P)) < 0: P = P[::-1]
 			s.face([c + B @ p for p in P], [uvp(p, ax) for p in P], couche, tuple(v * te for v in teinte), crasse)
-		for ax in range(3):
-			o, q = [i for i in range(3) if i != ax]
-			for sg in (-1, 1):
-				K = []
-				for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)): k = [0, 0, 0]; k[ax] = sg; k[o] = a; k[q] = b; K.append(tuple(k))
-				f([co(k, ax) for k in K], ax)
-			for a in (-1, 1):
-				for b in (-1, 1):
-					k0, k1 = [0, 0, 0], [0, 0, 0]; k0[ax], k1[ax] = -1, 1; k0[o] = k1[o] = a; k0[q] = k1[q] = b; k0, k1 = tuple(k0), tuple(k1)
-					f([co(k0, o), co(k1, o), co(k1, q), co(k0, q)], o, 1.1)
-		for x in (-1, 1):
-			for y in (-1, 1):
-				for z in (-1, 1): f([co((x, y, z), 0), co((x, y, z), 1), co((x, y, z), 2)], 0, 1.05)
+		c4 = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+		for sg in (-1, 1): f([co(k, 0) for k in ((sg, -1, -1), (sg, -1, 1), (sg, 1, 1), (sg, 1, -1))], 0); f([co(k, 2) for k in ((-1, -1, sg), (1, -1, sg), (1, 1, sg), (-1, 1, sg))], 2)
+		if usure > .05:
+			for a_, b_ in c4: f([co((a_, -1, b_), 0), co((a_, 1, b_), 0), co((a_, 1, b_), 2), co((a_, -1, b_), 2)], 0, 1.1)
+			f([q for a_, b_ in c4 for q in ((co((a_, 1, b_), 0), co((a_, 1, b_), 2)) if a_ * b_ > 0 else (co((a_, 1, b_), 2), co((a_, 1, b_), 0)))], 1, 1.05)
+		else: f([G[a_, 1, b_] for a_, b_ in c4], 1, 1.05)
 	def tube(s, pts, ray, couche, seg=8, teinte=(1, 1, 1), crasse=0., bouts=True, ech=None, bout=None, facettes=False):
 		pts = [V(*p) for p in pts]; ray = ray if hasattr(ray, '__len__') else [ray] * len(pts); e = ech or ECH[couche]
 		tr = max(1, round(2 * math.pi * max(ray) / e)) if couche != FER else 1; ox, oy = u(0, 1), u(0, 1); y = 0; C = []
@@ -130,6 +121,7 @@ class M:
 				q = [C[i][k], C[i][k + 1], C[i + 1][k + 1], C[i + 1][k]]; s.face([a[0] for a in q], [a[2] for a in q], couche, teinte, crasse, None if facettes else [a[1] for a in q])
 		if bouts:
 			for i, sg in ((0, -1), (len(pts) - 1, 1)):
+				if bouts == 'haut' and i == 0: continue
 				q = [a[0] for a in C[i][:-1]]; q = q if sg > 0 else q[::-1]; T = [(.5 + .47 * math.cos(2 * math.pi * k / seg), .5 + .47 * math.sin(2 * math.pi * k / seg)) for k in range(seg)]
 				s.face(q, T, couche if bout is None else bout, teinte if bout is None else (1, 1, 1), crasse)
 	def tour(s, c, prof, couche, seg=20, teinte=(1, 1, 1), crasse=0., ech=None, lisse=True):
@@ -163,14 +155,14 @@ class M:
 		n = nor(V(*n)); a = nor(np.cross(n, V(.3, 1, .2))); b = np.cross(n, a); p = V(*p) + n * .0012
 		s.face([p + (a * math.cos(t) + b * math.sin(t)) * r for t in np.arange(5) * 2 * math.pi / 5], [(.3 + .01 * k, .3) for k in range(5)], FER, (.55, .55, .6), 0)
 
-def tole(m, o, ul, vl, nx, ny, W=.90, L=1.6, couche=TOLE, amp=.011, teinte=None, seg=4):
+def tole(m, o, ul, vl, nx, ny, W=.90, L=1.6, couche=TOLE, amp=.011, teinte=None, seg=3):
 	"""Couverture en feuilles de tôle ondulée : o coin bas gauche, ul sens de la largeur, vl vers le faîte. Vraies ondes, recouvrements, feuilles un peu de travers."""
 	ul, vl = nor(ul), nor(vl); n = np.cross(ul, vl); P = 1.8 / 16; on = round(W / P)
 	for j in range(ny):
 		for i in range(nx):
 			if teinte is None: g = u(.78, 1.08); te = (g, g * u(.96, 1), g * u(.92, 1))
 			else: te = teinte
-			a = u(-.006, .006); du, dv, dz = nor(ul + vl * a), nor(vl - ul * a), .008 + .016 * j + .006 * (i % 2) + u(0, .004); q = V(*o) + ul * (i * (W - P * .7)) + vl * (j * (L - .14) + u(-.02, .02)) + n * dz; x0 = u(0, 1); y0 = u(0, 1); v2 = [0, .5, 1]
+			a = u(-.006, .006); du, dv, dz = nor(ul + vl * a), nor(vl - ul * a), .008 + .016 * j + .006 * (i % 2) + u(0, .004); q = V(*o) + ul * (i * (W - P * .7)) + vl * (j * (L - .14) + u(-.02, .02)) + n * dz; x0 = u(0, 1); y0 = u(0, 1); v2 = [0, 1]
 			fl = u(-.01, .012)
 			def pt(k, t):
 				x = k / seg * P; ph = 2 * math.pi * k / seg; return q + du * x + dv * (t * L) + n * (amp * math.sin(ph) + fl * math.sin(t * math.pi)), nor(n - du * amp * 2 * math.pi / P * math.cos(ph))
@@ -190,7 +182,7 @@ def tuiles(m, o, ul, vl, larg, haut, teinte=(1, 1, 1), pureau=.325, ep=.03, seg=
 			T = [(x0 / 2.6 + dx, -v0 + .004), (x1 / 2.6 + dx, -v0 + .004), (x1 / 2.6 + dx, -v0 - .121), (x0 / 2.6 + dx, -v0 - .121)]; m.face([A, B_, C, D], T, TUILE, te, cr)
 			m.face([A - n * (ep + .004), B_ - n * (ep + .004), B_, A], [T[0], T[1], (T[1][0], T[1][1] - .012), (T[0][0], T[0][1] - .012)], TUILE, tuple(t * .7 for t in te), .3)
 
-def mur(m, a, b, h0, h1, ep, couche, trous=(), pas=.55, teinte=(1, 1, 1), pignon=None, crasse=None, bosses=.012, retour=PIERRE):
+def mur(m, a, b, h0, h1, ep, couche, trous=(), pas=.55, teinte=(1, 1, 1), pignon=None, crasse=None, bosses=.012, retour=PIERRE, dos=True):
 	"""Mur de a à b (x, z), face extérieure à droite de la marche a->b… normale = (dz, -dx). Trous (s0, s1, y0, y1). pignon(s) = hauteur du haut."""
 	a, b = V(a[0], 0, a[1]), V(b[0], 0, b[1]); L = np.linalg.norm(b - a); d = (b - a) / L; n = V(-d[2], 0, d[0]); e = ECH[couche]; ox = u(0, 1)
 	S = sorted(set([0, L] + [t for h in trous for t in h[:2]])); S = [x for p, q in zip(S, S[1:]) for x in np.linspace(p, q, max(1, round((q - p) / pas)) + 1)[:-1]] + [L]
@@ -207,7 +199,7 @@ def mur(m, a, b, h0, h1, ep, couche, trous=(), pas=.55, teinte=(1, 1, 1), pignon
 				t0, t1 = pignon(x0), pignon(x1)
 				if y0 >= max(t0, t1): continue
 				ya0, ya1, yb0, yb1 = min(y0, t0), min(y1, t0), min(y0, t1), min(y1, t1)
-			for f in (1, -1):
+			for f in ((1, -1) if dos else (1,)):
 				q = [(x0, ya0), (x1, yb0), (x1, yb1), (x0, ya1)]; q = q if f > 0 else q[::-1]; pts = [P(x, y, f) for x, y in q]
 				m.face(pts, [((x * f) / e + ox, -y / e) for x, y in q], couche, teinte, [cr(p) for p in pts], [n * f] * 4)
 	for h in trous:   # tableaux
@@ -365,8 +357,8 @@ def poulailler():
 	for k in range(4): m.planche((N0 + NW * k + (.02 if k else -.0), SOLP + .09, -1.31), (N0 + NW * k + (.02 if k else 0), SOLP + .19, -1.31), (0, 0, 1), .05, .03, SOMBRE, seg=0)
 	for k in range(4):
 		cx, cz = N0 + NW * (k + .5), -1.70; f = lambda x, z: NY + .012 + .085 * min(1, (math.hypot((x - cx) / .24, (z - cz) / .21)) ** 2) + .018 * fb(x * 14, z * 14, k) - (.09 if max(abs(x - cx) / .255, abs(z - cz) / .235) > 1 else 0)
-		L.nappe(cx - .25, cx + .25, cz - .225, cz + .225, .05, f, PAILLE, (1.04, 1, .92), .05, ech=.8)
-		for _ in range(60 if not VITE else 12): x, z = cx + u(-.23, .23), cz + u(-.2, .22); L.brin((x, f(x, z) + .004, z), math.atan2(z - cz, x - cx) + 1.57 + u(-.7, .7), u(.07, .2), tilt=u(-.05, .25))
+		L.nappe(cx - .25, cx + .25, cz - .225, cz + .225, .075, f, PAILLE, (1.04, 1, .92), .05, ech=.8)
+		for _ in range(42 if not VITE else 12): x, z = cx + u(-.23, .23), cz + u(-.2, .22); L.brin((x, f(x, z) + .004, z), math.atan2(z - cz, x - cx) + 1.57 + u(-.7, .7), u(.07, .2), tilt=u(-.05, .25))
 		PTS['nid_%d' % (k + 1)] = [cx, NY + .03, cz]
 	# Perchoir : échelle inclinée, quatre barres rondes
 	B4 = [(SOLP + .42, -.55), (SOLP + .80, -.95), (SOLP + 1.17, -1.35), (SOLP + 1.52, -1.74)]; PTS['perchoir'] = []
@@ -377,15 +369,15 @@ def poulailler():
 	# Mangeoire suspendue
 	f = V(-.25, SOLP + .13, .62); G = (.95, .95, .95)
 	m.tour(f, [(.0, 0), (.185, .0), (.20, .012), (.205, .055), (.198, .057), (.192, .018), (.10, .02)], TOLE, 18, G, .2, ech=1.2); m.tour(f, [(.118, .035), (.118, .36), (.125, .365), (.118, .372), (.0, .43)], ROUILLE, 16, (.75, .75, .75), .15, ech=1.2)
-	L.nappe(f[0] - .2, f[0] + .2, f[2] - .2, f[2] + .2, .05, lambda x, z: f[1] + (.040 + .006 * fb(x * 30, z * 30) if math.hypot(x - f[0], z - f[2]) < .19 else -.02), PAILLE, (.9, .68, .38), .1, ech=.25, garde=lambda x, z: f[1] + .0)
+	L.nappe(f[0] - .2, f[0] + .2, f[2] - .2, f[2] + .2, .08, lambda x, z: f[1] + (.040 + .006 * fb(x * 30, z * 30) if math.hypot(x - f[0], z - f[2]) < .19 else -.02), PAILLE, (.9, .68, .38), .1, ech=.25, garde=lambda x, z: f[1] + .0)
 	m.tube([f + V(0, .42, 0), V(-.25, EAVE - .06, .62)], .005, JUTE, 4, (.6, .55, .45)); m.planche((-1.2, EAVE - .02, .62), (1.2, EAVE - .02, .62), (0, 1, 0), .06, .05, SOMBRE); boite_col('mangeoire', f + V(0, .2, 0), (.27, .42, .27))
 	# Litière : nappe bosselée qui plonge sous le plancher là où il est nu, et brins en relief
 	def lit(x, z):
 		e = max(min((3 - abs(x)) / .25, 1), 0) ; h = -.012 + .050 * (fb(x * 1.3 + 3, z * 1.3, 11) + .35) + .012 * fb(x * 9, z * 9, 14) + .035 * math.exp(-((2 - abs(z)) / .28) ** 2) + .03 * math.exp(-((3 - abs(x)) / .3) ** 2)
 		h -= .05 * math.exp(-(((x - 1.88) / .5) ** 2 + ((z - 1.6) / .5) ** 2)) + .035 * math.exp(-(((x + 1.19) / .3) ** 2 + ((z - 1.6) / .5) ** 2))
 		return SOLP + max(min(h, .075), -.006)
-	L.nappe(-2.97, 2.97, -1.97, 1.97, .11 if not VITE else .3, lit, PAILLE, (.92, .88, .82), lambda p: .22 + .3 * max(0, fb(p[0] * 1.7, p[2] * 1.7, 21)), garde=lambda x, z: SOLP - .001)
-	for _ in range(1500 if not VITE else 150):
+	L.nappe(-2.97, 2.97, -1.97, 1.97, .16 if not VITE else .3, lit, PAILLE, (.92, .88, .82), lambda p: .22 + .3 * max(0, fb(p[0] * 1.7, p[2] * 1.7, 21)), garde=lambda x, z: SOLP - .001)
+	for _ in range(1050 if not VITE else 150):
 		x, z = u(-2.95, 2.95), u(-1.95, 1.95); h = max(lit(x, z), SOLP) + u(.002, .012); L.brin((x, h, z), u(0, 6.28), u(.05, .22), tilt=u(-.04, .10) + (u(0, .5) if u(0, 1) < .08 else 0))
 	for _ in range(160 if not VITE else 20): t = u(0, 1); q = r0 + (r1 - r0) * t; L.brin(q + V(u(-.18, .18), .012, 0) + rn * .014, u(0, 6.28), u(.05, .14), normale=rn, tilt=0 if u(0, 1) < .7 else -.45)
 	# Toile d'araignée, corde, vieille lanterne au clou : la vie
@@ -393,26 +385,28 @@ def poulailler():
 	PTS['graine'] = [.35, 0, -.75]
 
 # ------------------------------------------------------------------ outils communs
-def botte(m, c, ang=0., t=(.92, .36, .46), tilt=0.):
+def botte(m, c, ang=0., t=(.92, .36, .46), tilt=0., vu=('x', 'X', 'Y', 'z', 'Z')):
 	"""Botte de foin rectangulaire : flancs bombés, deux ficelles, brins qui dépassent."""
 	B = rot((0, 1, 0), ang) @ rot((1, 0, 0), tilt); c = V(*c); h = V(*t) / 2; g = u(.85, 1.12); te = (g * 1.08, g, g * .82); s = int(R.integers(99))
+	coul = [(k, sg) for k, q in enumerate('xyz') for sg, l in ((-1, q), (1, q.upper())) if l in vu]
 	for ax in range(3):
-		a, b = [(2, 1), (0, 2), (0, 1)][ax]; na, nb = max(2, round(t[a] / .23)), max(1, round(t[b] / .2))
+		a, b = [(2, 1), (0, 2), (0, 1)][ax]; na, nb = max(2, round(t[a] / .31)), max(1, round(t[b] / .3))
 		for sg in (-1, 1):
+			if (ax, sg) not in coul: continue
 			def P(i, j):
 				q = np.zeros(3); q[a], q[b] = (2 * i / na - 1), (2 * j / nb - 1); q[ax] = sg; d = np.zeros(3); d[ax] = sg * (.014 * (1 - q[a] ** 4) * (1 - q[b] ** 4) + .010 * fb(q[0] * 3 + s, q[1] * 3 + q[2] * 4, s)); r = 1 - .03 * (abs(q[a]) > .99) * (abs(q[b]) > .99); return c + B @ (q * h * r + d), ((q[a] * h[a]) / .9 + s * .37, (q[b] * h[b]) / .9 + s * .11)
 			for i in range(na):
 				for j in range(nb):
 					Q = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]; m.face([p[0] for p in Q], [p[1] for p in Q], FOIN if ax != 0 else PAILLE, te, .1)
-	for x in (-.22, .22): e = [(x * t[0] / .92, sy * (h[1] + .008), sz * (h[2] + .008)) for sy, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]; m.tube([c + B @ V(*p) for p in e], .004, JUTE, 4, (.95, .5, .25), bouts=False)
-	for _ in range(16 if not VITE else 2):
-		n = V(u(-1, 1), u(-.3, 1), u(-1, 1)); k = int(np.argmax(np.abs(n / h))); q = V(u(-1, 1), u(-1, 1), u(-1, 1)) * h; q[k] = math.copysign(h[k], n[k]); nn = np.zeros(3); nn[k] = math.copysign(1, n[k]); m.brin(c + B @ q, u(0, 6.28), u(.06, .16), tilt=u(-.3, .6), normale=B @ nn)
+	for x in (-.22, .22) if len(coul) > 1 or 'Y' in vu else (): e = [(x * t[0] / .92, sy * (h[1] + .008), sz * (h[2] + .008)) for sy, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]; m.tube([c + B @ V(*p) for p in e], .005, JUTE, 3, (.95, .5, .25), bouts=False)
+	for _ in range(2 * len(coul) if not VITE else 1):
+		n = V(u(-1, 1), u(-.3, 1), u(-1, 1)); k, sg = coul[int(R.integers(len(coul)))]; q = V(u(-1, 1), u(-1, 1), u(-1, 1)) * h; q[k] = sg * h[k]; nn = np.zeros(3); nn[k] = sg; m.brin(c + B @ q, u(0, 6.28), u(.06, .16), tilt=u(-.3, .6), normale=B @ nn)
 def simple(m, a, b, face, larg, ep, couche, teinte, crasse, coupe=(0, 0), lame=None):
 	"""Planche allégée (4 pans, sans chanfrein) pour les grandes façades."""
 	a, b = V(*a), V(*b); L = np.linalg.norm(b - a); B = base(b - a, face); q = LAMES[couche]; x0, x1 = q[int(R.integers(len(q))) if lame is None else lame % len(q)]; x0, x1 = x0 / 1024, x1 / 1024; e = ECH[couche]; dv = u(0, 1); n = max(1, round(L / 1.3)); w = larg / 2
-	for i in range(n):
-		y0, y1 = L * i / n, L * (i + 1) / n; k0, k1 = (coupe if i == n - 1 else (0, 0)); z = lambda y: 0
-		for (xa, za, ua), (xb, zb, ub), t in (((-w, ep / 2, x0), (w, ep / 2, x1), 1), ((w, ep / 2, x1), (w, -ep / 2, x1 - .01), .7), ((w, -ep / 2, x1), (-w, -ep / 2, x0), .9), ((-w, -ep / 2, x0 + .01), (-w, ep / 2, x0), .7)):
+	for (xa, za, ua), (xb, zb, ub), t, nk in (((-w, ep / 2, x0), (w, ep / 2, x1), 1, n), ((w, ep / 2, x1), (w, -ep / 2, x1 - .01), .7, 1), ((w, -ep / 2, x1), (-w, -ep / 2, x0), .9, 1), ((-w, -ep / 2, x0 + .01), (-w, ep / 2, x0), .7, 1)):
+		for i in range(nk):
+			y0, y1 = L * i / nk, L * (i + 1) / nk; k0, k1 = (coupe if i == nk - 1 else (0, 0))
 			ca = lambda x: k0 * (1 - (x + w) / (2 * w)) + k1 * (x + w) / (2 * w); P = [a + B @ V(xa, y0, za), a + B @ V(xb, y0, zb), a + B @ V(xb, y1 + ca(xb), zb), a + B @ V(xa, y1 + ca(xa), za)]
 			m.face(P, [(ua, 1 - (y0 / e + dv)), (ub, 1 - (y0 / e + dv)), (ub, 1 - (y1 / e + dv)), (ua, 1 - (y1 / e + dv))], couche, tuple(v * t for v in teinte), [crasse(p) for p in P])
 
@@ -434,10 +428,10 @@ def baie(m, vit, c, dx, n, w, h, volets=(1.0, 1.0), ep=.5, nx=2, ny=3, linteau=T
 def maison():
 	m = M('maison'); vit = M('vitres_maison', False); X0, X1, Z0, Z1, E = 30., 38., -15., -1., 3.25; T = .88; F = E + 4.25 * T; ep = .5; x0, x1, z0, z1 = X0 + ep / 2, X1 - ep / 2, Z0 + ep / 2, Z1 - ep / 2; LL = z1 - z0
 	s = lambda z: z - z0; W = [(-12.6, 1.05, 1.35), (-10.4, 1.05, 1.35), (-5.6, 1.05, 1.35), (-3.3, 1.05, 1.35)]; H = 1.65
-	mur(m, (x0, z0), (x0, z1), -.35, E, ep, CREPI, [(s(z) - w / 2, s(z) + w / 2, H - h / 2, H + h / 2) for z, w, h in W] + [(s(-8.55), s(-7.45), -.35, 2.18)], .6)
-	mur(m, (x1, z1), (x1, z0), -.35, E, ep, CREPI, [(3.3, 4.4, H - .67, H + .68), (8.8, 9.9, H - .67, H + .68)], .7)
+	mur(m, (x0, z0), (x0, z1), -.35, E, ep, CREPI, [(s(z) - w / 2, s(z) + w / 2, H - h / 2, H + h / 2) for z, w, h in W] + [(s(-8.55), s(-7.45), -.35, 2.18)], .95, dos=False)
+	mur(m, (x1, z1), (x1, z0), -.35, E, ep, CREPI, [(3.3, 4.4, H - .67, H + .68), (8.8, 9.9, H - .67, H + .68)], 1.1, dos=False)
 	lar = x1 - x0; pg = lambda t: E + (min(t, lar - t) + ep / 2) * T
-	mur(m, (x0, z1), (x1, z1), -.35, E, ep, CREPI, [(1.6, 2.7, H - .67, H + .68), (3.45, 4.05, 4.45, 5.25)], .7, pignon=pg); mur(m, (x1, z0), (x0, z0), -.35, E, ep, CREPI, [(4.8, 5.8, H - .67, H + .68), (3.45, 4.05, 4.45, 5.25)], .7, pignon=pg)
+	mur(m, (x0, z1), (x1, z1), -.35, E, ep, CREPI, [(1.6, 2.7, H - .67, H + .68), (3.45, 4.05, 4.45, 5.25)], 1.1, pignon=pg, dos=False); mur(m, (x1, z0), (x0, z0), -.35, E, ep, CREPI, [(4.8, 5.8, H - .67, H + .68), (3.45, 4.05, 4.45, 5.25)], 1.1, pignon=pg, dos=False)
 	vo = [(1, 1), (1, .93), (.96, 1), (1, .72)]
 	for (z, w, h), v in zip(W, vo): baie(m, vit, (x0, H, z), (0, 0, 1), (-1, 0, 0), w, h, v)
 	for t in (3.85, 9.35): baie(m, vit, (x1, H, z1 - t), (0, 0, -1), (1, 0, 0), 1.1, 1.35, (1, 1))
@@ -488,7 +482,7 @@ def grange():
 	def pan(o, dx, n, L, trous, haut):
 		o, dx, n = V(*o), V(*dx), V(*n); x = 0
 		while x < L - .03:
-			w = min(u(.17, .24), L - x); w = L - x if L - x - w < .09 else w; c = x + w / 2; g = u(.70, 1.18); te = (g * 1.06, g, g * u(.88, .98)); y0 = S + .05 + u(-.02, .02)
+			w = min(u(.17, .24), L - x); w = L - x if L - x - w < .09 else w; c = x + w / 2; g = u(.70, 1.18); g *= 1.45; te = (g * 1.04, g, g * u(.90, .98)); y0 = S + .05 + u(-.02, .02)
 			for h in trous:
 				if h[0] < c < h[1]: y0 = h[2] if h[2] > y0 else y0
 			p = o + dx * c; hg, hd = haut(o + dx * x), haut(o + dx * (x + w)); hm = (hg + hd) / 2; B = base((0, 1, 0), n); sg = np.dot(B[:, 0], dx) > 0; cp = (hg - hm, hd - hm) if sg else (hd - hm, hg - hm); z = u(-.006, .006)
@@ -530,11 +524,13 @@ def grange():
 	def pile(x0_, z0_, nx, nz, H, y0=0., ang=0.):
 		for j in range(H):
 			for i in range(nx - (j // 2)):
-				for k in range(nz - (j % 3 == 2)): botte(f, (x0_ + .96 * i + .48 * (j % 2) * .4, y0 + .18 + .365 * j, z0_ + .49 * k + u(-.02, .02)), ang + u(-.05, .05))
+				for k in range(nz - (j % 3 == 2)):     # seules les faces du dehors
+					bi, bk = i == nx - (j // 2) - 1, k == nz - (j % 3 == 2) - 1; vu = ''.join(l for l, o in (('x', i == 0), ('X', bi), ('z', k == 0), ('Z', bk), ('Y', j == H - 1 or i == 0 or bi or (bk and j % 3 == 1))) if o)
+					if vu: botte(f, (x0_ + .96 * i + .48 * (j % 2) * .4, y0 + .18 + .365 * j, z0_ + .49 * k + u(-.02, .02)), ang + u(-.05, .05), vu=vu)
 		boite_col('bottes', (x0_ + .96 * (nx - 1) / 2, y0 + .365 * H / 2, z0_ + .49 * (nz - 1) / 2), (.96 * nx, .365 * H, .49 * nz))
 	pile(13.2, -42.1, 3, 6, 6); pile(13.2, -38.9, 2, 4, 3); pile(24.0, -42.0, 4, 6, 3, 2.57); pile(24.6, -36.4, 3, 2, 3); botte(f, (17.2, .18, -36.0), .7); botte(f, (17.0, .19, -34.6), -.4); botte(f, (22.0, .22, -39.0), 1.9, tilt=.3); boite_col('botte', (17.2, .18, -36.0), (.92, .36, .46), rot((0, 1, 0), .7)); boite_col('botte', (17.0, .19, -34.6), (.92, .36, .46), rot((0, 1, 0), -.4)); boite_col('botte', (22, .2, -39), (.92, .4, .46), rot((0, 1, 0), 1.9))
 	f.nappe(12.6, 27.4, -42.4, -33.6, .5, lambda x, z: -.05 + .10 * (fb(x * .6, z * .6, 31) + .45), PAILLE, (.95, .9, .82), .2); 
-	for _ in range(500 if not VITE else 30): x, z = u(13, 27), u(-42, -32); f.brin((x, .06 + .06 * fb(x * .6, z * .6, 31), z), u(0, 6.28), u(.08, .25), tilt=u(0, .25))
+	for _ in range(260 if not VITE else 30): x, z = u(13, 27), u(-42, -32); f.brin((x, .06 + .06 * fb(x * .6, z * .6, 31), z), u(0, 6.28), u(.08, .25), tilt=u(0, .25))
 	PTS['grange'] = [20, 0, -34.5]
 
 def cloture():
@@ -549,7 +545,7 @@ def cloture():
 		for i, x in enumerate(S):
 			h = u(1.24, 1.44); p = a + d * x + V(0, -.3, 0); q = a + d * (x + u(-.05, .05)) + n * u(-.05, .05) + V(0, h, 0); r = u(.036, .052); ang = u(0, 1)
 			if not (trou and x in trou): pass
-			m.tube([p + (q - p) * t + V(u(-.006, .006), 0, u(-.006, .006)) for t in (0, .2, .45, .75, 1)], [r * 1.05, r * 1.02, r, r * .95, r * .88], GRIS, 8, (u(.85, 1.1),) * 3, .15, ech=.55, bout=BOUT); T.append((q, h))
+			m.tube([p + (q - p) * t + V(u(-.006, .006), 0, u(-.006, .006)) for t in (0, .5, 1)], [r * 1.05, r, r * .88], GRIS, 6, (u(.85, 1.1),) * 3, .15, ech=.55, bout=BOUT, bouts='haut'); T.append((q, h))
 			if i % 4 == 0 and 0 < i < len(S) - 1: m.tube([a + d * (x + .7) - n * .02 + V(0, -.1, 0), a + d * (x + .03) + V(0, h * .8, 0)], .03, GRIS, 6, (.9, .88, .85), .2, ech=.5, bout=BOUT)
 		def panneau(s0, s1, y0, y1, nx, ny, ph):
 			def P(i, j): x = s0 + (s1 - s0) * i / nx; y = y0 + (y1 - y0) * j / ny; bd = min(i, nx - i) / nx * 2; return a + d * x + n * (.045 + .035 * bd * fb(x * 1.3, y * 2 + ph, 9)) + V(0, y + (-.05 * bd * (j / ny) ** 2) + .02 * fb(x * 2, ph, 3) * bd, 0)
@@ -577,7 +573,7 @@ def cloture():
 	t = M('planche_trou'); [t.planche((-.40, y, 0), (.40, y + d, 0), (0, 0, -1), .185, .022, GRIS, None, .4, seg=.25, bh=.012) for y, d in ((.10, .02), (.31, -.025))]; t.planche((-.27, .0, .02), (-.27, .42, .02), (0, 0, 1), .06, .02, GRIS, seg=0); t.planche((.29, .0, .02), (.28, .42, .02), (0, 0, 1), .06, .02, GRIS, seg=0)
 
 def cour():
-	m = M('cour'); eau = M('eaux', False)
+	m = M('puits'); eau = M('eaux', False)
 	# Puits
 	P = V(27, 0, -19); 
 	for k in range(5):
@@ -592,6 +588,7 @@ def cour():
 	boite_col('puits', P + V(0, .45, 0), (1.55, 1.1, 1.55)); boite_col('puits', P + V(0, .45, 0), (1.55, 1.1, 1.55), rot((0, 1, 0), math.pi / 4)); PTS['puits'] = [27, 0, -17.6]
 	# Auge de pierre au puits
 	c = V(25.3, .18, -20.2); [m.pierre(c + V(*q), t, PIERRE, usure=.02, crasse=.3) for q, t in (((0, 0, .27), (1.5, .5, .12)), ((0, 0, -.27), (1.5, .5, .12)), ((-.69, 0, 0), (.12, .5, .44)), ((.69, 0, 0), (.12, .5, .44)))]; eau.face([c + V(*q) for q in ((-.64, .15, .22), (.64, .15, .22), (.64, .15, -.22), (-.64, .15, -.22))], [(0, 0)] * 4, 0); boite_col('auge', c, (1.5, .5, .66))
+	m = M('cour')
 	# Mangeoire de la cour : auge de planches et son grain
 	c = V(3.5, 0, 5.5); B = rot((0, 1, 0), .25); m.place(c, B)
 	m.planche((-.75, .065, 0), (.75, .065, 0), (0, 1, 0), .17, .02, GRIS, None, .3)
@@ -609,17 +606,19 @@ def cour():
 		boite_col('fumier', c + V((x0 + x1) / 2, .45, (z0 + z1) / 2), (max(abs(x1 - x0), .06), .95, max(abs(z1 - z0), .06)))
 	h = lambda x, z: -.06 + .78 * max(0, 1 - ((x - 10.6) / 1.62) ** 4) * max(0, 1 - max(0, (z + 8.6) / 2.4) ** 1.6) * (1 + .16 * fb(x * 1.6, z * 1.6, 41)) + .05 * fb(x * 6, z * 6, 44)
 	m.nappe(9.12, 12.08, -8.98, -6.0, .12, h, FOIN, (.42, .33, .26), lambda p: .45 + .4 * max(0, fb(p[0] * 2, p[2] * 2, 45)), ech=.7); boite_col('fumier', (10.6, .22, -8.1), (2.9, .5, 1.7)); boite_col('fumier', (10.6, .10, -7.0), (2.6, .42, 1.2), rot((1, 0, 0), .42)); PTS['fumier'] = [10.6, 0, -5.9]
-	for _ in range(220 if not VITE else 20): x, z = u(9.2, 12), u(-8.9, -6.0); m.brin((x, h(x, z) + .005, z), u(0, 6.28), u(.06, .2), tilt=u(-.1, .4), teinte=(lambda g: (g, g * .85, g * .6))(u(.4, .9)))
+	for _ in range(110 if not VITE else 20): x, z = u(9.2, 12), u(-8.9, -6.0); m.brin((x, h(x, z) + .005, z), u(0, 6.28), u(.06, .2), tilt=u(-.1, .4), teinte=(lambda g: (g, g * .85, g * .6))(u(.4, .9)))
+	m = M('bois')
 	# Tas de bois contre le pignon nord de la maison
 	for j in range(8):
 		for i in range(22 - (j % 2)):
 			if u(0, 1) < .03 + (.4 if j == 7 else 0): continue
 			x = 31.6 + .17 * i + .085 * (j % 2); y = .10 + .148 * j; r = u(.066, .086); a = u(-.03, .03); L = u(.42, .50)
-			m.tube([(x, y, -15.42 - L + u(-.03, .03)), (x + a * .3, y, -15.42 + .0)], [r, r * u(.92, 1)], ECORCE, 7, (u(1.6, 2.4),) * 3, .1, bout=BOUT)
+			m.tube([(x, y, -15.42 - L + u(-.03, .03)), (x + a * .3, y, -15.42 + .0)], [r, r * u(.92, 1)], ECORCE, 6, (u(1.6, 2.4),) * 3, .1, bout=BOUT)
 	for x in (31.4, 35.45): m.planche((x, -.1, -15.65), (x, 1.5, -15.65), (0, 0, -1), .09, .09, SOMBRE)
 	boite_col('bois', (33.4, .6, -15.67), (4.2, 1.3, .6)); tole(m, V(35.75, 1.42, -16.25), (-1, 0, 0), (0, .22, 1), 5, 1, .9, 1.05)
 	for k in range(6): a = u(0, 3); r = u(.06, .09); c = V(u(29.6, 31), r * .9, u(-17.4, -16.3)); m.tube([c, c + V(math.cos(a), 0, math.sin(a)) * .45], r, ECORCE, 7, (1.9, 1.9, 1.9), .2, bout=BOUT)
 	m.tube([(30.4, -.05, -15.9), (30.4, .52, -15.9)], [.24, .22], ECORCE, 14, (1.7, 1.7, 1.7), .3, bout=BOUT); boite_col('billot', (30.4, .25, -15.9), (.4, .56, .4))
+	m = M('charrette')
 	# Charrette
 	c = V(11.0, 0, -27.0); B = rot((0, 1, 0), .5); m.place(c, B); 
 	for s in (-1, 1):
@@ -636,8 +635,9 @@ def cour():
 		for z in (-1.0, 0, 1.05): m.planche((s * .665, .02, z), (s * .69, .55, z), (s, 0, 0), .06, .04, SOMBRE, seg=0)
 	for y in (.18, .40): m.planche((-.62, y, -1.14), (.62, y, -1.14), (0, 0, -1), .17, .024, GRIS, None, .15)
 	hh = lambda x, z: .06 + .42 * max(0, 1 - (x / .72) ** 4) * max(0, 1 - ((z + .1) / 1.25) ** 4) * (1 + .3 * fb(x * 3, z * 3, 51)); m.nappe(-.6, .6, -1.1, 1.15, .15, hh, FOIN, (1.1, 1, .82), .1)
-	for _ in range(160 if not VITE else 10): x, z = u(-.62, .62), u(-1.1, 1.15); m.brin((x, hh(x, z), z), u(0, 6.28), u(.1, .28), tilt=u(-.4, .5))
+	for _ in range(90 if not VITE else 10): x, z = u(-.62, .62), u(-1.1, 1.15); m.brin((x, hh(x, z), z), u(0, 6.28), u(.1, .28), tilt=u(-.4, .5))
 	m.place((0, 0, 0)); boite_col('charrette', c + V(0, .75, 0), (1.9, .9, 2.4), B)
+	m = M('abords')
 	# Corde à linge
 	for z in (4.2, 9.6): m.planche((34, -.3, z), (34 + .02, 2.05, z), (1, 0, 0), .09, .09, GRIS, None, .2); m.planche((33.5, 1.95, z), (34.5, 1.95, z), (0, 0, 1), .07, .06, GRIS); boite_col('poteau', (34, .9, z), (.1, 2.2, .1))
 	l = M('linge', False); 
@@ -652,7 +652,7 @@ def cour():
 	# Muret de pierres sèches le long de la cour, au nord-est
 	for k in range(26):
 		x = 29.2; z = -30.5 + .42 * k; H = 3 - (k in (3, 11, 12)) - 2 * (k > 23)
-		for j in range(H): m.pierre((x + u(-.03, .03), .08 + .2 * j, z + .2 * (j % 2) + u(-.02, .02)), (u(.34, .42), .205, u(.38, .46)), PIERRE, rot((0, 1, 0), u(-.08, .08)), crasse=.5 - .2 * j, usure=.08)
+		for j in range(H): m.pierre((x + u(-.03, .03), .08 + .2 * j, z + .2 * (j % 2) + u(-.02, .02)), (u(.34, .42), .205, u(.38, .46)), PIERRE, rot((0, 1, 0), u(-.08, .08)), crasse=.5 - .2 * j, usure=.05)
 	boite_col('muret', (29.2, .25, -25.4), (.42, .75, 10.6))
 
 def isoles():
@@ -679,7 +679,7 @@ def eclaire():
 	k = len(T_); T_ += [(-200, -.03, -200), (200, -.03, -200), (200, -.03, 200), (-200, -.03, 200)]; F_ += [(k, k + 2, k + 1), (k, k + 3, k + 2)]; sol = {len(F_) - 1, len(F_) - 2}
 	arbre = BVHTree.FromPolygons(T_, F_); N = 14 if VITE else 56; g = (1 + 5 ** .5) / 2; i = np.arange(N) + .5; r = np.sqrt(i / N); a = 2 * np.pi * i / g; D = np.stack([r * np.cos(a), r * np.sin(a), np.sqrt(1 - r * r)], 1)
 	for n, m in TOUS.items():
-		o = V(*{'porte': PTS.get('porte_pos', [0, 0, 0]), 'trappe': PTS.get('trappe_pos', [0, 0, 0]), 'portail': PTS.get('portail_pos', [0, 0, 0]), 'planche_trou': [-11.41, 0, -10.1]}.get(n, [0, 0, 0])); m.a = np.ones(len(m.p))
+		o = V(*{'porte': PTS.get('porte_pos', [0, 0, 0]), 'trappe': PTS.get('trappe_pos', [0, 0, 0]), 'portail': PTS.get('portail_pos', [0, 0, 0]), 'planche_trou': [-11.41, 0, -10.1], **{q: [-120, 0, -120] for q in ('poteau_electrique', 'piquet', 'balle_ronde')}}.get(n, [0, 0, 0])); m.a = np.ones(len(m.p))
 		if not m.ao: continue
 		cache = {}
 		for j, (p, nn) in enumerate(zip(m.p, m.n)):
