@@ -7,7 +7,8 @@ lin = lambda h: tuple((c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4
 # matière : couleur, métal, rugosité, peinture, lueur
 MAT = {"feur": ("6a0a06", 0, .12, 0, .22), "alu": ("a9adb2", .45, .34, 0, 0), "optique": ("c9d3da", .8, .08, 0, .10), "plastique": ("0d0e10", 0, .62, 0, 0), "ambref": ("5a3a08", 0, .3, 0, .06), "vertf": ("0b3a1a", 0, .3, 0, .06), "vertp": ("1d3b2c", .3, .45, 0, 0), "paint": ("ffffff", .35, .30, 1, 0), "glass": ("0b1016", .1, .06, 0, 0), "gom": ("101012", 0, .9, 0, 0), "chrome": ("b8bcc0", 1, .22, 0, 0), "noir": ("17191c", .2, .55, 0, 0), "acier": ("6a6f76", 1, .42, 0, 0), "acierf": ("33373c", 1, .5, 0, 0),
  "phare": ("fff4d8", 0, .3, 0, 1.), "feu": ("ff2a18", 0, .3, 0, .8), "rouge": ("a5261c", .2, .5, 0, 0), "kaki": ("4d5340", .3, .62, 0, 0), "kakif": ("363b2e", .3, .7, 0, 0), "beton": ("8d8a84", 0, .92, 0, 0), "bois": ("4a3626", 0, .9, 0, 0), "rouille": ("6b3a22", .5, .85, 0, 0),
- "ambre": ("ff9a3c", 0, .4, 0, 1.), "bleu": ("5ad0ff", 0, .3, 0, 1.), "blanc": ("d9d9d4", .1, .5, 0, 0), "or": ("d8a23c", .9, .35, 0, 0), "solaire": ("142a5c", .6, .2, 0, 0), "jaune": ("d8a21c", .2, .5, 0, 0), "neige": ("e4e9f0", 0, .8, 0, 0), "ardoise": ("2b2e36", 0, .85, 0, 0), "platre": ("a59a88", 0, .95, 0, 0), "fenetre": ("ffbe6a", 0, .5, 0, .7), "croix": ("c8372a", 0, .6, 0, .35)}
+ "planche": ("8c6f4e", 0, .85, 0, 0), "tuile": ("86543f", 0, .82, 0, 0), "pierre": ("8b8272", 0, .92, 0, 0), "volet": ("35566b", 0, .7, 0, 0), "paille": ("a39064", 0, .95, 0, 0), "vertt": ("24562a", .25, .4, 0, 0), "toile": ("b5aa90", 0, .92, 0, 0), "onde": ("2c5f68", 0, .06, 0, 0), "granit": ("9a968d", 0, .55, 0, 0), "terre": ("3a2a1c", 0, .95, 0, 0), "coque": ("e6e4dc", .05, .3, 0, 0), "voilure": ("ece6d6", 0, .8, 0, 0), "ambre": ("ff9a3c", 0, .4, 0, 1.), "bleu": ("5ad0ff", 0, .3, 0, 1.), "blanc": ("d9d9d4", .1, .5, 0, 0), "or": ("d8a23c", .9, .35, 0, 0), "solaire": ("142a5c", .6, .2, 0, 0), "jaune": ("d8a21c", .2, .5, 0, 0), "neige": ("e4e9f0", 0, .8, 0, 0), "ardoise": ("2b2e36", 0, .85, 0, 0), "platre": ("a59a88", 0, .95, 0, 0), "fenetre": ("ffbe6a", 0, .5, 0, .7), "croix": ("c8372a", 0, .6, 0, .35)}
+VIF = False  # arêtes vives au-delà de 43° (objets de campagne)
 class K:
     def __init__(s): s.p = []
     def obj(s, bm, mat, M=None, bevel=0, seg=2, smooth=True, sub=0):
@@ -16,7 +17,7 @@ class K:
         bpy.context.view_layer.objects.active = o; o.select_set(True)
         if bevel: m = o.modifiers.new("b", "BEVEL"); m.width = bevel; m.segments = seg; m.limit_method = "ANGLE"; m.angle_limit = .6; bpy.ops.object.modifier_apply(modifier="b")
         if sub: m = o.modifiers.new("s", "SUBSURF"); m.levels = sub; bpy.ops.object.modifier_apply(modifier="s")
-        o.data.polygons.foreach_set("use_smooth", [smooth] * len(o.data.polygons)); o.select_set(False); s.p.append((o, mat)); return o
+        o.data.polygons.foreach_set("use_smooth", [smooth] * len(o.data.polygons)); VIF and smooth and o.data.set_sharp_from_angle(angle=.75); o.select_set(False); s.p.append((o, mat)); return o
     def box(s, c, d, mat, bevel=.02, rot=(0, 0, 0), taper=None, seg=2):
         bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
         if taper:
@@ -279,8 +280,184 @@ def sapin(k):
     for i in range(6):
         n = 22; bm = bmesh.new(); z = 1.4 + i * 1.35; R = 2.5 * (1 - i / 6.6); top = bm.verts.new((0, 0, z + 2.1)); ring = [bm.verts.new((math.cos(a) * R * q, math.sin(a) * R * q, z - (.35 if j % 2 else .0) + r.uniform(-.12, .12))) for j, a in enumerate(np.arange(n) * 2 * math.pi / n) for q in ((1.12 if j % 2 else .74),)]; c = bm.verts.new((0, 0, z + .5)); [bm.faces.new((top, ring[j], ring[(j + 1) % n])) for j in range(n)]; [bm.faces.new((c, ring[(j + 1) % n], ring[j])) for j in range(n)]; k.obj(bm, "paint", smooth=False)
 ALL = [n for n, f in list(globals().items()) if callable(f) and getattr(f, "__code__", None) and f.__code__.co_varnames[:1] == ("k",) and (f.__code__.co_argcount == 1 or n.startswith("voiture"))]
+# --- Campagne, places et rivages
+def _revol(k, prof, mat, n=32):
+    """Révolution autour de z, prof = (rayon, hauteur) de bas en haut côté visible ; arêtes vives gardées."""
+    bm = bmesh.new(); A = np.arange(n) * 2 * math.pi / n; ri = lambda q: [bm.verts.new((q[0] * math.cos(a), q[0] * math.sin(a), q[1])) for a in A]; av = None; bas = None
+    for p, q in zip(prof, prof[1:]):
+        an = math.atan2(q[1] - p[1], q[0] - p[0]); b = bas if av is not None and abs((an - av + math.pi) % (2 * math.pi) - math.pi) < .7 else ri(p); h = ri(q); [bm.faces.new((b[i], b[(i + 1) % n], h[(i + 1) % n], h[i])) for i in range(n)]; av, bas = an, h
+    return k.obj(bm, mat)
+def _pan(k, P, ep, mat):
+    """Plaque épaisse : quadrilatère P (4 points) décalé de ep vers le bas."""
+    bm = bmesh.new(); P = [Vector(p) for p in P]; n = (P[1] - P[0]).cross(P[2] - P[0]).normalized() * ep; a = [bm.verts.new(p) for p in P]; b = [bm.verts.new(p - n) for p in P]; bm.faces.new(a); bm.faces.new(b[::-1]); [bm.faces.new((a[i], b[i], b[(i + 1) % 4], a[(i + 1) % 4])) for i in range(4)]; bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); return k.obj(bm, mat, smooth=False)
+def _toit(k, L, W, z, h, mat, deb=.45, ep=.14, c=(0, 0)):
+    """Toit à deux pentes, faîtage selon y."""
+    x, y = c; q = deb * h / (W / 2)
+    for s in (-1, 1): P = [(x, y - L / 2 - deb, z + h), (x, y + L / 2 + deb, z + h), (x + s * (W / 2 + deb), y + L / 2 + deb, z - q), (x + s * (W / 2 + deb), y - L / 2 - deb, z - q)]; _pan(k, P if s < 0 else P[::-1], -ep if s < 0 else -ep, mat)
+    k.cyl((x, y - L / 2 - deb, z + h + .08), (x, y + L / 2 + deb, z + h + .08), .13, mat, n=8)
+def _pignon(k, W, z, h, y, mat, x=0):
+    bm = bmesh.new(); bm.faces.new([bm.verts.new((x + a, y, b)) for a, b in ((-W / 2, z), (W / 2, z), (0, z + h))]); k.obj(bm, mat, smooth=False); bm = bmesh.new(); bm.faces.new([bm.verts.new((x + a, y, b)) for a, b in ((0, z + h), (W / 2, z), (-W / 2, z))]); k.obj(bm, mat, smooth=False)
+def _baie(k, c, w, h, ax, sg, volets=True):
+    """Fenêtre : encadrement, vitrage en retrait, croisillon, volets, appui. ax 0 : mur face à x, 1 : face à y."""
+    x, y, z = c; P = lambda u, d, v: (x + sg * d, y + u, z + v) if ax == 0 else (x + u, y + sg * d, z + v); D = lambda u, d, v: (d, u, v) if ax == 0 else (u, d, v)
+    k.box(P(0, .02, 0), D(w, .05, h), "fenetre", .005); [k.box(P(s * w / 2, .05, 0), D(.10, .14, h + .2), "pierre", .01) for s in (-1, 1)]; k.box(P(0, .06, h / 2 + .06), D(w + .3, .16, .16), "pierre", .01); k.box(P(0, .10, -h / 2 - .06), D(w + .34, .26, .09), "pierre", .01); k.box(P(0, .06, 0), D(.05, .05, h), "blanc", .004); k.box(P(0, .06, h * .12), D(w, .05, .045), "blanc", .004)
+    if volets: [k.box(P(s * (w / 2 + .10 + w * .27), .06, 0), D(w * .5, .05, h + .06), "volet", .01) for s in (-1, 1)]
+def _logis(k, L, W, H, h, c=(0, 0), porte=1):
+    x, y = c; k.box((x, y, H / 2 - .3), (W, L, H + .6), "platre", .03); k.box((x, y, .1), (W + .14, L + .14, .9), "pierre", .04); [_pignon(k, W, H, h, y + s * L / 2, "platre", x) for s in (-1, 1)]; _toit(k, L, W, H, h, "tuile", .5, .16, c); [k.box((x + a * W / 2, y + b * L / 2, H / 2), (.34, .34, H), "pierre", .03) for a in (-1, 1) for b in (-1, 1)]
+    k.box((x + W * .18, y + L * .28, H + h * .78), (.75, .75, 1.9), "pierre", .04); k.box((x + W * .18, y + L * .28, H + h * .78 + .98), (.92, .92, .12), "tuile", .02); [k.cyl((x + W * .18, y + L * .28 + d, H + h * .78 + 1), (x + W * .18, y + L * .28 + d, H + h * .78 + 1.35), .12, "tuile", .10, 10) for d in (-.18, .18)]
+def ferme(k):
+    _logis(k, 11., 7.2, 5.4, 3.0)
+    for y in (-3.7, 0, 3.7):
+        _baie(k, (3.6, y, 4.15), .95, 1.2, 0, 1); _baie(k, (-3.6, y, 4.15), .95, 1.2, 0, -1)
+        if y: _baie(k, (3.6, y, 1.55), 1., 1.4, 0, 1)
+        _baie(k, (-3.6, y, 1.55), 1., 1.4, 0, -1)
+    k.box((3.63, 0, 1.15), (.08, 1.1, 2.2), "volet", .02); k.box((3.68, 0, 2.36), (.16, 1.5, .22), "pierre", .02); [k.box((3.7, s * .65, 1.1), (.2, .2, 2.3), "pierre", .02) for s in (-1, 1)]; k.box((4.05, 0, .1), (.9, 1.9, .3), "pierre", .04); _pan(k, [(3.6, -1.2, 2.95), (3.6, 1.2, 2.95), (4.7, 1.2, 2.6), (4.7, -1.2, 2.6)], .1, "tuile"); [k.beam((3.65, s * 1.05, 2.1), (4.5, s * 1.05, 2.6), .08, "bois") for s in (-1, 1)]
+    _baie(k, (0, -5.5, 4.2), .9, 1.1, 1, -1); _baie(k, (0, -5.5, 6.6), .6, .7, 1, -1, False); _baie(k, (0, 5.5, 4.2), .9, 1.1, 1, 1)
+    # appentis
+    k.box((-.6, 7.4, 1.25), (5.2, 3.8, 2.7), "pierre", .04); _pan(k, [(-3.5, 5.5, 3.9), (2.3, 5.5, 3.9), (2.3, 9.7, 2.6), (-3.5, 9.7, 2.6)], .14, "tuile"); k.box((2.02, 7.4, 1.05), (.08, 1.9, 2.1), "bois", .02)
+    [k.cyl((3.72, s * 5.35, .2), (3.72, s * 5.35, 5.3), .05, "acierf", n=8) for s in (-1, 1)]; [k.cyl((s * 4.08, -6, 5.02), (s * 4.08, 6, 5.02), .08, "acierf", n=8) for s in (-1, 1)]
+def logis(k):
+    _logis(k, 8.4, 6.6, 3.1, 2.9)
+    for y in (-2.6, 2.6): _baie(k, (3.3, y, 1.65), 1., 1.25, 0, 1); _baie(k, (-3.3, y, 1.65), 1., 1.25, 0, -1)
+    k.box((3.33, .1, 1.1), (.08, 1., 2.1), "bois", .02); k.box((3.38, .1, 2.28), (.16, 1.4, .2), "pierre", .02); k.box((3.7, .1, .08), (.8, 1.6, .24), "pierre", .03); _baie(k, (0, -4.2, 3.7), .85, 1., 1, -1); _baie(k, (0, 4.2, 3.7), .85, 1., 1, 1)
+    for y in (-1.8, 1.8): # lucarnes
+        k.box((2.2, y, 4.35), (1.5, 1.2, 1.3), "platre", .02); k.box((2.97, y, 4.4), (.05, .75, .85), "fenetre", .005); _pan(k, [(1.0, y, 5.55), (3.2, y, 5.55), (3.2, y - .85, 4.95), (1.0, y - .85, 4.95)][::-1], .08, "tuile"); _pan(k, [(1.0, y, 5.55), (3.2, y, 5.55), (3.2, y + .85, 4.95), (1.0, y + .85, 4.95)], .08, "tuile")
+    k.cyl((3.35, -4.05, .2), (3.35, -4.05, 3.), .045, "acierf", n=8)
+def grange(k):
+    W, L = 11., 18.; k.box((0, 0, .3), (W + .2, L + .2, .9), "pierre", .05); k.box((0, 0, 2.7), (W, L, 4.6), "bois", .03)
+    for s in (-1, 1):
+        y = s * L / 2; bm = bmesh.new(); P = [(-5.5, 5.), (5.5, 5.), (3.9, 7.7), (0, 9.4), (-3.9, 7.7)]; bm.faces.new([bm.verts.new((a, y, b)) for a, b in (P if s < 0 else P[::-1])]); k.obj(bm, "bois", smooth=False)
+        k.box((0, y + s * .06, 2.4), (4.6, .1, 4.2), "bois", .02); [k.box((a, y + s * .13, 2.4), (.18, .08, 4.3), "blanc", .01) for a in (-2.3, 0, 2.3)]; [k.box((0, y + s * .13, z), (4.7, .08, .18), "blanc", .01) for z in (.35, 2.4, 4.5)]; [k.beam((a, y + s * .13, .4), (a + 2.2, y + s * .13, 2.35), .13, "blanc") for a in (-2.2, 0)]; [k.beam((a + 2.2, y + s * .13, 2.45), (a, y + s * .13, 4.45), .13, "blanc") for a in (-2.2, 0)]; k.box((0, y + s * .06, 6.9), (1.5, .1, 1.5), "noir", .02); [k.beam((a, y + s * .1, 6.1), (a, y + s * .1, 7.7), .14, "blanc") for a in (-.8, .8)]
+        x = s * 5.5; T = [(x + s * .5, 4.75), (s * 3.95, 7.8), (0, 9.55)]
+        for (a, b), (c, d) in zip(T, T[1:]): P = [(a, -L / 2 - .6, b), (a, L / 2 + .6, b), (c, L / 2 + .6, d), (c, -L / 2 - .6, d)]; _pan(k, P if s > 0 else P[::-1], .12, "ardoise")
+        for i in range(5): k.box((s * 5.53, -7 + i * 3.5, 3.4), (.06, .9, .8), "noir", .01)
+def silo(k):
+    P = [(2.55, .5)]
+    for i in range(26): z = .6 + i * .39; P += [(2.6, z), (2.66, z + .10), (2.66, z + .2), (2.6, z + .3)]
+    k.cyl((0, 0, 0), (0, 0, .5), 2.9, "beton", n=32, bevel=.05); _revol(k, P + [(2.78, 10.62), (2.74, 10.74), (.5, 12.3), (.5, 12.75), (.42, 12.85), (.01, 12.9)], "alu", 36)
+    [k.beam((2.8, s * .25, .4), (2.8, s * .25, 11.), .05, "acierf") for s in (-1, 1)]; [k.beam((2.8, -.25, .8 + i * .5), (2.8, .25, .8 + i * .5), .035, "acierf") for i in range(20)]; [k.beam((0, s * 2.72, .5), (0, s * 2.72, 10.6), .12, "acierf") for s in (-1, 1)]; k.cyl((-2.5, 0, 11.), (-4.6, 0, .6), .14, "acierf", n=10)
+def tracteur(k):
+    k.loft([(-2.05, .30, .80, 1.45, 5), (-1.95, .36, .74, 1.55, 5), (-.2, .40, .74, 1.68, 5), (.0, .40, .74, 1.68, 5)], "vertt", n=24); k.box((0, -2.07, 1.12), (.5, .06, .55), "noir", .02); [k.ball((s * .2, -2.08, 1.36), .07, "phare", n=10) for s in (-1, 1)]; k.box((0, .75, .85), (.7, 1.6, .5), "acierf", .04)
+    k.box((0, .65, 1.35), (1.2, 1.4, .5), "vertt", .06); k.loft([(-.02, .55, 1.55, 2.62, 6, .9), (1.32, .58, 1.55, 2.62, 6, .9)], "glass", n=20); k.box((0, .65, 2.68), (1.35, 1.6, .12), "vertt", .05); [k.beam((sx * .56, sy, 1.5), (sx * .52, sy, 2.65), .07, "noir") for sx in (-1, 1) for sy in (0., 1.32)]
+    for s in (-1, 1):
+        k.wheel(s * .92, .95, .86, .46, "jaune"); k.wheel(s * .72, -1.45, .50, .30, "jaune"); k.box((s * .92, .95, 1.80), (.52, 1.25, .07), "vertt", .03); k.box((s * .92, .34, 1.62), (.52, .07, .42), "vertt", .02, (.6, 0, 0))
+    k.cyl((.28, -.9, 1.6), (.28, -.9, 2.55), .045, "acierf", n=10); k.beam((0, 1.4, .6), (0, 2.1, .5), .1, "acierf")
+def botte(k): k.cyl((-.62, 0, .72), (.62, 0, .72), .74, "paille", n=22, bevel=.08); [k.torus((x, 0, .72), .745, .018, "toile", (1, 0, 0), 22, 5) for x in (-.4, -.13, .13, .4)]; [k.torus((s * .63, 0, .72), r, .03, "paille", (1, 0, 0), 18, 5) for s in (-1, 1) for r in (.18, .36, .54)]
+def barriere(k): [k.beam((x, 0, -.4), (x, 0, 1.25), .13, "planche") for x in (-1.5,)]; [k.box((0, .07, z), (3.06, .05, .13), "planche", .01, (0, r, 0)) for z, r in ((.45, .008), (.80, -.012), (1.12, .01))]
+def muret(k):
+    r = np.random.default_rng(4)
+    for j in range(4):
+        x = -1.55 + (j % 2) * .16
+        while x < 1.5: w = r.uniform(.28, .55); k.box((x + w / 2, r.uniform(-.03, .03), .12 + j * .235), (w * .96, .44 - j * .03 + r.uniform(-.03, .04), .235), "pierre", .05, (r.uniform(-.05, .05), r.uniform(-.04, .04), r.uniform(-.05, .05)), seg=1); x += w
+def pylone(k):
+    k.lattice((0, 0, 0), (0, 0, 15), 2.3, .85, 6, .13, "acier"); k.lattice((0, 0, 15), (0, 0, 27), .85, .42, 8, .10, "acier"); k.lattice((0, 0, 27), (0, 0, 29.5), .42, .04, 2, .08, "acier")
+    for z, w in ((17.5, 4.2), (21.5, 5.4), (25.5, 3.8)):
+        for s in (-1, 1):
+            for y in (-.5, .5): k.beam((s * .6, y, z), (s * w, 0, z + .35), .09, "acier"); k.beam((s * .55, y, z + 1.2), (s * w, 0, z + .40), .07, "acier"); [k.beam((s * (.6 + (w - .6) * i / 4), y * (1 - i / 4), z + .35 * i / 4), (s * (.6 + (w - .6) * (i + .5) / 4), y * (1 - (i + .5) / 4), z + 1.2 - .8 * (i + .5) / 4), .045, "acier") for i in range(4)]
+            [k.cyl((s * w, 0, z + .3 - i * .2), (s * w, 0, z + .22 - i * .2), .15, "volet", .10, 8) for i in range(6)]; k.cyl((s * w, 0, z + .4), (s * w, 0, z - .95), .025, "acierf", n=6)
+    [k.box((a * 2.3, b * 2.3, .1), (.8, .8, .5), "beton", .04) for a in (-1, 1) for b in (-1, 1)]
+def pylone_l(k):
+    k.lattice((0, 0, 0), (0, 0, 15), 2.3, .85, 3, .14, "acier"); k.lattice((0, 0, 15), (0, 0, 28.6), .85, .2, 3, .11, "acier")
+    for z, w in ((17.5, 4.2), (21.5, 5.4), (25.5, 3.8)): [k.beam((s * .6, 0, z), (s * w, 0, z + .35), .11, "acier") for s in (-1, 1)]; [k.beam((s * .55, 0, z + 1.2), (s * w, 0, z + .40), .09, "acier") for s in (-1, 1)]; [k.beam((s * w, 0, z + .3), (s * w, 0, z - .95), .10, "volet") for s in (-1, 1)]
+def poteau(k): k.cyl((0, 0, -.6), (0, 0, 8.2), .15, "bois", .10, 10); k.box((0, .1, 7.6), (1.9, .10, .12), "bois", .01); [k.cyl((x, .1, 7.66), (x, .1, 7.86), .045, "volet", .03, 8) for x in (-.8, -.3, .3, .8)]; k.beam((-.5, .1, 7.55), (0, .05, 7.0), .05, "acierf"); k.beam((.5, .1, 7.55), (0, .05, 7.0), .05, "acierf")
+def eolienne(k):
+    k.cyl((0, 0, -.5), (0, 0, .5), 3.4, "beton", n=32, bevel=.1); k.cyl((0, 0, .4), (0, 0, 24), 1.75, "coque", 1.35, 32); k.cyl((0, 0, 24), (0, 0, 48), 1.35, "coque", .95, 32); [k.torus((0, 0, z), r, .05, "acier", n=32, k=6) for z, r in ((.6, 1.78), (24, 1.38))]; k.box((0, -1.74, 1.7), (.9, .1, 2.1), "acierf", .03)
+    k.loft([(-2.3, .95, 48.2, 50.5, 4), (-1.9, 1.15, 48.0, 50.8, 4), (3.6, 1.05, 48.1, 50.8, 5), (4.4, .8, 48.5, 50.6, 5)], "coque", n=28); k.box((0, 3.2, 51.1), (.1, .1, .8), "acierf"); k.ball((0, 3.2, 51.55), .13, "feu", n=10); k.box((0, 1.4, 50.9), (1.2, 1.5, .3), "acier", .05)
+def pales(k):
+    k.loft([(-1.7, .06, -.06, .06, 2), (-1.45, .5, -.5, .5, 2), (-.8, .95, -.95, .95, 2), (.5, 1.05, -1.05, 1.05, 2)], "coque", n=24)
+    for i in range(3):
+        a = i * 2 * math.pi / 3; ux, uz = math.sin(a), math.cos(a); bm = bmesh.new(); R = []; st = [(.6, .42, .42, 0, .3), (2.2, .48, .40, 0, .28), (4.5, 1.15, .24, .35, .20), (9, .95, .17, .25, .12), (16, .62, .10, .12, .05), (21.5, .34, .06, .05, .02), (22.6, .06, .03, .02, 0)]
+        for l, c, e, d, tw in st:
+            r = []
+            for j in range(10): t = j * 2 * math.pi / 10; u = math.cos(t) * c + d; v = math.sin(t) * e * (1 - .35 * math.cos(t)); u, v = u * math.cos(tw * 2) - v * math.sin(tw * 2), u * math.sin(tw * 2) + v * math.cos(tw * 2); r.append(bm.verts.new((ux * l + uz * u, v - .5 - l * l * .0022, uz * l - ux * u)))
+            R.append(r)
+        for p, q in zip(R, R[1:]): [bm.faces.new((p[j], q[j], q[(j + 1) % 10], p[(j + 1) % 10])) for j in range(10)]
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); k.obj(bm, "coque")
+def chateau_eau(k):
+    [k.cyl((math.cos(a) * 3.1, math.sin(a) * 3.1, 0), (math.cos(a) * 2.7, math.sin(a) * 2.7, 15), .2, "acier", n=10) for a in np.arange(6) * math.pi / 3]; [k.torus((0, 0, z), 3.1 - z * .027, .09, "acier", n=24, k=6) for z in (5, 10)]
+    for i in range(6):
+        a, b = i * math.pi / 3, (i + 1) * math.pi / 3
+        for z in (0, 5, 10): p = lambda t, q: (math.cos(t) * (3.1 - q * .027), math.sin(t) * (3.1 - q * .027), q); k.beam(p(a, z + .2), p(b, z + 4.8), .05, "acierf"); k.beam(p(b, z + .2), p(a, z + 4.8), .05, "acierf")
+    k.cyl((0, 0, 0), (0, 0, 15), .35, "acierf", n=12); k.cyl((0, 0, 14.8), (0, 0, 15.1), 4.6, "acierf", n=32); k.torus((0, 0, 16.1), 4.5, .035, "acierf", n=32, k=5); [k.beam((math.cos(a) * 4.5, math.sin(a) * 4.5, 15), (math.cos(a) * 4.5, math.sin(a) * 4.5, 16.1), .04, "acierf") for a in np.arange(16) * math.pi / 8]
+    k.cyl((0, 0, 15.1), (0, 0, 21), 3.8, "blanc", n=36, bevel=.02); k.ball((0, 0, 15.2), 3.8, "blanc", (1, 1, .35), 32); [k.torus((0, 0, z), 3.82, .06, "acier", n=36, k=6) for z in (17, 19, 21)]; k.cyl((0, 0, 21), (0, 0, 23), 4.05, "rouge", .2, 36, .02)
+def pompe(k):
+    """Chevalet de pompage : socle, tour en A, contrepoids, moteur (le balancier est à part)."""
+    k.box((0, .6, .15), (2., 8.6, .5), "beton", .05); [k.beam((s * .75, -.9 + d, .4), (s * .25, 0, 4.6), .20, "acierf") for s in (-1, 1) for d in (-.6, 2.0)]; [k.beam((-.6, -1.2 + d, 1.8), (.6, -1.2 + d, 1.8), .1, "acierf") for d in (0, 2.1)]; k.box((0, 0, 4.65), (.8, .5, .25), "acierf", .03)
+    k.box((0, 3.6, .9), (1., 1.3, 1.1), "jaune", .06); [k.box((s * .75, 3.4, 1.35), (.16, 2.6, .6), "acierf", .06, (-.5, 0, 0)) for s in (-1, 1)]; [k.cyl((s * .7, 2.5, 1.9), (s * .84, 2.5, 1.9), .62, "jaune", n=20, bevel=.03) for s in (-1, 1)]; k.box((0, 4.6, .8), (.9, .9, .8), "vertt", .06); k.cyl((0, -3.5, 0), (0, -3.5, 1.5), .16, "acier", n=12); k.torus((0, -3.5, 1.1), .28, .05, "rouge", n=16, k=6); k.cyl((0, -3.5, .7), (1.8, -3.5, .7), .09, "acier", n=10); k.cyl((0, -3.5, 1.5), (0, -3.5, 5.), .035, "acier", n=8)
+def balancier(k):
+    k.box((0, -.2, 0), (.34, 6.6, .5), "jaune", .04); bm = bmesh.new(); A = [(-3.45 - .95 * math.cos(t) + .75, 1.35 * math.sin(t) * 1.15) for t in np.linspace(-.95, .95, 9)] + [(-2.9, 1.)] + [(-2.9, -1.)]; a = [bm.verts.new((-.2, y, z)) for y, z in A]; b = [bm.verts.new((.2, y, z)) for y, z in A]; bm.faces.new(a); bm.faces.new(b[::-1]); [bm.faces.new((a[i], b[i], b[(i + 1) % 11], a[(i + 1) % 11])) for i in range(11)]; bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); k.obj(bm, "rouge", smooth=False); k.cyl((-.5, 0, -.15), (.5, 0, -.15), .14, "acierf", n=12); [k.beam((s * .45, 2.9, 0), (s * .68, 2.6, -2.8), .09, "acierf") for s in (-1, 1)]; k.beam((-.5, 2.9, 0), (.5, 2.9, 0), .14, "acierf")
+def phare_mer(k):
+    _revol(k, [(6.2, 0), (6.2, .8), (4.4, 1.1), (4.3, 2.0), (3.0, 24.), (3.0, 24.4)], "coque", 40); [k.cyl((0, 0, z), (0, 0, z + 4.2), 4.34 - (z - 2) * .0592, "rouge", 4.34 - (z + 2.2) * .0592, 40) for z in (5.5, 14.)]
+    k.cyl((0, 0, 24.3), (0, 0, 24.7), 4.1, "pierre", n=36); k.torus((0, 0, 25.8), 3.95, .045, "acierf", n=36, k=6); k.torus((0, 0, 25.2), 3.95, .03, "acierf", n=36, k=5); [k.beam((math.cos(a) * 3.95, math.sin(a) * 3.95, 24.6), (math.cos(a) * 3.95, math.sin(a) * 3.95, 25.8), .05, "acierf") for a in np.arange(20) * math.pi / 10]
+    k.cyl((0, 0, 24.6), (0, 0, 25.5), 2.2, "coque", n=24); k.cyl((0, 0, 25.5), (0, 0, 28.3), 1.9, "glass", n=16); [k.beam((math.cos(a) * 1.95, math.sin(a) * 1.95, 25.5), (math.cos(a) * 1.95, math.sin(a) * 1.95, 28.3), .08, "acierf") for a in np.arange(8) * math.pi / 4]; k.cyl((0, 0, 28.3), (0, 0, 30.2), 2.4, "rouge", .15, 28); k.cyl((0, 0, 30.), (0, 0, 31.6), .05, "acierf", n=8); k.ball((0, 0, 26.9), 1.98, "ambre", (1, 1, .35), 20)
+    [k.box((math.sin(a) * (4.3 - (z - 2) * .0592), -math.cos(a) * (4.3 - (z - 2) * .0592), z), (.7, .3, 1.1), "fenetre", .03, (0, 0, a)) for z, a in ((4, 0), (10, .8), (12.6, 2.4), (20, -.6), (22, 2.))]; k.box((0, -4.35, 1.9), (1.3, .4, 2.3), "bois", .04)
+def voilier(k):
+    k.loft([(-4.6, .05, .75, 1.05, 2.2), (-3.6, .55, .05, 1.02, 2.4), (-1.6, 1.15, -.35, .95, 2.6), (1.2, 1.30, -.38, .92, 2.8), (3.4, 1.05, -.12, .98, 3), (3.9, .95, .1, 1., 3)], "coque", n=28); k.loft([(-3.5, .45, .98, 1.06, 6), (-1.5, 1.05, .92, 1.0, 6), (3.6, .95, .92, 1.0, 6)], "bois", n=20); k.loft([(-1.7, .45, .98, 1.35, 4), (-1.1, .68, .98, 1.52, 4), (1.0, .72, .98, 1.5, 4)], "coque", n=20); [k.box((s * .69, -.2, 1.27), (.03, 1.3, .16), "glass", .01) for s in (-1, 1)]
+    k.cyl((0, -.9, 1.), (0, -.9, 11.4), .075, "alu", .05, 10); k.cyl((0, -.9, 1.95), (0, 3.2, 1.9), .06, "alu", n=10)
+    def voile(A, B, C, cr, n=8):
+        bm = bmesh.new(); G = [[None] * (n + 1) for _ in range(n + 1)]
+        for i in range(n + 1):
+            for j in range(n + 1): u, v = i / n, j / n; p = Vector(A).lerp(B, v).lerp(Vector(C).lerp(B, v), u); p.x += cr * math.sin(math.pi * u) * math.sin(math.pi * min(1, v * .9 + .1)) * (1 - v * .5); G[i][j] = bm.verts.new(p)
+        [bm.faces.new((G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1])) for i in range(n) for j in range(n)]; bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=.001); g2 = bm.copy(); bmesh.ops.reverse_faces(g2, faces=g2.faces[:]); k.obj(bm, "voilure"); k.obj(g2, "voilure")
+    voile((0, -.85, 2.1), (0, -.9, 11.1), (0, 3.05, 2.05), .55); voile((0, -4.3, 1.3), (0, -1., 9.6), (0, -.6, 1.7), .7)
+def barque(k):
+    k.loft([(-2.3, .06, .35, .62, 2.2), (-1.5, .55, .02, .58, 2.4), (0, .78, -.14, .52, 2.6), (1.6, .66, -.06, .56, 3), (2., .56, .05, .58, 3)], "volet", n=24); k.loft([(-1.7, .35, .50, .60, 4), (0, .68, .42, .54, 4), (1.8, .52, .46, .59, 4)], "bois", n=18); [k.box((0, y, .60), (1.25, .26, .05), "bois", .01) for y in (-.8, .5)]; k.box((0, 2.05, .75), (.28, .22, .5), "noir", .04)
+def fontaine(k):
+    P = [(4.9, 0), (4.9, .12), (4.6, .15), (4.6, .55), (4.85, .62), (4.85, .74), (4.35, .74), (4.3, .45), (.1, .45)]; _revol(k, P, "granit", 48); k.cyl((0, 0, .5), (0, 0, .60), 4.33, "onde", n=48)
+    _revol(k, [(1.1, .5), (1.05, .75), (.55, .95), (.42, 1.5), (.5, 1.75), (1.2, 2.05), (2.1, 2.35), (2.15, 2.45), (2.0, 2.42), (1.2, 2.25), (.1, 2.2)], "granit", 36); k.cyl((0, 0, 2.25), (0, 0, 2.38), 1.9, "onde", n=36); _revol(k, [(.34, 2.3), (.26, 2.7), (.30, 3.15), (.7, 3.4), (1.05, 3.62), (1.07, 3.7), (.95, 3.66), (.5, 3.55), (.1, 3.5)], "granit", 28); k.cyl((0, 0, 3.52), (0, 0, 3.62), .92, "onde", n=28); _revol(k, [(.16, 3.5), (.12, 3.9), (.2, 4.05), (.02, 4.3)], "granit", 16)
+def table(k):
+    k.cyl((0, 0, .72), (0, 0, .75), .36, "alu", n=20); k.cyl((0, 0, .03), (0, 0, .72), .025, "acierf", n=8); k.cyl((0, 0, 0), (0, 0, .03), .22, "acierf", n=14)
+    for s in (-1, 1):
+        [k.beam((s * .55 + a * .17, b * .17, 0), (s * .55 + a * .16, b * .16, .45), .022, "acierf") for a in (-1, 1) for b in (-1, 1)]; k.box((s * .55, 0, .46), (.38, .38, .03), "rouge", .01); [k.beam((s * .73, b * .16, .45), (s * .80, b * .16, .88), .022, "acierf") for b in (-1, 1)]; k.box((s * .785, 0, .76), (.025, .38, .22), "rouge", .008, (0, s * .16, 0))
+    k.cyl((0, 0, .75), (0, 0, 2.55), .02, "alu", n=8); bm = bmesh.new(); t = bm.verts.new((0, 0, 2.62)); R = [bm.verts.new((math.cos(a) * 1.35, math.sin(a) * 1.35, 2.16)) for a in np.arange(8) * math.pi / 4]; V = [bm.verts.new((v.co.x, v.co.y, 2.03)) for v in R]; [bm.faces.new((t, R[i], R[(i + 1) % 8])) for i in range(8)]; [bm.faces.new((R[i], V[i], V[(i + 1) % 8], R[(i + 1) % 8])) for i in range(8)]; g2 = bm.copy(); bmesh.ops.reverse_faces(g2, faces=g2.faces[:]); k.obj(bm, "paint", smooth=False); k.obj(g2, "paint", smooth=False)
+def jardiniere(k):
+    k.loft([(-1.3, .42, 0, .62, 9, 1.12), (0, .42, 0, .62, 9, 1.12), (1.3, .42, 0, .62, 8, 1.12)], "granit", n=20); k.box((0, 0, .60), (.84, 2.5, .06), "terre", .01); r = np.random.default_rng(3)
+    for i in range(26): x, y = r.uniform(-.3, .3), r.uniform(-1.15, 1.15); k.ball((x, y, .70 + r.uniform(0, .1)), r.uniform(.12, .2), "vertp" if i % 3 else "vertt", (1, 1, .8), 6)
+    for i in range(34): x, y = r.uniform(-.36, .36), r.uniform(-1.2, 1.2); k.ball((x, y, .80 + r.uniform(-.02, .06)), .045, "paint", n=5)
+def abribus(k):
+    [k.beam((x, .6, 0), (x, .6, 2.5), .07, "acierf") for x in (-1.9, 0, 1.9)]; k.box((0, .05, 2.52), (4.2, 1.7, .09), "acierf", .03); [k.beam((-1.9, .6, z), (1.9, .6, z), .04, "alu") for z in (.35, 1.1, 1.75, 2.35)]; [k.beam((-1.95, -.5, z), (-1.95, .6, z), .04, "alu") for z in (.35, 1.1, 1.75, 2.35)]; k.beam((-1.95, -.5, 0), (-1.95, -.5, 2.5), .07, "acierf"); k.box((-.9, .57, 1.6), (1.1, .03, 1.), "blanc", .01); k.box((-.9, .55, 1.6), (1., .02, .9), "volet", .004); k.box((1.98, .0, 1.25), (.14, 1.25, 2.), "acierf", .03); [k.box((1.98 + s * .075, 0, 1.3), (.01, 1.1, 1.75), "ambref", .002) for s in (-1, 1)]; k.box((-.2, .35, .46), (2.6, .36, .05), "bois", .01); [k.beam((x, .4, 0), (x, .4, .45), .05, "acierf") for x in (-1.3, .9)]
+def stand(k):
+    [k.beam((x, y, 0), (x, y, 2.2 + (y > 0) * .4), .06, "planche") for x in (-1.4, 1.4) for y in (-.9, .9)]; k.box((0, -.35, .85), (2.9, 1.1, .06), "planche", .01); k.box((0, -.88, .45), (2.9, .04, .8), "planche", .01)
+    n = 9
+    for i in range(n): x0, x1 = -1.6 + 3.2 * i / n, -1.6 + 3.2 * (i + 1) / n; m = "paint" if i % 2 else "blanc"; _pan(k, [(x0, 1.05, 2.72), (x0, -1.35, 2.12), (x1, -1.35, 2.12), (x1, 1.05, 2.72)], .03, m); _pan(k, [(x0, -1.35, 2.13), (x0, -1.36, 1.9), (x1, -1.36, 1.9), (x1, -1.35, 2.13)], .02, m)
+    r = np.random.default_rng(8)
+    for i in range(5):
+        x = -1.15 + i * .57; k.box((x, -.4, .96), (.5, .8, .16), "planche", .01); c = ("rouge", "jaune", "vertt", "ambref", "tuile")[i]; [k.ball((x + r.uniform(-.18, .18), -.4 + r.uniform(-.32, .32), 1.05 + r.uniform(0, .04)), .062, c, n=6) for _ in range(20)]
+def mat_drapeau(k): k.cyl((0, 0, 0), (0, 0, .5), .55, "granit", .45, 24, .03); k.cyl((0, 0, .5), (0, 0, 13), .10, "alu", .05, 14); k.ball((0, 0, 13.08), .13, "or", n=14); k.cyl((0, 0, .5), (0, 0, .7), .2, "acierf", .13, 14)
+def bidon(k):
+    P = [(.27, 0), (.30, .01), (.30, .035), (.285, .045)]
+    for z in (.30, .59): P += [(.285, z - .03), (.303, z - .008), (.303, z + .008), (.285, z + .03)]
+    _revol(k, P + [(.285, .845), (.30, .855), (.30, .88), (.275, .885), (.27, .86), (0.001, .862)], "paint", 20); k.cyl((.12, .1, .86), (.12, .1, .89), .035, "acierf", n=8); k.cyl((-.14, -.08, .86), (-.14, -.08, .88), .025, "acierf", n=8)
+def caisse(k): k.box((0, 0, .5), (.94, 1.14, .94), "planche", .01); [k.box((a * .49, b * .55, .5), (.06, .12, 1.), "planche", .008) for a in (-1, 1) for b in (-1, 1)]; [k.box((a * .49, 0, z), (.05, 1.2, .11), "planche", .008) for a in (-1, 1) for z in (.06, .94)]; [k.box((0, b * .59, z), (1., .05, .11), "planche", .008) for b in (-1, 1) for z in (.06, .94)]; [k.beam((a * .5, -.5, .1), (a * .5, .5, .9), .05, "planche") for a in (-1, 1)]
+def tuyaux(k):
+    for x, z in ((-.62, .3), (0, .3), (.62, .3), (-.31, .84), (.31, .84), (0, 1.38)): k.cyl((x, -3, z), (x, 3, z), .30, "alu", n=18, bevel=.012); [k.cyl((x, s * 3., z), (x, s * 3.006, z), .255, "noir", n=18, bevel=.001) for s in (-1, 1)]
+    [k.box((s * 1.05, y, .15), (.2, .16, .3), "planche", .01) for s in (-1, 1) for y in (-2, 2)]
+def tente(k):
+    W, L = 2.6, 4.; P = [(-W, 0), (-W, 1.7), (0, 3.), (W, 1.7), (W, 0)]
+    for (a, b), (c, d) in zip(P, P[1:]): _pan(k, [(a, -L, b), (c, -L, d), (c, L, d), (a, L, b)], .04, "kaki")
+    for y in (-L, L): bm = bmesh.new(); f = [bm.verts.new((a, y * .985, b)) for a, b in P]; bm.faces.new(f); g2 = bm.copy(); bmesh.ops.reverse_faces(g2, faces=g2.faces[:]); k.obj(bm, "kakif", smooth=False); k.obj(g2, "kakif", smooth=False)
+    k.box((0, -L - .01, .95), (1.1, .04, 1.9), "noir", .01); [k.beam((s * W, y, 1.7), (s * (W + 1.2), y, .05), .025, "toile") for s in (-1, 1) for y in (-3.6, -1.2, 1.2, 3.6)]; [k.beam((s * (W + .03), y, 0), (s * (W + .03), y, 1.7), .07, "bois") for s in (-1, 1) for y in (-3.9, 0, 3.9)]
+def sacs(k):
+    r = np.random.default_rng(2)
+    for j in range(4):
+        for i in range(6 - (j % 2)): k.ball((-1.55 + (j % 2) * .3 + i * .62, r.uniform(-.04, .04), .13 + j * .22), .33, "toile", (1., .62, .42), 10)
+def panneau(k): k.cyl((0, 0, -.2), (0, 0, 2.7), .04, "alu", n=10); k.box((0, -.05, 2.25), (1.9, .03, .42), "volet", .01); k.box((0, -.07, 2.25), (1.8, .01, .33), "blanc", .002); k.box((.15, -.05, 1.75), (1.5, .03, .32), "blanc", .01)
+def glissiere(k): [k.beam((x, .12, -.3), (x, .12, .75), .11, "acier") for x in (-2, 0)]; [k.box((0, y, z), (4.04, .02, h), "acier", .003, (t, 0, 0)) for y, z, h, t in ((0, .72, .1, .5), (-.03, .62, .1, -.5), (0, .53, .1, .5), (-.03, .44, .1, -.5))]
+def roche(k, g=1, sc=(1., 1.2, .8)):
+    from mathutils import noise
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.); o = Vector((g * 7.3, g * 3.1, g * 5.7))
+    for v in bm.verts:
+        p = v.co.normalized(); d = 1 + .55 * noise.noise(p * 1.1 + o) + .22 * noise.noise(p * 2.7 + o); 
+        for i in range(7): n = noise.random_unit_vector() if False else Vector((math.sin(i * 2.4 + g), math.cos(i * 1.7 + g * 2), math.sin(i * 3.1 + g * 3))).normalized(); q = p.dot(n) * d; m = .72 + .10 * math.sin(i * 5 + g); p2 = (q - m) if q > m else 0; d -= p2 * .85 / max(p.dot(n), .3)
+        v.co = Vector((p.x * sc[0], p.y * sc[1], p.z * sc[2])) * d; v.co += p * .05 * noise.noise(p * 6 + o)
+    dec = bm; k.obj(dec, "pierre")
+def rocher_a(k): roche(k, 1)
+def rocher_b(k): roche(k, 2, (1.3, .9, 1.25))
+def rocher_c(k): roche(k, 5, (1.1, 1.5, .55))
+def souche(k): k.cyl((0, 0, -.3), (0, 0, .5), .42, "bois", .33, 14, .03); k.cyl((0, 0, .5), (0, 0, .515), .29, "paille", n=14); [k.cyl((math.cos(a) * .2, math.sin(a) * .2, .2), (math.cos(a) * .75, math.sin(a) * .75, -.1), .13, "bois", .05, 8) for a in (0, 1.3, 2.5, 4., 5.2)]
+def rondins(k): [k.cyl((x, -2.4 + d, z), (x, 2.4 + d, z), r, "bois", r * .92, 14, .02) or [k.cyl((x, s * 2.41 + d, z), (x, s * 2.42 + d, z), r * .86, "paille", n=12) for s in (-1, 1)] for x, z, r, d in ((-.72, .33, .33, .1), (0, .35, .35, -.1), (.74, .32, .32, .05), (-.36, .93, .31, -.05), (.38, .94, .33, .12), (0, 1.5, .3, 0))]
 def make(n, out):
-    bpy.ops.wm.read_factory_settings(use_empty=True); k = K(); globals()[n](k); V, F, NR, C, U, U2 = [], [], [], [], [], []; base = 0
+    bpy.ops.wm.read_factory_settings(use_empty=True); globals()["VIF"] = globals()[n].__code__.co_firstlineno > _revol.__code__.co_firstlineno; k = K(); globals()[n](k); V, F, NR, C, U, U2 = [], [], [], [], [], []; base = 0
     for o, m in k.p:
         c, me_, ro, pa, em = MAT[m]; me = o.data; me.calc_loop_triangles(); key = {}; col = lin(c)
         for t in me.loop_triangles:
@@ -297,7 +474,7 @@ def make(n, out):
         u = nn.orthogonal().normalized(); v = nn.cross(u); p = Vector(V[j]) + nn * sz * .002; h = 0
         for q in HS:
             d = u * q[0] + v * q[1] + nn * q[2]; w = tr.ray_cast(p, d, D)[3]; g = (p.z + d.z * D) < 0 and p.z > 0 and d.z < 0
-            h += (1 - .6 * w / D) if w is not None else (.45 if g and n not in ("satellite", "monument", "drone", "tourelle", "tchar", "rotor", "fusil", "eclat", "lameverre") else 0)
+            h += (1 - .6 * w / D) if w is not None else (.45 if g and n not in ("pales", "balancier", "satellite", "monument", "drone", "tourelle", "tchar", "rotor", "fusil", "eclat", "lameverre") else 0)
         ao[j] = max(.22, 1 - h / 14 * 1.05)
     e = np.array(U2)[:, 1] > .1; ao[e] = 1.; me = bpy.data.meshes.new(n); me.from_pydata(V.tolist(), [], F); me.polygons.foreach_set("use_smooth", [True] * len(F)); me.normals_split_custom_set_from_vertices(NR.tolist()); at = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT"); at.data.foreach_set("color", np.concatenate([C * ao[:, None], ao[:, None]], 1).astype("f").ravel())
     lp = np.empty(len(me.loops), int); me.loops.foreach_get("vertex_index", lp); 

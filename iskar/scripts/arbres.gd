@@ -16,6 +16,24 @@ class M:
 		for i in s: var q := o + i * 2; ix.append_array([q, q + 1, q + 2, q + 2, q + 1, q + 3])
 	func fin() -> ArrayMesh:
 		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_TEX_UV] = u; a[Mesh.ARRAY_TEX_UV2] = u2; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
+static func champs(m: ShaderMaterial) -> void: m.set_shader_parameter("champs_n", load("res://tex/champs.png")); m.set_shader_parameter("champs_l", load("res://tex/champs.png"))
+## Haies : buissons vrais à moins de 72 m, silhouettes au-delà. l : [Transform3D, teinte]
+static func haies(parent: Node3D, l: Array) -> void:
+	var b := []; for e in 2: b.append(_buisson(e))
+	var ma: ShaderMaterial = matiere().duplicate(); ma.set_shader_parameter("limite", 72.0); var pres := {}; var loin := {}; var i := 0
+	for q in l: var o: Vector3 = q[0].origin; var c: Color = q[1]; c.a = 3.0 / 8.0; pres.get_or_add(Vector3i(int(floor(o.x / 56)), int(floor(o.z / 56)), i % 2), []).append([q[0], 3, c]); var s: float = q[0].basis.x.length() * 0.31; loin.get_or_add(Vector2i(int(floor(o.x / 300)), int(floor(o.z / 300))), []).append([Transform3D(Basis.from_scale(Vector3(s * 1.15, s, s * 1.15)), o - Vector3.UP * s * 2.6), 3 + i % 2, q[1]]); i += 1
+	for k in pres: var m := _foule(pres[k], b[k.z], ma); m.visibility_range_end = 72.0 + 40.0; parent.add_child(m)
+	var mi: ShaderMaterial = _mi.duplicate(); mi.set_shader_parameter("limite", 72.0)
+	for k in loin: var m := _foule(loin[k], _carte, mi); m.visibility_range_end = 700; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(m)
+static var _carte: ArrayMesh
+static func _buisson(e: int) -> ArrayMesh:
+	var m := M.new(); var r := RandomNumberGenerator.new(); r.seed = 300 + e
+	for i in 30:
+		var s := Vector3(r.randfn(0, 1), absf(r.randfn(0, 1)) * 0.9 + 0.05, r.randfn(0, 1)).normalized(); var pt := s * Vector3(0.95, 1.45, 0.95) * pow(r.randf(), 0.25) * r.randf_range(0.8, 1.08) + Vector3.UP * 0.12
+		var f := (s * 1.2 + Vector3(r.randfn(0, 1), r.randfn(0, 1), r.randfn(0, 1)) * 0.5).normalized(); var x := f.cross(Vector3.UP).normalized().rotated(f, r.randf() * TAU); var y := f.cross(x); var w := r.randf_range(0.50, 0.70); var o := m.v.size(); var oc := clampf(0.30 + pt.y * 0.42 + s.y * 0.15, 0.30, 1.0)
+		for k in [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]: var pp: Vector3 = pt + (x * k[0] + y * k[1]) * w - (Vector3.ZERO if k[0] == 0 else f * w * 0.35); m.p(pp, s + f * 0.35 + Vector3.UP * 0.2, Vector2(0.75 + k[0] * 0.246, 0.25 + k[1] * 0.246), Color(0, 0.06 + 0.05 * pp.y, oc))
+		m.ix.append_array([o, o + 4, o + 1, o + 1, o + 4, o + 3, o + 3, o + 4, o + 2, o + 2, o + 4, o])
+	return m.fin()
 static func mesh(e: int) -> ArrayMesh:
 	if not _m.has(e): _m[e] = _epicea(e) if e < 3 else _feuillu(e)
 	return _m[e]
@@ -48,7 +66,7 @@ static func planter(parent: Node3D, l: Array, ombre := true) -> void:
 	for q in l: var o: Vector3 = q[0].origin; pres.get_or_add(Vector3i(int(floor(o.x / 64)), int(floor(o.z / 64)), q[1]), []).append(q); loin.get_or_add(Vector2i(int(floor(o.x / 340)), int(floor(o.z / 340))), []).append(q)
 	for k in pres: var i := _foule(pres[k], mesh(k.z), matiere()); i.visibility_range_end = LIMITE + 50; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ombre else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(i)
 	if _mi == null: _mi = ShaderMaterial.new(); _mi.shader = load("res://shaders/imposteur.gdshader"); _mi.set_shader_parameter("limite", LIMITE); if ResourceLoader.exists("res://tex/imposteurs.png"): _mi.set_shader_parameter("planche", load("res://tex/imposteurs.png"))
-	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.5, 0, 0), Vector3(0.5, 0, 0), Vector3(-0.5, 1, 0), Vector3(0.5, 1, 0)]); a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]); a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 0)]); a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 1, 1, 2, 3]); var c := ArrayMesh.new(); c.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); c.custom_aabb = AABB(Vector3(-8, 0, -8), Vector3(16, 17, 16))
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.5, 0, 0), Vector3(0.5, 0, 0), Vector3(-0.5, 1, 0), Vector3(0.5, 1, 0)]); a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]); a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 0)]); a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 1, 1, 2, 3]); var c := ArrayMesh.new(); c.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); c.custom_aabb = AABB(Vector3(-8, 0, -8), Vector3(16, 17, 16)); _carte = c
 	for k in loin: var i := _foule(loin[k], c, _mi); i.visibility_range_end = 1500; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(i)
 static func _foule(l: Array, me: Mesh, mat: Material) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true; mm.mesh = me; mm.instance_count = l.size() # sans couleurs d'instance, celles du maillage arrivent à zéro
@@ -58,7 +76,7 @@ static func herbe(relief: Texture2D, n := 5000) -> MultiMeshInstance3D:
 	var m := M.new(); for i in 2: var an := i * PI / 2 + 0.3; var x := Vector3(cos(an), 0, sin(an)) * 0.42; var o := m.v.size(); m.p(-x, Vector3.UP, Vector2(0, 1), Color.WHITE); m.p(x, Vector3.UP, Vector2(1, 1), Color.WHITE); m.p(-x + Vector3.UP, Vector3.UP, Vector2(0, 0), Color.WHITE); m.p(x + Vector3.UP, Vector3.UP, Vector2(1, 0), Color.WHITE); m.ix.append_array([o, o + 2, o + 1, o + 1, o + 2, o + 3])
 	var r := RandomNumberGenerator.new(); r.seed = 4; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m.fin(); mm.instance_count = n
 	for i in n: mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.74, 0.66, 0.74) * r.randf_range(0.5, 1.0)), Vector3(r.randf() * 60, 0, r.randf() * 60))); mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf()))
-	var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/herbe.gdshader"); mt.set_shader_parameter("relief", relief); mt.set_shader_parameter("biomes", load("res://tex/biomes.png")); mt.set_shader_parameter("feuilles", load("res://tex/feuillage.png")); mt.set_shader_parameter("bruit", load("res://tex/clouds.png"))
+	var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/herbe.gdshader"); mt.set_shader_parameter("relief", relief); mt.set_shader_parameter("biomes", load("res://tex/biomes.png")); champs(mt); mt.set_shader_parameter("feuilles", load("res://tex/feuillage.png")); mt.set_shader_parameter("bruit", load("res://tex/clouds.png"))
 	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = mt; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.custom_aabb = AABB(Vector3(-3000, -200, -3000), Vector3(6000, 800, 6000)); return o
 ## Brins près de la caméra : touffes de neuf lames courbes.
 static func brins(relief: Texture2D, n := 6400) -> MultiMeshInstance3D:
@@ -75,5 +93,5 @@ static func gazon(relief: Texture2D, n := 5200) -> MultiMeshInstance3D:
 static func _tapis(sh: String, me: Mesh, relief: Texture2D, r: RandomNumberGenerator, n: int, cote: float) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true; mm.mesh = me; mm.instance_count = n
 	for i in n: mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.75, 1.2)), Vector3(r.randf() * cote, 0, r.randf() * cote))); mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf())); mm.set_instance_color(i, Color.WHITE)
-	var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/%s.gdshader" % sh); mt.set_shader_parameter("relief", relief); mt.set_shader_parameter("biomes", load("res://tex/biomes.png")); mt.set_shader_parameter("bruit", load("res://tex/clouds.png")); mt.set_shader_parameter("cote", cote)
+	var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/%s.gdshader" % sh); mt.set_shader_parameter("relief", relief); mt.set_shader_parameter("biomes", load("res://tex/biomes.png")); champs(mt); mt.set_shader_parameter("bruit", load("res://tex/clouds.png")); mt.set_shader_parameter("cote", cote)
 	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = mt; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.custom_aabb = AABB(Vector3(-3000, -200, -3000), Vector3(6000, 800, 6000)); return o

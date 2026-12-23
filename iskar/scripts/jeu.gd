@@ -391,9 +391,19 @@ func _circuler(dt: float) -> void:
 			if nt < [6, 11, 15][Etat.opt["qualite"]] and bas: _auto_ville(p)
 		elif nt < 3: _auto_route(p)
 	if _tc < 0:
-		_tc = 0.5; if bas and p.length() < VILLE_R and civils.size() < [5, 11, 17][Etat.opt["qualite"]]:
+		_tc = 0.5; var ha := _hameau(p)
+		if bas and ha != [] and civils.size() < [2, 4, 6][Etat.opt["qualite"]]: # la rue du village
+			var u := Vector2.from_angle(ha[1]); var s := 1.0 if randf() < 0.5 else -1.0; var q: Vector2 = ha[0] + u * randf_range(-46, 46) + u.orthogonal() * s * 1.9; if q.distance_to(p) > 26: _passant(q, u * s, Vector3(ha[0].x, ha[0].y, 50))
+		elif bas and p.length() < 130 and randf() < 0.6 and civils.size() < [6, 13, 20][Etat.opt["qualite"]]: # promeneurs de la place
+			var s := 1.0 if randf() < 0.5 else -1.0; var q := Vector2(42.5 * s, randf_range(-50, 50)); var an := Vector3(42.5 * s, 0, 54); if randf() < 0.45: q = Vector2(2.4 * s, randf_range(17, 68)); an = Vector3(0, 42, 28)
+			var t := (randi() % 4) * PI / 2; var c := Vector2(an.x, an.y).rotated(t); q = q.rotated(t); if q.distance_to(p) > 24: _passant(q, Vector2(0, 1.0 if randf() < 0.5 else -1.0).rotated(t), Vector3(c.x, c.y, an.z))
+		elif bas and p.length() < VILLE_R and civils.size() < [5, 11, 17][Etat.opt["qualite"]]:
 			var i := clampi(roundi(p.x / 80) + randi_range(-1, 1), -4, 4); var t := p.y + randf_range(38, 80) * (1 if randf() < 0.5 else -1); var v := randf() < 0.5; if not v: i = clampi(roundi(p.y / 80) + randi_range(-1, 1), -4, 4); t = p.x + randf_range(38, 80) * (1 if randf() < 0.5 else -1)
 			var c := i * 80 + (9.7 if randf() < 0.5 else -9.7); var q := Vector2(c, t) if v else Vector2(t, c); if q.length() < 330 and q.length() > 84: var s := 1.0 if randf() < 0.5 else -1.0; var k := Civil.creer(monde.sol(Vector3(q.x, 0, q.y)), Vector2(0, s) if v else Vector2(s, 0)); scene.add_child(k); civils.append(k)
+func _hameau(p: Vector2) -> Array:
+	for h in monde._campagne.hameaux: if h[0].distance_to(p) < 120: return h
+	return []
+func _passant(q: Vector2, dir: Vector2, an: Vector3) -> void: var k := Civil.creer(monde.sol(Vector3(q.x, 0, q.y)), dir); k.ancre = an; scene.add_child(k); civils.append(k)
 func _auto_ville(p: Vector2) -> void:
 	var n := Vector2i(clampi(roundi(p.x / 80) + randi_range(-1, 1), -4, 4), clampi(roundi(p.y / 80) + randi_range(-1, 1), -4, 4)); var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]; var d: Vector2i = dirs[randi() % 4]
 	if n == Vector2i.ZERO or Vector2(n).length() > 4.2: return

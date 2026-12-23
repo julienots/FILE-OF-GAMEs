@@ -1,6 +1,7 @@
 shader_type spatial;
 // Relief de l'île : matières photographiques par biome, mélangées par relief ; ville : bitume, dalles, bordures, flaques.
 #include "parc.gdshaderinc"
+#include "champs.gdshaderinc"
 uniform highp sampler2D relief : filter_nearest, repeat_disable;
 uniform sampler2D biomes : filter_linear, repeat_disable;
 uniform sampler2DArray matieres : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -36,16 +37,25 @@ void fragment(){
 	float bord = smoothstep(3.2, 0.9, w.y + (g - 0.5) * 2.0);
 	b.a = route(x); float d = b.a * 32.0; float rt = (1.0 - smoothstep(4.9, 5.4, d + (g3 - 0.5) * 0.9)) * step(b.a, 0.98) * (1.0 - step(length(x), 372.0));
 	float pq = rt < 0.5 && b.b > 0.01 ? parc(x) : 0.0; float batie = b.b * (1.0 - pq), rr = length(x);
-	float sa = max(b.g, bord), nat = (1.0 - batie) * (1.0 - rt), acc = smoothstep(9.0, 5.0, d + g3 * 3.0) * (1.0 - step(rr, 372.0)); bois *= 1.0 - pq; sa *= 1.0 - pq;
+	float flou = 1.0 + max(0.0, dist - 60.0) * 0.010; dx *= flou; dy *= flou; float sa = max(b.g, bord), nat = (1.0 - batie) * (1.0 - rt), acc = smoothstep(9.0, 5.0, d + g3 * 3.0) * (1.0 - step(rr, 372.0)); bois *= 1.0 - pq; sa *= 1.0 - pq;
+	vec3 cp = nat > 0.5 && batie < 0.01 ? champ(x) : vec3(0.0, -9.0, 0.0); float cu = smoothstep(-0.35, 0.45, cp.y + (g3 - 0.5) * 1.3), her = smoothstep(-3.6, -0.6, cp.y + (g3 - 0.5) * 2.0); if (cp.x == 5.0) cu = 0.0; bois *= 1.0 - her;
 	// Naturel
 	if (nat > 0.01) {
-		float k = nat * (1.0 - pente);
+		float k = nat * (1.0 - pente) * (1.0 - cu);
 		vec3 th = mix(vec3(0.46, 0.66, 0.62), vec3(0.78, 0.76, 0.86), smoothstep(0.35, 0.7, g2)) * (0.80 + 0.45 * g);
-		couche(C, Nn, Q, 0.0, x / 6.1, dx / 6.1, dy / 6.1, k * (1.0 - sa) * (1.0 - ne) * (1.0 - bois) * (1.0 - acc), th, 0.9);
+		float kh = k * (1.0 - sa) * (1.0 - ne) * (1.0 - bois) * (1.0 - acc), lo = smoothstep(25.0, 90.0, dist) * 0.65; mat2 M2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)); vec2 x2 = M2 * x / 16.7; // au loin, une seconde maille tournée casse la répétition
+		couche(C, Nn, Q, 0.0, x / 6.1, dx / 6.1, dy / 6.1, kh * (1.0 - lo), th, 0.9); couche(C, Nn, Q, 0.0, x2, M2 * dx / 16.7, M2 * dy / 16.7, kh * lo, th, 0.9);
 		couche(C, Nn, Q, 1.0, x / 3.7, dx / 3.7, dy / 3.7, k * (1.0 - sa) * (1.0 - ne) * max(bois, acc), mix(vec3(0.44, 0.50, 0.48), vec3(0.50, 0.55, 0.58), acc) * (0.7 + 0.6 * g), 1.0);
 		couche(C, Nn, Q, 4.0, x / 6.7, dx / 6.7, dy / 6.7, k * sa * (1.0 - ne), vec3(0.50, 0.58, 0.72) * (0.72 + 0.5 * g) * mix(0.55, 1.0, smoothstep(0.3, 1.6, w.y)), 1.0);
 		couche(C, Nn, Q, 3.0, x / 5.3, dx / 5.3, dy / 5.3, k * ne, vec3(0.66, 0.69, 0.73), 1.0);
 		if (nat * pente > 0.015) { vec2 q = abs(n.x) > abs(n.z) ? w.zy : w.xy; q = mix(q, x, step(0.80, n.y)); couche(C, Nn, Q, 2.0, q / 7.3, dFdx(q) / 7.3, dFdy(q) / 7.3, nat * pente, mix(vec3(0.75, 0.92, 1.25), vec3(1.0, 1.0, 1.05), b.g) * (0.62 + 0.7 * g2), 1.5); }
+	}
+	if (cu > 0.01) { // cultures : couleur, sillons et traces de tracteur
+		float s = rang(x, cp.z), fw = fwidth(s), pr = 1.0 - smoothstep(0.12, 0.45, fw), mo = 1.0 - smoothstep(1.0, 4.0, fw); float ro = abs(fract(s / 14.0) - 0.5) * 14.0; float tr = (1.0 - smoothstep(0.22, 0.34, abs(ro - 0.9))) * (1.0 - smoothstep(0.25, 0.9, fw)); vec3 c; float si = 0.5 + 0.5 * cos(s * 6.2832 / 0.8);
+		vec3 so = vec3(0.34, 0.27, 0.22);
+		if (cp.x == 1.0) c = mix(vec3(0.66, 0.76, 0.50), vec3(0.86, 0.96, 0.62), g2) * (0.85 + 0.3 * g3); else if (cp.x == 2.0) c = so * mix(1.0, 0.55 + 0.75 * si, pr); else if (cp.x == 3.0) c = mix(so, vec3(0.20, 0.46, 0.14), mix(0.62, smoothstep(0.35, 0.65, si), pr)); else if (cp.x == 7.0) { float dc = 2.5 - cp.y; c = vec3(0.62, 0.76, 0.80) * (0.75 + 0.4 * g3); c = mix(c, vec3(0.42, 0.60, 0.30), (1.0 - smoothstep(0.35, 0.7, dc + (g3 - 0.5))) * 0.75); c *= 1.0 - 0.28 * smoothstep(0.55, 0.1, abs(dc - 1.15)); tr = 0.0; } else if (cp.x == 4.0) c = mix(vec3(0.84, 1.02, 0.18), vec3(0.62, 0.80, 0.18), smoothstep(0.4, 0.7, g) * 0.6); else c = mix(vec3(0.70, 0.80, 0.66), vec3(0.54, 0.62, 0.52), mix(0.5, step(0.5, fract(s / 6.0)), mo)) * mix(1.0, 0.78 + 0.35 * si, pr);
+		c = mix(c, so * 0.9, tr * (cp.x == 2.0 ? 0.4 : 0.85)); vec2 v = vec2(-sin(cp.z), cos(cp.z)); float kc = nat * cu * (1.0 - pente);
+		couche(C, Nn, Q, 1.0, x / 3.1, dx / 3.1, dy / 3.1, kc, c * (0.82 + 0.36 * g), 1.0); if (cp.x == 2.0 || cp.x == 3.0) Nn += vec3(v.x, -v.y, 0.0) * sin(s * 6.2832 / 0.8) * 0.5 * pr * kc;
 	}
 	// Construit
 	float asph = rt, trait = rt * smoothstep(4.75, 4.6, d) * smoothstep(4.35, 4.5, d), bdr = 0.0, eau = 0.0, cote = 0.0;

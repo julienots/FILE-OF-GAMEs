@@ -11,6 +11,7 @@ var noeud: Node3D
 var mm: MultiMesh
 var i := -1
 var corps: Array = []
+var lies: Array = []        # câbles, voiles : disparaissent avec lui
 var tenu := false
 var hostile := false
 var vivant := false
@@ -28,6 +29,7 @@ func eveiller() -> Engin:
 	pris = true; _montrer(false); var j := Jeu.moi; var e := Engin.creer(genre, global_position, 0.0, "", couleur); e.ech = ech; j.scene.add_child(e); e.global_transform = Transform3D(xf.basis.orthonormalized(), global_position); e.freeze = true; return e
 func _montrer(b: bool) -> void:
 	if noeud: noeud.visible = b
+	for l in lies: if is_instance_valid(l): l.visible = b
 	if mm: mm.set_instance_transform(i, xf if b else Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -80, 0)))
 	for c in corps: if is_instance_valid(c): c.collision_layer = 1 if b else 0
 func revenir() -> void: if pris: pris = false; _montrer(true)

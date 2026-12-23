@@ -16,7 +16,7 @@ void vertex(){
 }
 void fragment(){
 	vec3 c; if (co.r > 0.5) { c = texture(matieres, vec3(UV2, 10.0)).rgb * 0.78; ROUGHNESS = 0.95; }
-	else { vec4 t = texture(feuilles, UV); vec2 dx = dFdx(UV) * 2048.0, dy = dFdy(UV) * 2048.0; float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))); if (t.a * (1.0 + lod * 0.28) < 0.42) discard; c = t.rgb * (cuisson > 0.5 ? vec3(1.0) : cu.rgb * 2.0); ROUGHNESS = 0.72; if (cuisson < 0.5) BACKLIGHT = c * vec3(0.34, 0.36, 0.12); }
+	else { vec4 t = texture(feuilles, UV); vec2 dx = dFdx(UV) * 2048.0, dy = dFdy(UV) * 2048.0; float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))); if (t.a * (1.0 + lod * 0.28) < 0.42) discard; c = t.rgb * (cuisson > 0.5 ? vec3(1.0) : cu.rgb * vec3(1.42, 1.50, 1.46)); ROUGHNESS = 0.72; if (cuisson < 0.5) BACKLIGHT = c * vec3(0.30, 0.40, 0.12); }
 	c *= mix(0.35, 1.0, co.b); ALBEDO = c; SPECULAR = 0.18; if (cuisson > 0.5) { ALBEDO = vec3(0.0); EMISSION = c; }
 	else EMISSION = c * teinte_ciel.rgb * (co.r > 0.5 ? 0.10 : 0.20) * co.b;
 	if (!FRONT_FACING) NORMAL = -NORMAL;

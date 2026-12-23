@@ -15,4 +15,4 @@ void vertex(){
 	if (dot(o, o) < limite * limite) w = vec3(c0.x, -90.0, c0.z);
 	MODELVIEW_MATRIX = VIEW_MATRIX; VERTEX = w; MODELVIEW_NORMAL_MATRIX = mat3(VIEW_MATRIX);
 }
-void fragment(){ vec4 t = texture(planche, UV); if (t.a < 0.38) discard; ALBEDO = t.rgb * cu * 2.0 * om; ROUGHNESS = 0.9; SPECULAR = 0.1; if (!FRONT_FACING) NORMAL = -NORMAL; }
+void fragment(){ vec4 t = texture(planche, UV); if (t.a < 0.38) discard; ALBEDO = t.rgb * cu * vec3(1.55, 1.62, 1.58) * om; ROUGHNESS = 0.9; SPECULAR = 0.1; if (!FRONT_FACING) NORMAL = -NORMAL; }

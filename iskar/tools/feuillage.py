@@ -36,13 +36,13 @@ def feuille(im, c, an, L, col, gr):
     poly(im, p, col); m = [c + d * L * i / 8 for i in range(9)]; poly(im, [m[0]] + p[1:9] + [m[8]], np.array(col) * .84); trait(im, c, c + d * L * .92, .9, np.array(col) * 1.5)
 def bouquet(n, L0, cnt, base, bois=True, rad=.40):
     im = toile(n); c0 = np.array([n / 2, n / 2]); items = []
-    for i in range(16):
-        a = i / 16 * 6.283 + R.uniform(-.2, .2); l = n * rad * R.uniform(.55, 1.0); pt = c0 + R.normal(0, n * .02, 2); an = a
+    for i in range(16 if n < 600 else 22):
+        a = i / (16 if n < 600 else 22) * 6.283 + R.uniform(-.2, .2); l = n * rad * R.uniform(.55, 1.0); pt = c0 + R.normal(0, n * .02, 2); an = a
         for k in range(6):
             e = pt + rot(np.array([0, -1.0]), an) * l / 6
             if bois: items.append((R.random() * .5, "b", pt, e, 4.5 * (1 - k / 7)))
             for q in range(cnt // 96 + 1):
-                f = pt + (e - pt) * R.random() + R.normal(0, n * .016, 2); items.append((R.random(), "f", f, an + R.uniform(-1.4, 1.4), L0 * R.uniform(.65, 1.15)))
+                f = pt + (e - pt) * R.random() + R.normal(0, n * (.016 if L0 > 39.9 and n < 600 else .027), 2); items.append((R.random(), "f", f, an + R.uniform(-1.4, 1.4), L0 * R.uniform(.65, 1.15)))
             pt = e; an += R.uniform(-.35, .35)
     items.sort(key=lambda q: q[0])
     for z, ty, *q in items:
@@ -71,7 +71,7 @@ def fougere():
 def poser(P, im, x, y):
     n = im.shape[0] // K; a = im[..., 3:4]; q = cv2.resize(np.concatenate([im[..., :3] * a, a], -1), (n, n), interpolation=cv2.INTER_AREA); P[y:y + n, x:x + n] = q
 P = np.zeros((2048, 2048, 4), np.float32)
-poser(P, epicea(0), 0, 0); poser(P, epicea(2), 0, 1024); poser(P, bouquet(1024, 74, 900, (.030, .150, .092)), 1024, 0)
+poser(P, epicea(0), 0, 0); poser(P, epicea(2), 0, 1024); poser(P, bouquet(1024, 40, 2500, (.034, .122, .080), True, .44), 1024, 0)
 poser(P, herbe([(.045, .20, .115), (.05, .23, .15), (.06, .19, .15), (.10, .27, .26)], 120, 420, 5.0), 1024, 1024); poser(P, herbe([(.12, .33, .40), (.10, .29, .34), (.06, .21, .17)], 95, 480, 3.4, .5), 1536, 1024); poser(P, fougere(), 1024, 1536); poser(P, bouquet(512, 40, 700, (.035, .130, .085), True, .42), 1536, 1536)
 a = P[..., 3:4]; c = P[..., :3] / np.maximum(a, 1e-3); ok = (a > .25).astype(np.float32)
 f, w = c * ok, ok.copy()  # la couleur déborde sous la transparence : pas de liseré sombre dans les mipmaps

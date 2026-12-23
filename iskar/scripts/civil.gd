@@ -2,6 +2,7 @@ class_name Civil extends Node3D
 ## Passant : marche sur le trottoir, s'arrête, regarde ; court quand ça tourne mal.
 var p: Perso
 var dir := Vector2(1, 0)
+var ancre := Vector3.INF     # x, z, rayon : promenade bornée (village, place)
 var peur := 0.0
 var _v := 0.0
 var _t := 0.0
@@ -20,5 +21,7 @@ func _physics_process(dt: float) -> void:
 	var haut := j.joueur.vol and peur <= 0 and d < 75 and j.joueur.global_position.y - g.y > 12 # il passe dans le ciel : on s'arrête, on lève la tête
 	if haut: vm = 0.0
 	_v = move_toward(_v, vm, dt * 6); g.x += dir.x * _v * dt; g.z += dir.y * _v * dt
-	if Vector2(g.x, g.z).length() > 350: dir = -dir; g.x += dir.x * 3; g.z += dir.y * 3
+	if ancre != Vector3.INF:
+		var e := Vector2(g.x - ancre.x, g.z - ancre.y); if e.length() > ancre.z and e.dot(dir) > 0 and peur <= 0: dir = -dir
+	elif Vector2(g.x, g.z).length() > 350: dir = -dir; g.x += dir.x * 3; g.z += dir.y * 3
 	g.y = j.monde.h(g.x, g.z); global_position = g; rotation.y = lerp_angle(rotation.y, atan2(ec.x, ec.z) if haut else atan2(-dir.x, -dir.y), 1 - exp(-(3.0 if haut else 7.0) * dt)); p.vit = _v; p.regard = j.joueur.centre() if (d < 16 or haut) and _v < 2 else Vector3.INF
