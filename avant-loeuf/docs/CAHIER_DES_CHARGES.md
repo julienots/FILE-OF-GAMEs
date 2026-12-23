@@ -4,7 +4,7 @@ OUI du développeur le 2026-12-23 (« Go le jeu »), avec une consigne en plus :
 
 ## 1. Le jeu
 3D réaliste, troisième personne, Android paysage, hors ligne, sans publicité ni achat. On vit la vie d'une poule de l'œuf au monstre.
-Toute la demande de Julien et le lore sont dans `FICHE.md`.
+Toute la demande du développeur et le lore sont dans `FICHE.md`.
 
 ## 2. Chapitres
 | N° | Chapitre | Ce que le joueur fait | Réussite |

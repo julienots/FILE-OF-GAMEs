@@ -4,7 +4,7 @@
 
 Maquette et comparatif : `maquette.html`, à ouvrir dans un navigateur.
 
-## Demande de Julien
+## Demande du développeur
 - Jeu mobile réaliste, livré en APK, en monde ouvert.
 - On est une poule, avec toute sa vie en détail. Mini-film d'introduction : on naît dans l'œuf.
 - On mange quelque chose d'interdit et on devient surpuissante. Le fermier ne le sait pas.
