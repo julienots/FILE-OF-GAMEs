@@ -41,6 +41,8 @@ static func qualite() -> void:
 	v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 2048][q], true)
 	Engine.max_fps = 60
+	if moi.partie and moi.partie.c: moi.partie.c.arene.qualite(mini(q, 1))
+	if moi.vitrine and moi.vitrine.arene: moi.vitrine.arene.qualite(mini(q, 1))
 
 func _accueil(ecran := "accueil") -> void:
 	if partie:
@@ -84,6 +86,7 @@ func _demarre(r: Dictionary) -> void:
 	partie = Partie.new()
 	add_child(partie)
 	partie.demarrer(r)
+	partie.c.arene.qualite(mini(Sauve.p.reglages.qualite, 1))
 	partie.terminee.connect(_fin)
 	partie.quittee.connect(_quitte)
 	partie.set_process(false)

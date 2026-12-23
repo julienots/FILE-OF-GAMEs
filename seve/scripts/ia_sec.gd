@@ -132,8 +132,8 @@ func _grand(but: Vector2, dir: Vector2) -> void:
 						c.blesse(b, 950.0 * f, a)
 						b.etourdi = maxf(b.etourdi, 0.6)])
 		if arb: a.file.append([1.1, func(): c.frappe_chene(900.0 * f)])
-		if c.mode == "final" and c.acteurs.size() < 8:
-			for e in 2: a.file.append([1.2, func(): c._entre("sec_rampant")])
+		if c.mode == "final" and c.acteurs.size() < 9:
+			for e in 3: a.file.append([1.2, func(): c._entre("sec_rampant")])
 		return
 	a.anim("tir")
 	var p := a.pos + dir * minf(but.distance_to(a.pos), 3.0)

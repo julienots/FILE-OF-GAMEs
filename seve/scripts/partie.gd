@@ -18,8 +18,8 @@ var _banniere := {}
 func demarrer(r: Dictionary) -> void:
 	regle = r
 	c = Combat.new()
-	c.prepare(r)
 	add_child(c)
+	c.prepare(r)
 	couche = CanvasLayer.new()
 	couche.layer = 5
 	add_child(couche)
@@ -54,10 +54,10 @@ func _process(dt: float) -> void:
 			var a := c.arbre2(1) if c.arene.arbres.size() > 1 else c.arbre2(0) + Vector2(7, -2)
 			var b := c.joueur.pos
 			c.fx.cible_cam = a.lerp(b, k)
-			c.fx.recul_cam = lerpf(16.0, 19.5, k)
+			c.fx.recul_cam = lerpf(16.0, 18.3, k)
 			if _t >= d or _passe:
 				c.fx.cible_cam = b
-				c.fx.recul_cam = 19.5
+				c.fx.recul_cam = 18.3
 				c.fx.libre_cam = false
 				_etape = "compte"
 				_t = 0.0
@@ -83,7 +83,7 @@ func _process(dt: float) -> void:
 		"final":
 			var b: bool = _res.gagnant == 0
 			var but := c.arbre2(maxi(0, _res.gagnant)) if c.mode == "floraison" else (c.boss.pos if c.mode == "final" else c.arbre2(0))
-			c.fx.cible_cam = c.fx.cible_cam.lerp(but + Vector2(0, 0.5), 1.0 - exp(-3.0 * dt))
+			c.fx.cible_cam = c.fx.cible_cam.lerp(but + Vector2(0, -1.5), 1.0 - exp(-3.0 * dt))
 			c.fx.recul_cam = lerpf(c.fx.recul_cam, 14.5, 1.0 - exp(-1.6 * dt))
 			if _t > 0.9 and _banniere.is_empty():
 				_banniere = {"t": 0.0}

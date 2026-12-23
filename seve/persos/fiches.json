@@ -1,4 +1,26 @@
 {
+ "aman": {
+  "durees": {
+   "apparition": 0.8,
+   "attente": 3.4,
+   "course": 0.46,
+   "defaite": 2.6,
+   "depot": 0.5,
+   "ko": 1.0,
+   "menu": 4.2,
+   "super": 0.86,
+   "tir": 0.56,
+   "touche": 0.34,
+   "victoire": 1.53
+  },
+  "hauteur": 1.88,
+  "ressorts": [
+   "extra_1",
+   "extra_2"
+  ],
+  "tris": 11938,
+  "vitesse_course": 2.39
+ },
  "braise": {
   "durees": {
    "apparition": 0.8,
@@ -23,7 +45,7 @@
    "extra_1",
    "extra_2"
   ],
-  "tris": 13082,
+  "tris": 13088,
   "vitesse_course": 4.04
  },
  "glouk": {
@@ -46,8 +68,107 @@
   "ressorts": [
    "extra_1"
   ],
-  "tris": 10391,
+  "tris": 10427,
   "vitesse_course": 3.44
+ },
+ "grand_sec": {
+  "durees": {
+   "apparition": 1.9,
+   "attente": 4.0,
+   "course": 1.3,
+   "defaite": 3.0,
+   "ko": 1.8,
+   "super": 1.7,
+   "tir": 1.1,
+   "touche": 0.4,
+   "victoire": 4.0
+  },
+  "hauteur": 4.5,
+  "ressorts": [
+   "extra_1"
+  ],
+  "tris": 29045,
+  "vitesse_course": 1.85
+ },
+ "hulotte": {
+  "durees": {
+   "apparition": 0.8,
+   "attente": 2.9,
+   "course": 0.42,
+   "defaite": 2.6,
+   "depot": 0.5,
+   "ko": 1.0,
+   "menu": 4.2,
+   "super": 0.78,
+   "tir": 0.62,
+   "touche": 0.34,
+   "victoire": 1.47
+  },
+  "hauteur": 1.78,
+  "ressorts": [
+   "oreille_g",
+   "oreille_d",
+   "queue_1",
+   "queue_2",
+   "queue_3",
+   "extra_1",
+   "extra_2"
+  ],
+  "tris": 13796,
+  "vitesse_course": 4.46
+ },
+ "luce": {
+  "durees": {
+   "apparition": 0.8,
+   "attente": 2.3,
+   "course": 0.38,
+   "defaite": 2.6,
+   "depot": 0.5,
+   "ko": 1.0,
+   "menu": 4.2,
+   "super": 0.92,
+   "tir": 0.48,
+   "touche": 0.34,
+   "victoire": 1.45
+  },
+  "hauteur": 1.52,
+  "ressorts": [
+   "oreille_g",
+   "oreille_d",
+   "queue_1",
+   "queue_2",
+   "queue_3",
+   "extra_1",
+   "extra_2"
+  ],
+  "tris": 10509,
+  "vitesse_course": 3.78
+ },
+ "motte": {
+  "durees": {
+   "apparition": 0.8,
+   "attente": 2.3,
+   "course": 0.34,
+   "defaite": 2.6,
+   "depot": 0.5,
+   "ko": 1.0,
+   "menu": 4.2,
+   "super": 0.55,
+   "super_boucle": 0.5,
+   "super_fin": 0.72,
+   "tir": 0.48,
+   "touche": 0.34,
+   "victoire": 1.5
+  },
+  "hauteur": 1.55,
+  "ressorts": [
+   "queue_1",
+   "queue_2",
+   "queue_3",
+   "extra_1"
+  ],
+  "tris": 13725,
+  "vitesse_course": 3.1
  },
  "mousse": {
   "durees": {
@@ -69,7 +190,7 @@
    "oreille_d",
    "extra_1"
   ],
-  "tris": 13754,
+  "tris": 13502,
   "vitesse_course": 2.68
  },
  "pic": {
@@ -95,7 +216,60 @@
    "extra_1",
    "extra_2"
   ],
-  "tris": 14593,
+  "tris": 14295,
   "vitesse_course": 3.4
+ },
+ "sec_colosse": {
+  "durees": {
+   "apparition": 1.1,
+   "attente": 3.2,
+   "course": 0.88,
+   "ko": 1.25,
+   "tir": 0.95,
+   "touche": 0.36,
+   "victoire": 1.2
+  },
+  "hauteur": 2.15,
+  "ressorts": [
+   "extra_1"
+  ],
+  "tris": 10430,
+  "vitesse_course": 1.52
+ },
+ "sec_cracheur": {
+  "durees": {
+   "apparition": 0.9,
+   "attente": 2.4,
+   "course": 0.62,
+   "ko": 0.95,
+   "tir": 0.6,
+   "touche": 0.34,
+   "victoire": 1.2
+  },
+  "hauteur": 1.95,
+  "ressorts": [
+   "extra_1"
+  ],
+  "tris": 4703,
+  "vitesse_course": 2.52
+ },
+ "sec_rampant": {
+  "durees": {
+   "apparition": 0.8,
+   "attente": 1.9,
+   "course": 0.34,
+   "ko": 0.8,
+   "tir": 0.52,
+   "touche": 0.3,
+   "victoire": 0.9
+  },
+  "hauteur": 0.86,
+  "ressorts": [
+   "queue_1",
+   "queue_2",
+   "queue_3"
+  ],
+  "tris": 4284,
+  "vitesse_course": 2.94
  }
 }

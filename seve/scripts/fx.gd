@@ -5,7 +5,7 @@ const MAX_TIRS := 64
 var c: Combat
 var cam: Camera3D
 var cible_cam := Vector2.ZERO
-var recul_cam := 19.5
+var recul_cam := 18.3
 var plongee := deg_to_rad(56.0)
 var libre_cam := false ## vrai pendant les plans d'intro et de fin
 var secousse := 0.0
@@ -46,13 +46,15 @@ func prepare(combat: Combat) -> void:
 	_ombres.sorting_offset = -5.0
 	_mailles_tirs()
 	var m: Mesh = null
-	if ResourceLoader.exists("res://decor/goutte.glb"):
-		var n := (load("res://decor/goutte.glb") as PackedScene).instantiate()
-		var mi: Array = n.find_children("*", "MeshInstance3D", true, false)
-		if mi.size(): m = (mi[0] as MeshInstance3D).mesh
-		n.queue_free()
+	var mat: Material = null
+	var mo := Arene.modele("goutte")
+	for mi: MeshInstance3D in mo.find_children("*", "MeshInstance3D", true, false) + ([mo] if mo is MeshInstance3D else []):
+		m = mi.mesh
+		mat = mi.material_override if mi.material_override else mi.get_surface_override_material(0)
+		break
+	mo.queue_free()
 	if m == null: m = _boule(0.2)
-	_gouttes = _multi(m, null, 110)
+	_gouttes = _multi(m, mat, 110)
 	visee = _forme(0, Color.WHITE)
 	visee2 = _forme(2, Color.WHITE)
 	visee.visible = false
@@ -221,7 +223,7 @@ func _place_cam(dt: float) -> void:
 	var demi := recul_cam * tan(deg_to_rad(16.0)) * asp
 	var mx := maxf(0.0, b.x + 2.5 - demi)
 	var mz := maxf(0.0, b.y - 4.2)
-	var p := Vector2(clampf(cible_cam.x, -mx, mx), clampf(cible_cam.y, -mz, mz + 0.6))
+	var p := Vector2(clampf(cible_cam.x, -mx, mx), clampf(cible_cam.y, -mz - (2.5 if libre_cam else 0.0), mz + 0.6))
 	var dir := Vector3(0, sin(plongee), cos(plongee))
 	var k := Vector3(p.x, 0.6, p.y)
 	cam.look_at_from_position(k + dir * recul_cam, k)
@@ -338,7 +340,7 @@ func _montre_acteurs(dt: float) -> void:
 			_par(m, "a", 1.0 if a.humain else 0.0)
 			_anneaux[a] = m
 		var m: MeshInstance3D = _anneaux[a]
-		m.visible = a.vivant and a.voile > 0.25 and not a.actes.get("sous_terre", false)
+		m.visible = a.vivant and c.phase != "fin" and a.voile > 0.25 and not a.actes.get("sous_terre", false)
 		m.position = Vector3(a.pos.x, 0.06, a.pos.y)
 		if a.humain: m.rotation.y = a.regard
 		var inv := a.vivant and a.invuln > 0.0 and not a.fixe

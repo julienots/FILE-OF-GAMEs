@@ -3,6 +3,10 @@ render_mode cull_back, diffuse_lambert, specular_disabled;
 // Peau des personnages : lumière enveloppée à terminateur doux, reflet net selon COLOR.r,
 // lueur selon COLOR.g, liseré d'équipe, éclair de coup, trame quand on se cache.
 uniform sampler2D peinture : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+#ifdef DEUX
+uniform sampler2D peinture_2 : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float fondu = 0.0;
+#endif
 uniform vec4 eclat : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 uniform vec4 equipe : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 uniform vec3 ombre : source_color = vec3(0.40, 0.42, 0.66);
@@ -18,13 +22,18 @@ void fragment() {
 	if (t > voile) discard;
 #endif
 	vec3 c = texture(peinture, UV).rgb;
+#ifdef DEUX
+	c = mix(c, texture(peinture_2, UV).rgb, fondu);
+#endif
 	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float bord = pow(1.0 - nv, 3.0);
 	vec3 haut = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	float ciel = clamp(dot(NORMAL, haut) * 0.6 + 0.4, 0.0, 1.0);
-	ALBEDO = mix(c, eclat.rgb, eclat.a);
+	float feu = clamp(matiere.g, 0.0, 1.0);
+	ALBEDO = mix(c * (1.0 - 0.8 * feu), eclat.rgb, eclat.a);
 	ROUGHNESS = matiere.r;
-	EMISSION = c * matiere.g * lueur * 1.5
+	EMISSION = c * matiere.g * lueur * 1.05
+		+ c * matiere.b * smoothstep(0.42, 0.72, c.r - c.b) * lueur * 1.6
 		+ bord * ciel * (c * 0.5 + 0.10) * 0.55
 		+ equipe.rgb * equipe.a * bord * 0.75
 		+ eclat.rgb * eclat.a * 0.6;

@@ -41,6 +41,7 @@ var _eclat_duree := 0.12
 var _tourne := 0.0
 var _mort := false
 var _os_bouche := -1
+var _bouche_loc := Vector3.INF
 var _modif: Ressort
 
 static func fiche(nom: String) -> Dictionary:
@@ -48,13 +49,19 @@ static func fiche(nom: String) -> Dictionary:
 		_fiches = JSON.parse_string(FileAccess.get_file_as_string("res://persos/fiches.json"))
 	return _fiches.get(nom, {})
 
-static func _nuanceur(cache: bool) -> Shader:
+func _nuanceur(cache: bool) -> Shader:
+	var cle := (1 if cache else 0) + (2 if id == "grand_sec" else 0)
 	if _nuanceurs.is_empty():
+		_nuanceurs.resize(4)
+	if _nuanceurs[cle] == null:
 		var s: Shader = load("res://scripts/perso.gdshader")
-		var t := Shader.new()
-		t.code = s.code.replace("shader_type spatial;", "shader_type spatial;\n#define CACHE")
-		_nuanceurs = [s, t]
-	return _nuanceurs[1 if cache else 0]
+		if cle > 0:
+			var t := Shader.new()
+			var d := ("#define CACHE\n" if cle & 1 else "") + ("#define DEUX\n" if cle & 2 else "")
+			t.code = s.code.replace("shader_type spatial;", "shader_type spatial;\n" + d)
+			s = t
+		_nuanceurs[cle] = s
+	return _nuanceurs[cle]
 
 static func creer(nom: String, habillage := 0) -> Corps:
 	var c := Corps.new()
@@ -92,6 +99,10 @@ func _batir(habillage: int) -> void:
 	_os = m.find_children("*", "Skeleton3D", true, false)[0]
 	_lecteur = m.find_children("*", "AnimationPlayer", true, false)[0]
 	_os_bouche = _os.find_bone("canon")
+	if id == "grand_sec":
+		_os_feuilles = _os.find_bone("extra_2")
+		if habillage == 1:
+			feuillage = 1.0
 	_monter_arbre()
 	_modif = Ressort.new()
 	_modif.corps = self
@@ -257,10 +268,25 @@ func lueur(f: float) -> void:
 	for m in _mats:
 		m.set_shader_parameter("lueur", f)
 
+## Grand Sec : le feuillage est replié (os extra_2 à zéro) ; refleurir le déploie et change l'écorce.
+var feuillage := 0.0
+var _os_feuilles := -1
+func refleurir(duree_ := 3.0) -> void:
+	var ct := "res://persos/%s_1.webp" % id
+	if ResourceLoader.exists(ct):
+		for m in _mats:
+			m.set_shader_parameter("peinture_2", load(ct))
+		create_tween().tween_method(func(f: float):
+			for m in _mats:
+				m.set_shader_parameter("fondu", f), 0.0, 1.0, duree_)
+	create_tween().set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT).tween_property(self, "feuillage", 1.0, duree_)
+
 ## Sortie du tir, en coordonnées monde.
 func bouche() -> Vector3:
 	if _os and _os_bouche >= 0 and is_inside_tree():
-		return _os.global_transform * _os.get_bone_global_pose(_os_bouche).origin
+		# relevée dans le modificateur : hors de lui, Godot rend la pose sans torsion ni ressorts
+		var p := _bouche_loc if _bouche_loc != Vector3.INF else _os.get_bone_global_pose(_os_bouche).origin
+		return _os.global_transform * p
 	return global_position + Vector3(sin(_cap + _torsion), 0, cos(_cap + _torsion)) * 0.6 + Vector3.UP * hauteur * 0.45
 
 ## Tourne tout le corps d'un coup (menus, apparition).
@@ -338,14 +364,12 @@ func _repli_geste(nom: String) -> void:
 class Ressort extends SkeletonModifier3D:
 	var corps: Corps
 	var _torse := -1
-	var _tete := -1
 	var _liste: Array = []     # [os, raideur, frein, bout_local, position, vitesse]
 	var _avant := 0
 
 	func preparer(noms: Array) -> void:
 		var s: Skeleton3D = get_parent()
 		_torse = s.find_bone("torse")
-		_tete = s.find_bone("tete")
 		for n in noms:
 			var o := s.find_bone(n)
 			if o < 0:
@@ -359,15 +383,21 @@ class Ressort extends SkeletonModifier3D:
 
 	func _process_modification() -> void:
 		var s := get_skeleton()
+		_modifier(s)
+		if corps._os_bouche >= 0:
+			corps._bouche_loc = s.get_bone_global_pose(corps._os_bouche).origin
+
+	func _modifier(s: Skeleton3D) -> void:
 		var t := Time.get_ticks_usec()
 		var dt := clampf((t - _avant) / 1e6, 0.001, 0.033)
 		_avant = t
 		if Engine.time_scale != 1.0:
 			dt *= clampf(Engine.time_scale, 0.05, 1.0)
+		if corps._os_feuilles >= 0:
+			s.set_bone_pose_scale(corps._os_feuilles, Vector3.ONE * maxf(corps.feuillage, 0.001))
 		var tw := corps._torsion * (1.0 - corps._scene)
 		if absf(tw) > 0.001 and _torse >= 0:
-			_pivoter(s, _torse, tw * 0.8)
-			_pivoter(s, _tete, tw * 0.2)
+			_pivoter(s, _torse, tw)   # tout au buste : l'arme vise exactement le regard
 		if not corps.reactif or not is_inside_tree():
 			return
 		var g := s.global_transform

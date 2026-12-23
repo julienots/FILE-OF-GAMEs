@@ -1,4 +1,5 @@
 from commun import *
+FIN[0] = .585   # budget de triangles
 P = Perso("braise", 1.68)
 squelette(P, bassin=.46, torse=.58, cou=.90, sommet=1.6, epaule=(.175, .01, .83), coude=(.33, .04, .69), poignet=(.44, -.01, .55), hanche=(.12, .01, .42), genou=(.14, -.03, .25), cheville=(.15, .03, .09), pointe=.2,
     oeil=(.150, -.232, 1.240), sourcil=(.155, -.36, 1.375), oreille=((.2, .03, 1.44), (.34, .07, 1.88)), queue=[(0, .13, .46), (0, .36, .52), (0, .56, .74), (0, .60, 1.06)], machoire=((0, -.2, 1.05), (0, -.42, 1.03)),

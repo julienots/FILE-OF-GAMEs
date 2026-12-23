@@ -72,8 +72,7 @@ func prepare(combat: Combat, ident: String, eq: int, fiche: Dictionary, p: Vecto
 	regard = PI / 2 if eq == 0 else -PI / 2
 	if c.visuel:
 		if fixe:
-			var sc := load("res://decor/rejeton.glb") as PackedScene
-			corps = sc.instantiate() if sc else Node3D.new()
+			corps = Arene.modele("rejeton")
 			c.fx.rebond(corps, 0.1, 1.0)
 		else:
 			corps = Corps.creer(id, habillage)

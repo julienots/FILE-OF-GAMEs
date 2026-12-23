@@ -21,7 +21,7 @@ Comparaison honnête : Brawl Stars pour la nervosité et la lisibilité, Zooba p
 
 ## 3. Autres modes
 - **NUIT BLANCHE** (coop 3 contre la nuit) : protéger le vieux chêne contre des vagues de Secs. Boss toutes les 5 vagues. Record sauvegardé.
-- **AVENTURE** : 12 chapitres avec dialogues, règles spéciales et boss. Fin : le Grand Sec est le tout premier arbre, celui qu'on a oublié d'arroser. On ne le tue pas, on lui verse 40 gouttes pendant qu'il se débat, et il refleurit.
+- **AVENTURE** : 12 chapitres avec dialogues, règles spéciales et boss. Fin : le Grand Sec est le tout premier arbre, celui qu'on a oublié d'arroser. On ne le tue pas, on lui verse 60 gouttes pendant qu'il se débat, et il refleurit.
 - **ENTRAÎNEMENT** : apprentissage guidé des commandes, au premier lancement, passable.
 
 ## 4. Héros (8, tous originaux). Hauteur 1,5 à 2,1 m, grosse tête, grandes mains, silhouette lisible de haut

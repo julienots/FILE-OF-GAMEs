@@ -8,7 +8,8 @@ SORTIE = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../persos")
 class Perso:
     def __init__(s, nom, hauteur):
         s.nom, s.hauteur, s.os, s.parents, s.pieces, s.palettes = nom, hauteur, {}, {}, [], []
-        s.bouche = None; s.ressorts = []; s.taille_tex = 1024
+        s.ressorts = []; s.rayons = {}   # rayon de chair autour des os larges (ventre, buste)
+        s.bouche = None; s.taille_tex = 1024
     # --- os : nom -> (tête, queue)
     def ose(s, nom, a, b, parent):
         s.os[nom] = (A(*a), A(*b)); s.parents[nom] = parent
@@ -17,9 +18,9 @@ class Perso:
             p = parent + "_" + c if parent + "_" + c in s.os else parent
             s.ose(f"{nom}_{c}", (a[0] * m, a[1], a[2]), (b[0] * m, b[1], b[2]), p)
     # --- pièces
-    def piece(s, nom, maille, poids, peint, mat=0.0, emi=0.0, dens=1.0, occ=1.0, lum=0.0):
+    def piece(s, nom, maille, poids, peint, mat=0.0, emi=0.0, dens=1.0, occ=1.0, lum=0.0, fente=0.0):
         """poids : nom d'os, ou liste d'os (mélange par distance), ou ([os], douceur). peint : couleur ou f(p,n,pal)->rgb."""
-        s.pieces.append(dict(nom=nom, m=maille, poids=poids, peint=peint, mat=mat, emi=emi, dens=dens, occ=occ, lum=lum))
+        s.pieces.append(dict(nom=nom, m=maille, poids=poids, peint=peint, mat=mat, emi=emi, dens=dens, occ=occ, lum=lum, fente=fente))
     def piece2(s, nom, maille, poids, peint, **k):
         """La pièce est donnée pour le côté gauche (+X) ; l'autre est son miroir. {c} dans poids = côté."""
         V, F, N = maille; w = poids
@@ -37,7 +38,7 @@ class Perso:
         lst, k = w if isinstance(w, tuple) else (w, .05)
         D = []
         for o in lst:
-            a, b = s.os[o]; ab = b - a; t = np.clip(((V - a) @ ab) / (ab @ ab), 0, 1); D.append(np.linalg.norm(V - a - t[:, None] * ab, axis=1))
+            a, b = s.os[o]; ab = b - a; t = np.clip(((V - a) @ ab) / (ab @ ab), 0, 1); D.append(np.maximum(np.linalg.norm(V - a - t[:, None] * ab, axis=1) - s.rayons.get(o, .08 if o in ('torse', 'bassin') else 0), 0))
         D = np.array(D).T; x = np.exp(-((D - D.min(1, keepdims=True)) / k) ** 1.4); x[x < .02] = 0
         i = np.argsort(-x, 1)[:, 4:]; np.put_along_axis(x, i, 0, 1); x /= x.sum(1, keepdims=True)
         for j, o in enumerate(lst): out[:, noms.index(o)] = x[:, j]
@@ -45,14 +46,14 @@ class Perso:
 
     def construire(s):
         t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True)
-        V, F, N, W, mat, emi, pid = [], [], [], [], [], [], []; n = 0
+        V, F, N, W, mat, emi, fen, pid = [], [], [], [], [], [], [], []; n = 0
         for i, q in enumerate(s.pieces):
             v, f, no = q["m"]; V.append(v); F.append(f + n); N.append(no); W.append(s._poids(v, q["poids"])); n += len(v)
-            mat += [q["mat"]] * len(v); emi += [q["emi"]] * len(v); pid += [i] * len(f)
+            mat += [q["mat"]] * len(v); emi += [q["emi"]] * len(v); fen += [q["fente"]] * len(v); pid += [i] * len(f)
         s.V, s.F, s.N, s.W = map(np.vstack, (V, F, N, W)); s.pid = np.array(pid); srt = np.sort(s.F, 1); _, iu = np.unique(srt, axis=0, return_index=True); aire = np.linalg.norm(np.cross(s.V[s.F[:, 1]] - s.V[s.F[:, 0]], s.V[s.F[:, 2]] - s.V[s.F[:, 0]]), axis=1); gd = np.zeros(len(s.F), bool); gd[iu] = True; gd &= aire > 1e-9; s.F, s.pid = s.F[gd], s.pid[gd]; s.tris = len(s.F)
         me = bpy.data.meshes.new(s.nom); me.from_pydata(s.V.tolist(), [], s.F.tolist()); me.polygons.foreach_set("use_smooth", np.ones(len(s.F), bool))
         me.normals_split_custom_set_from_vertices(s.N.tolist())
-        c = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT"); c.data.foreach_set("color", np.stack([mat, emi, np.zeros(n), np.ones(n)], 1).ravel().astype(np.float32)); me.color_attributes.active_color = c
+        c = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT"); c.data.foreach_set("color", np.stack([mat, emi, fen, np.ones(n)], 1).ravel().astype(np.float32)); me.color_attributes.active_color = c
         o = bpy.data.objects.new(s.nom, me); bpy.context.collection.objects.link(o); bpy.context.view_layer.objects.active = o; o.select_set(True); s.obj = o
         # dépliage
         me.uv_layers.new(name="UVMap"); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")

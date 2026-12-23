@@ -14,14 +14,14 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var c := Vector2(size.x / 2, size.y * 0.3)
+	var c := Vector2(size.x / 2, size.y * 0.15)
 	var a := clampf(t * 4.0, 0.0, 1.0)
 	for i in 14:
 		var an := i * TAU / 14 + t * 0.12
 		var l := 720.0 * a
 		var w := 0.09
 		draw_colored_polygon(PackedVector2Array([c, c + Vector2.from_angle(an - w) * l, c + Vector2.from_angle(an + w) * l]), Color(col, 0.09 * a))
-	draw_texture_rect(FX.tex("doux"), Rect2(c - Vector2(620, 260), Vector2(1240, 520)), false, Color(0.02, 0.1, 0.1, 0.75 * a))
+	draw_texture_rect(FX.tex("doux"), Rect2(c - Vector2(620, 210), Vector2(1240, 470)), false, Color(0.02, 0.1, 0.1, 0.8 * a))
 	for i in 18:
 		var k := fmod(t * 0.28 + i * 0.137, 1.0)
 		var x := size.x * fmod(i * 0.618, 1.0) + sin(t * 1.4 + i) * 40

@@ -37,6 +37,7 @@ var ecoule := 0.0
 var t_source := 1.5
 var phase := "intro" ## intro, jeu, fin
 var gagnant := -2
+var _inverse := false
 var crue := false
 var derniere := false
 var difficulte := 0.4
@@ -77,8 +78,8 @@ func prepare(r: Dictionary) -> void:
 	_grille()
 	for p: Vector3 in arene.cosses:
 		var d := {"pos": Vector2(p.x, p.z), "t": 0.0, "noeud": null}
-		if visuel and ResourceLoader.exists("res://decor/cosse.glb"):
-			d.noeud = (load("res://decor/cosse.glb") as PackedScene).instantiate()
+		if visuel:
+			d.noeud = Arene.modele("cosse")
 			add_child(d.noeud)
 			d.noeud.position = p
 			d.noeud.rotation.y = rng.randf() * TAU
@@ -94,7 +95,7 @@ func prepare(r: Dictionary) -> void:
 	for e in 2:
 		if av[e] > 0: _score(e, av[e], true)
 	if mode != "floraison":
-		chene_max = 26000.0
+		chene_max = 22000.0
 		chene_pv = chene_max
 		if visuel: arene.pousse(0, 3, 0.5)
 		t_vague = 4.0
@@ -230,7 +231,11 @@ func avancer(dt: float) -> void:
 	_regles(dt)
 	if phase != "jeu": return
 	_caches()
-	for a: Acteur in acteurs.duplicate():
+	# l'ordre s'inverse à chaque pas : aucune équipe ne joue toujours la première
+	var ordre := acteurs.duplicate()
+	_inverse = not _inverse
+	if _inverse: ordre.reverse()
+	for a: Acteur in ordre:
 		if a.vivant and a.ia and not (a.humain and a.actes.has("jamais")) and a.etourdi <= 0.0: a.ia.pense(dt)
 		if is_instance_valid(a): a.avancer(dt)
 	_separe()
@@ -338,7 +343,7 @@ func _nuit(dt: float) -> void:
 		if vagues_max > 0 and vague >= vagues_max:
 			termine(0)
 			return
-		chene_pv = minf(chene_max, chene_pv + chene_max * 0.08)
+		chene_pv = minf(chene_max, chene_pv + chene_max * 0.05)
 		t_vague = 4.8
 	if t_vague <= 0.0: _vague()
 
@@ -346,7 +351,7 @@ func _vague() -> void:
 	vague += 1
 	var n := vague
 	var l: Array = []
-	for i in 4 + n * 2: l.append("sec_rampant")
+	for i in 5 + n * 2 + n / 3: l.append("sec_rampant")
 	for i in maxi(0, n - 1): l.append("sec_cracheur")
 	for i in maxi(0, (n - 1) / 2): l.append("sec_colosse")
 	l.shuffle()
@@ -364,8 +369,8 @@ func _entre(id: String) -> void:
 	if l.is_empty(): l = [Vector3(arene.taille.x / 2 - 2, 0, 0)] as Array[Vector3]
 	var q: Vector3 = l[rng.randi() % l.size()]
 	var p := libre(Vector2(q.x, q.z) + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)))
-	var k := 1.0 + 0.09 * (vague - 1)
-	var f := {"vie": k * (0.75 + 0.5 * difficulte), "force": (1.0 + 0.05 * (vague - 1)) * (0.7 + 0.6 * difficulte)}
+	var k := 1.0 + 0.15 * (vague - 1)
+	var f := {"vie": k * (0.75 + 0.5 * difficulte), "force": (1.0 + 0.09 * (vague - 1)) * (0.75 + 0.7 * difficulte)}
 	if id == "grand_sec": f.vie *= 0.62 + 0.1 * (vague / 5)
 	var a := ajoute(id, 1, f, p)
 	a.ia = IASec.new(a)
@@ -922,7 +927,7 @@ func _arrive(g: Goutte) -> void:
 		if verse >= objectif and phase == "jeu": termine(0)
 		return
 	if mode == "nuit":
-		chene_pv = minf(chene_max, chene_pv + chene_max * 0.02)
+		chene_pv = minf(chene_max, chene_pv + chene_max * 0.012)
 		points += 1
 		if visuel:
 			son("goutte_depot", arene.arbres[0], -2.0, Son.gamme(points % 14))
@@ -1058,6 +1063,7 @@ func termine(e: int) -> void:
 		elif e == 0 and mode != "floraison":
 			arene.fleurir(0)
 			son("arbre_fleur")
+		if e == 0 and mode == "final" and boss and boss.corps: boss.corps.refleurir()
 	fini.emit(resultat())
 
 func resultat() -> Dictionary:

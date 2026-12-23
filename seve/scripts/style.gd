@@ -144,3 +144,11 @@ static func etiquette(t: String, taille: int, col := CREME, f: Font = null, alig
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
+
+## Ruban large et lisse, découpé en petits morceaux.
+static func ruban(ci: CanvasItem, l: PackedVector2Array, col: Color, w: float) -> void:
+	var i := 0
+	while i < l.size() - 1:
+		ci.draw_polyline(l.slice(i, mini(i + 9, l.size())), col, w, true)
+		i += 8
+	for p in [l[0], l[l.size() - 1]]: ci.draw_circle(p, w / 2, col, true, -1, true)

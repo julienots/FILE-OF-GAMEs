@@ -27,7 +27,7 @@ func va(nom: String, empile := true) -> void:
 	ecran = nom
 	if nom == "accueil": pile.clear()
 	for e in get_children():
-		remove_child(e)
+		e.hide()
 		e.queue_free()
 	_anims.clear()
 	var v := get_viewport().get_visible_rect().size
@@ -35,9 +35,10 @@ func va(nom: String, empile := true) -> void:
 	H = v.y
 	_marges(v)
 	call("_" + nom)
+	var k := 0
 	for i in get_child_count():
 		var n := get_child(i)
-		if n is Galet or n is Cadre: _entre(n, i * 0.018)
+		if (n is Galet or n is Cadre) and not n.is_queued_for_deletion(): _entre(n, minf(0.2, k * 0.018)); k += 1
 
 func _marges(v: Vector2) -> void:
 	MG = 28.0
@@ -106,9 +107,12 @@ func fond(a := 0.55) -> void:
 	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(f)
 
+static var _portraits := {}
 static func portrait(id: String, h := 0) -> Texture2D:
+	# gardées en mémoire : un dessin ne retient pas ses textures
 	var c := "res://ui/portraits/%s_%d.webp" % [id, h]
-	return load(c) if ResourceLoader.exists(c) else null
+	if not _portraits.has(c): _portraits[c] = load(c) if ResourceLoader.exists(c) else null
+	return _portraits[c]
 
 # ------------------------------------------------------------ accueil
 
@@ -233,6 +237,7 @@ func _heros() -> void:
 	_fiche()
 
 func _fiche() -> void:
+	if choisi == "": choisi = Sauve.p.choix
 	var id := choisi
 	var s: Dictionary = Donnees.HEROS[id]
 	var a := Sauve.possede(id)
@@ -406,9 +411,10 @@ func _chemin() -> void:
 			l.append(pt.call(t))
 			if t <= k: fait.append(pt.call(t))
 			t += 0.06
-		x.draw_polyline(l, Style.ENCRE, 34, true)
-		x.draw_polyline(l, Color("7a5a3c"), 22, true)
-		if fait.size() > 1: x.draw_polyline(fait, Color("ff86a8"), 14, true)
+		Style.ruban(x, l, Style.ENCRE, 34)
+		Style.ruban(x, l, Color("7a5a3c"), 22)
+		if fait.size() > 1: Style.ruban(x, fait, Color("ff86a8"), 14)
+	d.size = c.custom_minimum_size
 	c.add_child(d)
 	for i in n:
 		var r: Array = Donnees.CHEMIN[i]
@@ -576,9 +582,10 @@ func _aventure() -> void:
 			l.append(pt.call(t))
 			if t <= Sauve.p.chapitre: f.append(pt.call(t))
 			t += 0.05
-		x.draw_polyline(l, Style.ENCRE, 30, true)
-		x.draw_polyline(l, Color("6b4f38"), 18, true)
-		if f.size() > 1: x.draw_polyline(f, Style.VERT, 12, true)
+		Style.ruban(x, l, Style.ENCRE, 30)
+		Style.ruban(x, l, Color("6b4f38"), 18)
+		if f.size() > 1: Style.ruban(x, f, Style.VERT, 12)
+	d.size = c.custom_minimum_size
 	c.add_child(d)
 	for i in n:
 		var ch: Dictionary = Donnees.CHAPITRES[i]

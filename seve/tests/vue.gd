@@ -28,11 +28,16 @@ func _ready() -> void:
 		await get_tree().process_frame
 		# avance simulée : l'image est lente ici, le temps de jeu ne doit pas l'être
 		var v := float(ts[k])
+		if p._etape == "presente" and v > 4.0: p._passe = true
+		if p._etape == "compte" and v > 4.0: p._go(); p.hud.compte = ""
 		if v - t > 0.6 and p._etape == "jeu":
-			for i in 10:
+			while v - t > 0.4 and p.c.phase == "jeu":
 				p.c.avancer(1.0 / 30.0)
 				t += 1.0 / 30.0
 			p.c.fx.nombres.clear()
+			for n in p.c.fx._sols.duplicate(): n.t = 9.0
+			p.c.fx.cible_cam = p.c.joueur.pos
+			p.hud.annonces.clear()
 			continue
 		t += get_process_delta_time()
 		if t >= v:

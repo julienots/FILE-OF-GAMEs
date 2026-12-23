@@ -8,4 +8,5 @@ func _process(dt: float) -> void:
 	if anime:
 		t += dt
 		queue_redraw()
-func _draw() -> void: f.call(self)
+func _draw() -> void:
+	if f.is_valid(): f.call(self)

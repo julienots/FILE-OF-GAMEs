@@ -2,13 +2,13 @@ from commun import *
 P = Perso("glouk", 1.72)
 squelette(P, bassin=.46, torse=.58, cou=.96, sommet=1.6, epaule=(.33, .0, .82), coude=(.50, .04, .66), poignet=(.60, -.03, .50), main=.16, hanche=(.20, .03, .40), genou=(.28, -.06, .27), cheville=(.27, .06, .08), pointe=.24,
     oeil=(.205, -.20, 1.375), sourcil=(.205, -.28, 1.50), machoire=((0, -.10, 1.03), (0, -.44, 1.0)), canon=(0, -.62, .20), extra_1=("tete", (0, .06, 1.42), (0, .04, 1.72)), extra_2=("tete", (.0, -.05, 1.05), (.0, -.25, .92)))
-P.palettes = [dict(peau=hexa("5cbb35"), peau2=hexa("2f7f2b"), ventre=hexa("f4eeb0"), tache=hexa("2f7f2b"), iris=hexa("f5a623"), blanc=hexa("fffdf0"), cil=hexa("1f4a22"), bouche=hexa("a83246"), langue=hexa("f07f92"), zinc=hexa("a9bac6"), zinc2=hexa("5f7385"), rouille=hexa("b8683a"), short=hexa("3b6fc0"), piece=hexa("f2b035"), bret=hexa("e0463c"), bouton=hexa("ffd34f"), bois=hexa("9a5a30"), bois2=hexa("5d3320"), laiton=hexa("e8b048"), bulle=hexa("9fe9ff"), palme=hexa("ff9d3b")),
+P.palettes = [dict(peau=hexa("4faa34"), peau2=hexa("2f7f2b"), ventre=hexa("f4eeb0"), tache=hexa("2f7f2b"), iris=hexa("f5a623"), blanc=hexa("fffdf0"), cil=hexa("1f4a22"), bouche=hexa("a83246"), langue=hexa("f07f92"), zinc=hexa("a9bac6"), zinc2=hexa("5f7385"), rouille=hexa("a98a72"), short=hexa("3b6fc0"), piece=hexa("f2b035"), bret=hexa("e0463c"), bouton=hexa("ffd34f"), bois=hexa("9a5a30"), bois2=hexa("5d3320"), laiton=hexa("e8b048"), bulle=hexa("9fe9ff"), palme=hexa("ff9d3b")),
     dict(peau=hexa("ff8a1f"), peau2=hexa("d44a12"), ventre=hexa("ffe9b8"), tache=hexa("231a2e"), iris=hexa("37c98b"), blanc=hexa("fffdf0"), cil=hexa("231a2e"), bouche=hexa("7a1f3d"), langue=hexa("ff8fa8"), zinc=hexa("e2434f"), zinc2=hexa("8f1f33"), rouille=hexa("ffffff"), short=hexa("2b2540"), piece=hexa("37c98b"), bret=hexa("ffffff"), bouton=hexa("ffd34f"), bois=hexa("37b3a0"), bois2=hexa("1c6a66"), laiton=hexa("ffd34f"), bulle=hexa("d5ffb0"), palme=hexa("37c98b")),
     dict(peau=hexa("5b7bf0"), peau2=hexa("3a3fb0"), ventre=hexa("e6d8ff"), tache=hexa("b46bff"), iris=hexa("ff5fa0"), blanc=hexa("ffffff"), cil=hexa("23246b"), bouche=hexa("6b1f5c"), langue=hexa("ff9ad0"), zinc=hexa("ffd05a"), zinc2=hexa("c07a22"), rouille=hexa("fff3c4"), short=hexa("6b2c86"), piece=hexa("ff7fc0"), bret=hexa("ffd05a"), bouton=hexa("ffffff"), bois=hexa("e8e0f5"), bois2=hexa("8c7ab8"), laiton=hexa("ff7fc0"), bulle=hexa("ffc4f0"), palme=hexa("ff7fc0"))]
 sc = (.205, -.20, 1.375)
 crane = U(.10, ell((0, -.03, 1.16), (.40, .33, .235)), ell((0, -.14, 1.10), (.385, .30, .155)), miroir(ell((.205, -.11, 1.33), (.155, .165, .155))))
 fente = lambda p: np.abs(p[..., 2] - (1.055 + .22 * np.clip(np.abs(p[..., 0]) - .16, 0, 1) ** 1.3 + .02 * np.cos(p[..., 0] * 9))) - .010
-tete = S(.014, S(.02, crane, miroir(ell(sc, (.135, .13, .135)))), I(.01, fente, lambda p: np.maximum(p[..., 1] + .10, np.abs(p[..., 0]) - .37)))
+tete = S(.02, crane, miroir(ell(sc, (.135, .13, .135))))
 g = np.random.default_rng(3); tac = [(A(*c), r) for c, r in [((.0, .05, 1.40), .075), ((.17, .20, 1.30), .085), ((-.20, .16, 1.33), .07), ((-.05, .27, 1.18), .08), ((.32, .10, 1.16), .06), ((-.35, .05, 1.14), .055), ((.24, .30, .95), .09), ((-.16, .33, .90), .08), ((.04, .36, .70), .085), ((-.32, .20, .68), .075), ((.36, .12, .74), .07), ((.13, -.30, 1.27), .03), ((-.06, -.33, 1.25), .024), ((-.29, .26, 1.05), .06)]]
 def taches(p, c, L):
     for q, r in tac: d = np.linalg.norm(p - q, axis=1) / r; c = mel(c, L["tache"], ss(1.08, .94, d)); c = mel(c, L["peau"] * .9, ss(.62, .5, d) * .75)
@@ -19,24 +19,24 @@ def p_tete(p, n, L):
     return mel(c, L["peau"] * A(1.15, .8, .75), (1 - ss(.02, .07, np.hypot(x - .30, z - 1.135))) * (y < -.1) * .0)
 P.piece("tete", mailler(tete, (-.48, -.52, .84), (.48, .38, 1.58), 2300), "tete", p_tete)
 # lèvre inférieure mobile, posée sur la fente
-lev = lambda dz: courbe([face(crane, x, 1.055 + dz + .22 * max(abs(x) - .16, 0) ** 1.3 + .02 * np.cos(x * 9), -.012) for x in np.linspace(-.35, .35, 9)], [.006, .017, .022, .024, .025, .024, .022, .017, .006])
-P.piece("levre_b", mailler(lev(-.020), (-.42, -.52, .96), (.42, .0, 1.2), 420), "machoire", lambda p, n, L: mel(L["ventre"] * A(.93, .86, .7), L["peau"], .15))
-P.piece("levre_h", mailler(lev(.020), (-.42, -.52, .98), (.42, .0, 1.22), 420), "tete", lambda p, n, L: mel(L["peau"], L["peau2"], .25))
+lev = lambda dz: courbe([face(crane, x, 1.055 + dz + .22 * max(abs(x) - .16, 0) ** 1.3 + .02 * np.cos(x * 9), -.012) for x in np.linspace(-.375, .375, 11)], [.004, .012, .017, .020, .022, .023, .022, .020, .017, .012, .004])
+P.piece("levre_b", mailler(lev(-.017), (-.42, -.52, .96), (.42, .0, 1.2), 420), "machoire", lambda p, n, L: mel(L["ventre"] * A(.93, .86, .7), L["peau"], .15))
+P.piece("levre_h", mailler(lev(.017), (-.42, -.52, .98), (.42, .0, 1.22), 420), "tete", lambda p, n, L: mel(L["peau"], L["peau2"], .25))
 oeil(P, sc, .130, ouvert=44, penche=2, gros=.66, pup=.40, fente=1.5, paup="peau", regard=(-.10, .0), sx=.97)
 # --- seau casque, de travers, anse sous le menton
-RS = rot(-12, 9, 0); CS = A(.03, .10, 1.44)
+RS = rot(-12, 9, 0); CS = A(.02, .14, 1.415); KS = 1.2
 pr = [(0, .275), (.12, .278), (.150, .268), (.158, .25), (.205, .02), (.226, .012), (.232, -.008), (.222, -.022), (.200, -.014), (.140, .23), (0, .235)]
-def p_seau(p, n, L): q = (p - CS) @ RS; a = np.arctan2(q[:, 1], q[:, 0]); c = mel(L["zinc"], L["zinc2"], ss(.6, 1, np.sin(a * 14 + q[:, 2] * 8)) * .35); c = mel(c, L["zinc2"], ss(.008, .003, np.abs(np.abs(q[:, 2] - .135) - .035)) * .8); r = bruit(q, 26, 8); c = mel(c, L["rouille"], ss(.42, .6, r + .35 * ss(.06, -.02, q[:, 2]))); return c * (1 - .45 * (np.linalg.norm(q[:, :2], axis=1) < .2 - .2 * (q[:, 2] - .02) - .006)[:, None])
-P.piece("seau", tour(pr, 22, CS, RS), "extra_1", p_seau, mat=.75)
-bos = CS + RS @ A(-.13, -.10, .15); P.piece("cabosse", mailler(ell(tuple(bos), (.045, .045, .05)), bos - .08, bos + .08, 80), "extra_1", p_seau, mat=.75)
-P.piece2("rivet", bille(CS + A(.222, -.02, .055), (.018, .026, .026), 9, 6), "extra_1", "zinc2", mat=.8)
-anse = courbe([(.248, .07, 1.455), (.40, .02, 1.28), (.415, -.05, 1.05), (.28, -.20, .925), (0, -.27, .895), (-.28, -.20, .925), (-.415, -.05, 1.05), (-.375, .02, 1.28), (-.188, .07, 1.505)], [.013] * 9)
+def p_seau(p, n, L): q = (p - CS) @ RS; a = np.arctan2(q[:, 1], q[:, 0]); c = mel(L["zinc"], L["zinc2"], ss(-.2, 1, np.sin(a * 3 + 1.2 * np.sin(q[:, 2] * 14))) * .4); c = mel(c, L["zinc2"], ss(.007, .003, np.abs(np.abs(q[:, 2] - .15) - .045)) * .75); r = bruit(q, 26, 8); c = mel(c, L["rouille"], ss(.42, .6, r + .35 * ss(.06, -.02, q[:, 2]))); return c * (1 - .45 * (np.linalg.norm(q[:, :2], axis=1) < .2 - .2 * (q[:, 2] - .02) - .006)[:, None])
+P.piece("seau", tour([(a * KS, b * KS) for a, b in pr], 22, CS, RS), "extra_1", p_seau, mat=.75)
+bos = CS + RS @ A(-.15, -.12, .17); P.piece("cabosse", mailler(ell(tuple(bos), (.045, .045, .05)), bos - .08, bos + .08, 80), "extra_1", p_seau, mat=.75)
+P.piece2("rivet", bille(CS + A(.262, -.02, .055), (.018, .026, .026), 9, 6), "extra_1", "zinc2", mat=.8)
+anse = courbe([(.29, .11, 1.43), (.415, .04, 1.26), (.415, -.05, 1.05), (.28, -.20, .925), (0, -.27, .895), (-.28, -.20, .925), (-.415, -.05, 1.05), (-.405, .04, 1.30), (-.235, .11, 1.50)], [.013] * 9)
 P.piece("anse", mailler(anse, (-.5, -.36, .82), (.5, .16, 1.58), 700), "tete", "zinc2", mat=.7, occ=.7)
 # --- corps rebondi
 cp = corps(P, ((0, -.01, .62), (.375, .335, .285)), ((0, .02, .82), (.32, .27, .17)), bras=(.088, .076, .070), jambes=(.135, .11, .085), k=.07)
 def p_corps(p, n, L): x, y, z = p[:, 0], p[:, 1], p[:, 2]; c = mel(L["peau"], L["peau2"], ss(-.1, .3, y) * .45); c = taches(p, c, L); return mel(c, L["ventre"], ss(.07, -.05, y + .5 * np.clip(np.abs(x) - .22, 0, 1)) * (np.abs(x) < .36))
 P.piece("corps", mailler(cp, (-.70, -.42, .03), (.70, .42, 1.06), 1700), OS_CORPS, p_corps)
-fut = coquille(cp, .024, lambda p: np.maximum(p[..., 2] - .545 - .03 * np.sin(p[..., 0] * 5), .30 - p[..., 2]), .014)
+fut = coquille(cp, .024, lambda p: np.maximum(p[..., 2] - .545 - .03 * np.sin(p[..., 0] * 5), .30 + .12 * ss(.10, .03, np.abs(p[..., 0])) - p[..., 2]), .014)
 def p_short(p, n, L): c = mel(L["short"], L["short"] * .68, ss(.48, .3, p[:, 2])); c = mel(c, L["short"] * 1.35, ss(.520, .526, p[:, 2] - .03 * np.sin(p[:, 0] * 5)) + ss(.335, .328, p[:, 2])); q = np.maximum(np.abs(p[:, 0] - .19), np.abs(p[:, 2] - .43)) if False else np.hypot(p[:, 0] - .19, p[:, 2] - .435); m = (p[:, 1] < 0); c = mel(c, L["piece"], ss(.066, .060, q) * m); return mel(c, L["ventre"], ss(.006, .003, np.abs(q - .052)) * m * (np.sin(np.arctan2(p[:, 2] - .435, p[:, 0] - .19) * 12) > 0))
 P.piece("short", mailler(fut, (-.48, -.42, .24), (.48, .42, .62), 900), OS_CORPS, p_short)
 br = [];
@@ -61,7 +61,7 @@ P.piece("tuyau", mailler(tuyau, X(-.1, -.38, -.12), X(.2, .28, .44), 520), "arme
 P.piece("bec", mailler(ell(X(.105, .155, .38), (.038, .046, .022)), X(.03, .08, .33), X(.18, .24, .43), 90), "arme", "laiton", mat=.8)
 P.ressorts = ["extra_1"]
 
-an = Anim(P, dict(main_d=(-.31, -.30, .68), main_g=(.24, -.42, .66), arme=(-4, 0, 26), prise=1, torse=(3, 0, -5), tete=(-10, 0, 5), pied_g=(.02, -.02, 0, 0, 20), pied_d=(-.02, .03, 0, 0, 22)), prise_g=O + A(0, -.33, -.07), coude=(.9, .35, -.5), genou=(.65, -1, 0))
+an = Anim(P, dict(main_d=(-.31, -.30, .68), main_g=(.47, -.24, .58), arme=(-4, 0, 26), prise=0, torse=(3, 0, -5), tete=(-10, 0, 5), pied_g=(.02, -.02, 0, 0, 20), pied_d=(-.02, .03, 0, 0, 22)), prise_g=O + A(0, -.33, -.07), coude=(.9, .35, -.5), genou=(.65, -1, 0))
 # elle avance par bonds, les deux pattes ensemble
 an.course(T=.50, foulee=.62, appui=.36, haut=.24, rebond=.12, penche=14, bond=True, bassin=.0, buste=16, tangue=10, plus={"*etire": lambda t: A(1 + .075 * np.cos(PI2 * (t / .5 - .18) + np.pi + .7)), "extra_1": onde((13, 0, 3), .5, .35), "pied_g": A(.0, 0, 0, 0, 10), "pied_d": A(0, 0, 0, 0, 10)})
 an.clip("tir", .52, {"tete": cles((0, (4, 0, 0)), (.05, (15, 0, -3)), (.16, (9, 0, -2)), (.52, (0, 0, 0))), "torse": cles((0, (-7, 0, 0)), (.05, (11, 0, 6)), (.2, (6, 0, 4)), (.52, (0, 0, 0))), "main_d": cles((0, (.02, .05, .10)), (.05, (.10, -.05, .17)), (.22, (.08, -.03, .13)), (.52, (0, 0, 0))), "arme": som(cles((0, (-6, 0, -14)), (.05, (-26, 0, -26)), (.24, (-20, 0, -24)), (.52, (0, 0, 0))), ressort(.06, (-16, 0, 0), 5, 8)), "paupiere": cles((0, (.2, .2)), (.05, (.72, .72)), (.25, (.3, .3)), (.52, (0, 0))), "machoire": cles((0, 0), (.05, 9), (.2, 3), (.52, 0)), "*etire": cles((0, .95), (.06, 1.05), (.18, .98), (.52, 1)), "extra_1": ressort(.06, (-16, 0, 4), 4, 6)})

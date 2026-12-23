@@ -3,7 +3,7 @@ from atelier import *
 from gestes import *
 
 def squelette(P, bassin=.47, torse=.60, cou=.94, sommet=1.6, epaule=(.19, .01, .86), coude=(.35, .03, .70), poignet=(.46, -.02, .56), main=.15,
-              hanche=(.13, 0, .44), genou=(.15, -.03, .26), cheville=(.16, .02, .09), pointe=.19, oeil=None, sourcil=None, oreille=None, queue=None, machoire=None, extra_1=None, extra_2=None, arme=True, canon=None):
+              hanche=(.13, 0, .44), genou=(.15, -.03, .26), cheville=(.16, .02, .09), pointe=.19, oeil=None, sourcil=None, oreille=None, queue=None, machoire=None, extra_1=None, extra_2=None, arme=True, canon=None, canon_os='torse'):
     """Les points sont donnés côté gauche (+X)."""
     P.ose("racine", (0, 0, 0), (0, 0, .2), None); P.ose("bassin", (0, 0, bassin), (0, 0, torse), "racine"); P.ose("torse", (0, 0, torse), (0, 0, cou), "bassin"); P.ose("tete", (0, 0, cou), (0, 0, sommet), "torse")
     if machoire: P.ose("machoire", machoire[0], machoire[1], "tete")
@@ -18,7 +18,7 @@ def squelette(P, bassin=.47, torse=.60, cou=.94, sommet=1.6, epaule=(.19, .01, .
     if arme:
         P.ose("arme", arme, (arme[0], arme[1] - .25, arme[2]), "main_d"); c = canon or (0, -.5, 0); c = (arme[0] + c[0], arme[1] + c[1], arme[2] + c[2]); P.ose("canon", c, (c[0], c[1] - .08, c[2]), "arme"); P.p_arme = A(*arme)
     else:
-        c = canon or (0, -.35, cou - .1); P.ose("canon", c, (c[0], c[1] - .08, c[2]), "torse")
+        c = canon or (0, -.35, cou - .1); P.ose("canon", c, (c[0], c[1] - .08, c[2]), canon_os)
     for n, e in (("extra_1", extra_1), ("extra_2", extra_2)):
         if e: P.ose(n, e[1], e[2], e[0])
     P.J = dict(bassin=bassin, torse=torse, cou=cou, epaule=epaule, coude=coude, poignet=poignet, hanche=hanche, genou=genou, cheville=cheville, pointe=pointe, u=u)
@@ -63,7 +63,11 @@ def face(f, x, z, e=0.0, y0=-1.2):
         d = float(f(A([x, y, z]))[0])
         if d < 1e-3: break
         y += max(d * .7, 1e-3)
-        if y > 1: break
+        if y > .6: break
+    if y > .6:   # rayon passé à côté : on se rabat sur la surface la plus proche
+        q = A(x, -.2, z)
+        for _ in range(20): q = q - f(q[None])[0] * grad(f, q[None])[0]
+        q = q + grad(f, q[None])[0] * e; return tuple(q)
     return (x, y - e, z)
 def sourcil(P, pts, rs, coul="cil", tris=130, sur=None, e=.012):
     """sur : forme sur laquelle poser le sourcil (points (x, z))."""
@@ -71,6 +75,8 @@ def sourcil(P, pts, rs, coul="cil", tris=130, sur=None, e=.012):
     P.piece2("sourcil", mailler(courbe(pts, rs), np.min(pts, 0) - .06, np.max(pts, 0) + .06, tris), "sourcil_{c}", coul, mat=.05, occ=.4)
 
 def corps(P, ventre=((0, -.01, .60), (.2, .165, .2)), poitrine=((0, 0, .80), (.19, .15, .15)), bras=(.075, .062, .06), jambes=(.1, .085, .075), k=.05, plus=()):
+    R = dict(torse=poitrine[1][0] * .86, bassin=ventre[1][0] * .86, bras=bras[0] * .85, avant_bras=bras[1] * .85, cuisse=jambes[0] * .8, jambe=jambes[1] * .8)
+    for o in P.os: P.rayons.setdefault(o, R.get(o, R.get(o[:-2], 0)))
     J = P.J; e, c, m, h, g, a = (A(*J[x]) for x in ("epaule", "coude", "poignet", "hanche", "genou", "cheville"))
     return U(k, ell(*ventre), ell(*poitrine), *plus, miroir(U(.03, cone(e, c, bras[0], bras[1]), cone(c, m, bras[1], bras[2]))), miroir(U(.03, cone(h, g, jambes[0], jambes[1]), cone(g, a, jambes[1], jambes[2]))))
 OS_CORPS = (["bassin", "torse", "bras_g", "bras_d", "avant_bras_g", "avant_bras_d", "cuisse_g", "cuisse_d", "jambe_g", "jambe_d"], .055)
