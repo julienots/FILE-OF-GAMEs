@@ -13,15 +13,23 @@ func _ready() -> void:
 	_lots.braise = _lot(3, 26, 1.8, Color(1.0, .16, .05), .016, "lueur", Vector3(0, .5, 0), .5)
 	_grains = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var g := SphereMesh.new(); g.radius = .0042; g.height = .012; g.radial_segments = 6; g.rings = 3; var m := StandardMaterial3D.new(); m.albedo_color = Color(.72, .50, .20); m.roughness = .55; g.material = m; mm.mesh = g; mm.instance_count = MAXG; mm.visible_instance_count = 0; _grains.multimesh = mm; _grains.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _grains.custom_aabb = AABB(Vector3(-400, -50, -400), Vector3(800, 100, 800)); add_child(_grains)
 
+## Une vraie plume : tige claire, barbes en biais, accrocs sur le bord, duvet à la base.
+static func _plume(u: Vector2, n: FastNoiseLite) -> Color:
+	var axe := u.x + .22 * u.y * u.y - .05; var h := (u.y + 1.0) * .5; var larg := .30 * sqrt(clampf(1.0 - pow(absf(u.y * 1.04), 2.6), 0, 1)) * lerpf(.75, 1.0, h)
+	var barbe := sin((u.y * 1.0 + absf(axe) * 1.25) * 92.0); var accroc := n.get_noise_2d((u.y + absf(axe) * 1.25) * 260.0, signf(axe) * 40.0)
+	larg *= 1.0 - maxf(0.0, accroc - .18) * 1.5; if h > .78: larg *= .8 + .35 * absf(barbe)
+	var k := absf(axe) / maxf(larg, .004); var tige := absf(axe) < .022 and u.y < .97
+	var v := .70 + .10 * barbe - .22 * k + .10 * (1.0 - h) + .10 * n.get_noise_2d(u.x * 90.0, u.y * 90.0); if h > .74: v += .14
+	return Color(1.0, .96, .9, 1.0) if tige else Color(v, v, v, 1.0 if k < 1.0 else 0.0)
 static func tache(genre: String) -> Texture2D:
-	var im := Image.create(64, 64, false, Image.FORMAT_RGBA8); var n := FastNoiseLite.new(); n.frequency = .07
-	for y in 64:
-		for x in 64:
-			var u := Vector2(x - 31.5, y - 31.5) / 32.0; var r := u.length(); var a := clampf(1.0 - r, 0, 1)
+	var cote := 128 if genre == "plume" else 64; var im := Image.create(cote, cote, false, Image.FORMAT_RGBA8); var n := FastNoiseLite.new(); n.frequency = .07
+	for y in cote:
+		for x in cote:
+			var u := (Vector2(x, y) - Vector2.ONE * (cote * .5 - .5)) / (cote * .5); var r := u.length(); var a := clampf(1.0 - r, 0, 1)
 			if genre == "rond": a = clampf(smoothstep(0, .8, a) * (.65 + .7 * n.get_noise_2d(x, y)), 0, 1)
 			elif genre == "motte": a = 1.0 if r + .35 * n.get_noise_2d(x * 2, y * 2) < .75 else 0.0
 			elif genre == "lueur": a = pow(a, 2.4)
-			else: var k := absf(u.x + .18 * u.y * u.y) / maxf(.34 * sqrt(clampf(1.0 - u.y * u.y, 0, 1)), .01); a = 1.0 if k < 1.0 and absf(u.y) < .95 else 0.0
+			else: im.set_pixel(x, y, _plume(u, n)); continue
 			im.set_pixel(x, y, Color(1, 1, 1, a))
 	im.generate_mipmaps(); return ImageTexture.create_from_image(im)
 
@@ -31,6 +39,7 @@ func _lot(n: int, q: int, vie: float, c: Color, t: float, genre: String, g: Vect
 		var p := CPUParticles3D.new(); p.emitting = false; p.one_shot = true; p.amount = q; p.lifetime = vie; p.explosiveness = .92; p.gravity = g; p.direction = Vector3.UP; p.spread = 65; p.initial_velocity_min = v * .4; p.initial_velocity_max = v; p.damping_min = 1.0 if genre != "motte" else 0.0; p.damping_max = 2.5 if genre != "motte" else 0.0; p.scale_amount_min = .5; p.scale_amount_max = 1.4; p.angle_max = 360; p.angular_velocity_min = -160; p.angular_velocity_max = 160
 		var m := QuadMesh.new(); m.size = Vector2(t, t); var s := StandardMaterial3D.new(); s.albedo_texture = tache(genre); s.albedo_color = c; s.vertex_color_use_as_albedo = true; s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; s.cull_mode = BaseMaterial3D.CULL_DISABLED
 		if genre in ["motte", "plume"]: s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		if genre == "plume": s.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER; s.distance_fade_min_distance = .16; s.distance_fade_max_distance = .42      # jamais une plume géante collée à l'écran
 		else: s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		if genre == "lueur": s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		m.material = s; p.mesh = m; var gr := Gradient.new(); gr.colors = [Color(1, 1, 1, 1), Color(1, 1, 1, .8), Color(1, 1, 1, 0)]; gr.offsets = [0, .6, 1]; if genre in ["rond", "lueur"]: p.color_ramp = gr

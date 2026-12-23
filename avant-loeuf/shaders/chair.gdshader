@@ -22,7 +22,7 @@ void fragment(){
 	vec3 n = FRONT_FACING ? NORMAL : -NORMAL; vec3 c = COLOR.rgb; vec3 g = texture(grain, UV).rgb;
 	int k = int(genre * 4. + .5); ROUGHNESS = .5; SPECULAR = .5;
 	if (k == 0) {
-		c *= teinte_peau * (.80 + .4 * g.r); n = bosse(n, VERTEX, g.r, .0005); ROUGHNESS = .46; BACKLIGHT = vec3(.5, .07, .04) * c * 1.6; c = mix(c, vec3(.05, .015, .02), noirceur);
+		c *= teinte_peau * (.80 + .4 * g.r); n = bosse(n, VERTEX, g.r, .00028); ROUGHNESS = .46; BACKLIGHT = vec3(.5, .07, .04) * c * 1.6; c = mix(c, vec3(.05, .015, .02), noirceur);
 	} else if (k == 1) {
 		c *= .82 + .3 * g.b; ROUGHNESS = .3; c = mix(c, vec3(.05, .042, .04), noirceur * step(.3, COLOR.g)); SPECULAR = .6;
 	} else if (k == 2) {
@@ -33,10 +33,17 @@ void fragment(){
 		vec3 ir = iris * fil * mix(1.15, .45, smoothstep(.2, .47, r)); float pup = smoothstep(.215, .185, r);
 		c = mix(ir, vec3(.006), pup); c = mix(c, vec3(.03, .012, .008), smoothstep(.47, .53, r)); c += .5 * g.b * 0.;
 		ROUGHNESS = .04; SPECULAR = .9;
-		EMISSION = lueur * lueur_force * smoothstep(.62, .1, r) * (.65 + .35 * fil);
+		// Oeil du monstre : pupille noire fendue, iris de braise, fin liseré blanc. Jamais un aplat.
+		float mon = clamp(lueur_force, 0., 1.);
+		if (mon > .001) {
+			float fente = length(u * vec2(2.7, .80)); float trou = smoothstep(.40, .33, fente); float bord = smoothstep(.62, .38, fente) * (1. - trou);
+			float feu = pow(fil, 3.) * smoothstep(.54, .30, r);
+			vec3 cm = mix(vec3(.20, .004, .002) * fil, vec3(.004), trou); cm = mix(cm, vec3(.006, .002, .002), smoothstep(.46, .54, r));
+			c = mix(c, cm, mon); EMISSION = (lueur * vec3(1., .5, .4) * feu * .55 + mix(lueur, vec3(1., .75, .6), .55) * bord * .50) * lueur_force * (1. - trou);
+		}
 		float p = mix(-1.1, .75, cligne); if (-u.y * .8 < p - .25 && cligne > .02 || u.y > .62) { c = vec3(.42, .20, .15) * (.7 + .5 * g.r); ROUGHNESS = .55; EMISSION = vec3(0.); SPECULAR = .3; }
 	} else {
-		n = bosse(n, VERTEX, g.b * .7 + g.r * .5, .012); ROUGHNESS = .16 + .2 * g.b; SPECULAR = .7; c *= .7 + .6 * g.b; BACKLIGHT = c * vec3(.6, .1, .08);
+		float loin = smoothstep(.004, .03, length(fwidth(UV))); n = bosse(n, VERTEX, g.b * .7 + g.r * .5, mix(.0022, 0., loin)); ROUGHNESS = mix(.24 + .2 * g.b, .55, loin); SPECULAR = .5; c *= .7 + .6 * g.b; BACKLIGHT = c * vec3(.6, .1, .08);
 	}
 	c = mix(c, vec3(.16, .004, .004), sang * smoothstep(.45, .7, g.b + g.r * .3) * (k == 3 ? 0. : 1.));
 	ALBEDO = c; NORMAL = n;

@@ -48,8 +48,10 @@ func _pas(_c: int) -> void:
 	if is_on_floor(): Son.joue("pas_poule", global_position, (-9.0 if age != "poussin" else -18.0) + (3.0 if _surface in ["bois", "paille"] else 0.0), 1.0 if age != "poussin" else 1.5)
 	if jeu and _v() > 1.4 * ech and _surface in ["terre", "chemin"]: jeu.fx.bouffee(global_position, .35 * ech)
 func _v() -> float: return Vector2(velocity.x, velocity.z).length()
-func _bec() -> void: Son.joue("picore", global_position, -4.0); picore.emit(point_bec())
+var _compte := true                    # le geste en cours a-t-il déjà touché le sol ?
+func _bec() -> void: _compte = true; Son.joue("picore", global_position, -4.0); picore.emit(point_bec())
 func _griffe() -> void:
+	_compte = true
 	Son.joue("gratte", global_position, -5.0); gratte.emit(point_bec())
 	if jeu: jeu.fx.terre(global_position + corps.global_basis.z * .12 * ech, corps.global_basis.z, ech)
 func point_bec() -> Vector3:
@@ -57,7 +59,7 @@ func point_bec() -> Vector3:
 
 ## Tient une pose un moment. cible : point du monde vers lequel se tourner et s'ajuster (grain).
 func fait(pose: String, duree: float, cible = null) -> void:
-	geste = pose; _fin = duree; _cible = cible; corps.etat = pose; corps.vitesse = 0.0
+	_compte = not pose in ["picore", "gratte"]; geste = pose; _fin = duree; _cible = cible; corps.etat = pose; corps.vitesse = 0.0
 func tete() -> Vector3: return corps.tete_monde() if corps else global_position + Vector3.UP * .4 * ech
 func gorge() -> Vector3: return global_position + Vector3.UP * .36 * ech - Basis(Vector3.UP, cap).z * .16 * ech
 func taille(t: float) -> void:
@@ -78,7 +80,12 @@ func _physics_process(dt: float) -> void:
 		if _cible != null:
 			var d: Vector3 = _cible - global_position; d.y = 0
 			if d.length() > .02: cap = lerp_angle(cap, atan2(-d.x, -d.z), 1.0 - exp(-16.0 * dt)); var man := d.length() - .285 * ech; if absf(man) > .012 * ech and _fin > .1: but = d.normalized() * clampf(man * 9.0, -.9, .9)
-		if _fin <= 0.0: lache()
+		if _fin <= 0.0:
+			# Sur un téléphone lent, l'image du coup peut être sautée : le geste compte quand même, une fois.
+			if not _compte:
+				if geste == "picore": _bec()
+				else: _griffe()
+			lache()
 	elif not bloquee and commande.length() > .08:
 		var b := Basis(Vector3.UP, jeu.vue.lacet if jeu else 0.0); var d := (b * Vector3(commande.x, 0, -commande.y)); var m := minf(d.length(), 1.0)
 		var vmax := (3.0 if course or m > .93 else .62) if age != "poussin" else (1.05 if course or m > .93 else .26)
