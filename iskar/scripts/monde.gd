@@ -115,6 +115,9 @@ func _corps(b: Dictionary) -> void:
 	var k := "%d_%.2f" % [b["g"], b["sy"]]
 	if not _bforme.has(k): var f2: PackedVector3Array = _bmesh[b["g"]][0].get_faces(); var u := PackedVector3Array(); u.resize(f2.size()); _remplir(f2, u, b["sy"]); var cs := ConcavePolygonShape3D.new(); cs.backface_collision = true; cs.set_faces(u); _bforme[k] = cs
 	var s := StaticBody3D.new(); var c := CollisionShape3D.new(); c.shape = _bforme[k]; s.add_child(c); s.position = b["pos"]; s.rotation.y = b["rot"]; s.collision_layer = 1; add_child(s); s.set_meta("bat", b); b["corps"] = s
+	# Lucarnes, corniches et balcons : solides pour le vol et la caméra seulement (couche 32), jamais pour la marche.
+	if not _bforme.has("d" + k): var fd: PackedVector3Array = (_bmesh[b["g"]][5] as Mesh).get_faces(); var ud := PackedVector3Array(); ud.resize(fd.size()); _remplir(fd, ud, b["sy"]); var cd := ConcavePolygonShape3D.new(); cd.backface_collision = true; cd.set_faces(ud); _bforme["d" + k] = cd if ud.size() > 0 else null
+	if _bforme["d" + k]: var sd := StaticBody3D.new(); var fo := CollisionShape3D.new(); fo.shape = _bforme["d" + k]; sd.add_child(fo); sd.collision_layer = 32; sd.collision_mask = 0; s.add_child(sd)
 func _remplir(a: PackedVector3Array, u: PackedVector3Array, sy: float) -> void:
 	for i in a.size(): u[i] = Vector3(a[i].x, a[i].y * sy, a[i].z)
 func poser(b: Dictionary, x: Transform3D) -> void: b["mm"].set_instance_transform(b["i"], x); if b["det"]: b["det"].transform = x

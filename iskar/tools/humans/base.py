@@ -13,6 +13,14 @@ for _s in "lr":
         PARENT[a + "_" + _s] = b if b in PARENT and not b.endswith("_l") and not b.endswith("_r") and b in ("spine_03", "pelvis") else b + "_" + _s
 BI = {b: i for i, b in enumerate(BONES)}
 
+DOIGTS = [f + "_0%d" % i for f in ("index", "middle", "ring", "pinky", "thumb") for i in (1, 2, 3)]
+def doigts():
+    """Main complète : trois os par doigt, en plus des os regroupés que lisent les animations."""
+    for s in "lr":
+        for d in DOIGTS:
+            n = d + "_" + s
+            if n not in BI: BI[n] = len(BONES); BONES.append(n); PARENT[n] = "hand_" + s if d.endswith("01") else d[:-1] + str(int(d[-1]) - 1) + "_" + s
+
 def start():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     addon_utils.enable("bl_ext.user_default.mpfb", default_set=True)
@@ -25,6 +33,7 @@ def merge_bone(name):
     n = name.replace("Root", "pelvis")
     s = n[-2:] if n[-2:] in ("_l", "_r") else ""
     k = n[:-2] if s else n
+    if n in BI: return n
     for f in ("index", "middle", "ring", "pinky"):
         if k.startswith(f): return ("fingers_a" if k.endswith("01") else "fingers_b") + s
     if k.startswith("thumb"): return "thumb" + s

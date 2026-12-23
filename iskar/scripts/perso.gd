@@ -64,7 +64,6 @@ var _al := 0.0
 var turbo := 0.0
 var redresse := 0.0            # buste relevé, tête haute, par-dessus la pose à genoux
 var _red := 0.0
-var tonneau := 0.0             # vrille en cours, en radians
 static var _pistes := []
 const ALLURES := ["walk", "run", "sprint", "walk_i", "run_i", "sprint_i", "walk_rifle", "run_rifle"]
 const HAUT := ["spine_01", "spine_02", "spine_03", "neck_01", "head", "jaw", "clavicle_l", "clavicle_r", "upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r"]
@@ -100,13 +99,15 @@ func _ready() -> void:
 	if nom == "iskar": cape = Cape.poser(self, Color(0.030, 0.031, 0.036), Color(0.34, 0.016, 0.012))
 	elif nom == "aster": cape = Cape.poser(self, Color(0.36, 0.03, 0.025), Color(0.035, 0.036, 0.045), 1.22, 0.38, Color(0.70, 0.50, 0.2)); cape._mt.set_shader_parameter("dechire", 0.12); cape._mt.set_shader_parameter("lames", 0.0)
 	elif nom == "cendre": cape = Cape.poser(self, Color(0.11, 0.11, 0.115), Color(0.20, 0.02, 0.015), 1.05, 0.40); cape._mt.set_shader_parameter("lames", 0.0); cape._mt.set_shader_parameter("dechire", 1.5)
-	_ry = global_rotation.y; _du = 1.0; _process(0.001)
+	_prepare_mains(); _ry = global_rotation.y; _du = 1.0; _process(0.001)
 
 func jouer(n: String, fondu := 0.18, v := 1.0) -> void:
 	if clip != n and anim.has_animation(n):
 		var ph := -1.0; if n in ALLURES and clip in ALLURES: ph = fposmod(anim.current_animation_position / maxf(0.01, anim.current_animation_length), 1.0)
 		clip = n; anim.play(n, fondu); if ph >= 0: anim.seek(ph * anim.current_animation_length, false)
 	anim.speed_scale = v
+## Quel pied vient de se poser (0 ou 1), -1 hors locomotion : le bruit de pas tombe sur le vrai contact.
+func pied() -> int: return int(fposmod(anim.current_animation_position / maxf(0.01, anim.current_animation_length), 1.0) * 2.0) % 2 if clip in ALLURES else -1
 func choc(f := 1.0) -> void:
 	_choc = maxf(_choc, f); if f > 0.55 and _an == "" and not fusil: action("touche_a" if randf() < 0.5 else "touche_b")
 func geste(cote: String, dir: Vector3, duree := 0.35) -> void: bras[cote] = [dir, duree]
@@ -133,7 +134,8 @@ func _process(dt: float) -> void:
 		if ds > 8 and _du < 0.6 and not cam.is_position_in_frustum(global_position + Vector3.UP): return
 	dt = minf(_du, 0.12); _du = 0.0
 	if mode == "mort":
-		anim.advance(dt); if cape: cape.simuler(dt)
+		anim.advance(dt); if not _doigts.is_empty() and ds < 40: _mains()
+		if cape: cape.simuler(dt)
 		return
 	var ec := scale.y * sk.motion_scale; var arr := absf(_cap) > 1.75
 	if force_clip != "": jouer(force_clip, 0.3)
@@ -151,7 +153,29 @@ func _process(dt: float) -> void:
 		var n := "walk" + f if vit < 2.7 else (("run" + f) if vit < 5.8 or fusil else ("sprint" + f)); jouer(n, 0.22, clampf(vit / (_lib.get_animation(n).get_meta("vitesse", 3.0) * ec), 0.55, 1.7) * (-1.0 if arr else 1.0))
 	else: jouer(("aim" if bras["r"][1] > 0 else "carry_rifle") if fusil else (("regne" if nom == "iskar" else "garde") if combat else "idle"), 0.28)
 	anim.advance(dt); _jambes(dt); _geste_corps(dt); _dessus(dt); if ds < 16 and mode == "sol" and vit < 3.2 and force_clip == "" and Jeu.moi and Jeu.moi.en_jeu: _pieds(dt)
+	if not _doigts.is_empty() and ds < 40: _mains()
 	if cape: cape.visible = ds < 70; if ds < 45: cape.simuler(dt)
+## Main complète (Iskar) : les animations donnent la fermeture, chaque doigt plie sur sa vraie jointure, le pouce se pose par-dessus.
+const DOIGTS := ["index", "middle", "ring", "pinky"]
+var _doigts := {}
+func _prepare_mains() -> void:
+	if not _b.has("index_01_r"): return
+	for c in ["l", "r"]:
+		var P := func(n: String) -> Vector3: return sk.get_bone_rest(_b[n + "_" + c]).origin
+		var F: Vector3 = P.call("middle_01").normalized(); var K: Vector3 = P.call("pinky_01") - P.call("index_01"); K = (K - F * K.dot(F)).normalized(); var N := F.cross(K); var ref: Vector3 = -(P.call("fingers_a") as Vector3).cross(Vector3.UP).normalized()
+		if ref.cross(F).dot(N) < 0: N = -N # N : du dos vers la paume
+		var l := []
+		for i in 4:
+			var d: Vector3 = P.call(DOIGTS[i] + "_02").normalized(); var ax := d.cross(N).normalized(); l.append([_b[DOIGTS[i] + "_01_" + c], _b[DOIGTS[i] + "_02_" + c], _b[DOIGTS[i] + "_03_" + c], ax, N])
+		var d1: Vector3 = P.call("thumb_02").normalized(); var d2: Vector3 = P.call("thumb_03").normalized(); var q1 := Quaternion(d1, (F * 0.80 + K * 0.10 + N * 0.55).normalized()); var q2 := Quaternion(d2, (F * 0.62 + K * 0.70 + N * 0.42).normalized()); var q3 := Quaternion(d2, (F * 0.10 + K * 0.98 + N * 0.10).normalized())
+		_doigts[c] = {"l": l, "ref": ref, "a": _b["fingers_a_" + c], "b": _b["fingers_b_" + c], "p": [_b["thumb_01_" + c], _b["thumb_02_" + c], _b["thumb_03_" + c]], "q": [q1, q1.inverse() * q2, q2.inverse() * q3]}
+func _mains() -> void:
+	for c in _doigts:
+		var D: Dictionary = _doigts[c]; var r: Vector3 = D["ref"]; var qa := sk.get_bone_pose_rotation(D["a"]); var qb := sk.get_bone_pose_rotation(D["b"]); var A := 2.0 * atan2(Vector3(qa.x, qa.y, qa.z).dot(r), qa.w); var B := 2.0 * atan2(Vector3(qb.x, qb.y, qb.z).dot(r), qb.w)
+		var f := clampf(B / 1.396, 0.0, 1.0); var po := clampf((B - 1.396) / 1.08, 0.0, 1.0); var ouv := 1.0 - smoothstep(0.0, 0.7, f); var pip := minf(B, 1.396) + 0.16 * po
+		for i in 4:
+			var o: Array = D["l"][i]; var ax: Vector3 = o[3]; var k := 1.0 + (i - 1.3) * 0.16 * (1.0 - f); sk.set_bone_pose_rotation(o[0], Quaternion(o[4], (1.4 - i) * 0.075 * ouv * (1.0 if c == "r" else -1.0)) * Quaternion(ax, A * k)); sk.set_bone_pose_rotation(o[1], Quaternion(ax, pip * k)); sk.set_bone_pose_rotation(o[2], Quaternion(ax, pip * k * lerpf(0.58, 0.36, po)))
+		var w := smoothstep(0.15, 1.0, f) * 0.62 + 0.38 * po; for i in 3: sk.set_bone_pose_rotation(D["p"][i], Quaternion.IDENTITY.slerp(D["q"][i], w))
 ## Les jambes suivent la direction réelle de la marche, le buste reste tourné vers la cible.
 func _jambes(dt: float) -> void:
 	var c := 0.0; if mode == "sol" and vit > 0.4 and allure != Vector3.ZERO: var l := global_basis.orthonormalized().inverse() * allure; c = atan2(-l.x, -l.z)
@@ -197,7 +221,7 @@ func _dessus(dt: float) -> void:
 	_vol = move_toward(_vol, 1.0 if mode == "vol" else 0.0, dt * 3.5); _px = lerpf(_px, pench, 1 - exp(-6 * dt)); _rx = lerpf(_rx, roulis, 1 - exp(-5 * dt)); var sv := 1.0 - _vol
 	# Au sol : on se couche dans le virage, on se jette vers l'avant au départ, on freine en arrière. En vol : l'assiette suit la vitesse.
 	_al = lerpf(_al, clampf(allonge if allonge >= 0 else pench, 0, 1), 1 - exp(-3.5 * dt)); var pl := lerpf(0.22, 0.30, _al); var ass := 0.0; if _vol > 0.5 and vv.length() > 6: ass = asin(clampf(vv.y / vv.length(), -0.95, 0.95)) * (0.75 * _al)
-	_as = lerpf(_as, ass, 1 - exp(-4 * dt)); var rz_ := (_rx * lerpf(0.42, 1.0, _al) + tonneau) * _vol
+	_as = lerpf(_as, ass, 1 - exp(-4 * dt)); var rz_ := _rx * lerpf(0.42, 1.0, _al) * _vol
 	racine.rotation = Vector3((-_px * pl + _as) * _vol - clampf(_acc * 0.012, -0.22, 0.20) * sv, 0, rz_ + clampf(_om * vit * 0.012, -0.30, 0.30) * sv)
 	# En vol on pivote autour du bassin, pas des pieds ; le corps flotte doucement quand il est suspendu.
 	var piv := Vector3(0, 1.0, 0); var dec := (piv - racine.basis * piv) * _vol; var flot := 0.07 * sin(_t * 1.25) * _vol * (1.0 - clampf(_al, 0, 1)); racine.position = Vector3(dec.x, _info[nom]["lift"] + dec.y + flot, dec.z)

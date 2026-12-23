@@ -24,6 +24,7 @@ func _acte(jo: Joueur) -> void:
 		jo.dep = Vector2(sin(f * 0.02), 0.2); jo.veut_bouclier = f % 160 > 120
 	if sc.begins_with("vitrine"): _vitrine(jo)
 	if sc == "parcours": _parcours(jo)
+	if sc == "boost": _boost(jo)
 	match sc:
 		"courir": jo.dep = Vector2(0, 1)
 		"marcher": jo.dep = Vector2(0, 0.4)
@@ -99,6 +100,15 @@ func _parcours(jo: Joueur) -> void:
 				bi.append([id, [T.basis.x.x, T.basis.x.y, T.basis.x.z, T.basis.y.x, T.basis.y.y, T.basis.y.z, T.basis.z.x, T.basis.z.y, T.basis.z.z, T.origin.x, T.origin.y, T.origin.z]])
 			var ar := me.mesh.surface_get_arrays(0); var vs := []; for v in ar[0]: vs.append_array([v.x, v.y, v.z])
 			var fi := FileAccess.open(OS.get_environment("RELEVE"), FileAccess.WRITE); fi.store_string(JSON.stringify({"f": _re, "bind": bi, "v": vs, "b": Array(ar[Mesh.ARRAY_BONES]), "w": Array(ar[Mesh.ARRAY_WEIGHTS]), "ix": Array(ar[Mesh.ARRAY_INDEX])})); fi.close(); get_tree().quit()
+## Boost en vol dans toutes les directions : relève l'inclinaison maximale du corps et le tour complet éventuel.
+var _bo := [0.0, 0.0, 0.0, 0.0]
+func _boost(jo: Joueur) -> void:
+	var t := f / float(Engine.physics_ticks_per_second); if f == 3: jo.sauter()
+	jo.monte = 0.6 if t < 1.2 else 0.0; jo.dep = Vector2([0.0, 1.0, -1.0, 0.7, 0.0][int(t / 1.6) % 5], [1.0, 0.0, 0.0, 0.7, 1.0][int(t / 1.6) % 5]) if t > 1.2 else Vector2.ZERO
+	if t > 1.4 and f % int(0.8 * Engine.physics_ticks_per_second) == 0: jo.dash()
+	var B := jo.p.sk.global_basis.orthonormalized(); var r := absf(asin(clampf(B.x.y, -1, 1))); var l := jo.p.sk.global_basis.y.normalized(); _bo[0] = maxf(_bo[0], r); _bo[1] = maxf(_bo[1], absf(angle_difference(_bo[3], jo.rotation.y)) * Engine.physics_ticks_per_second); _bo[3] = jo.rotation.y; _bo[2] = maxf(_bo[2], acos(clampf(l.y, -1, 1)))
+	if f % 60 == 0: print("tri boost t %.1f roulis max %.0f° lacet max %.0f°/s bascule max %.0f°" % [t, rad_to_deg(_bo[0]), rad_to_deg(_bo[1]), rad_to_deg(_bo[2])])
+	if OS.has_environment("DBG") and f % 8 == 0: print("tri t %.2f joueur %s cam %s libre %.2f ep %s visible %s" % [t, jo.global_position.snapped(Vector3.ONE * 0.1), (jo.cam.global_position - jo.global_position).snapped(Vector3.ONE * 0.1), jo._libre(jo.global_position + Vector3.UP * 1.6, jo.cam.global_position), jo._ep.snapped(Vector2.ONE * 0.1), jo.p.visible])
 func _lena() -> void:
 	var h := Heros.creer("nox", j._place(12)); j.scene.add_child(h); await get_tree().process_frame; h.tomber_(); await j.film.lena(h)
 func _process(_dt: float) -> void:

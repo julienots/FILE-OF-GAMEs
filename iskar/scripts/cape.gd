@@ -43,6 +43,7 @@ func simuler(dt: float) -> void:
 	if not _pret or att[4].distance_to(_x[4]) > 4.0:
 		for j in R: for i in C: var q := att[i] + Vector3.DOWN * _ly * j + _ar * (0.05 + 0.022 * j) + (att[i] - att[4]) * (0.09 * j); _x[j * C + i] = q; _o[j * C + i] = q
 		_pret = true
+		for k in 36: simuler(0.033) # elle est déjà tombée quand on la voit
 	var v := (att[4] - _x[4]) / h; var vm := v.length(); var vraie := vm; _tv = lerpf(_tv, 7.0 if vole else 3.6, 1 - exp(-2.5 * dt)); if vm > _tv:
 		var tr := v * h * (1.0 - _tv / vm); for a in C * R: _x[a] += tr; _o[a] += tr # grande vitesse : la nappe est emportée, seul le vent relatif reste
 		v = v / vm * (_tv + minf(vm - _tv, 60.0) * 0.12)
@@ -54,10 +55,11 @@ func simuler(dt: float) -> void:
 	var souf := Vector3(sin(_t * 0.7), 0, cos(_t * 0.53)) * 1.1 + _ar * (0.7 + 0.5 * sin(_t * 0.9)); var porte := (_ar * 5.2 + Vector3.UP * 2.6) * calme if vole else _ar * 0.9 * calme
 	var nv := v.cross(dr); nv = nv.normalized() if nv.length() > 0.2 else _ar; if nv.dot(_ar) < 0: nv = -nv
 	var om := 3.2 + 0.42 * minf(_vr, 22.0); var amp := (2.0 + (0.72 if vole else 1.5) * minf(_vr, 26.0))
+	var ref := v * h * (1.0 - smoothstep(3.0, 7.5, _vr)) * (0.0 if vole else 1.0) # au pas, l'étoffe s'amortit par rapport au corps : elle pend au lieu de se dresser
 	for j in range(1, R):
 		var w := float(j) / (R - 1)
 		for i in C:
-			var a := j * C + i; var x := _x[a]; var d := (x - _o[a]) * minf(am, 1.15); _o[a] = x; var on := sin(_t * om - j * 0.62 + i * 0.45) + 0.5 * sin(_t * om * 1.63 - j * 0.95 - i * 0.8)
+			var a := j * C + i; var x := _x[a]; var d := ref + (x - _o[a] - ref) * minf(am, 1.15); _o[a] = x; var on := sin(_t * om - j * 0.62 + i * 0.45) + 0.5 * sin(_t * om * 1.63 - j * 0.95 - i * 0.8)
 			_x[a] = x + d + (Vector3(0, -9.5, 0) + porte * w + nv * (on * amp * w)) * (h * h) + (souf * w - d / h) * (frein * h)
 	for i in C: _o[i] = _x[i]; _x[i] = att[i]
 	for it in 3:

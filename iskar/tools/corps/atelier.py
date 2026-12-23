@@ -7,7 +7,7 @@ from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
 NPM = os.environ.get("ISKAR_NPM", "/tmp/npm"); MH = NPM + "/ara3d-data/package/assets/"; PBR = NPM + "/aframe-enviropacks/package/asset/"
 CAT = json.load(open(MH + "catalog.json"))
-from humans.base import BONES, BI, PARENT, Body, start
+from humans.base import BONES, BI, PARENT, Body, start, doigts
 from humans.bake import G, skeleton, REF, top4, quat
 def sm(a, b, x): t = np.clip((np.asarray(x, np.float32) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def norm(v): return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)

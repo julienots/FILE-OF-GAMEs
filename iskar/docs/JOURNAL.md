@@ -70,6 +70,28 @@ Demande de Julien : niveau cinéma, pouvoirs et vol plus stylés, immeubles moin
 - Duels mesurés : volta 34 à 42 s, cendre 16 à 42 s, bastion 34 à 68 s, aster 48 à 63 s, zénith 81 à 83 s, nox 41 à 51 s.
 - Non testé : téléphone réel (fluidité, chauffe), écoute du mixage à l'oreille.
 
+## Version 1.4
+Demande de Julien : la course est moche et « fait Golemon », et le personnage tourne en tourbillon quand il boost en vol.
+- Course et sprint refaits (`tools/anim/gestes.py`, `course()`). Avant : 8 cm de rebond, talon posé loin devant, bras en retard, mains ouvertes. Maintenant : appui calculé, vitesse au sol constante, 6 cm d'amplitude, bras en phase avec la jambe opposée.
+- Vraies mains pour Iskar : trois os par doigt (`doigts()` dans `tools/humans/base.py`), pliés sur leurs jointures par `Perso._mains`. Les autres personnages gardent la main simple.
+- Vol : tonneau supprimé, corps limité à 35° de la vue, anneaux et lignes de champ retirés de l'élan.
+- Cape : elle pend à la marche au lieu de se dresser, et elle est déjà tombée à l'apparition.
+- Caméra : change d'épaule ou monte quand un mur la coince. Lucarnes, corniches et balcons sont solides pour le vol et la caméra (couche 32), pas pour la marche.
+- Bruits de pas calés sur le contact du pied.
+
+| Décision | Raison |
+|---|---|
+| Tonneau retiré, pas réglable | Julien n'en veut pas du tout |
+| Poursuite de la trajectoire par le corps abandonnée en vol | Deux élans opposés le faisaient pivoter à 514°/s, encore un tourbillon |
+| Doigts complets pour Iskar seul | C'est lui qu'on voit de près ; les autres coûteraient des os pour rien |
+
+### Tests 1.4 (23 décembre 2026)
+Robots et tactile joués sur le contenu extrait de l'APK 1.4 livré ; le reste mesuré sur le projet.
+- Robot en accéléré ×6, depuis le début : terminée, 439 s, 0 mort. Depuis l'étape 1 : terminée, 492 s, 0 mort. Depuis l'étape 3 : terminée, 148 s, 0 mort. Aucune erreur de script.
+- Tactile en 640×360 : 20 sur 20. En 1280×720 sur cette machine sans carte graphique, « le doigt dessine » échoue : à environ 2 images par seconde, le geste dépasse les 6 s allouées et le jeu valide le tracé en cours. C'est aussi l'explication de l'échec isolé noté en 1.3.
+- Élan en vol (`arene.tscn -- sortie boost`), avant, droite, gauche, diagonale : inclinaison 14° au plus, pivot 124°/s au plus (514 avant correction), aucun tour.
+- Cape, 271 images : 3,7 sommets visibles à travers en moyenne sur 20 697 (7,6 en 1.3), 0 en marche, course et sprint. Pire image : 208, au passage en vol stationnaire.
+- Non testé : téléphone réel (fluidité, chauffe), écoute à l'oreille.
 ## Version 1.3
 Demande de Julien : plus de réalisme, belles animations de déplacement, cape propre qui ne rentre pas dans le corps, vol debout qui ne bascule vers l'avant qu'au bout d'un moment, carte moins vide, caméra qui ne se tourne plus toute seule.
 - Vol : debout, jambes en pose de vol, bascule à l'horizontale seulement après un moment de vitesse (`perso.gd`, `allonge`). Freinage, décollage et recul ont leur propre geste.

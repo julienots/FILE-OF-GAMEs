@@ -260,9 +260,12 @@ REF = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "s
 def skeleton(b):
     head = {k: G(np.asarray(b.head[k], float)) for k in BONES}; tail = {k: G(np.asarray(b.tail[k], float)) for k in BONES}; rest = {}
     for k in BONES:
+        if k not in REF["head"]: continue
         r = np.array(REF["tail"][k]) - REF["head"][k]; rest[k] = align(r, tail[k] - head[k]) if k[:-2] in ("clavicle", "upperarm", "lowerarm", "hand", "thigh", "calf") else np.eye(3)
     for s in "lr":
         for f in ("fingers_a_", "fingers_b_", "thumb_"): rest[f + s] = rest["hand_" + s]
+        for k in BONES:
+            if k not in REF["head"] and k.endswith("_" + s): rest[k] = rest["hand_" + s]
     return head, rest
 
 def game(b, hd, sk, hr, w, out, name, size=1024):

@@ -57,3 +57,9 @@ La masse maximale soulevable, affichée en permanence, sert de mesure de progres
 - La cape est lourde, vivante, et reste hors du corps.
 - La caméra appartient au joueur. Rien ne la tourne à sa place en jeu.
 - Aucun coin de l'île n'est vide : cultures, villages habités, machines en marche, bord de mer.
+
+## Ajouts 1.4 : allure
+- Iskar court comme un sprinteur : pied posé sous le corps, buste engagé, coudes serrés, poings fermés, tête stable.
+- En vol, il ne tourne jamais sur lui-même. L'élan va droit et le corps regarde où regarde le joueur, à 35° près.
+- Rien ne s'enroule autour de lui pendant un élan : des traits de vitesse droits seulement.
+- La caméra garde du recul près des murs sans changer l'angle de vue choisi.

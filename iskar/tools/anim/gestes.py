@@ -33,7 +33,7 @@ def resoudre(q):
         U = T @ rx(q["bf" + s]) @ rz(q["ba" + s] * g); d = U @ np.array([0, -1., 0]); n = axe(d, q["bv" + s] * -g) @ (U @ np.array([1., 0, 0])); l = axe(n, q["bc" + s]) @ d
         d0 = Q0["upperarm_" + s] - P0["upperarm_" + s]; d0 = P0["lowerarm_" + s] - P0["upperarm_" + s]; l0 = P0["hand_" + s] - P0["lowerarm_" + s]; n0 = np.cross(d0, l0)
         G["upperarm_" + s] = rep(d, n) @ rep(d0, n0).T; F = rep(l, n) @ rep(l0, n0).T; G["lowerarm_" + s] = axe(l, q["bp" + s] * g * .5) @ F; h0 = P0["fingers_a_" + s] - P0["hand_" + s]; M = axe(l, q["bp" + s] * g) @ F; w0 = np.cross(h0, np.array([0, 1., 0])); aw = M @ w0; G["hand_" + s] = axe(aw, q["bw" + s]) @ M
-        c = q["bd" + s]; af = G["hand_" + s] @ w0; G["fingers_a_" + s] = axe(af, -78 * c + 8) @ G["hand_" + s]; G["fingers_b_" + s] = axe(af, -80 * c) @ G["fingers_a_" + s]; G["thumb_" + s] = axe(G["hand_" + s] @ np.array([0, 1., 0]), g * 40 * c) @ G["hand_" + s]
+        c = q["bd" + s]; po = max(0., c - 1) / .5; c = min(c, 1.); af = G["hand_" + s] @ w0; G["fingers_a_" + s] = axe(af, -78 * c + 8 - 14 * po) @ G["hand_" + s]; G["fingers_b_" + s] = axe(af, -80 * c - 62 * po) @ G["fingers_a_" + s]; G["thumb_" + s] = axe(af, -48 * po) @ axe(G["hand_" + s] @ np.array([0, 1., 0]), g * (40 * c + 26 * po)) @ G["hand_" + s] # au-delà de 1 : poing serré
         L = G["pelvis"] @ rz(q["ja" + s] * g) @ rx(q["jh" + s]) @ ry(-q["jt" + s] * g); td = P0["calf_" + s] - P0["thigh_" + s]; cd = P0["foot_" + s] - P0["calf_" + s]; ax = np.array([-1., 0, 0]); d = L @ np.array([0, -1., 0]); n = L @ ax; G["thigh_" + s] = rep(d, n) @ rep(td, ax).T; l = axe(n, q["jk" + s]) @ d; K = rep(l, n); G["calf_" + s] = K @ rep(cd, ax).T; F = K @ rep(np.array([0, -1., 0]), ax).T; G["foot_" + s] = F @ rx(q["jc" + s]); G["ball_" + s] = G["foot_" + s] @ rx(q["jo" + s])
     return G
 def points(G, root):
@@ -68,8 +68,6 @@ ALL = {
  "walk": dict(d=1.06, app=.61, h=[(0, 29), (12, 24), (30, 6), (50, -13), (60, -8), (74, 18), (87, 31)], k=[(0, 5), (13, 19), (28, 9), (40, 5), (50, 14), (62, 42), (72, 60), (85, 28), (95, 5)], c=[(0, 1), (7, -6), (20, 4), (45, 11), (61, -19), (74, 0), (87, 4)], dos=2, bras=(-22, 17), coude=(12, 30), lac=5, rou=3.5, ecart=9, doigts=.32),
  "run": dict(d=.70, app=.36, h=[(0, 38), (15, 22), (36, -20), (46, -14), (60, 18), (75, 52), (86, 56), (95, 45)], k=[(0, 18), (13, 42), (26, 28), (36, 17), (48, 62), (61, 106), (72, 96), (85, 50), (95, 20)], c=[(0, 5), (15, 22), (36, -24), (48, -14), (70, 0), (90, 6)], dos=9, bras=(-52, 34), coude=(82, 104), lac=8, rou=5, ecart=13, doigts=.62, vol=.045),
  "walk_i": dict(d=1.14, app=.61, h=[(0, 28), (12, 23), (30, 6), (50, -14), (60, -9), (74, 17), (87, 30)], k=[(0, 4), (13, 16), (28, 7), (40, 4), (50, 13), (62, 40), (72, 58), (85, 26), (95, 4)], c=[(0, 3), (7, -6), (20, 4), (45, 12), (61, -20), (74, 0), (87, 6)], dos=-4, bras=(-20, 13), coude=(16, 30), lac=7, rou=4.5, ecart=17, doigts=.40, epaule=1.25, tete=-6),
- "run_i": dict(d=.70, app=.36, h=[(0, 40), (15, 22), (36, -23), (46, -16), (60, 20), (75, 57), (86, 60), (95, 47)], k=[(0, 16), (13, 42), (26, 28), (36, 14), (48, 64), (61, 110), (72, 100), (85, 50), (95, 18)], c=[(0, 6), (15, 23), (36, -28), (48, -16), (70, 0), (90, 8)], dos=12, bras=(-56, 38), coude=(66, 98), lac=10, rou=5, ecart=20, doigts=.45, vol=.055, epaule=1.2, tete=-2),
- "sprint_i": dict(d=.54, app=.27, h=[(0, 36), (12, 14), (27, -28), (38, -25), (52, 18), (68, 72), (80, 80), (92, 50)], k=[(0, 20), (10, 38), (20, 26), (27, 12), (40, 72), (54, 126), (66, 120), (80, 66), (92, 22)], c=[(0, 0), (12, 20), (27, -34), (40, -26), (66, 4), (88, 6)], dos=22, bras=(-74, 50), coude=(58, 100), lac=13, rou=6, ecart=18, doigts=.35, vol=.085, epaule=1.2, tete=-4),
  "sprint": dict(d=.52, app=.27, h=[(0, 34), (12, 14), (27, -25), (38, -22), (52, 16), (68, 66), (80, 74), (92, 48)], k=[(0, 22), (10, 38), (20, 26), (27, 16), (40, 70), (54, 122), (66, 116), (80, 66), (92, 24)], c=[(0, 0), (12, 20), (27, -30), (40, -22), (66, 4), (88, 4)], dos=15, bras=(-64, 42), coude=(80, 106), lac=11, rou=5, ecart=11, doigts=.5, vol=.075)}
 def locomotion(n, fusil=False):
     a = ALL[n]; N = max(8, int(round(a["d"] * FPS))); P = []
@@ -124,8 +122,35 @@ FILE = pose(tan=66, dos=-10, cou=-48, bfl=-18, bfr=-14, bal=20, bar=22, bcl=12, 
 def variantes(p, L, D, vie=.6, sol=True):
     """Boucle vivante : petites dérives entre des variantes proches de la même pose."""
     n = len(L); K = [(D * i / n, g(p, **L[i]), "s") for i in range(n)] + [(D, g(p, **L[0]), "s")]; return cles(K, True, sol, vie)
+# --- Course d'Iskar : l'appui est calculé, pas dessiné. Le pied se pose sous le corps, recule à la vitesse du sol, le talon se lève ; entre deux appuis le bassin suit une vraie chute libre.
+COURSE = {
+ "run_i": dict(v=4.4, d=.66, a=.25, app=.24, H=(.888, .862, .900), leve=52, vol=1., nage=[(.14, -20, 48), (.34, 8, 98), (.54, 40, 96), (.72, 52, 66), (.88, 40, 36)], tan=5, dos=9, bras=(-42, 34), coude=(84, 104), ecart=(9, 15), lac=6, rou=2.5),
+ "sprint_i": dict(v=7.2, d=.54, a=.27, app=.185, H=(.884, .856, .898), leve=58, vol=.9, nage=[(.13, -24, 58), (.32, 6, 118), (.52, 46, 118), (.70, 68, 84), (.87, 50, 42)], tan=11, dos=17, bras=(-56, 44), coude=(80, 108), ecart=(8, 16), lac=8, rou=2.5)}
+def course(n):
+    global FPS
+    a = COURSE[n]; d, ap = a["d"], a["app"]; Lt = np.linalg.norm(P0["calf_r"] - P0["thigh_r"]); Ls = np.linalg.norm(P0["foot_r"] - P0["calf_r"]); br = P0["foot_r"] - np.array([P0["ball_r"][0], 0, P0["ball_r"][2]]); bf, by = -br[2], br[1]
+    def hanche(x): u = x / ap; H0, H1, H2 = a["H"]; return (2 * (u - .5) * (u - 1)) * H0 + 4 * u * (1 - u) * H1 + 2 * u * (u - .5) * H2
+    def appui(x):
+        u = x / ap; ph = -3 * (1 - u) - a["leve"] * max(0., (u - .30) / .70) ** 1.7; w = ph * R_; Pf = a["a"] - a["v"] * d * x; A = np.array([Pf + bf * math.cos(w) - by * math.sin(w), bf * math.sin(w) + by * math.cos(w) - hanche(x)]); D = np.linalg.norm(A); D2 = min(D, (Lt + Ls) * .9985)
+        k = 180 - math.degrees(math.acos((Lt * Lt + Ls * Ls - D2 * D2) / (2 * Lt * Ls))); al = math.degrees(math.acos((Lt * Lt + D2 * D2 - Ls * Ls) / (2 * Lt * D2))); return math.degrees(math.atan2(A[0], -A[1])) + al, k, ph, D - D2
+    K = [(ap * i / 8,) + appui(ap * i / 8) for i in range(9)]; tend = max(k[4] for k in K); H = [(100 * k[0], k[1]) for k in K]; G_ = [(100 * k[0], k[2]) for k in K]; F = [(100 * k[0], k[3]) for k in K]
+    for u, h, k in a["nage"]: x = ap + (1 - ap) * u; H.append((100 * x, h)); G_.append((100 * x, k)); F.append((100 * x, h - k + np.interp(u, [0, .14, .34, .6, .88, 1], [-34, -34, -14, 4, 6, 4])))
+    vol_ = (.5 - ap) * d; mont = 9.81 * vol_ ** 2 / 8 * a["vol"]; FPS = 60; N = int(round(d * FPS)); P = []; tan = a["tan"]
+    for i in range(N + 1):
+        f = i / N; q = pose(tan=tan, dos=a["dos"] + 1.5 * math.cos((f - ap * .5) * 4 * math.pi))
+        for s, o in (("r", 0.), ("l", .5)):
+            x = (f + o) % 1.; h, k, ph = cyc(H, x), cyc(G_, x), cyc(F, x); q["jh" + s] = h + tan; q["jk" + s] = k; q["jc" + s] = ph - h + k; q["jo" + s] = min(46., max(0., -ph)) * float(np.interp(x, [0, ap, ap * 1.35, 1], [1, 1, 0, 0])); q["ja" + s] = .5; q["jt" + s] = 4
+        for s, o in (("l", 0.), ("r", .5)): # le bras part avec la cuisse opposée ; frappe sèche vers l'arrière
+            t = (f + o - .76) * 2 * math.pi; w = math.cos(t + .22 * math.sin(t)); w2 = .5 + .5 * math.cos(t - .35); lo, hi = a["bras"]; q["bf" + s] = (lo + hi) / 2 + (hi - lo) / 2 * w; q["bc" + s] = a["coude"][0] + (a["coude"][1] - a["coude"][0]) * w2; q["ba" + s] = a["ecart"][0] + (a["ecart"][1] - a["ecart"][0]) * (.5 - .5 * w); q["bv" + s] = -6 - 12 * (.5 + .5 * w); q["bd" + s] = 1.5; q["bp" + s] = 12; q["bw" + s] = 4; q["ep" + s] = -2; q["epf" + s] = -4 * w
+        w = math.cos((f - .80) * 2 * math.pi); q["lac"] = a["lac"] * w; q["dosy"] = -a["lac"] * 2.1 * w; q["couy"] = a["lac"] * 1.1 * w; z = math.cos((f - ap * .5) * 2 * math.pi); q["rou"] = -a["rou"] * z; q["dosr"] = a["rou"] * 1.2 * z; q["teter"] = -a["rou"] * .2 * z; q["cou"] = -(a["dos"] + tan) * .80 - 2; q["x"] = .010 * z
+        u = f % .5; y = hanche(u) if u <= ap else a["H"][2] + (a["H"][0] - a["H"][2]) * (u - ap) / (.5 - ap) + 4 * mont * ((u - ap) / (.5 - ap)) * (1 - (u - ap) / (.5 - ap)); q["y"] = y - P0["thigh_r"][1]; b_ = bas(points(resoudre(q), P0["pelvis"] + np.array([q["x"], q["y"], 0]))); q["y"] += -b_ if u <= ap else max(0., -b_); P.append(q)
+    y = np.array([q["y"] for q in P[:-1]]); y = (np.roll(y, 1) + 2 * y + np.roll(y, -1)) / 4
+    for i, q in enumerate(P): q["y"] = float(y[i % N])
+    r = sortir(P); r["vitesse"] = a["v"]; FPS = 30; X = [points(resoudre(q), P0["pelvis"] + np.array([q["x"], q["y"], 0])) for q in P]; g_ = [-(X[i + 1]["plante_r"][2] - X[i]["plante_r"][2]) * 60 for i in range(1, int(ap * N) - 1)]
+    print(n, "allonge manquante %.3f" % tend, "pied d'appui", [round(v, 1) for v in g_], "bassin %.3f" % (y.max() - y.min()), "enfoncement %.3f" % min(bas(x) for x in X)); return r
 C = {}
-for n in ("walk", "run", "sprint", "walk_i", "run_i", "sprint_i"): C[n] = locomotion(n)
+for n in ("walk", "run", "sprint", "walk_i"): C[n] = locomotion(n)
+for n in COURSE: C[n] = course(n)
 C["walk_rifle"] = locomotion("walk", True); C["run_rifle"] = locomotion("run", True)
 C["idle"] = variantes(FIER, [{}, dict(lac=-3, rou=1.6, x=.016, jhl=2, jkl=3, couy=-9, dosy=1), dict(lac=-7, rou=-1.4, x=-.014, jkr=7, jhr=0, couy=12, bcr=30, bdr=.55)], 9.6, 1.)
 C["garde"] = variantes(GARDE, [{}, dict(tan=8, x=.02, jkl=41, jkr=26, bcl=58, couy=4), dict(tan=5, x=-.02, jkl=32, jkr=35, bcr=66, bfl=38)], 4.8, .7)

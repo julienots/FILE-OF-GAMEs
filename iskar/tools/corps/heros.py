@@ -220,6 +220,8 @@ if __name__ == "__main__":
     import traceback
     for n in sys.argv[2:]:
         t = time.time(); start(); c = CAST[n]
-        try: b = Body(c["macro"], c["face"], c["h"]); M = Mesures(b); livre(b, globals()[c.get("fn", n)](b, M, c), sys.argv[1], n, c["sex"], c.get("S", 1024), c.get("Sh", 512), c.get("loin", 1500), c.get("orm", 2))
+        try:
+            if c.get("doigts"): doigts()
+            b = Body(c["macro"], c["face"], c["h"]); M = Mesures(b); livre(b, globals()[c.get("fn", n)](b, M, c), sys.argv[1], n, c["sex"], c.get("S", 1024), c.get("Sh", 512), c.get("loin", 1500), c.get("orm", 2))
         except Exception: traceback.print_exc()
         print(n, round(time.time() - t), "s", flush=True)
