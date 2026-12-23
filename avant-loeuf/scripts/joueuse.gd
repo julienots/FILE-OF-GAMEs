@@ -1,0 +1,120 @@
+extends CharacterBody3D
+## La poule qu'on joue. Commandes posées par le HUD (ou le robot de test) : commande, course, saut.
+signal picore(point: Vector3)
+signal gratte(point: Vector3)
+signal pose
+const Corps = preload("res://scripts/poule_corps.gd")
+var jeu: Node3D
+var corps: Node3D
+var age := ""
+var commande := Vector2.ZERO          # x droite, y avant, dans le repère de la caméra
+var course := false
+var saut := false                     # bouton tenu
+var bloquee := false                  # film, pose tenue
+var ech := 1.0
+var cap := 0.0                        # orientation
+var geste := ""                       # pose tenue en cours
+var _fin := 0.0
+var _cible = null                     # grain visé
+var _batt := 0.0
+var _coince := 0.0
+var _forme: CapsuleShape3D
+var _col: CollisionShape3D
+var _surface := "terre"
+var machoire := 0.0                   # 0 fermée, 1 surgie
+var ventre := 0.0                     # après un repas : le jabot gonfle
+var lente := 1.0
+
+func _ready() -> void:
+	collision_layer = 2; collision_mask = 1; floor_max_angle = deg_to_rad(56); floor_snap_length = .10; safe_margin = .004
+	_col = CollisionShape3D.new(); _forme = CapsuleShape3D.new(); _col.shape = _forme; add_child(_col)
+
+func devient(a: String) -> void:
+	if a == age: return
+	age = a
+	if corps: corps.queue_free()
+	corps = Corps.new(); corps.modele = "poussin" if a == "poussin" else "poule"; corps.robe = "poussin" if a == "poussin" else ("monstre" if a == "monstre" else "rousse"); corps.propre = true; corps.fixe = true
+	add_child(corps); ech = corps.ech; corps.sol = _sol
+	_forme.radius = .125 * ech; _forme.height = .40 * ech; _col.position.y = .21 * ech + .004; floor_snap_length = .12 * ech + .02
+	corps.pas.connect(_pas); corps.bec.connect(_bec); corps.griffe.connect(_griffe); corps.rotation.y = cap
+
+func _sol(x: float, z: float) -> float:
+	var y := global_position.y
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, y + .22 * ech, z), Vector3(x, y - .22 * ech, z), 1)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return r.position.y if r else y
+
+func _pas(_c: int) -> void:
+	if is_on_floor(): Son.joue("pas_poule", global_position, (-9.0 if age != "poussin" else -18.0) + (3.0 if _surface in ["bois", "paille"] else 0.0), 1.0 if age != "poussin" else 1.5)
+	if jeu and _v() > 1.4 * ech and _surface in ["terre", "chemin"]: jeu.fx.bouffee(global_position, .35 * ech)
+func _v() -> float: return Vector2(velocity.x, velocity.z).length()
+func _bec() -> void: Son.joue("picore", global_position, -4.0); picore.emit(point_bec())
+func _griffe() -> void:
+	Son.joue("gratte", global_position, -5.0); gratte.emit(point_bec())
+	if jeu: jeu.fx.terre(global_position + corps.global_basis.z * .12 * ech, corps.global_basis.z, ech)
+func point_bec() -> Vector3:
+	var p := global_position - Basis(Vector3.UP, cap).z * .285 * ech; p.y = _sol(p.x, p.z); return p
+
+## Tient une pose un moment. cible : point du monde vers lequel se tourner et s'ajuster (grain).
+func fait(pose: String, duree: float, cible = null) -> void:
+	geste = pose; _fin = duree; _cible = cible; corps.etat = pose; corps.vitesse = 0.0
+func tete() -> Vector3: return corps.tete_monde() if corps else global_position + Vector3.UP * .4 * ech
+func gorge() -> Vector3: return global_position + Vector3.UP * .36 * ech - Basis(Vector3.UP, cap).z * .16 * ech
+func taille(t: float) -> void:
+	corps.scale = Vector3.ONE * t; ech = corps.ech * t; _forme.radius = .125 * ech; _forme.height = .40 * ech; _col.position.y = .21 * ech + .004
+func lache() -> void:
+	geste = ""; _fin = 0.0; _cible = null
+	if corps: corps.etat = "auto"
+
+func place(p: Vector3, c := 0.0) -> void:
+	global_position = p; cap = c; velocity = Vector3.ZERO; if corps: corps.rotation.y = c
+	reset_physics_interpolation()
+
+func _physics_process(dt: float) -> void:
+	if corps == null: return
+	var sol := is_on_floor(); var but := Vector3.ZERO
+	if geste != "":
+		_fin -= dt
+		if _cible != null:
+			var d: Vector3 = _cible - global_position; d.y = 0
+			if d.length() > .02: cap = lerp_angle(cap, atan2(-d.x, -d.z), 1.0 - exp(-16.0 * dt)); var man := d.length() - .285 * ech; if absf(man) > .012 * ech and _fin > .1: but = d.normalized() * clampf(man * 9.0, -.9, .9)
+		if _fin <= 0.0: lache()
+	elif not bloquee and commande.length() > .08:
+		var b := Basis(Vector3.UP, jeu.vue.lacet if jeu else 0.0); var d := (b * Vector3(commande.x, 0, -commande.y)); var m := minf(d.length(), 1.0)
+		var vmax := (3.0 if course or m > .93 else .62) if age != "poussin" else (1.05 if course or m > .93 else .26)
+		but = d.normalized() * vmax * (m if m < .93 else 1.0) * lente
+		var a := atan2(-d.x, -d.z); var av := wrapf(a - cap, -PI, PI); corps.virage = clampf(av * 4.0, -3, 3); cap += av * (1.0 - exp(-(9.0 if age == "poussin" else 7.0) * dt))
+		# La vitesse suit le corps : on ne marche pas de côté.
+		but = -Basis(Vector3.UP, cap).z * but.length() * clampf(cos(av) * 1.15, .15, 1.0)
+	else: corps.virage = 0.0
+	var h := Vector3(velocity.x, 0, velocity.z); h = h.move_toward(but, (9.0 if sol else 4.0) * dt * maxf(ech, .5)); velocity.x = h.x; velocity.z = h.z
+	if sol:
+		_batt = move_toward(_batt, 0.0, dt * 4.0)
+		if saut and not bloquee and geste == "": saute()
+	else:
+		var g := 9.8
+		if saut and _batt > .05 and not bloquee: _batt -= dt * .85; velocity.y = move_toward(velocity.y, 1.15 * sqrt(ech), 14.0 * dt); g = 1.0
+		elif velocity.y < 0.0: g = 4.6; velocity.y = maxf(velocity.y, -2.4)
+		velocity.y -= g * dt
+	var avant := global_position; move_and_slide()
+	# Petit bond automatique devant un obstacle bas (marche, planche).
+	if sol and but.length() > .15 * ech and get_real_velocity().length() < but.length() * .25: _coince += dt
+	else: _coince = 0.0
+	if _coince > .16 and geste == "":
+		_coince = 0.0; var f := -Basis(Vector3.UP, cap).z; var e := get_world_3d().direct_space_state; var o := global_position + f * .26 * ech + Vector3.UP * .40 * maxf(ech, .5)
+		var r := e.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + Vector3.DOWN * .5, 1))
+		if r and r.position.y - global_position.y > .015 and r.position.y - global_position.y < .30 * maxf(ech, .6) and not e.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * .40 * maxf(ech, .5), o, 1)): velocity.y = 2.5 * sqrt(maxf(ech, .45)); Son.joue("aile", global_position, -8.0)
+	if global_position.y < -30.0 and jeu: place(jeu.lieu("mangeoire") + Vector3.UP * .3)
+	if jeu and Engine.get_physics_frames() % 12 == 0: _surface = jeu.sol_nom(global_position)
+	corps.rotation.y = cap
+
+func saute(force := 1.0) -> void:
+	velocity.y = (2.5 if age != "poussin" else 1.5) * force; _batt = .9; Son.joue("aile", global_position, -3.0 if age != "poussin" else -16.0)
+
+func _process(dt: float) -> void:
+	if corps == null: return
+	var f := -Basis(Vector3.UP, cap).z; var h := Vector3(get_real_velocity().x, 0, get_real_velocity().z)
+	if geste == "": corps.vitesse = clampf(h.dot(f), -1.0, 6.0) if is_on_floor() else 0.0
+	var air := 0.0 if is_on_floor() else 1.0; corps.en_air = air; corps.bat = 1.0 if air > 0.0 and (velocity.y > -.4 or saut) else 0.0
+	corps.gueule = machoire
+	corps.anime(dt * (1.0 if lente >= 1.0 else lente))

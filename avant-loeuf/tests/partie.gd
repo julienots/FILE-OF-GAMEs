@@ -1,0 +1,77 @@
+extends Node
+## partie [etape de départ] [étape de fin] [vitesse] : un robot joue le jeu entier par les mêmes commandes que le joueur.
+var main: Node
+var jeu: Node3D
+var t0 := 0
+var _e := -1
+var _ec := 0.0
+var _k := 0.0
+var fin := 17
+var ok := true
+var _dern := Vector3.ZERO
+var _immo := 0.0
+var _oeuf := 0.0
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args(); var dep := int(a[1]) if a.size() > 1 else 0; fin = int(a[2]) if a.size() > 2 else 16; var v := float(a[3]) if a.size() > 3 else 6.0
+	load("res://scripts/main.gd").rapide = true; main = load("res://main.tscn").instantiate(); add_child(main)
+	while main.jeu == null or not main.jeu.pret or main.etat != "titre": await get_tree().process_frame
+	print("titre atteint en %.1f s" % (Time.get_ticks_msec() / 1000.0)); jeu = main.jeu; jeu.robot = true; Etat.nouvelle(); Etat.partie["etape"] = dep; if dep > 0: Etat.partie["chapitre"] = 2; Etat.sauve(); main._choix("continue")
+	else: main._choix("nouvelle")
+	Engine.time_scale = v; Engine.physics_ticks_per_second = int(60 * maxf(1.0, v * .5)); Engine.max_physics_steps_per_frame = 40; Engine.max_fps = 0; t0 = Time.get_ticks_msec(); set_meta("v", v)
+func _process(dt: float) -> void:
+	if jeu == null or jeu.recit == null or not jeu.en_jeu: return
+	if Engine.time_scale == 1.0: Engine.time_scale = get_meta("v", 6.0)
+	var e := int(Etat.partie["etape"]); _ec += dt
+	if e != _e:
+		if _e >= 0: print("  étape %d %s finie en %.0f s de jeu" % [_e, jeu.recit.ETAPES[_e], _ec])
+		_e = e; _ec = 0.0
+		if e >= fin: _bilan(true); return
+	if _ec > 260.0: print("BLOQUÉ à l'étape %d %s, tache %s, joueuse %s objectif « %s »" % [e, jeu.recit.ETAPES[e], jeu.recit.tache, jeu.joueuse.global_position, jeu.hud._obj.text]); _bilan(false); return
+	var j = jeu.joueuse; var t: Dictionary = jeu.recit.tache; j.commande = Vector2.ZERO; j.course = false; _k -= dt
+	if t.has("oeuf"):
+		_oeuf -= dt
+		if _oeuf < 0.0: _oeuf = .4; var s := get_viewport().get_visible_rect().size; t.oeuf.tape(s * Vector2(randf_range(.35, .65), randf_range(.3, .6)))
+	if j.bloquee: _lache(); return
+	if t.has("va") and t.va != null:
+		var p: Vector3 = t.va.global_position if t.va is Node3D else t.va
+		if Vector2(p.x - j.global_position.x, p.z - j.global_position.z).length() > float(t.r) * .85: _vers(p, dt); return
+	if t.has("tient"):
+		if not jeu._tient and jeu.a_portee() and _k < 0.0: _k = .3; jeu.presse("action")
+	if t.has("grain") or t.has("ver"):
+		if not jeu._vers.is_empty() and t.has("ver"): _bec(jeu._vers[0][1], dt)
+		elif t.has("ver"):
+			if j.geste == "" and _k < 0.0: _k = .2; jeu.presse("gratte")
+		else: var i: int = jeu.fx.proche(j.global_position, 20.0); if i >= 0: _bec(jeu.fx.grains[i], dt)
+	if t.has("duel") and t.get("pret", false): jeu.presse("action")
+	if t.has("gratte"): if j.geste == "" and _k < 0.0: _k = .2; jeu.presse("gratte")
+	if t.has("proie") and is_instance_valid(t.proie):
+		if jeu.proie_proche():
+			if _k < 0.0: _k = .3; jeu.presse("action")
+		else: _vers(t.proie.global_position, dt)
+	if t.has("poule") and j.geste == "" and _k < 0.0: _k = .6; jeu.presse("action")
+	if t.has("libre"):
+		if jeu.hud.but != null and not jeu.graines.is_empty():
+			if jeu.a_portee():
+				if _k < 0.0: _k = .5; jeu.presse("action")
+			else: _vers(jeu.hud.but, dt)
+		elif jeu.graines.is_empty() and _ec > 60.0 and "À suivre" in jeu.hud._ct.text: _bilan(true)
+func _lache() -> void: if jeu._tient: jeu.relache("action")
+func _bec(p: Vector3, dt: float) -> void:
+	var j = jeu.joueuse
+	if Vector2(p.x - j.point_bec().x, p.z - j.point_bec().z).length() < .5 * j.ech + .06 and j.geste == "":
+		if _k < 0.0: _k = .15; jeu.presse("action")
+	elif j.geste == "": _vers(p, dt, .5)
+var _chemin: Array = []
+var _cible := Vector3.INF
+func _vers(p: Vector3, dt: float, m := 1.0) -> void:
+	var j = jeu.joueuse; var q := p; var o: Vector3 = j.global_position; var dedans: bool = o.y > .45 and absf(o.x) < 3.2 and absf(o.z) < 2.2; var veut: bool = p.y > .45 and absf(p.x) < 3.2 and absf(p.z) < 2.2
+	var tr: Vector3 = jeu.lieu("trappe"); var pied := Vector3(tr.x, 0, tr.z + 2.6)
+	if dedans != veut:
+		if dedans: q = tr if absf(o.x - tr.x) > .22 and o.z < tr.z - .25 else pied
+		else: q = pied if (o.z < pied.z - .5 and o.y < .1) or absf(o.x - pied.x) > .3 and o.z > 2.2 and o.y < .12 else Vector3(tr.x, 0, tr.z - .9)
+	var d := q - o; d.y = 0; j.commande = Vector2(d.x, -d.z).normalized().rotated(-jeu.vue.lacet) * m
+	_immo = _immo + dt if o.distance_to(_dern) < .02 * j.ech * Engine.time_scale else 0.0; _dern = o
+	if _immo > 1.2: j.commande = j.commande.rotated(1.3 if fmod(_immo, 4.0) < 2.6 else -1.3); j.saut = fmod(_immo, 1.0) < .5
+	else: j.saut = false
+func _bilan(b: bool) -> void:
+	print("%s en %.0f s réelles ; partie %s" % ["RÉUSSI" if b else "ÉCHEC", (Time.get_ticks_msec() - t0) / 1000.0, JSON.stringify(Etat.partie)]); set_process(false); get_tree().quit(0 if b else 1)
