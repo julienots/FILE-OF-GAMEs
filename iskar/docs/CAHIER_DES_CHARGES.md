@@ -50,3 +50,10 @@ La masse maximale soulevable, affichée en permanence, sert de mesure de progres
 - Vie : oiseaux, feuilles, vapeur, passants qui lèvent la tête quand Iskar passe dans le ciel.
 - Image : étalonnage, grain, flou d'arrière-plan sur les gros plans, bandes de cinéma.
 - Tenir sur téléphone : version légère des voitures au-delà de 26 m, ornements et herbe réglés par la qualité.
+
+## Ajouts 1.3 : présence
+- Iskar vole debout, calme, comme s'il était porté ; il ne s'allonge que lancé depuis un moment.
+- Chaque déplacement a son geste : marche, course, sprint, départ, freinage, recul, envol, atterrissage.
+- La cape est lourde, vivante, et reste hors du corps.
+- La caméra appartient au joueur. Rien ne la tourne à sa place en jeu.
+- Aucun coin de l'île n'est vide : cultures, villages habités, machines en marche, bord de mer.

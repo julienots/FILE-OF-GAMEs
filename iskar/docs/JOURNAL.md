@@ -70,8 +70,41 @@ Demande de Julien : niveau cinéma, pouvoirs et vol plus stylés, immeubles moin
 - Duels mesurés : volta 34 à 42 s, cendre 16 à 42 s, bastion 34 à 68 s, aster 48 à 63 s, zénith 81 à 83 s, nox 41 à 51 s.
 - Non testé : téléphone réel (fluidité, chauffe), écoute du mixage à l'oreille.
 
+## Version 1.3
+Demande de Julien : plus de réalisme, belles animations de déplacement, cape propre qui ne rentre pas dans le corps, vol debout qui ne bascule vers l'avant qu'au bout d'un moment, carte moins vide, caméra qui ne se tourne plus toute seule.
+- Vol : debout, jambes en pose de vol, bascule à l'horizontale seulement après un moment de vitesse (`perso.gd`, `allonge`). Freinage, décollage et recul ont leur propre geste.
+- Allures d'Iskar : marche, course et sprint à lui (`walk_i`, `run_i`, `sprint_i`), penché dans les virages.
+- Cape : collisions refaites avec tout le corps, mains comprises ; elle ne se retourne plus sur les épaules, ni en l'air ni à l'impact.
+- Caméra : elle ne suit plus que le doigt. Plus de rotation vers les héros, y compris après leur entrée en scène ; un chevron au bord de l'écran les indique. Les plans de caméra sur les pouvoirs sont coupés par défaut, réglage dans les options.
+- Carte : `tools/make_champs.py` et `campagne.gd`. 12 hameaux habités, 93 parcelles cultivées, haies, murets, clôtures, pylônes, éoliennes, pompes, phare, voiliers, 760 rochers, dépôts dans les quatre régions. Place de Concorde : fontaines, marché, terrasses, drapeaux. Le métal ajouté se prend comme le reste.
+- Adversaires : heaume forgé pour Bastion, vraie capuche doublée pour Cendre, casque du soldat ramené à sa taille.
+- Fluidité : façades découpées par quartier, herbe et ornements qui s'allègent seuls si l'appareil peine (`Jeu._detail`).
+- Image : vitrines garnies, façades et personnages lisibles à l'ombre, nuit éclairée par la ville, arbres et herbe moins verts fluo.
+
+| Décision | Raison |
+|---|---|
+| Après l'entrée d'un héros, la vue reste où le joueur l'avait mise | Demande explicite ; le chevron suffit à retrouver l'adversaire |
+| Relief et routes inchangés | Les sauvegardes et les missions restent valables |
+
+| Gravité | Défaut corrigé en 1.3 |
+|---|---|
+| Grave | Cape traversant le corps au décollage |
+| Moyen | Mains traversant la cape en sprint : très réduit, reste une fraction de seconde au départ du sprint |
+| Moyen | Façades et personnages noirs à l'ombre et de nuit |
+| Moyen | Casque de Bastion moulé sur le nez et les oreilles, visible en gros plan ; oreille sous la capuche de Cendre |
+| Mineur | Gravats en gros blocs noirs devant la caméra à l'atterrissage |
+
+### Tests 1.3 (23 décembre 2026)
+Joués sur le contenu extrait de l'APK 1.3 livré.
+- Robot en accéléré ×6, depuis le début : terminée, 551 s, 0 mort. Depuis l'étape 1 : terminée, 509 s, 0 mort. Depuis l'étape 3 : terminée, 142 s, 0 mort. Aucune erreur de script.
+- Tactile : 20 vérifications sur 20. Un premier passage lancé en même temps que trois robots avait raté « le doigt dessine » ; réussi deux fois sans cette charge.
+- Duels mesurés : volta 33 à 42 s, cendre 16 à 20 s, bastion 24 à 30 s, aster 67 à 78 s, zénith 90 à 100 s, nox 37 à 46 s.
+- Cape : sur 271 images, 7,6 sommets du corps visibles à travers en moyenne (267 avant la 1.3), sur 20 697. Au décollage : 0,8.
+- Non testé : téléphone réel (fluidité, chauffe), écoute du mixage à l'oreille.
+
 ## Limites connues
 - Jamais lancé sur un vrai téléphone : fluidité, chauffe et son à l'oreille non vérifiés.
+- 1.3 : 456 000 à 581 000 triangles et 307 à 466 appels de dessin en qualité moyenne, sur les quatre vues mesurées.
 - 1.2 : 370 000 à 535 000 triangles et 100 à 260 appels de dessin en qualité moyenne (350 000 au plus en 1.1). La résolution 3D baisse seule si l'image ralentit ; sinon, passer en qualité basse.
 
 ## Tests (dans `tests/`, exclus de l'APK)

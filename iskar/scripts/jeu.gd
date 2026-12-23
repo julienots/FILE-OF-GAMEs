@@ -196,7 +196,7 @@ func _duel(id: int, g: String) -> void:
 ## Entrée d'un adversaire : contre-plongée, visage, puis la réponse d'Iskar.
 func _presenter(h: Heros, ligne: String, reponse := "") -> void:
 	joueur.finir_cine(); joueur.actif = false; joueur.dep = Vector2.ZERO; joueur.tient_eclats = false; joueur.veut_bouclier = false; joueur.suivi = false; hud.afficher(false); hud.bandes(true); Son.mus("zenith"); await attendre(0.05); if joueur.vol: joueur.velocity = Vector3.ZERO
-	var v := h.centre() - joueur.centre(); joueur.lacet = atan2(-v.x, -v.z); joueur.rotation.y = joueur.lacet; hud.nom_heros(Heros.D[h.genre]["nom"], Heros.D[h.genre]["titre"], Heros.D[h.genre]["col"]); var L := Son.duree(ligne); var pl := func(k: float) -> Array: # du sol jusqu'au visage
+	var v := h.centre() - joueur.centre(); joueur.rotation.y = atan2(-v.x, -v.z); hud.nom_heros(Heros.D[h.genre]["nom"], Heros.D[h.genre]["titre"], Heros.D[h.genre]["col"]); var L := Son.duree(ligne); var pl := func(k: float) -> Array: # du sol jusqu'au visage
 		var u := (joueur.centre() - h.centre()); u.y = 0; u = u.normalized(); return [h.centre() + u.rotated(Vector3.UP, 0.62 - 0.2 * k) * (3.9 - 0.5 * k) + Vector3.UP * (-1.0 + 0.15 * k), h.centre().lerp(h.p.os_("head"), smoothstep(0, 0.8, k)) - Vector3.UP * 0.7 * (1 - k), 52.0]
 	await _plan(1.5, pl); if is_instance_valid(h): Son.dire(ligne, true); h.p.parle = L
 	await _plan(L * 0.55, func(k: float) -> Array: var u := (joueur.centre() - h.centre()); u.y = 0; u = u.normalized(); var te := h.p.os_("head") + Vector3.UP * 0.06; return [te + u.rotated(Vector3.UP, 0.42 - 0.12 * k) * (1.55 - 0.25 * k) * h.p.scale.y - Vector3.UP * 0.10, te - Vector3.UP * 0.04, 34.0])
@@ -438,15 +438,24 @@ func _clous_(dt: float) -> void:
 # ---------- Qualité ----------
 func qualite() -> void:
 	var q: int = Etat.opt["qualite"]; get_viewport().scaling_3d_scale = [0.62, 0.8, 1.0][q]; monde.soleil.directional_shadow_max_distance = [55.0, 100.0, 150.0][q]; monde.env.glow_enabled = q > 0; get_viewport().msaa_3d = Viewport.MSAA_2X if q == 2 else Viewport.MSAA_DISABLED; get_viewport().mesh_lod_threshold = [5.0, 3.0, 1.5][q]; get_viewport().positional_shadow_atlas_size = 0; monde.env.adjustment_brightness = Etat.opt["lumiere"]
-	for o in get_tree().get_nodes_in_group("ornements"): o.visibility_range_end = [48.0, 72.0, 105.0][q] + 14.0
-	monde.brins.multimesh.visible_instance_count = int(monde.brins.multimesh.instance_count * [0.45, 0.75, 1.0][q]); monde.gazon.multimesh.visible_instance_count = int(monde.gazon.multimesh.instance_count * [0.5, 0.8, 1.0][q])
+	_detail()
+## Densité de l'herbe et portée des ornements : selon le réglage, puis selon ce que l'appareil supporte.
+var _det := 1.0
+func _detail() -> void:
+	var q: int = Etat.opt["qualite"]
+	for o in get_tree().get_nodes_in_group("ornements"): o.visibility_range_end = [48.0, 72.0, 105.0][q] * (0.4 + 0.6 * _det) + 14.0
+	monde.brins.multimesh.visible_instance_count = int(monde.brins.multimesh.instance_count * [0.38, 0.60, 1.0][q] * _det); monde.gazon.multimesh.visible_instance_count = int(monde.gazon.multimesh.instance_count * [0.42, 0.65, 1.0][q] * _det)
 ## Baisse la résolution 3D si l'appareil peine, la remonte s'il respire.
 func _adapter(dt: float) -> void:
 	if fige_qualite: return
 	_qt += dt; _qn += 1; if _qt < 3.0: return
 	var f := _qn / _qt; _qt = 0; _qn = 0; var s := get_viewport().scaling_3d_scale; var mx: float = [0.62, 0.8, 1.0][Etat.opt["qualite"]]
-	if f < 27: s = maxf(0.45, s - 0.08)
-	elif f > 52: s = minf(mx, s + 0.04)
+	if f < 27:
+		if s < 0.66 and _det > 0.35: _det = maxf(0.35, _det - 0.2); _detail()
+		s = maxf(0.45, s - 0.08)
+	elif f > 52:
+		if s >= mx and _det < 1.0: _det = minf(1.0, _det + 0.1); _detail()
+		s = minf(mx, s + 0.04)
 	get_viewport().scaling_3d_scale = s
 func quitter_vers_titre() -> void: Etat.sauver(); get_tree().paused = false; Engine.time_scale = 1; titre()
 func _notification(w: int) -> void:

@@ -22,9 +22,9 @@ func _ready() -> void:
 	_fab("poussiere", 7, 16, 1.7, _mp(5.5, 85, -1.2, 1.6, 4.0, [Color(0.46, 0.42, 0.37, 0.55), Color(0.44, 0.40, 0.36, 0.4), Color(0.44, 0.40, 0.36, 0)], true), _qm(f, false, Vector2.ONE))
 	_fab("neige", 2, 16, 1.6, _mp(5.0, 85, -2.5, 1.2, 3.2, [Color(0.88, 0.91, 0.96, 0.6), Color(0.88, 0.91, 0.96, 0.4), Color(0.88, 0.91, 0.96, 0)], true), _qm(f, false, Vector2.ONE))
 	_fab("lumiere", 4, 22, 0.9, _mp(8.0, 180, -1.0, 0.5, 1.3, [Color(1, 1, 1), Color(1, 1, 1, 0.8), Color(1, 1, 1, 0)]), _qm(hal, true, Vector2(0.3, 0.3)))
-	var dm := _caillou(); var dmat := StandardMaterial3D.new(); dmat.albedo_color = Color(0.13, 0.13, 0.14); dmat.roughness = 0.9; dm.surface_set_material(0, dmat)
-	var mp := _mp(12.0, 75, -20.0, 0.4, 1.8, [Color(1, 1, 1), Color(1, 1, 1)]); mp.angular_velocity_min = -500; mp.angular_velocity_max = 500; mp.particle_flag_rotate_y = true
-	_fab("debris", 5, 16, 1.6, mp, dm)
+	var dm := _caillou(); var dmat := StandardMaterial3D.new(); dmat.albedo_color = Color(0.42, 0.38, 0.34); dmat.roughness = 0.95; dmat.albedo_texture = load("res://tex/rock_detail.png"); dmat.uv1_triplanar = true; dmat.uv1_scale = Vector3.ONE * 1.7; dm.surface_set_material(0, dmat)
+	var mp := _mp(12.0, 75, -20.0, 0.12, 0.75, [Color(1, 1, 1), Color(1, 1, 1)]); mp.angular_velocity_min = -500; mp.angular_velocity_max = 500; mp.particle_flag_rotate_y = true
+	_fab("debris", 5, 30, 1.6, mp, dm)
 	var am := PlaneMesh.new(); am.size = Vector2(2, 2)
 	for i in 8:
 		var a := MeshInstance3D.new(); a.mesh = am; var m := ShaderMaterial.new(); m.shader = load("res://shaders/anneau.gdshader"); a.material_override = m; a.visible = false; a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(a); _anneaux.append([a, 9.0, 1.0, 1.0])
@@ -35,8 +35,8 @@ func _ready() -> void:
 	var t := MeshInstance3D.new(); t.mesh = _im; var tm := ShaderMaterial.new(); tm.shader = load("res://shaders/trait.gdshader"); t.material_override = tm; t.custom_aabb = AABB(Vector3.ONE * -4000, Vector3.ONE * 8000); t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(t)
 
 func _caillou() -> ArrayMesh:
-	var g := RandomNumberGenerator.new(); g.seed = 7; var s := SphereMesh.new(); s.radius = 0.2; s.height = 0.4; s.radial_segments = 6; s.rings = 3; var a := s.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var dep := {}
-	for i in v.size(): var k := v[i].snapped(Vector3.ONE * 0.01); if not dep.has(k): dep[k] = k * g.randf_range(0.65, 1.35) * Vector3(1.0, 0.7, 1.4)
+	var g := RandomNumberGenerator.new(); g.seed = 7; var s := SphereMesh.new(); s.radius = 0.2; s.height = 0.4; s.radial_segments = 9; s.rings = 5; var a := s.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var dep := {}
+	for i in v.size(): var k := v[i].snapped(Vector3.ONE * 0.01); if not dep.has(k): dep[k] = k * g.randf_range(0.80, 1.18) * Vector3(1.0, 0.7, 1.4)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1); for i in a[Mesh.ARRAY_INDEX]: st.add_vertex(dep[v[i].snapped(Vector3.ONE * 0.01)])
 	st.generate_normals(); return st.commit()
 func _mp(v: float, ecart: float, g: float, s0: float, s1: float, cols: Array, tourne := false) -> ParticleProcessMaterial:

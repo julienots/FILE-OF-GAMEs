@@ -72,8 +72,8 @@ func regler(dt: float, force := false) -> void:
 	var ho := (Color(0.66, 0.78, 0.87) * jr + Color(0.98, 0.60, 0.40) * so * 0.9 + Color(0.60, 0.62, 0.62) * vo + Color(0.058, 0.080, 0.140) * nu); ho = ho.lerp(Color(0.20, 0.22, 0.25) * (1.0 - nu * 0.8), orage * 0.9); ho.a = 1
 	RenderingServer.global_shader_parameter_set("ciel_mix", Vector4(jr, so, vo, orage)); RenderingServer.global_shader_parameter_set("ciel_ho", ho.linear_to_srgb())
 	var l := d if y > 0.03 else Vector3(-0.45, 0.62, -0.45).normalized(); soleil.look_at_from_position(l * 10, Vector3.ZERO, Vector3.UP)
-	soleil.light_color = Color(1.0, 0.955, 0.88).lerp(Color(1.0, 0.58, 0.30), 1.0 - smoothstep(0.05, 0.42, y)) if y > 0.03 else Color(0.62, 0.74, 1.0); soleil.light_energy = (2.05 * smoothstep(0.03, 0.34, y) + 0.30 if y > 0.03 else 0.42) * (1.0 - 0.72 * orage)
-	env.ambient_light_energy = (1.62 * jr + 1.15 * so + 1.1 * vo + 1.55 * nu) * lerpf(1.0, 0.85, orage); env.fog_light_color = ho.linear_to_srgb(); env.fog_density = 0.00042 * jr + 0.0010 * so + 0.0010 * vo + 0.0010 * nu + orage * 0.0016; env.fog_light_energy = 0.92; env.fog_sun_scatter = 0.12 * (1.0 - nu)
+	soleil.light_color = Color(1.0, 0.955, 0.88).lerp(Color(1.0, 0.58, 0.30), 1.0 - smoothstep(0.05, 0.42, y)) if y > 0.03 else Color(0.62, 0.74, 1.0); soleil.light_energy = (2.05 * smoothstep(0.03, 0.34, y) + 0.30 if y > 0.03 else 0.60) * (1.0 - 0.72 * orage)
+	env.ambient_light_energy = (1.62 * jr + 1.15 * so + 1.1 * vo + 2.5 * nu) * lerpf(1.0, 0.85, orage); env.fog_light_color = ho.linear_to_srgb(); env.fog_density = 0.00042 * jr + 0.0010 * so + 0.0010 * vo + 0.0010 * nu + orage * 0.0016; env.fog_light_energy = 0.92; env.fog_sun_scatter = 0.12 * (1.0 - nu)
 	RenderingServer.global_shader_parameter_set("nuit", 1.0 - smoothstep(-0.02, 0.2, y) * (1.0 - orage * 0.4)); RenderingServer.global_shader_parameter_set("teinte_ciel", (ho * cl * (1.0 if soleil.visible else 0.08)).linear_to_srgb())
 
 func _grille(q: int, t: float, jupe: float) -> ArrayMesh:
@@ -153,7 +153,7 @@ func _ville() -> void:
 	Arbres.planter(self, arb)
 	# Un MultiMesh par genre et par quartier
 	var par := {}; var fm := _matiere("facade"); _photos(fm); var dt := _matiere("detail"); _photos(dt); fm.set_shader_parameter("enseignes", load("res://tex/enseignes.png"))
-	for b in batiments: var k := "%d_%d_%d" % [b["g"], signf(b["pos"].x), signf(b["pos"].z)]; par.get_or_add(k, []).append(b)
+	for b in batiments: var k := "%d_%d_%d" % [b["g"], floor(b["pos"].x / 175.0), floor(b["pos"].z / 175.0)]; par.get_or_add(k, []).append(b)
 	for k in par:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true; mm.mesh = _bmesh[par[k][0]["g"]][0]; mm.instance_count = par[k].size(); var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = fm; add_child(o)
 		for i in par[k].size():

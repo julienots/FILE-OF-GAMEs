@@ -163,13 +163,26 @@ def bottes(b, M, haut, peint, ep=.008, tris=700, coul="17130f", modele="shoes03"
     r = ref("shoes", modele); a = image(MH + "textures/" + r["material"]["diffuse"], "RGB", 1024).copy(); g = a.mean(-1); mo = max(1e-3, np.median(g[g > .003])); g = np.clip(g / mo, .25, 2.6); q = ajuste(b, r["file"], "chaussures", texel=.9, tris=1100); q.V[:, 2] = np.maximum(q.V[:, 2], 0); h = g * 0; n = np.zeros(a.shape, np.float32); n[..., 0] = np.clip(-(np.roll(g, -1, 1) - np.roll(g, 1, 1)) * .35, -.6, .6); n[..., 1] = np.clip(-(np.roll(g, -1, 0) - np.roll(g, 1, 0)) * .35, -.6, .6); n[..., 2] = 1; q.mat = uni(rgb(coul) * g[..., None], norm(n) * .5 + .5, .42)
     p = dure(b, M, "tige", lambda P: dmax(P[..., 2] - haut, M.chev + .012 - P[..., 2]), lambda t: (peint(t), [t.__setattr__("h", t.h + .0011 * np.sin(t.P[..., 2] * 150 + 3 * fbm(t.P, 12., 2, 3)) * sm(M.chev + .13, M.chev + .04, t.P[..., 2]))]), ep=ep, biseau=.005, lissage=8, sub=1, tris=tris); return [q, p]
 def cuir(t, coul="1a1613", clair="2b241e", ru=.48): fond(t, "cuir", .055, .00022, clair, coul, (ru, ru + .2), 0., .3); t.ru = np.clip(t.ru - .12 * fbm(t.P, 9., 3, 4), .2, 1)
-def crane(b, M, nom, champ, gap, liss, peint, tris, sub=1, R=1024, ep=.006, **k):
+def crane(b, M, nom, champ, gap, liss, peint, tris, sub=1, R=1024, ep=.006, forme=None, base=None, **k):
     """Casque, cagoule ou capuche : forme de la tête gonflée et lissée."""
-    p = corps(b, lambda V: (V[:, 2] > M.cou - .10) & (np.abs(V[:, 0]) < M.xe * .8), nom, **k)
-    for _ in range(sub): subdivise(p)
-    p.V = lisse(p.V, p.T, liss); p.V = p.V + normales_soudees(p.V, p.T) * gap; p.V = lisse(p.V, p.T, 4); d = coupe(p, champ(p.V)); d = coupe(p, d + .006, False) - .006; p.V = p.V + normales_soudees(p.V, p.T) * (ep * sm(0, .006, -d))[:, None]; p.tris = tris
+    if base: p = Piece(nom, *base, **k)
+    else:
+        p = corps(b, lambda V: (V[:, 2] > M.cou - .10) & (np.abs(V[:, 0]) < M.xe * .8), nom, **k)
+        for _ in range(sub): subdivise(p)
+        p.V = lisse(p.V, p.T, liss); p.V = p.V + normales_soudees(p.V, p.T) * gap; p.V = lisse(p.V, p.T, 4)
+    if forme: p.V = forme(p.V)
+    d = coupe(p, champ(p.V)); d = coupe(p, d + .006, False) - .006; p.V = p.V + normales_soudees(p.V, p.T) * (ep * sm(0, .006, -d))[:, None]; p.tris = tris
     def mat(q): t = Toile(q, R); t.d = champ(t.P); peint(t); return t.finir()
     p.mat = mat; return p
+def capuchon(b, M, bas, gap, nu=84):
+    """Capuche de toile : ovales mesurés sur la tête et le cou, sans les oreilles, épaulée en bas, plissée. -> (V, T, UV, W)"""
+    k, e = M.k, M.oeil; H = b.V[M.bras(b.V)[0] < .05]; t = H[H[:, 2] > e[2] + .045 * k]; A0 = np.abs(t[:, 0]).max(); zc = e[2] + .035 * k; zs = np.linspace(bas, zc, 40); R = []
+    for z in zs:
+        q = H[np.abs(H[:, 2] - z) < .010 * k]; c = q[np.abs(q[:, 0]) < .045 * k]; R.append((min(np.abs(q[:, 0]).max(), A0 if z > M.menton - .03 * k else .150 * k), c[:, 1].min(), c[:, 1].max()))
+    R = np.array(R); g = np.exp(-(np.arange(-6, 7) / 3.) ** 2); g /= g.sum(); R = np.stack([np.convolve(np.pad(R[:, i], 6, "edge"), g, "valid") for i in range(3)], 1); C_ = t[:, 2].max() - zc + gap
+    pr = [(a + gap, (y0 + y1) / 2, (y1 - y0) / 2 + gap, z) for (a, y0, y1), z in zip(R, zs)]; a, yc, B, _ = pr[-1]; pr += [(a * np.cos(f), yc + .012 * k * np.sin(f), B * np.cos(f), zc + C_ * np.sin(f)) for f in np.linspace(.05, np.pi / 2 - .01, 26)]
+    th = np.linspace(-.05, 2 * np.pi + .05, nu + 1); nv = len(pr); V = np.array([[np.sin(x) * a, yc + np.cos(x) * B, z] for a, yc, B, z in pr for x in th]); D = norm(V - np.array([0, pr[20][1], zc])); V = V + D * ((fbm(V.astype(np.float32) * np.array([1, 1, .35], np.float32), 22., 3, 5) - .5) * .020 * k)[:, None]; uv = np.array([[.02 + .62 * i / nu, .02 + .48 * j / nv] for j in range(nv) for i in range(nu + 1)]); I = lambda i, j: j * (nu + 1) + i
+    T = np.array([q for j in range(nv - 1) for i in range(nu) for q in ((I(i, j), I(i, j + 1), I(i + 1, j + 1)), (I(i, j), I(i + 1, j + 1), I(i + 1, j)))]); W = np.array([b.W[np.argmin(((b.V - v) ** 2).sum(1))] for v in V]); return np.concatenate([V, V - D * .005]), np.concatenate([T, T[:, ::-1] + len(V)]), np.concatenate([uv[T], uv[T[:, ::-1]] + [0, .49]]), np.concatenate([W, W]) # doublure
 def vetement(b, i, sorte="outfits", nom="tenue", repeint=None, texel=1., ru=.85, tris=None):
     r = ref(sorte, i); a = image(MH + "textures/" + r["material"]["diffuse"].replace(".png", ".png"), "RGB", 2048 if sorte == "outfits" else 1024).copy(); R = a.shape[0]; n = r["material"].get("normal"); n = image(MH + "textures/" + n, "RGB", R, False).copy() if n else None
     if n is None: g = a.mean(-1); l = np.asarray(Image.fromarray(g).resize((R // 4,) * 2, Image.BOX).resize((R, R), Image.BICUBIC)); h = (g - l) / np.maximum(l, .02); n = np.zeros((R, R, 3), np.float32); n[..., 0] = np.clip(-(np.roll(h, -1, 1) - np.roll(h, 1, 1)) * .5, -.7, .7); n[..., 1] = np.clip(-(np.roll(h, -1, 0) - np.roll(h, 1, 0)) * .5, -.7, .7); n[..., 2] = 1; n = norm(n) * .5 + .5

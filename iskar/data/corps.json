@@ -33,9 +33,9 @@
 "meches": true
 },
 "bastion": {
-"tris": 16690,
-"far": 2181,
-"verts": 10670,
+"tris": 17391,
+"far": 2182,
+"verts": 10917,
 "scale": 1.19314,
 "lift": -0.00036,
 "height": 2.08,
@@ -69,9 +69,9 @@
 "meches": false
 },
 "cendre": {
-"tris": 26246,
-"far": 2013,
-"verts": 15837,
+"tris": 27047,
+"far": 2015,
+"verts": 16234,
 "scale": 1.01306,
 "lift": -0.00449,
 "height": 1.8,
@@ -322,9 +322,9 @@
 "meches": true
 },
 "soldat": {
-"tris": 9378,
-"far": 1307,
-"verts": 6009,
+"tris": 9377,
+"far": 1306,
+"verts": 6007,
 "scale": 1.05446,
 "lift": -0.00382,
 "height": 1.84,

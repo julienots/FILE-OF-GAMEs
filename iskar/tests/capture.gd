@@ -4,6 +4,8 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var mode: String = a[1]; var n := int(a[2]); var pas := float(a[3]); Etat.sauver_actif = false; Etat.nouveau(); Etat.opt["qualite"] = int(OS.get_environment("Q")) if OS.has_environment("Q") else 1; var j: Jeu = load("res://main.tscn").instantiate(); get_tree().root.add_child.call_deferred(j); await get_tree().create_timer(0.5).timeout; j.fige_qualite = true
 	match mode.get_slice(":", 0):
 		"titre": pass
+		"reglages": j.hud.reglages()
+		"carte": Etat.etape = 2; j.jouer(false); await get_tree().create_timer(2).timeout; j.hud.grande_carte()
 		"film": j.jouer(true)
 		"evasion": Etat.etape = 1; Etat.sauver_actif = false; j.jouer(false)
 		"monde": Etat.etape = 2; Etat.gagner(int(mode.get_slice(":", 1)) if ":" in mode else 0); j.jouer(false)

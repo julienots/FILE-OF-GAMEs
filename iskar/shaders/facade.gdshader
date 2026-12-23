@@ -76,7 +76,7 @@ void fragment(){
 			float sb = step(m.y, 0.42) * (1.0 - v); c = mix(c, vec3(0.16, 0.155, 0.15), sb); }
 	} else if (co.r < 0.75) { tm = texture(matieres, vec3(m / 3.0, verre ? 9.0 : 8.0)); c = tm.rgb * (verre ? vec3(0.42, 0.44, 0.48) : mix(vec3(1.05, 1.0, 0.92), mt, 0.4)) * (0.85 + 0.3 * g); ro = tm.a; if (co.g > 0.9) { float lv = step(0.42, fract(m.y / 0.55)); c *= mix(0.35, 1.0, lv); em = vec3(1.0, 0.52, 0.22) * (1.0 - lv) * (0.05 + nuit * 1.8); } }
 	else { if (co.g > 0.5) { float jt = smoothstep(0.03, 0.0, abs(fract(m.x / 0.62) - 0.5) - 0.46); c = vec3(0.115, 0.125, 0.14) * (0.75 + 0.5 * g) * mix(0.55, 1.0, jt); ro = 0.42; met = 0.4; } else { vec2 ut = wp.xz / 3.0; tm = texture(matieres, vec3(ut, 11.0)); c = tm.rgb * (0.75 + 0.5 * g); ro = 0.92; } }
-	em += c * vec3(1.0, 0.62, 0.30) * nuit * 0.50 * exp(-bas * 0.22);
+	em += c * vec3(1.0, 0.62, 0.30) * nuit * (0.62 * exp(-bas * 0.16) + 0.045);
 	float dg = cu.b; if (dg > 0.01) { float k = smoothstep(0.02, -0.02, texture(bruit, m * 0.045 + gr * 0.17).r + 0.12 * texture(bruit, m * 0.31).r - 0.14 - dg * 0.62); c = mix(c, vec3(0.022, 0.020, 0.018), k * 0.88); em *= 1.0 - k; em += vec3(1.0, 0.28, 0.07) * k * smoothstep(0.62, 0.75, texture(bruit, m * 0.12 + 0.5).r) * (0.5 + 0.5 * sin(TIME * 7.0 + m.x)) * 0.9; ro = mix(ro, 0.95, k); }
 	float fl = 1.0 - smoothstep(25.0, 90.0, dist); vec3 nm = normalize(n + (T * nl.x + up * nl.y) * fl * 0.9);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nm, 0.0)).xyz); ALBEDO = c * mix(0.62, 1.0, co.b) * mix(1.0, ao, 0.6); AO = mix(0.75, 1.0, co.b); EMISSION = em; ROUGHNESS = ro; METALLIC = met; SPECULAR = 0.4;

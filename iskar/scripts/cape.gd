@@ -72,6 +72,7 @@ func simuler(dt: float) -> void:
 		for j in range(2, R):
 			var pl := _ly * j * 0.26
 			for i in C: var a := j * C + i; var d := _x[a] - _x[i]; var e := d.dot(bu) - pl; if e > 0: _x[a] += (_ar * 0.8 - bu) * e
+			if not vole: for i in C: var a := j * C + i; var e := _x[a].y - _x[i].y - pl * 0.5; if e > 0: _x[a] += (_ar * 0.8 + Vector3.DOWN) * e
 		if it == 2: for j in range(2, R): # jamais plus longue que l'étoffe
 			var lm := _ly * j * 1.03; for i in C: var a := j * C + i; var d := _x[a] - _x[i]; var l := d.length(); if l > lm: _x[a] = _x[i] + d * (lm / l)
 		_collisions(ms)
@@ -81,7 +82,7 @@ var _vr := 0.0
 func _collisions(ms: float) -> void:
 	var sol := p.global_position.y + 0.03 if p.mode != "vol" else -1e9
 	for n in VOL.size():
-		var q: Array = VOL[n]; var s := _ks[n]; var u := _kd[n]; var ul := maxf(u.length_squared(), 1e-5); var r: float = q[2] * ms; var rm := r * 1.45
+		var q: Array = VOL[n]; var s := _ks[n]; var u := _kd[n]; var ul := maxf(u.length_squared(), 1e-5); var r: float = q[2] * ms; var rm := maxf(r * 1.45, 0.22 * ms) if n > 3 and n < 8 else r * 1.45 # une main lancée ne saute pas à travers
 		for a in range(int(q[3]) * C, (int(q[4]) + 1) * C):
 			var x := _x[a]; var c := s + u * clampf((x - s).dot(u) / ul, 0.0, 1.0); var d := x - c; var l := d.length(); if l > rm: continue
 			var z := d.dot(_ar); if z < 0.0: d -= _ar * (2.0 * z)
