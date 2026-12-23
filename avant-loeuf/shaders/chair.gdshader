@@ -39,7 +39,7 @@ void fragment(){
 			float fente = length(u * vec2(2.7, .80)); float trou = smoothstep(.40, .33, fente); float bord = smoothstep(.62, .38, fente) * (1. - trou);
 			float feu = pow(fil, 3.) * smoothstep(.54, .30, r);
 			vec3 cm = mix(vec3(.20, .004, .002) * fil, vec3(.004), trou); cm = mix(cm, vec3(.006, .002, .002), smoothstep(.46, .54, r));
-			c = mix(c, cm, mon); EMISSION = (lueur * vec3(1., .5, .4) * feu * .55 + mix(lueur, vec3(1., .75, .6), .55) * bord * .50) * lueur_force * (1. - trou);
+			c = mix(c, cm, mon); EMISSION = (lueur * vec3(1., .35, .3) * feu * .30 + lueur * vec3(1., 1.6, 1.4) * bord * .16) * lueur_force * (1. - trou); SPECULAR = mix(.9, .12, mon); ROUGHNESS = mix(.04, .12, mon);
 		}
 		float p = mix(-1.1, .75, cligne); if (-u.y * .8 < p - .25 && cligne > .02 || u.y > .62) { c = vec3(.42, .20, .15) * (.7 + .5 * g.r); ROUGHNESS = .55; EMISSION = vec3(0.); SPECULAR = .3; }
 	} else {
