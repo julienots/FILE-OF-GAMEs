@@ -1,0 +1,40 @@
+extends Node
+## Banc des pouvoirs dans la vraie ville. godot --fixed-fps 30 tests/arene.tscn -- sortie scénario n pas(images) [x,z] [heure] ; scénarios : voir _acte
+var j: Jeu; var f := 0; var a: PackedStringArray; var sc := ""; var t0 := 0; var n := 0
+func _ready() -> void:
+	a = OS.get_cmdline_user_args(); sc = a[1]; Etat.sauver_actif = false; Etat.nouveau(); Etat.opt["qualite"] = int(OS.get_environment("Q")) if OS.has_environment("Q") else 1; Etat.etape = 2; Etat.gagner(16000); Etat.opt["soustitres"] = false
+	j = load("res://main.tscn").instantiate(); get_tree().root.add_child.call_deferred(j); await get_tree().create_timer(0.4).timeout; j.fige_qualite = true; j.jouer(false); await get_tree().create_timer(1.6).timeout; j._partie += 1; j.libre = false
+	j.vider(); var q := (a[4] if a.size() > 4 else "0,196").split(","); var p := j.monde.sol(Vector3(float(q[0]), 0, float(q[1]))); j.debuter(p + Vector3.UP * 0.1, float(OS.get_environment("LACET")) if OS.has_environment("LACET") else 0.0); j.monde.fige = true; j.monde.heure = float(a[5]) if a.size() > 5 else 10.5; j.monde.regler(0, true); j.joueur.tangage = -0.08; j.hud.afficher(false); if OS.has_environment("HUD"): j.hud.afficher(true)
+	var av := Vector3(-sin(j.joueur.lacet), 0, -cos(j.joueur.lacet)); var d := av.cross(Vector3.UP)
+	if sc in ["figer", "lever", "pieux", "leviter", "onde", "lancer"]: for i in 7: var s := j._soldat(Vector2(p.x, p.z) + Vector2(av.x, av.z) * (17 + (i % 3) * 4) + Vector2(d.x, d.z) * (i - 3) * 2.2, true); s.rotation.y = j.joueur.lacet + PI
+	if sc in ["demonter", "lancer", "leviter", "pieux", "broyer"]: for i in 5: var e := Engin.creer(["voiture", "voiture", "camion", "voiture", "bus"][i] if sc == "leviter" else "voiture", j.monde.sol(p + av * (11 + i * 7) + d * ((i % 2) * 7 - 3.0)) + Vector3.UP * 1.2, 0.3 * i); j.scene.add_child(e)
+	t0 = 1
+func _physics_process(_dt: float) -> void:
+	if t0 == 0: return
+	var jo := j.joueur; f += 1; jo.pv = Etat.vie_max(); jo.flux = Etat.flux_max(); jo.main_cam = 0.0 if sc != "tirer" else 9.0; _acte(jo)
+func _acte(jo: Joueur) -> void:
+	match sc:
+		"courir": jo.dep = Vector2(0, 1)
+		"marcher": jo.dep = Vector2(0, 0.4)
+		"cote": jo.dep = Vector2(1, 0); jo.tient_eclats = true
+		"voler": jo.dep = Vector2(0, 1); if f == 1: jo.sauter()
+			
+		"planer": if f == 1: jo.sauter()
+		"figer": jo.veut_bouclier = f < 170
+		"lever": if f == 20: jo.emprise()
+			
+		"lancer": if f == 10 or f == 70: jo.emprise() if f == 10 else jo.lancer()
+		"demonter": if f == 10: jo.broyer()
+		"broyer": if f == 5: jo.emprise()
+		"pieux": if f == 10: jo.pieux()
+		"onde": if f == 10: jo.onde()
+		"leviter": if f == 5: jo.lancer_tempete()
+			
+		"arracher": if f == 5: jo.arrachement()
+	if sc == "broyer" and f == 45: jo.broyer()
+func _process(_dt: float) -> void:
+	if t0 == 0: return
+	var pas := int(a[3]); t0 += 1
+	if t0 % pas == 0:
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%02d.png" % [a[0], n]); n += 1
+		if n >= int(a[2]): print("tri ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); get_tree().quit()

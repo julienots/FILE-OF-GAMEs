@@ -3,7 +3,7 @@ class_name Hud extends CanvasLayer
 const CU := Color(1.0, 0.56, 0.24)
 const IV := Color(0.95, 0.93, 0.89)
 const B := {"eclats": [-118, -122, 60, "ÉCLATS"], "emprise": [-254, -94, 51, "EMPRISE"], "vol": [-370, -74, 42, "ENVOL"], "bouclier": [-236, -216, 46, "BOUCLIER"], "dash": [-108, -262, 42, "ÉLAN"], "onde": [-350, -178, 42, "ONDE"],
-	"broyer": [-458, -132, 36, "BROYER"], "tempete": [-446, -228, 36, "TEMPÊTE"], "arrache": [-346, -290, 36, "ARRACHER"], "meteore": [-228, -326, 36, "MÉTÉORE"], "monte": [-54, -432, 31, ""], "descend": [-54, -358, 31, ""]}
+	"pieux": [-474, -44, 36, "PIEUX"], "broyer": [-458, -132, 36, "DÉMONTER"], "tempete": [-446, -228, 36, "LÉVITER"], "arrache": [-346, -290, 36, "ARRACHER"], "meteore": [-228, -326, 36, "MÉTÉORE"], "monte": [-54, -432, 31, ""], "descend": [-54, -358, 31, ""]}
 var r: Control
 var d: Control
 var au_titre := false
@@ -85,7 +85,7 @@ func _role(p: Vector2) -> String:
 	return "manche" if p.x < taille().x * 0.42 else "cam"
 func _montre(n: String) -> bool:
 	if n in ["monte", "descend"]: return Jeu.moi.joueur.vol
-	if n in ["broyer", "tempete", "arrache", "meteore"]: return Etat.a(n)
+	if n in ["pieux", "broyer", "tempete", "arrache", "meteore"]: return Etat.a(n)
 	if n == "onde": return Etat.a("onde")
 	return true
 func _input(e: InputEvent) -> void:
@@ -126,6 +126,7 @@ func appuyer(n: String, b: bool) -> void:
 		"dash": j.dash()
 		"onde": j.onde()
 		"broyer": j.broyer()
+		"pieux": j.pieux()
 		"tempete": j.lancer_tempete()
 		"arrache": j.arrachement()
 		"meteore": j.meteore()
@@ -136,7 +137,7 @@ func _relacher() -> void:
 	if j: j.dep = Vector2.ZERO; j.tient_eclats = false; j.veut_bouclier = false; j.monte = 0
 func _clavier(e: InputEventKey) -> void:
 	if e.echo or not visible_jeu or _ecran != "": return
-	var c := {KEY_F: "emprise", KEY_SPACE: "vol", KEY_SHIFT: "dash", KEY_E: "onde", KEY_R: "bouclier", KEY_C: "eclats", KEY_1: "broyer", KEY_2: "tempete", KEY_3: "arrache", KEY_4: "meteore", KEY_ESCAPE: "pause"}
+	var c := {KEY_F: "emprise", KEY_SPACE: "vol", KEY_SHIFT: "dash", KEY_E: "onde", KEY_R: "bouclier", KEY_C: "eclats", KEY_1: "broyer", KEY_2: "tempete", KEY_3: "arrache", KEY_4: "meteore", KEY_5: "pieux", KEY_ESCAPE: "pause"}
 	if c.has(e.keycode): appuyer(c[e.keycode], e.pressed)
 	var x := int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)); var y := int(Input.is_physical_key_pressed(KEY_W)) - int(Input.is_physical_key_pressed(KEY_S)); Jeu.moi.joueur.dep = Vector2(x, y).limit_length(1)
 func retour() -> void:
@@ -237,6 +238,7 @@ func _icone(n: String, p: Vector2, s: float, c: Color) -> void:
 		"vol": for x in [-1, 1]: for i in 3: var a0 := p + Vector2(x * s * 0.12, s * 0.4 - i * s * 0.1); d.draw_polyline(PackedVector2Array([a0, p + Vector2(x * s * (0.55 - i * 0.05), s * 0.02 - i * s * 0.22), p + Vector2(x * s * (1.0 - i * 0.18), -s * 0.1 - i * s * 0.32)]), c, w, true)
 		"dash": for i in 3: var x := p.x - s * 0.7 + i * s * 0.45; d.draw_polyline(PackedVector2Array([Vector2(x, p.y - s * 0.55), Vector2(x + s * 0.5, p.y), Vector2(x, p.y + s * 0.55)]), _al(c, 0.4 + 0.3 * i), w * 1.3, true)
 		"onde": d.draw_circle(p, s * 0.18, _al(CU, c.a)); for i in 3: for x in [0.0, PI]: d.draw_arc(p, s * (0.42 + i * 0.27), x - 0.75, x + 0.75, 14, _al(c, 1 - i * 0.22), w, true)
+		"pieux": for i in 5: var x := p.x + (i - 2) * s * 0.36; var h: float = [0.55, 1.0, 1.5, 1.15, 0.7][i] * s; d.draw_colored_polygon(PackedVector2Array([Vector2(x - s * 0.13, p.y + s * 0.7), Vector2(x + s * 0.13, p.y + s * 0.7), Vector2(x + (i - 2) * s * 0.10, p.y + s * 0.7 - h)]), _al(CU, c.a) if i == 2 else c)
 		"broyer":
 			for x in [-1, 1]: d.draw_polyline(PackedVector2Array([p + Vector2(x * s, -s * 0.6), p + Vector2(x * s * 0.42, 0), p + Vector2(x * s, s * 0.6)]), c, w * 1.4, true)
 			d.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -s * 0.3), p + Vector2(s * 0.24, 0), p + Vector2(0, s * 0.3), p + Vector2(-s * 0.24, 0)]), _al(CU, c.a))

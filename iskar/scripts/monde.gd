@@ -122,7 +122,7 @@ func _ville() -> void:
 					if maxf(q.x, q.y) < 13 or minf(q.x, q.y) < 7.5: continue
 					var vert: bool = q.x < q.y; lamp.append(Transform3D(Basis(Vector3.UP, (-PI / 2 if v.x > i * 80 else PI / 2) * -1.0 if vert else (0.0 if v.y > i * 80 else PI)), sol(Vector3(v.x, 0, v.y))))
 	for k in 24: var a := TAU * k / 24; arb.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * 0.6), sol(Vector3(cos(a) * 66, 0, sin(a) * 66))))
-	add_child(Objets.foule("lampadaire", lamp, [], 260.0, false)); add_child(Objets.foule("sapin", arb, [Color(0.075, 0.12, 0.045), Color(0.10, 0.13, 0.05)], 520.0))
+	var fl := Objets.foule("lampadaire", lamp, [], 260.0, true); add_child(fl); mm_lampes = fl.multimesh; lampes = lamp; add_child(Objets.foule("sapin", arb, [Color(0.075, 0.12, 0.045), Color(0.10, 0.13, 0.05)], 520.0))
 	# Un MultiMesh par genre et par quartier
 	var par := {}; var fm := ShaderMaterial.new(); fm.shader = load("res://shaders/facade.gdshader")
 	for b in batiments: var k := "%d_%d_%d" % [b["g"], signf(b["pos"].x), signf(b["pos"].z)]; par.get_or_add(k, []).append(b)
@@ -200,6 +200,9 @@ func _cloture(c: Vector2, a: float, b: float, cote: int, ang: float) -> void:
 	var x := MultiMeshInstance3D.new(); x.multimesh = mm; x.material_override = mt; x.visibility_range_end = 300; add_child(x)
 	var l := MeshInstance3D.new(); l.mesh = fil.commit(); l.material_override = mt; l.visibility_range_end = 220; l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(l)
 var portails := []
+var lampes := []            # lampadaires de la ville : la lévitation les arrache
+var lampes_mortes := {}
+var mm_lampes: MultiMesh
 var _bio: Image
 ## Distance à la route la plus proche (m), 32 au-delà.
 func biome_route(x: float, z: float) -> float:

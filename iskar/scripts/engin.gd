@@ -72,6 +72,10 @@ func broyer() -> void:
 	ia = ""; freeze = false; epave = true; for m in _mats: m.set_shader_parameter("peinture", couleur * 0.35)
 	var s: Vector3 = T[genre]["b"]; var k := pow(s.x * s.y * s.z, 0.333) * 0.62; var tw := create_tween(); tw.set_trans(Tween.TRANS_QUART); tw.tween_property(_corps, "scale", Vector3(k / s.x * 1.35, k / s.y * 1.25, k / s.z * 1.35), 0.45); tw.parallel().tween_property(_corps, "position:y", -k * 0.6, 0.45); tw.parallel().tween_property(_corps, "rotation", Vector3(0.5, 0.9, 0.35), 0.45)
 	(get_child(1).shape as BoxShape3D).size = Vector3.ONE * k * 1.3; Son.la("broyer", global_position, 4); FX.gerbe("etincelles", global_position, 1.6); FX.gerbe("debris", global_position, 0.8); FX.secouer(0.35, global_position)
+## La machine se démonte entièrement ; ses pièces deviennent des projectiles.
+func demonter() -> void:
+	if hostile and vivant: vivant = false; _compter()
+	vivant = false; ia = ""; tenu = false; Son.la("broyer", global_position, 5, 0.85); Son.la("lourd", global_position, 0, 0.8); FX.gerbe("poussiere", global_position, 1.6); Demontage.de(self); retirer()
 func _compter() -> void:
 	Etat.gagner(T[genre]["xp"]); Jeu.moi.abattu(self); if genre != "drone": Etat.bilan["blindes"] += 1
 func blesser(deg: float, dir: Vector3, src := "") -> void:

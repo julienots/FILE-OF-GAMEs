@@ -9,7 +9,7 @@ var _lum := []
 var _li := 0
 var _tr := []            # {a, b, c, w, t, d, z}
 var _im := ImmediateMesh.new()
-var _cadavres := []
+var _bulles := []
 
 func _ready() -> void:
 	moi = self
@@ -26,6 +26,7 @@ func _ready() -> void:
 	var am := PlaneMesh.new(); am.size = Vector2(2, 2)
 	for i in 8:
 		var a := MeshInstance3D.new(); a.mesh = am; var m := ShaderMaterial.new(); m.shader = load("res://shaders/anneau.gdshader"); a.material_override = m; a.visible = false; a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(a); _anneaux.append([a, 9.0, 1.0, 1.0])
+	for i in 2: var s := SphereMesh.new(); s.radius = 1.0; s.height = 2.0; s.radial_segments = 40; s.rings = 20; var b := MeshInstance3D.new(); b.mesh = s; var bm := ShaderMaterial.new(); bm.shader = load("res://shaders/distord.gdshader"); bm.render_priority = 10; b.material_override = bm; b.visible = false; b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(b); _bulles.append([b, 9.0, 1.0, 1.0])
 	for i in 3: var l := OmniLight3D.new(); l.light_energy = 0; l.visible = false; add_child(l); _lum.append(l)
 	var t := MeshInstance3D.new(); t.mesh = _im; var tm := ShaderMaterial.new(); tm.shader = load("res://shaders/trait.gdshader"); t.material_override = tm; t.custom_aabb = AABB(Vector3.ONE * -4000, Vector3.ONE * 8000); t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(t)
 
@@ -62,6 +63,14 @@ static func anneau(pos: Vector3, r: float, col := Color(1, 0.6, 0.3), d := 0.6, 
 	if moi == null: return
 	var b: Array = moi._anneaux[0]; for q in moi._anneaux: if q[1] >= q[2]: b = q; break
 	b[1] = 0.0; b[2] = d; b[3] = r; var a: MeshInstance3D = b[0]; a.global_position = pos; a.basis = Basis(Quaternion(Vector3.UP, axe.normalized())) if axe.dot(Vector3.UP) > -0.99 else Basis(); a.material_override.set_shader_parameter("col", col); a.visible = true
+## Onde de choc qui déforme l'image.
+static func distord(pos: Vector3, r: float, d := 0.5) -> void:
+	if moi == null or Etat.opt["qualite"] == 0: return
+	var b: Array = moi._bulles[0] if moi._bulles[0][1] >= moi._bulles[0][2] else moi._bulles[1]; b[1] = 0.0; b[2] = d; b[3] = r; b[0].global_position = pos; b[0].scale = Vector3.ONE * 0.1; b[0].visible = true
+## Ralenti bref sur un coup majeur.
+static func ralenti(d := 0.35, k := 0.35) -> void:
+	if moi == null or Jeu.moi == null or not Jeu.moi.en_jeu or Engine.time_scale != 1.0: return
+	Engine.time_scale = k; await moi.get_tree().create_timer(d, true, false, true).timeout; if Engine.time_scale == k: Engine.time_scale = 1.0
 static func eclair_lum(pos: Vector3, col: Color, e := 6.0, r := 22.0) -> void:
 	if moi == null: return
 	var l: OmniLight3D = moi._lum[moi._li]; moi._li = (moi._li + 1) % 3; l.global_position = pos; l.light_color = col; l.light_energy = e; l.omni_range = r; l.visible = true
@@ -84,6 +93,8 @@ func _process(dt: float) -> void:
 	secousse = maxf(0, secousse - dt * 1.7)
 	for b in _anneaux:
 		if b[1] < b[2]: b[1] += dt; var t: float = clampf(b[1] / b[2], 0, 1); b[0].scale = Vector3.ONE * maxf(0.05, b[3] * (1 - pow(1 - t, 2.4))); b[0].material_override.set_shader_parameter("t", t); b[0].visible = t < 1
+	for b in _bulles:
+		if b[1] < b[2]: b[1] += dt; var t: float = clampf(b[1] / b[2], 0, 1); b[0].scale = Vector3.ONE * maxf(0.1, b[3] * (1 - pow(1 - t, 2.2))); b[0].material_override.set_shader_parameter("t", t); b[0].visible = t < 1
 	for l in _lum: if l.visible: l.light_energy = lerpf(l.light_energy, 0, 1 - exp(-7 * dt)); l.visible = l.light_energy > 0.05
 	_im.clear_surfaces(); if _tr.is_empty(): return
 	var cam := get_viewport().get_camera_3d(); if cam == null: return

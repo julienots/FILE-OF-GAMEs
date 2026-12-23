@@ -41,6 +41,10 @@ lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=1
 environment/defaults/default_clear_color=Color(0.01, 0.012, 0.018, 1)
 
 [shader_globals]
+champ={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 nuit={
 "type": "float",
 "value": 0.0

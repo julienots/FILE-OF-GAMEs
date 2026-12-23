@@ -6,6 +6,7 @@ for d in sys.argv[1:]:
     for j in sorted(glob.glob(d+"/*.json")):
         n=os.path.basename(j)[:-5]
         if not os.path.exists(d+"/%s_o.webp"%n): continue
-        for s in (".glb","_a.webp","_n.jpg","_o.webp"): shutil.copy(d+"/"+n+s,D+n+s)
+        for s in (".glb","_a.webp","_n.jpg","_o.webp","_h.webp"):
+            if os.path.exists(d+"/"+n+s): shutil.copy(d+"/"+n+s,D+n+s)
         c[n]=json.load(open(j)); print(n,d[-6:],c[n]["tris"],c[n]["height"])
 json.dump(c,open(J,"w"),indent=0)
