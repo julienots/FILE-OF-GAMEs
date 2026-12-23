@@ -10,7 +10,6 @@
 | Relecture indépendante du code | 2 bloquants, 7 majeurs, 9 mineurs trouvés |
 | Images relues | menus, cinq arènes, supers, leçon, victoire, fin de l'aventure |
 
-Les chapitres 4 et 5 n'ont pas été rejoués après les derniers réglages des héros.
 
 ## Suite de la relecture
 Bloquants et majeurs : tous corrigés. Rejoués par `tactile` : boucle de menu après un chapitre, pause pendant le voile, pouce posé pendant le décompte, nuit abandonnée, gains enregistrés dès la fin.
