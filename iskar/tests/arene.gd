@@ -15,6 +15,7 @@ func _physics_process(_dt: float) -> void:
 	var jo := j.joueur; f += 1; jo.pv = Etat.vie_max(); jo.flux = Etat.flux_max(); jo.main_cam = 0.0 if sc != "tirer" else 9.0; _acte(jo)
 func _acte(jo: Joueur) -> void:
 	if sc == "budget" and f == 20: _budget()
+	if f in [20, 60, 85, 120] and OS.has_environment("LUMS"): for l in get_tree().root.find_children("*", "Light3D", true, false): print("LUM f", f, " ", l.get_path(), " ", l.visible, " e ", l.light_energy, " ", l.global_position, " ", l.get("omni_range"))
 	if f == 5 and sc.begins_with("duel_"): _duel(sc.trim_prefix("duel_"))
 	if f == 5 and sc.begins_with("fin_"): _duel(sc.trim_prefix("fin_"), false)
 	if f == 5 and sc == "lena": _lena()
@@ -40,6 +41,7 @@ func _acte(jo: Joueur) -> void:
 		"leviter": if f == 5: jo.lancer_tempete()
 			
 		"arracher": if f == 5: jo.arrachement()
+		"meteore": if f == 5: jo.meteore()
 	if sc == "accumuler" and f % 14 == 0 and f < 170: jo.emprise()
 	if sc == "accumuler" and f > 200: jo.tient_lancer = true
 	if sc == "tracer" and f == 8: j.hud.appuyer("fil", true)

@@ -58,9 +58,17 @@ Demande de Julien : niveau cinéma, pouvoirs et vol plus stylés, immeubles moin
 | Grave | TRACER avec un objet porté déjà détruit : erreur de script |
 | Grave | Ornements, herbe et troncs noirs (couleur d'instance absente) |
 | Moyen | Cape étirée sur 10 m à grande vitesse, puis raide à l'horizontale en courant |
+| Moyen | Aster pouvait tomber en 2 s sous une rafale : une part de vie maximale par rafale, qui se recharge |
+| Moyen | Plan du météore bouché par les éclats en orbite ; halo des souvenirs qui voilait l'écran de près |
 | Moyen | Lena restait sur la place après la fin |
 | Moyen | 612 000 triangles dans une rue pleine de voitures, ramenés à 483 000 |
 | Mineur | Ciel de nuit noir pur, bouches trop ouvertes en parlant |
+
+### Tests 1.2 (23 décembre 2026)
+- Robot en accéléré ×6, partie complète depuis le début : terminée, 540 s, 0 mort. Depuis l'étape 1 : terminée, 532 s, 1 mort. Depuis l'étape 3 : terminée, 132 s, 0 mort. Aucune erreur de script.
+- Tactile : 20 vérifications sur 20.
+- Duels mesurés : volta 34 à 42 s, cendre 16 à 42 s, bastion 34 à 68 s, aster 48 à 63 s, zénith 81 à 83 s, nox 41 à 51 s.
+- Non testé : téléphone réel (fluidité, chauffe), écoute du mixage à l'oreille.
 
 ## Limites connues
 - Jamais lancé sur un vrai téléphone : fluidité, chauffe et son à l'oreille non vérifiés.

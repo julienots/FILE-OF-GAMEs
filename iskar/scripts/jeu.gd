@@ -417,7 +417,7 @@ func _auto_route(p: Vector2) -> void:
 
 func _poser_clou(i: int) -> void:
 	var n := Node3D.new(); var q := Vector2(CLOUS[i][0], CLOUS[i][1]); n.position = monde.sol(Vector3(q.x, 0, q.y)) + Vector3.UP * 1.5; var o := Objets.noeud("eclat", Color(0.5, 0.5, 0.5), 240); o.scale = Vector3(1.5, 1.5, 3.2); o.rotation.x = PI / 2; o.material_override = o.material_override.duplicate(); o.material_override.set_shader_parameter("emprise", 2.6); n.add_child(o)
-	var h := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(3.4, 3.4); var m := StandardMaterial3D.new(); m.albedo_texture = load("res://tex/halo.png"); m.albedo_color = Color(1, 0.5, 0.16, 0.8); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; qm.material = m; h.mesh = qm; h.visibility_range_end = 240; n.add_child(h); add_child(n); clous_n[i] = n
+	var h := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(3.4, 3.4); var m := StandardMaterial3D.new(); m.albedo_texture = load("res://tex/halo.png"); m.albedo_color = Color(1, 0.5, 0.16, 0.8); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA; m.distance_fade_min_distance = 2.5; m.distance_fade_max_distance = 9.0; qm.material = m; h.mesh = qm; h.visibility_range_end = 240; n.add_child(h); add_child(n); clous_n[i] = n
 func _clous_(dt: float) -> void:
 	for i in clous_n:
 		var n: Node3D = clous_n[i]; if not n.visible: continue

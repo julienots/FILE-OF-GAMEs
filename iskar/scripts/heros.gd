@@ -44,7 +44,7 @@ func _entree() -> void:
 func blesser(deg: float, dir: Vector3, src := "zone") -> void:
 	if not vivant or not actif: return
 	var k: float = D[genre]["res"].get(src, 0.6); if etat == "sonne": k *= 1.4
-	deg = minf(deg * k, pvm * 0.11); pv -= deg; p.choc(clampf(deg / 80, 0.15, 1)); velocity += dir * minf(9, deg * 0.03) * (0.3 if genre == "bastion" else 1.0); Jeu.moi.hud.touche(centre(), deg)
+	deg = minf(deg * k, pvm * 0.11); deg = minf(deg, maxf(_marge * pvm, deg * 0.15)); _marge = maxf(0, _marge - deg / pvm); pv -= deg; p.choc(clampf(deg / 80, 0.15, 1)); velocity += dir * minf(9, deg * 0.03) * (0.3 if genre == "bastion" else 1.0); Jeu.moi.hud.touche(centre(), deg)
 	if etat != "sonne" and _imm <= 0 and ((src == "masse" and deg > pvm * 0.035 and genre != "bastion") or (src == "masse" and deg > pvm * 0.09) or (src == "onde" and genre == "cendre")): sonner(2.4)
 	if pv < pvm * 0.5 and _phase == 0: _phase = 1; if not Jeu.moi.final_en_cours or genre == "nox": Son.dire(D[genre]["v"][2]); if genre == "nox": sonner(3.2); Son.dire("nx4")
 	if pv <= 0: pv = 0; tomber_()
@@ -62,6 +62,7 @@ func _suivant(e: String, d: float) -> void: etat = e; t = d; _tic = 0
 func _degats(k: float) -> float: return k * (1.0 + 0.055 * Etat.niveau)
 
 func _physics_process(dt: float) -> void:
+	_marge = minf(0.24, _marge + dt * 0.055)
 	var j := Jeu.moi; var jo := j.joueur; var ec := jo.centre() - centre(); var d := ec.length(); t -= dt; _imm -= dt; var y := _sol(global_position).y
 	p.regard = jo.centre() if d < 60 else Vector3.INF
 	if not actif or not vivant:
@@ -202,6 +203,7 @@ func _aster(dt: float, j: Jeu, jo: Joueur, ec: Vector3, d: float, y: float) -> v
 			if t <= 0 and etat == "rayon": _suivant("choix", 1.3)
 
 # ---------- Nox : le même pouvoir que lui ----------
+var _marge := 0.24             # part de vie qu'une rafale peut lui prendre d'un coup ; se recharge avec le temps
 var _prise = null              # voiture ou épave qu'elle tient
 func _nox(dt: float, j: Jeu, jo: Joueur, ec: Vector3, d: float, y: float) -> void:
 	p.mode = "vol"; _h += dt; var a := _h * 0.6 * _cote; var but := jo.global_position + Vector3(cos(a) * 15, 3.5 + sin(_h * 1.1) * 2.2, sin(a) * 15); but.y = maxf(but.y, y + 2.0)

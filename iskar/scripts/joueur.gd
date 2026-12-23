@@ -405,7 +405,7 @@ func meteore() -> void:
 	var c: Vector3 = cible.centre() if cible and is_instance_valid(cible) else Vector3.INF
 	if c == Vector3.INF: var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, _point(300), 1)); c = r["position"] if r else _point(110)
 	if not _user("meteore"): return
-	cine(1.5, func(k): return [centre() + _rep(2.3 - 0.4 * k, 1.1 - 0.5 * k, -1.5 + 0.2 * k), centre() + Vector3.UP * (0.4 + 0.9 * k), 56.0], 0.7); Jeu.moi.meteore(c); p._an = ""; p.action("appelle", 0.8, true)
+	cine(1.5, func(k): return [centre() + _rep(3.0 - 0.5 * k, 1.5 - 0.5 * k, -1.15 + 0.25 * k), centre() + Vector3.UP * (0.45 + 0.45 * k), 52.0], 0.7); Jeu.moi.meteore(c); p._an = ""; p.action("appelle", 0.8, true)
 func bouclier_choc(q: Vector3) -> void: _taper = 1.0; _dome.material_override.set_shader_parameter("impact", _dome.to_local(q))
 func blesser(deg: float, _dir := Vector3.ZERO, src := "") -> void:
 	if invul > 0 or pv <= 0 or not actif: return
@@ -420,7 +420,8 @@ func relever(pos: Vector3) -> void: global_position = pos; velocity = Vector3.ZE
 func _process(dt: float) -> void:
 	_ang += dt; var c := centre(); _taper = maxf(0, _taper - dt * 3)
 	# Éclats en orbite
-	var n := 0 if modele == "evade" and Etat.xp < 20 else mini(16, 5 + Etat.niveau); if not visible or sans_eclats or not (tient_eclats or (cible and is_instance_valid(cible)) or bouclier > 0.3): n = 0
+	var n := 0 if modele == "evade" and Etat.xp < 20 else mini(16, 5 + Etat.niveau); if not visible or sans_eclats or not _cine.is_empty() or not (tient_eclats or (cible and is_instance_valid(cible)) or bouclier > 0.3): n = 0
+	if not _cine.is_empty(): _nbe = 0.0 # rien ne passe devant l'objectif pendant un plan
 	_nbe = move_toward(_nbe, n, dt * 22); n = int(_nbe)
 	for i in n:
 		var a := i * 2.39996 + _ang * (0.9 + (i % 3) * 0.25); var r := 0.95 + (i % 5) * 0.13; var y := sin(i * 1.7 + _ang * 0.8) * 0.55 - 0.15; var o := c + Vector3(cos(a) * r, y - 0.1, sin(a) * r); _mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(_ang + i, a, i)).scaled(Vector3.ONE * (0.20 + 0.06 * (i % 4))), o))
