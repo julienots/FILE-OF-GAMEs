@@ -1,6 +1,7 @@
 shader_type spatial;
 // Peau, étoffes, cuirs et aciers dans une seule planche. COLOR : r peau, g flottement, b occlusion.
 global uniform float nuit;
+global uniform vec4 teinte_ciel : source_color;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D orm_tex : filter_linear_mipmap; // R occlusion, G rugosité, B lueur, A métal
@@ -24,6 +25,7 @@ void fragment(){
 	float ec = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); vec3 nm = texture(normal_tex, UV).xyz * 2.0 - 1.0; nm.z = sqrt(max(0.05, 1.0 - dot(nm.xy, nm.xy))); nm.xy *= 1.15; NORMAL = normalize(NORMAL * nm.z + (T * nm.x + B * nm.y) * ec);
 	AO = occ; AO_LIGHT_AFFECT = 0.35; ROUGHNESS = clamp(o.g, 0.07, 1.0); METALLIC = o.a * 0.92; SPECULAR = 0.5;
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	EMISSION += teinte_ciel.rgb * occ * (ALBEDO * 0.22 + pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2) * 0.075); // clarté du ciel : lisible jusque dans l'ombre
 	EMISSION += vec3(0.10, 0.15, 0.26) * nuit * f * 0.55; // liseré de lune
 	EMISSION += lueur.rgb * max(0.0, o.b - 0.14) * 1.16 * force + vec3(1.0, 0.25, 0.1) * touche * (0.03 + 0.55 * f) + vec3(1.0, 0.42, 0.12) * emprise * (0.05 + 0.9 * f);
 }

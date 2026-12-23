@@ -74,7 +74,7 @@ func regler(dt: float, force := false) -> void:
 	var l := d if y > 0.03 else Vector3(-0.45, 0.62, -0.45).normalized(); soleil.look_at_from_position(l * 10, Vector3.ZERO, Vector3.UP)
 	soleil.light_color = Color(1.0, 0.955, 0.88).lerp(Color(1.0, 0.58, 0.30), 1.0 - smoothstep(0.05, 0.42, y)) if y > 0.03 else Color(0.62, 0.74, 1.0); soleil.light_energy = (2.05 * smoothstep(0.03, 0.34, y) + 0.30 if y > 0.03 else 0.42) * (1.0 - 0.72 * orage)
 	env.ambient_light_energy = (1.62 * jr + 1.15 * so + 1.1 * vo + 1.55 * nu) * lerpf(1.0, 0.85, orage); env.fog_light_color = ho.linear_to_srgb(); env.fog_density = 0.00042 * jr + 0.0010 * so + 0.0010 * vo + 0.0010 * nu + orage * 0.0016; env.fog_light_energy = 0.92; env.fog_sun_scatter = 0.12 * (1.0 - nu)
-	RenderingServer.global_shader_parameter_set("nuit", 1.0 - smoothstep(-0.02, 0.2, y) * (1.0 - orage * 0.4)); RenderingServer.global_shader_parameter_set("teinte_ciel", (ho * cl).linear_to_srgb())
+	RenderingServer.global_shader_parameter_set("nuit", 1.0 - smoothstep(-0.02, 0.2, y) * (1.0 - orage * 0.4)); RenderingServer.global_shader_parameter_set("teinte_ciel", (ho * cl * (1.0 if soleil.visible else 0.08)).linear_to_srgb())
 
 func _grille(q: int, t: float, jupe: float) -> ArrayMesh:
 	var v := PackedVector3Array(); var ix := PackedInt32Array(); var k := q + 3

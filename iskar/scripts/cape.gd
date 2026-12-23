@@ -68,6 +68,10 @@ func simuler(dt: float) -> void:
 			for i in C - 1: var a := j * C + i; var d := _x[a + 1] - _x[a]; var l := d.length() + 1e-5; var e := d * ((l - lx) / l * 0.42); _x[a] += e; _x[a + 1] -= e
 		for j in range(2, R):
 			for q in [[0, 8, 0.82], [0, 2, 0.80], [2, 4, 0.80], [4, 6, 0.80], [6, 8, 0.80], [1, 3, 0.74], [3, 5, 0.74], [5, 7, 0.74]]: var a: int = j * C + q[0]; var b: int = j * C + q[1]; var d := _x[b] - _x[a]; var l := d.length() + 1e-5; var mi: float = _lx[j] * (q[1] - q[0]) * q[2] * _ouv; if l < mi: var e := (d if l > 0.05 else dr) * ((mi - l) / l * 0.32); _x[a] -= e; _x[b] += e
+		var bu := -_kd[0].normalized() # jamais retournée par-dessus les épaules
+		for j in range(2, R):
+			var pl := _ly * j * 0.26
+			for i in C: var a := j * C + i; var d := _x[a] - _x[i]; var e := d.dot(bu) - pl; if e > 0: _x[a] += (_ar * 0.8 - bu) * e
 		if it == 2: for j in range(2, R): # jamais plus longue que l'étoffe
 			var lm := _ly * j * 1.03; for i in C: var a := j * C + i; var d := _x[a] - _x[i]; var l := d.length(); if l > lm: _x[a] = _x[i] + d * (lm / l)
 		_collisions(ms)

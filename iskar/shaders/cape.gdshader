@@ -12,6 +12,7 @@ uniform float dechire = 1.0;
 uniform float lames = 1.0;
 uniform float force = 0.7;
 global uniform float nuit;
+global uniform vec4 teinte_ciel : source_color;
 uniform float pli = 1.0;
 varying float creux;
 float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
@@ -46,5 +47,5 @@ void fragment(){
 	float br = dechire * smoothstep(0.030, 0.002, bas - u.y) ; c *= 1.0 - 0.7 * dechire * smoothstep(0.09, 0.0, bas - u.y); em += br * smoothstep(0.35, 0.8, n(vec2(u.x * 40.0, TIME * 0.7)));
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	vec3 sx = dFdx(VERTEX), sy = dFdy(VERTEX); vec3 r1 = cross(sy, NORMAL), r2 = cross(NORMAL, sx); float de = dot(sx, r1); vec3 gd = sign(de) * (dFdx(ht) * r1 + dFdy(ht) * r2) * d; NORMAL = normalize(abs(de) * NORMAL - gd + NORMAL * 1e-9);
-	ALBEDO = c; METALLIC = m; ROUGHNESS = r; SPECULAR = 0.35; BACKLIGHT = FRONT_FACING ? dedans.rgb * 0.25 * (1.0 - m) : dehors.rgb; EMISSION = lueur.rgb * em * force + vec3(0.10, 0.15, 0.26) * nuit * (pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.5) * 0.9 + 0.035);
+	ALBEDO = c; METALLIC = m; ROUGHNESS = r; SPECULAR = 0.35; BACKLIGHT = FRONT_FACING ? dedans.rgb * 0.25 * (1.0 - m) : dehors.rgb; EMISSION = lueur.rgb * em * force + teinte_ciel.rgb * (c * 0.25 + pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 1.6) * 0.055 + 0.006) + vec3(0.10, 0.15, 0.26) * nuit * (pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.5) * 0.9 + 0.035);
 }
