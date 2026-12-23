@@ -3,7 +3,10 @@ class_name Engin extends RigidBody3D
 const T := {
 	"voiture": {"m": 1.4, "pv": 90.0, "b": Vector3(1.9, 1.4, 4.4), "xp": 3, "n": "voiture"}, "camion": {"m": 8.0, "pv": 220.0, "b": Vector3(2.3, 3.0, 7.4), "xp": 8, "n": "camion"}, "bus": {"m": 11.0, "pv": 260.0, "b": Vector3(2.4, 3.1, 11.0), "xp": 10, "n": "bus"},
 	"container": {"m": 4.0, "pv": 300.0, "b": Vector3(2.4, 2.5, 6.0), "xp": 2, "n": "conteneur"}, "eclat": {"m": 0.25, "pv": 9999.0, "b": Vector3(1.1, 0.7, 1.4), "xp": 0, "n": "ferraille"},
-	"drone": {"m": 0.12, "pv": 45.0, "b": Vector3(1.7, 0.5, 1.5), "xp": 14, "n": "drone"}, "blinde": {"m": 12.0, "pv": 330.0, "b": Vector3(2.5, 2.0, 6.0), "xp": 45, "n": "blindé"}, "char": {"m": 48.0, "pv": 850.0, "b": Vector3(3.7, 2.3, 6.8), "xp": 95, "n": "char"}, "helico": {"m": 5.0, "pv": 360.0, "b": Vector3(2.2, 2.4, 8.0), "xp": 75, "n": "hélicoptère"}, "wagon": {"m": 24.0, "pv": 500.0, "b": Vector3(2.8, 4.0, 9.4), "xp": 10, "n": "wagon"}}
+	"drone": {"m": 0.12, "pv": 45.0, "b": Vector3(1.7, 0.5, 1.5), "xp": 14, "n": "drone"}, "blinde": {"m": 12.0, "pv": 330.0, "b": Vector3(2.5, 2.0, 6.0), "xp": 45, "n": "blindé"}, "char": {"m": 48.0, "pv": 850.0, "b": Vector3(3.7, 2.3, 6.8), "xp": 95, "n": "char"}, "helico": {"m": 5.0, "pv": 360.0, "b": Vector3(2.2, 2.4, 8.0), "xp": 75, "n": "hélicoptère"}, "wagon": {"m": 24.0, "pv": 500.0, "b": Vector3(2.8, 4.0, 9.4), "xp": 10, "n": "wagon"},
+	"lampadaire": {"m": 0.35, "pv": 60.0, "b": Vector3(0.5, 7.2, 1.2), "xp": 1, "n": "lampadaire"}, "grue": {"m": 900.0, "pv": 3000.0, "b": Vector3(5.0, 41.0, 20.0), "xp": 60, "n": "grue portuaire"}, "navire": {"m": 6500.0, "pv": 9000.0, "b": Vector3(22.0, 37.0, 118.0), "xp": 200, "n": "cargo"},
+	"cuve": {"m": 60.0, "pv": 900.0, "b": Vector3(13.0, 13.5, 13.0), "xp": 25, "n": "cuve"}, "halle": {"m": 320.0, "pv": 2500.0, "b": Vector3(26.0, 13.4, 44.0), "xp": 40, "n": "hangar"}, "cheminee": {"m": 240.0, "pv": 2000.0, "b": Vector3(7.0, 46.0, 7.0), "xp": 30, "n": "cheminée d'acier"}, "loco": {"m": 85.0, "pv": 1500.0, "b": Vector3(2.9, 4.4, 10.2), "xp": 25, "n": "locomotive"},
+	"banc": {"m": 0.09, "pv": 40.0, "b": Vector3(1.8, 0.9, 0.7), "xp": 1, "n": "banc"}, "poubelle": {"m": 0.05, "pv": 40.0, "b": Vector3(0.6, 1.1, 0.6), "xp": 1, "n": "corbeille"}, "borne": {"m": 0.18, "pv": 60.0, "b": Vector3(0.5, 0.95, 0.5), "xp": 1, "n": "borne d'incendie"}, "feu_rouge": {"m": 0.28, "pv": 60.0, "b": Vector3(0.5, 5.4, 1.6), "xp": 1, "n": "feu tricolore"}}
 var genre := "voiture"
 var masse := 1.4
 var pv := 90.0
@@ -22,6 +25,8 @@ var route := []
 var ri := 0
 var vit := 0.0
 var cap := 0.0
+var ech := 1.0
+var lourd := 0.0            # part de la force d'Iskar que l'objet réclame
 var charge := 0.0           # foudre absorbée
 var _corps: Node3D
 var _mats := []
@@ -38,14 +43,15 @@ var _bloque := 0.0
 static func creer(g: String, pos: Vector3, rot := 0.0, ia_ := "", col := Color(0, 0, 0, 0)) -> Engin:
 	var e := Engin.new(); e.genre = g; e.ia = ia_; e.position = pos; e.rotation.y = rot; e.cap = rot; e.couleur = col if col.a > 0 else [Color(0.55, 0.08, 0.06), Color(0.05, 0.12, 0.26), Color(0.62, 0.62, 0.64), Color(0.07, 0.07, 0.08), Color(0.24, 0.26, 0.28), Color(0.55, 0.42, 0.22), Color(0.10, 0.24, 0.18)][randi() % 7]; return e
 func _ready() -> void:
-	var t: Dictionary = T[genre]; masse = t["m"]; pv = t["pv"]; pvm = pv; hostile = ia in ["blinde", "char", "helico", "drone"]; rayon = maxf(t["b"].x, t["b"].z) * 0.42; mass = clampf(masse * 1000.0, 120.0, 60000.0)
+	var t: Dictionary = T[genre]; masse = t["m"] * pow(ech, 3); pv = t["pv"]; pvm = pv; hostile = ia in ["blinde", "char", "helico", "drone"]; rayon = maxf(t["b"].x, t["b"].z) * 0.42 * ech; if t["b"].y > 4 * t["b"].x and t["b"].y < 10: rayon = 1.6
+	mass = clampf(masse * 1000.0, 120.0, 60000.0)
 	if hostile: couleur = Color(0.62, 0.62, 0.60); pv *= 1.0 + 0.09 * (Etat.niveau - 1); pvm = pv
-	_corps = Node3D.new(); add_child(_corps); _corps.position.y = -t["b"].y / 2 if genre != "drone" else 0.0
+	_corps = Node3D.new(); add_child(_corps); _corps.scale = Vector3.ONE * ech; _corps.position.y = -t["b"].y * ech / 2 if genre != "drone" else 0.0; if genre == "navire": _corps.position.y += 5.0
 	_piece(genre if genre != "eclat" else "tas", _corps)
 	if genre == "blinde": _tour = Node3D.new(); _tour.position = Vector3(0, 1.72, 0.3); _corps.add_child(_tour); _piece("tourelle", _tour)
 	if genre == "char": _tour = Node3D.new(); _tour.position = Vector3(0, 0, 0); _corps.add_child(_tour); _piece("tchar", _tour)
 	if genre == "helico": _rot = Node3D.new(); _rot.position = Vector3(0, 3.35, 0); _corps.add_child(_rot); _piece("rotor", _rot)
-	var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = t["b"]; c.shape = b; add_child(c); collision_layer = 4; collision_mask = 1 | 4; continuous_cd = true; contact_monitor = false; max_contacts_reported = 4; can_sleep = true; linear_damp = 0.15; angular_damp = 0.8
+	var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = t["b"] * ech; c.shape = b; add_child(c); collision_layer = 4; collision_mask = 1 | 4; continuous_cd = rayon < 8; contact_monitor = false; max_contacts_reported = 4; can_sleep = true; linear_damp = 0.15; angular_damp = 0.8
 	var pm := PhysicsMaterial.new(); pm.friction = 0.8; pm.bounce = 0.08; physics_material_override = pm; freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC; body_entered.connect(_contact)
 	freeze = ia != ""; _c = randf_range(1.0, 3.0); _orb = -1.0 if randf() < 0.5 else 1.0; _tt = randf() * 9
 	Jeu.moi.engins.append(self); if hostile: Jeu.moi.cibles.append(self)
@@ -56,15 +62,16 @@ func _piece(n: String, p: Node3D) -> void:
 	var o := Objets.noeud(n, couleur, 420.0 if genre != "helico" else 700.0); o.material_override = o.material_override.duplicate(); p.add_child(o); _mats.append(o.material_override)
 func centre() -> Vector3: return global_position
 func nom_() -> String: return T[genre]["n"]
-func texte_masse() -> String: return "%d kg" % int(masse * 1000) if masse < 1 else ("%.1f t" % masse if masse < 10 else "%d t" % int(masse))
+func texte_masse() -> String: return texte_t(masse)
+static func texte_t(m: float) -> String: return "%d kg" % int(round(m * 100) * 10) if m < 1 else (("%.1f t" % m).replace(".", ",") if m < 10 else ("%d t" % int(m) if m < 1000 else "%d %03d t" % [int(m) / 1000, int(m) % 1000]))
 func _emprise(k: float) -> void: for m in _mats: m.set_shader_parameter("emprise", k)
 
 func saisir() -> void:
 	if hostile and vivant: vivant = false; _compter()
-	ia = ""; tenu = true; freeze = false; gravity_scale = 0.0; collision_layer = 0; collision_mask = 1; lance = 0; sleeping = false; can_sleep = false; _fin = -1; _emprise(1.0); linear_velocity = Vector3.UP * 4; angular_velocity = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1))
+	ia = ""; tenu = true; freeze = false; gravity_scale = 0.0; collision_layer = 0; collision_mask = 0 if rayon > 3.2 else 1; lance = 0; sleeping = false; can_sleep = false; _fin = -1; _emprise(0.35); lourd = clampf(masse / Etat.masse(), 0, 1.6); linear_velocity = Vector3.UP * 4; angular_velocity = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1))
 	Son.la("saisir", global_position, 0, clampf(1.3 - masse * 0.02, 0.6, 1.3))
 func lancer(dir: Vector3, v: float) -> void:
-	tenu = false; gravity_scale = 0.35; linear_velocity = dir * v; angular_velocity = Vector3(randf_range(-5, 5), randf_range(-3, 3), randf_range(-5, 5)); lance = 2.4; contact_monitor = true; collision_layer = 4; collision_mask = 1; _emprise(1.4); _av = linear_velocity
+	tenu = false; gravity_scale = 0.35; linear_velocity = dir * v; angular_velocity = Vector3(randf_range(-5, 5), randf_range(-3, 3), randf_range(-5, 5)); lance = 2.4; contact_monitor = true; collision_layer = 4; collision_mask = 1; _emprise(0.8); _av = linear_velocity
 func lacher() -> void: tenu = false; gravity_scale = 1.0; collision_layer = 4; collision_mask = 5; can_sleep = true; _emprise(0.0); _fin = 14.0
 func broyer() -> void:
 	if boule: return
@@ -98,7 +105,7 @@ func impact(b) -> void:
 	var deg := 80.0 * pow(masse, 0.42) * (v / 42.0) * Etat.degats() * (1.5 if boule else 1.0) * (1.7 if charge > 0 else 1.0); var p := global_position; var d := _av.normalized()
 	if is_instance_valid(b) and b.has_method("blesser") and not (b is Joueur): b.blesser(deg, d, "masse")
 	if b is Node and b.has_meta("bat"): Jeu.moi.choc_immeuble(b.get_meta("bat"), deg * 0.7, p)
-	Jeu.moi.zone(p, 3.0 + pow(masse, 0.36) * 1.5, deg * 0.55, 0, b); lance = 0; _fin = 10.0; collision_mask = 5; gravity_scale = 1.0; can_sleep = true; _emprise(0.0)
+	Jeu.moi.zone(p, 3.0 + pow(masse, 0.36) * 1.5, deg * 0.55, 0, b); lance = 0; _fin = 10.0 if masse < 100 else 45.0; collision_mask = 5; gravity_scale = 1.0; can_sleep = true; _emprise(0.0)
 	Son.la("lourd" if masse > 1 else "impact", p, 5, clampf(1.25 - masse * 0.012, 0.55, 1.2)); FX.gerbe("etincelles", p, 1.0 + pow(masse, 0.3) * 0.4); FX.gerbe("poussiere", p, 1.0 + pow(masse, 0.3) * 0.35); FX.anneau(p, 4 + pow(masse, 0.4) * 2, Color(1, 0.7, 0.45), 0.4, -d); FX.secouer(0.2 + minf(0.5, pow(masse, 0.35) * 0.12), p)
 	if charge > 0: FX.gerbe("lumiere", p, 1.6, Color(0.5, 0.7, 1)); charge = 0
 	linear_velocity *= 0.25
@@ -107,7 +114,7 @@ func _physics_process(dt: float) -> void:
 	if global_position.y < -14 or not global_position.is_finite(): retirer(); return
 	if _fin > 0: _fin -= dt; if _fin <= 0: retirer(); return
 	if tenu:
-		var d := but - global_position; linear_velocity = linear_velocity.lerp((d * 7.0).limit_length(90), 1 - exp(-9 * dt)); angular_velocity = angular_velocity.lerp(Vector3(0.25, 0.7, 0.15), 1 - exp(-1.5 * dt))
+		var d := but - global_position; linear_velocity = linear_velocity.lerp((d * lerpf(7.0, 2.4, minf(1, lourd))).limit_length(90), 1 - exp(-lerpf(9.0, 2.6, minf(1, lourd)) * dt)); angular_velocity = angular_velocity.lerp(Vector3(0.25, 0.7, 0.15) * (1.0 if rayon < 6 else 0.15), 1 - exp(-1.5 * dt))
 		if charge > 0 and randf() < 0.2: FX.trait_(global_position, global_position + Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2)), Color(0.5, 0.7, 1), 0.07, 0.08, 0.3)
 		return
 	if lance > 0:

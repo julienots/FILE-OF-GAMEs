@@ -49,7 +49,7 @@ func _ready() -> void:
 	_routes = JSON.parse_string(FileAccess.get_file_as_string("res://data/routes.json")).values()[0]
 	for k in Monde.REGIONS: _poser_region(k)
 	for i in CLOUS.size(): _poser_clou(i)
-	film = Film.new(); add_child(film); hud = Hud.new(); add_child(hud); joueur.message.connect(hud.bandeau_court); Etat.niveau_gagne.connect(_niveau); qualite(); titre()
+	film = Film.new(); add_child(film); hud = Hud.new(); add_child(hud); joueur.message.connect(hud.bandeau_court); Etat.niveau_gagne.connect(_niveau); Etat.rang_gagne.connect(func(n): hud.bandeau_court("POIGNE %d : tu soulèves jusqu'à %s" % [n, Etat.texte_masse()]); Son.joue("niveau", -8, 1.3)); qualite(); titre()
 
 # ---------- Accueil ----------
 func titre() -> void:
@@ -94,7 +94,8 @@ func _evasion(id: int) -> void:
 	hud.surligner(""); Son.dire("e05"); Son.mus("combat"); for q in [Vector2(-540, -540), Vector2(-560, -585), Vector2(-478, -575)]: _soldat(q, true)
 	while id == _partie:
 		var v := mir.filter(func(m): return is_instance_valid(m) and m.vivant); if v.is_empty(): break
-		objectif("Abats les miradors : %d" % v.size(), v[0].centre()); hud.surligner("eclats"); await attendre(0.4)
+		objectif("Abats les miradors : %d" % v.size(), v[0].centre()); if not _fil_vu: _fil_vu = true; hud.surligner("fil"); hud.aide("fil")
+		await attendre(0.4)
 	if id != _partie: return
 	hud.surligner(""); objectif("Il ne reste que la montagne et toi"); Son.dire("e06"); await attendre(Son.duree("e06") + 1); if id != _partie: return
 	Son.dire("e08"); Etat.atteindre(3); _sirene(false); objectif("Envole-toi"); hud.surligner("vol"); hud.aide("vol"); await _tant(id, func(): return not joueur.vol or joueur.global_position.y < monde.h(joueur.global_position.x, joueur.global_position.z) + 12); if id != _partie: return
@@ -121,6 +122,7 @@ func _monde_ouvert(id: int, debut: bool) -> void:
 	_suivre(id)
 ## Une seule suite à la fois : une région et un héros peuvent tomber dans la même seconde.
 var _suite := false
+var _fil_vu := false
 func _suivre(id: int) -> void:
 	if id != _partie or _suite or final_en_cours or not boss.is_empty(): return
 	# Reprise d'un héros non encore affronté

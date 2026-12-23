@@ -4,10 +4,11 @@ var j: Jeu; var f := 0; var a: PackedStringArray; var sc := ""; var t0 := 0; var
 func _ready() -> void:
 	a = OS.get_cmdline_user_args(); sc = a[1]; Etat.sauver_actif = false; Etat.nouveau(); Etat.opt["qualite"] = int(OS.get_environment("Q")) if OS.has_environment("Q") else 1; Etat.etape = 2; Etat.gagner(16000); Etat.opt["soustitres"] = false
 	j = load("res://main.tscn").instantiate(); get_tree().root.add_child.call_deferred(j); await get_tree().create_timer(0.4).timeout; j.fige_qualite = true; j.jouer(false); await get_tree().create_timer(1.6).timeout; j._partie += 1; j.libre = false
-	j.vider(); var q := (a[4] if a.size() > 4 else "0,196").split(","); var p := j.monde.sol(Vector3(float(q[0]), 0, float(q[1]))); j.debuter(p + Vector3.UP * 0.1, float(OS.get_environment("LACET")) if OS.has_environment("LACET") else 0.0); j.monde.fige = true; j.monde.heure = float(a[5]) if a.size() > 5 else 10.5; j.monde.regler(0, true); j.joueur.tangage = -0.08; j.hud.afficher(false); if OS.has_environment("HUD"): j.hud.afficher(true)
+	j.vider(); var q := (a[4] if a.size() > 4 else "0,196").split(","); var p := j.monde.sol(Vector3(float(q[0]), 0, float(q[1]))); j.debuter(p + Vector3.UP * 0.1, float(OS.get_environment("LACET")) if OS.has_environment("LACET") else 0.0); j.monde.fige = true; j.monde.heure = float(a[5]) if a.size() > 5 else 10.5; j.monde.regler(0, true); j.joueur.tangage = -0.08; if OS.has_environment("VOL"): j.joueur.decoller()
+	j.hud.afficher(false); if OS.has_environment("HUD"): j.hud.afficher(true)
 	var av := Vector3(-sin(j.joueur.lacet), 0, -cos(j.joueur.lacet)); var d := av.cross(Vector3.UP)
-	if sc in ["figer", "lever", "pieux", "leviter", "onde", "lancer"]: for i in 7: var s := j._soldat(Vector2(p.x, p.z) + Vector2(av.x, av.z) * (17 + (i % 3) * 4) + Vector2(d.x, d.z) * (i - 3) * 2.2, true); s.rotation.y = j.joueur.lacet + PI
-	if sc in ["demonter", "lancer", "leviter", "pieux", "broyer"]: for i in 5: var e := Engin.creer(["voiture", "voiture", "camion", "voiture", "bus"][i] if sc == "leviter" else "voiture", j.monde.sol(p + av * (11 + i * 7) + d * ((i % 2) * 7 - 3.0)) + Vector3.UP * 1.2, 0.3 * i); j.scene.add_child(e)
+	if sc in ["figer", "lever", "pieux", "leviter", "onde", "lancer", "tracer"]: for i in 7: var s := j._soldat(Vector2(p.x, p.z) + Vector2(av.x, av.z) * (17 + (i % 3) * 4) + Vector2(d.x, d.z) * (i - 3) * 2.2, true); s.rotation.y = j.joueur.lacet + PI
+	if sc in ["demonter", "lancer", "leviter", "pieux", "broyer", "accumuler"]: for i in 5: var e := Engin.creer(["voiture", "voiture", "camion", "voiture", "bus"][i] if sc == "leviter" else "voiture", j.monde.sol(p + av * (11 + i * 7) + d * ((i % 2) * 7 - 3.0)) + Vector3.UP * 1.2, 0.3 * i); j.scene.add_child(e)
 	t0 = 1
 func _physics_process(_dt: float) -> void:
 	if t0 == 0: return
@@ -31,6 +32,14 @@ func _acte(jo: Joueur) -> void:
 		"leviter": if f == 5: jo.lancer_tempete()
 			
 		"arracher": if f == 5: jo.arrachement()
+	if sc == "accumuler" and f % 14 == 0 and f < 170: jo.emprise()
+	if sc == "accumuler" and f > 200: jo.tient_lancer = true
+	if sc == "tracer" and f == 8: j.hud.appuyer("fil", true)
+	if sc == "tracer" and f > 8 and jo.trace and f < 40:
+		var c: Array = j.cibles.filter(func(q): return q is Soldat); var u := (f - 9) / 29.0 * (c.size() - 1); var a0: Vector3 = c[int(u)].centre(); var b0: Vector3 = c[mini(int(u) + 1, c.size() - 1)].centre(); j.hud._trait.append(jo.cam.unproject_position(a0.lerp(b0, u - int(u))) + Vector2(0, sin(f * 0.6) * 30))
+	if sc == "tracer" and f == 40: jo.fil_fin(j.hud._trait); j.hud._trait = PackedVector2Array()
+	if sc == "cargo" and f == 10: jo.emprise()
+	if sc == "cargo" and f == 330: jo.lancer()
 	if sc == "broyer" and f == 45: jo.broyer()
 func _process(_dt: float) -> void:
 	if t0 == 0: return

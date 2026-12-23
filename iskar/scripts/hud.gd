@@ -2,7 +2,7 @@ class_name Hud extends CanvasLayer
 ## Interface tactile dessinée à la main : manche, pouvoirs, jauges, carte, viseur, menus.
 const CU := Color(1.0, 0.56, 0.24)
 const IV := Color(0.95, 0.93, 0.89)
-const B := {"eclats": [-118, -122, 60, "ÉCLATS"], "emprise": [-254, -94, 51, "EMPRISE"], "vol": [-370, -74, 42, "ENVOL"], "bouclier": [-236, -216, 46, "BOUCLIER"], "dash": [-108, -262, 42, "ÉLAN"], "onde": [-350, -178, 42, "ONDE"],
+const B := {"eclats": [-118, -122, 60, "ÉCLATS"], "emprise": [-254, -94, 51, "EMPRISE"], "vol": [-370, -74, 42, "ENVOL"], "bouclier": [-236, -216, 46, "BOUCLIER"], "lancer": [-108, -262, 47, "LANCER"], "fil": [-448, -318, 36, "TRACER"], "dash": [-158, -374, 40, "ÉLAN"], "onde": [-350, -178, 42, "ONDE"],
 	"pieux": [-474, -44, 36, "PIEUX"], "broyer": [-458, -132, 36, "DÉMONTER"], "tempete": [-446, -228, 36, "LÉVITER"], "arrache": [-346, -290, 36, "ARRACHER"], "meteore": [-228, -326, 36, "MÉTÉORE"], "monte": [-54, -432, 31, ""], "descend": [-54, -358, 31, ""]}
 var r: Control
 var d: Control
@@ -16,6 +16,9 @@ var _doigts := {}          # index → rôle
 var _manche := Vector2.ZERO
 var _origine := Vector2.ZERO
 var _tenu := {}
+var _trait := PackedVector2Array()   # tracé du doigt
+var _td := -1
+var _tfil := 0
 var _sur := ""
 var _t := 0.0
 var _obj := ""
@@ -65,7 +68,7 @@ func boss(l: Array) -> void: _boss = l.duplicate(); _bosspv.clear()
 func bandeau(t: String, s: String) -> void: _band = [t, s, 4.6]
 func bandeau_court(t: String) -> void: _court = [t, 2.0]
 func astuce(t: String) -> void: _aide = [t, 11.0]
-func aide(k: String) -> void: _aide = [{"bouge": "Pouce gauche pour marcher, pouce droit pour regarder.", "lance": "EMPRISE une fois pour saisir, encore une fois pour lancer.", "vol": "En vol, tu vas où tu regardes. ENVOL pour te poser."}[k], 9.0]
+func aide(k: String) -> void: _aide = [{"bouge": "Pouce gauche pour marcher, pouce droit pour regarder.", "lance": "EMPRISE pour prendre, encore pour en prendre d'autres. LANCER : un appui, un objet ; maintiens et tout part.", "vol": "En vol, tu vas où tu regardes. ENVOL pour te poser.", "fil": "TRACER : le temps ralentit. Dessine le chemin au doigt, le métal le suit et transperce tout."}[k], 9.0]
 func surligner(n: String) -> void: _sur = n
 func douleur(x: float) -> void: _rouge = minf(1, _rouge + 0.15 + x * 0.018)
 func flash(a: float) -> void: _flash = a
@@ -85,7 +88,8 @@ func _role(p: Vector2) -> String:
 	return "manche" if p.x < taille().x * 0.42 else "cam"
 func _montre(n: String) -> bool:
 	if n in ["monte", "descend"]: return Jeu.moi.joueur.vol
-	if n in ["pieux", "broyer", "tempete", "arrache", "meteore"]: return Etat.a(n)
+	if n == "lancer": return not Jeu.moi.joueur.tenus.is_empty()
+	if n in ["fil", "pieux", "broyer", "tempete", "arrache", "meteore"]: return Etat.a(n)
 	if n == "onde": return Etat.a("onde")
 	return true
 func _input(e: InputEvent) -> void:
@@ -96,6 +100,14 @@ func _input(e: InputEvent) -> void:
 		return
 	if not visible_jeu or _ecran != "": return
 	var j := Jeu.moi.joueur
+	if j.trace: # le doigt dessine
+		if e is InputEventScreenTouch:
+			if e.pressed: _trait = PackedVector2Array([e.position]); _td = e.index
+			elif e.index == _td and _trait.size() > 1: _doigts.erase(e.index); _td = -1; j.fil_fin(_trait); _trait = PackedVector2Array(); _tenu["fil"] = false; return
+			if not e.pressed: _doigts.erase(e.index); if not "manche" in _doigts.values(): j.dep = Vector2.ZERO; _manche = Vector2.ZERO
+		elif e.index == _td or _td == -1:
+			_td = e.index; if _trait.is_empty() or _trait[-1].distance_to(e.position) > 9: _trait.append(e.position)
+		return
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			var ro := _role(e.position)
@@ -115,6 +127,8 @@ func appuyer(n: String, b: bool) -> void:
 	var j := Jeu.moi.joueur; _tenu[n] = b; if b and n not in ["pause", "carte"]: Etat.vibrer(8)
 	match n:
 		"eclats": j.tient_eclats = b
+		"emprise": j.tient_emprise = b
+		"lancer": j.tient_lancer = b
 		"bouclier": j.veut_bouclier = b
 		"monte": j.monte = 1.0 if b else 0.0
 		"descend": j.monte = -1.0 if b else 0.0
@@ -124,6 +138,7 @@ func appuyer(n: String, b: bool) -> void:
 		"emprise": j.emprise()
 		"vol": j.sauter()
 		"dash": j.dash()
+		"fil": if j.fil_debut(): _trait = PackedVector2Array(); _td = -1; _tfil = Time.get_ticks_msec()
 		"onde": j.onde()
 		"broyer": j.broyer()
 		"pieux": j.pieux()
@@ -134,10 +149,10 @@ func appuyer(n: String, b: bool) -> void:
 		"carte": grande_carte()
 func _relacher() -> void:
 	_doigts.clear(); _tenu.clear(); _manche = Vector2.ZERO; var j := Jeu.moi.joueur if Jeu.moi else null
-	if j: j.dep = Vector2.ZERO; j.tient_eclats = false; j.veut_bouclier = false; j.monte = 0
+	if j: j.dep = Vector2.ZERO; j.tient_eclats = false; j.veut_bouclier = false; j.tient_emprise = false; j.tient_lancer = false; j.monte = 0; if j.trace: j.fil_fin(PackedVector2Array())
 func _clavier(e: InputEventKey) -> void:
 	if e.echo or not visible_jeu or _ecran != "": return
-	var c := {KEY_F: "emprise", KEY_SPACE: "vol", KEY_SHIFT: "dash", KEY_E: "onde", KEY_R: "bouclier", KEY_C: "eclats", KEY_1: "broyer", KEY_2: "tempete", KEY_3: "arrache", KEY_4: "meteore", KEY_5: "pieux", KEY_ESCAPE: "pause"}
+	var c := {KEY_F: "emprise", KEY_SPACE: "vol", KEY_SHIFT: "dash", KEY_E: "onde", KEY_R: "bouclier", KEY_C: "eclats", KEY_1: "broyer", KEY_2: "tempete", KEY_3: "arrache", KEY_4: "meteore", KEY_5: "pieux", KEY_Q: "lancer", KEY_T: "fil", KEY_ESCAPE: "pause"}
 	if c.has(e.keycode): appuyer(c[e.keycode], e.pressed)
 	var x := int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)); var y := int(Input.is_physical_key_pressed(KEY_W)) - int(Input.is_physical_key_pressed(KEY_S)); Jeu.moi.joueur.dep = Vector2(x, y).limit_length(1)
 func retour() -> void:
@@ -166,6 +181,15 @@ func _txt(p: Vector2, t: String, f: Font, s: int, c: Color, al := 0, ombre := tr
 func _al(c: Color, a: float) -> Color: return Color(c.r, c.g, c.b, c.a * a)
 func _jauge(p: Vector2, L: float, h: float, k: float, c: Color, a: float) -> void:
 	var bi := h * 0.9; var f := PackedVector2Array([p, p + Vector2(L, 0), p + Vector2(L - bi, h), p + Vector2(-bi * 0.0, h)]); d.draw_colored_polygon(f, Color(0.02, 0.02, 0.03, 0.62 * a)); k = clampf(k, 0, 1); if k > 0.02: var x := L * k; d.draw_polygon(PackedVector2Array([p + Vector2(0, 1.5), p + Vector2(x, 1.5), p + Vector2(maxf(0, x - bi), h - 1.5), p + Vector2(0, h - 1.5)]), PackedColorArray([_al(c.darkened(0.35), a), _al(c.lightened(0.2), a), _al(c, a), _al(c.darkened(0.5), a)]))
+## Mode ralenti : tracé lumineux, ennemis accrochés, temps restant.
+func _tracer(T: Vector2, j: Joueur, cam: Camera3D) -> void:
+	var k := 1.0 - (Time.get_ticks_msec() - _tfil) / 6000.0; d.draw_rect(Rect2(Vector2.ZERO, T), Color(0.03, 0.05, 0.10, 0.34)); if k <= 0: j.fil_fin(_trait); _trait = PackedVector2Array(); _td = -1; return
+	var vus := {}
+	for i in range(0, _trait.size(), 2): var c = j.sous(_trait[i]); if c: vus[c] = true
+	for c in Jeu.moi.cibles: if is_instance_valid(c) and c.vivant and c.hostile and not cam.is_position_behind(c.centre()) and c.centre().distance_to(j.centre()) < 90: var p := cam.unproject_position(c.centre()); var on: bool = vus.has(c); d.draw_arc(p, 30 if on else 22, 0, TAU, 32, CU if on else Color(1, 1, 1, 0.45), 4.0 if on else 1.6, true); if on: d.draw_circle(p, 6, CU)
+	if _trait.size() > 1: d.draw_polyline(_trait, Color(1, 0.35, 0.08, 0.35), 20, true); d.draw_polyline(_trait, Color(1, 0.6, 0.25, 0.9), 7, true); d.draw_polyline(_trait, Color(1, 0.95, 0.85), 2.5, true)
+	else: _txt(Vector2(T.x / 2, T.y * 0.30), "TRACE LE CHEMIN", cinzel, 34, IV, 1); _txt(Vector2(T.x / 2, T.y * 0.30 + 32), "Passe sur les ennemis, puis relâche", inter, 18, CU, 1)
+	d.draw_rect(Rect2(T.x / 2 - 150, T.y * 0.08, 300, 5), Color(0, 0, 0, 0.5)); d.draw_rect(Rect2(T.x / 2 - 150, T.y * 0.08, 300 * k, 5), CU)
 func _dessiner() -> void:
 	var T := taille(); var g := Jeu.moi; if g == null or g.joueur == null: return
 	var j := g.joueur; var cam := get_viewport().get_camera_3d()
@@ -176,6 +200,7 @@ func _dessiner() -> void:
 		_boutons(j, a); _manchette(a); _etat(j, a); _minicarte(g, a); _bosses(a)
 		if _obj != "" and _boss.is_empty(): var k := smoothstep(0, 0.5, _objt); _txt(Vector2(_marge + 24, 222), "OBJECTIF", gras, 13, _al(CU, a * k)); d.draw_multiline_string_outline(inter, Vector2(_marge + 24, 243), _obj, HORIZONTAL_ALIGNMENT_LEFT, 300, 17, 3, 5, Color(0, 0, 0, 0.65 * a * k)); d.draw_multiline_string(inter, Vector2(_marge + 24, 243), _obj, HORIZONTAL_ALIGNMENT_LEFT, 300, 17, 3, _al(IV, a * k))
 		if _aide[1] > 0: var k := minf(1, _aide[1] * 2) * a; var w := inter.get_string_size(_aide[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 44; _pastille(Vector2(T.x / 2, 128 if _boss.size() < 2 else 178), w, 36, k); _txt(Vector2(T.x / 2, (128 if _boss.size() < 2 else 178) + 6), _aide[0], inter, 17, _al(IV, k), 1, false)
+	if j.trace: _tracer(T, j, cam)
 	if _band[2] > 0 and _ecran == "" and (not _bv or _fondu > 0.9 or _band[0] in ["LE RÈGNE COMMENCE"]): var k := minf(1, _band[2] * 1.6) * minf(1, (4.6 - _band[2]) * 3); var e = (4.6 - _band[2]) * 3; _filet(Vector2(T.x / 2, T.y * 0.31 + 20), 190 + e * 8, k); _txt(Vector2(T.x / 2, T.y * 0.31), _band[0], cinzel, 40, _al(IV, k), 1); _txt(Vector2(T.x / 2, T.y * 0.31 + 50), _band[1], inter, 19, _al(CU.lightened(0.25), k), 1)
 	if _niv[1] > 0 and _ecran == "": var k := minf(1, _niv[1] * 1.6) * minf(1, (5 - _niv[1]) * 3); var y := T.y * 0.44 if _band[2] <= 0 else T.y * 0.50; _txt(Vector2(T.x / 2, y), "PUISSANCE %d : %s" % [_niv[0], Etat.TITRES[_niv[0] - 1].to_upper()], cinzel, 28, _al(CU.lightened(0.2), k), 1); _txt(Vector2(T.x / 2, y + 30), "Masse maximale : " + Etat.texte_masse() + ("" if _niv[2].is_empty() else "     Nouveau pouvoir : " + ", ".join(_niv[2])), inter, 18, _al(IV, k), 1)
 	if _court[1] > 0: _txt(Vector2(T.x / 2, T.y * 0.60), _court[0], gras, 19, _al(IV, minf(1, _court[1] * 2)), 1)
@@ -193,8 +218,10 @@ func _viseurs(cam: Camera3D, j: Joueur, a: float) -> void:
 	if j.cible and is_instance_valid(j.cible) and j.cible.vivant and not cam.is_position_behind(j.cible.centre()):
 		var p := cam.unproject_position(j.cible.centre()); var R := 24 + 3 * sin(_t * 5); for k in 3: var x := _t * 1.4 + TAU * k / 3; d.draw_arc(p, R, x, x + 1.1, 14, _al(Color(1, 0.36, 0.22), a), 2.6, true)
 		if j.cible.pv < j.cible.pvm and not j.cible is Heros: _jauge(p + Vector2(-26, R + 8), 52, 5, j.cible.pv / j.cible.pvm, Color(0.95, 0.3, 0.2), a)
-	if j.tenus.is_empty() and j.prise and is_instance_valid(j.prise) and not cam.is_position_behind(j.prise.global_position): var p := cam.unproject_position(j.prise.global_position); d.draw_arc(p, 34, 0, TAU, 40, _al(CU, 0.75 * a), 1.6, true); d.draw_arc(p, 40, _t, _t + 1.5, 16, _al(CU, a), 2.4, true); d.draw_arc(p, 40, _t + PI, _t + PI + 1.5, 16, _al(CU, a), 2.4, true); _txt(p + Vector2(0, 62), j.prise.nom_().capitalize() + "  " + j.prise.texte_masse(), gras, 15, _al(IV, a), 1)
-	elif not j.tenus.is_empty(): _txt(m + Vector2(0, 44), "LANCER", gras, 14, _al(CU, a * (0.7 + 0.3 * sin(_t * 6))), 1)
+	if not j.tenus.is_empty(): var k := j.charge_() / Etat.masse(); _txt(m + Vector2(0, 58), "%d objet%s   %s" % [j.tenus.size(), "s" if j.tenus.size() > 1 else "", Engin.texte_t(j.charge_())], gras, 15, _al(IV.lerp(Color(1, 0.4, 0.25), clampf(k - 0.4, 0, 1)), a), 1)
+	if not j.effort.is_empty() and is_instance_valid(j.effort["e"]): # il force
+		var f: Dictionary = j.effort; var k: float = clampf(f["t"] / f["d"], 0, 1); var c := Color(1, 0.3, 0.2) if f["trop"] else CU; d.draw_arc(m, 54, 0, TAU, 60, _al(Color(0, 0, 0), 0.5 * a), 9, true); d.draw_arc(m, 54, -PI / 2, -PI / 2 + TAU * k, 60, _al(c, a), 7, true); _txt(m + Vector2(0, 88), f["e"].nom_().capitalize() + "  " + f["e"].texte_masse(), gras, 17, _al(IV, a), 1); _txt(m + Vector2(0, 110), "TU FORCES", gras, 13, _al(c, a * (0.7 + 0.3 * sin(_t * 9))), 1)
+	elif j.prise and is_instance_valid(j.prise) and not cam.is_position_behind(j.prise.global_position): var p := cam.unproject_position(j.prise.global_position); var rr: float = j.prise.masse / Etat.masse(); var cc := CU if rr < 0.5 else (Color(1, 0.78, 0.25) if rr <= 1.0 else (Color(1, 0.45, 0.2) if rr <= 1.6 else Color(0.95, 0.2, 0.16))); d.draw_arc(p, 34, 0, TAU, 40, _al(cc, 0.75 * a), 1.6, true); d.draw_arc(p, 40, _t, _t + 1.5, 16, _al(cc, a), 2.4, true); d.draw_arc(p, 40, _t + PI, _t + PI + 1.5, 16, _al(cc, a), 2.4, true); _txt(p + Vector2(0, 62), j.prise.nom_().capitalize() + "  " + j.prise.texte_masse(), gras, 15, _al(IV if rr <= 1.6 else cc, a), 1); if rr > 0.12: _txt(p + Vector2(0, 80), "léger effort" if rr < 0.4 else ("il faut forcer" if rr <= 1.0 else ("à la limite" if rr <= 1.6 else "trop lourd pour l'instant")), inter, 13, _al(cc, a), 1)
 	if j.bat: _txt(m + Vector2(0, 44), "%d TONNES. LANCE !" % int(j.bat["b"]["h"] * 24), gras, 17, _al(CU, a), 1)
 ## Chevron rouge au bord de l'écran vers un héros hors champ.
 func _hors_champ(cam: Camera3D, g: Jeu, a: float) -> void:
@@ -221,7 +248,7 @@ func _boutons(j: Joueur, a: float) -> void:
 		if cd > 0.0 and Joueur.CD[n] > 0.6: d.draw_arc(p, R - 1, -PI / 2, -PI / 2 + TAU * (1 - cd), 48, _al(CU, 0.95 * a), 3.4, true); _txt(p + Vector2(0, 7), str(int(ceil(cd * Joueur.CD[n]))), gras, 20, _al(IV, a), 1)
 		else: _icone(n, p - Vector2(0, 5 if B[n][3] != "" else 0), R * 0.46, _al(c, k))
 		if B[n][3] != "": _txt(p + Vector2(0, R * 0.70), B[n][3], gras, 11 if R > 40 else 9, _al(c, k * 0.95), 1)
-		if _sur == n: for q in 2: var x := fmod(_t * 0.9 + q * 0.5, 1.0); d.draw_arc(p, R + 4 + x * 30, 0, TAU, 60, _al(CU, (1 - x) * a), 3.5, true)
+		if (_sur == n and not (n == "emprise" and not j.tenus.is_empty())) or (n == "lancer" and _sur == "emprise"): for q in 2: var x := fmod(_t * 0.9 + q * 0.5, 1.0); d.draw_arc(p, R + 4 + x * 30, 0, TAU, 60, _al(CU, (1 - x) * a), 3.5, true)
 	var q := Vector2(taille().x - _marge - 44, 42); d.draw_circle(q, 24, Color(0.045, 0.045, 0.055, 0.55 * a)); for x in [-5, 5]: d.draw_line(q + Vector2(x, -8), q + Vector2(x, 8), _al(IV, 0.85 * a), 4, true)
 func _icone(n: String, p: Vector2, s: float, c: Color) -> void:
 	var w := maxf(2.0, s * 0.13)
@@ -238,6 +265,10 @@ func _icone(n: String, p: Vector2, s: float, c: Color) -> void:
 		"vol": for x in [-1, 1]: for i in 3: var a0 := p + Vector2(x * s * 0.12, s * 0.4 - i * s * 0.1); d.draw_polyline(PackedVector2Array([a0, p + Vector2(x * s * (0.55 - i * 0.05), s * 0.02 - i * s * 0.22), p + Vector2(x * s * (1.0 - i * 0.18), -s * 0.1 - i * s * 0.32)]), c, w, true)
 		"dash": for i in 3: var x := p.x - s * 0.7 + i * s * 0.45; d.draw_polyline(PackedVector2Array([Vector2(x, p.y - s * 0.55), Vector2(x + s * 0.5, p.y), Vector2(x, p.y + s * 0.55)]), _al(c, 0.4 + 0.3 * i), w * 1.3, true)
 		"onde": d.draw_circle(p, s * 0.18, _al(CU, c.a)); for i in 3: for x in [0.0, PI]: d.draw_arc(p, s * (0.42 + i * 0.27), x - 0.75, x + 0.75, 14, _al(c, 1 - i * 0.22), w, true)
+		"lancer": d.draw_polyline(PackedVector2Array([p + Vector2(-s * 0.8, s * 0.5), p + Vector2(-s * 0.1, -s * 0.15), p + Vector2(s * 0.75, -s * 0.5)]), c, w * 1.5, true); d.draw_colored_polygon(PackedVector2Array([p + Vector2(s * 1.05, -s * 0.62), p + Vector2(s * 0.45, -s * 0.78), p + Vector2(s * 0.68, -s * 0.12)]), _al(CU, c.a))
+		"fil":
+			var l := PackedVector2Array(); for i in 22: var t := float(i) / 21; l.append(p + Vector2(lerpf(-s * 0.9, s * 0.8, t), sin(t * TAU * 1.1 + 0.4) * s * 0.55))
+			d.draw_polyline(l, c, w, true); d.draw_circle(l[-1], s * 0.18, _al(CU, c.a))
 		"pieux": for i in 5: var x := p.x + (i - 2) * s * 0.36; var h: float = [0.55, 1.0, 1.5, 1.15, 0.7][i] * s; d.draw_colored_polygon(PackedVector2Array([Vector2(x - s * 0.13, p.y + s * 0.7), Vector2(x + s * 0.13, p.y + s * 0.7), Vector2(x + (i - 2) * s * 0.10, p.y + s * 0.7 - h)]), _al(CU, c.a) if i == 2 else c)
 		"broyer":
 			for x in [-1, 1]: d.draw_polyline(PackedVector2Array([p + Vector2(x * s, -s * 0.6), p + Vector2(x * s * 0.42, 0), p + Vector2(x * s, s * 0.6)]), c, w * 1.4, true)
@@ -310,7 +341,7 @@ func pause(b: bool) -> void:
 	var w := _colonne(taille().x * 0.55, 120, 440); _label("PUISSANCE %d" % Etat.niveau, w, gras, 15, CU); _label(Etat.TITRES[Etat.niveau - 1], w, cinzel, 34); _label("Masse maximale : %s\nRégions : %d / 5\nZénith vaincu : %d / 4\nClous : %d / %d\nSoldats à terre : %d\nMachines détruites : %d\nImmeubles tombés : %d\nTemps de jeu : %d min" % [Etat.texte_masse(), Etat.regions.size(), Etat.heros.size(), Etat.clous.size(), Jeu.CLOUS.size(), Etat.bilan["soldats"], Etat.bilan["blindes"], Etat.bilan["immeubles"], int(Etat.bilan["temps"] / 60)], w, inter, 19, Color(1, 1, 1, 0.8))
 func ameliorer() -> void:
 	_vide("ameliorer"); _voile(0.82); var v := _colonne(taille().x / 2 - 330, 78, 660); _label("AMÉLIORATIONS", v, cinzel, 40); _label("Points à dépenser : %d" % Etat.points, v, gras, 19, CU)
-	for q in [["force", "Force du fer", "+15 % de dégâts sur tout ce que tu lances"], ["flux", "Flux", "+20 d'énergie pour enchaîner les pouvoirs"], ["peau", "Peau d'acier", "+40 de vie"]]:
+	for q in [["force", "Force du fer", "+15 % de dégâts sur tout ce que tu lances"], ["flux", "Flux", "+20 d'énergie pour enchaîner les pouvoirs"], ["peau", "Peau d'acier", "+40 de vie"], ["poigne", "Poigne", "+20 % de masse soulevée, prises plus rapides, plus d'objets en orbite"]]:
 		var n: int = Etat.get(q[0]); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 20); v.add_child(h); var c := VBoxContainer.new(); c.custom_minimum_size.x = 440; c.add_theme_constant_override("separation", 1); h.add_child(c); _label("%s   %s" % [q[1], "■".repeat(0) + "%d / 5" % n], c, gras, 21); _label(q[2], c, inter, 16, Color(1, 1, 1, 0.65))
 		var b := _bouton("Améliorer" if n < 5 else "Au maximum", h, func(): Etat.points -= 1; Etat.set(q[0], n + 1); Son.joue("niveau", -6); Etat.sauver(); ameliorer(), 190); b.disabled = Etat.points <= 0 or n >= 5
 	_bouton("Retour", v, func(): pause(true), 190)

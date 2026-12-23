@@ -6,12 +6,12 @@ var fin := false
 var _l := []           # {n, p, h, g}
 var _dal: MultiMesh
 var _d := []
-var _lam := []         # lampadaires {i, xf, h, g}
 var _c := Vector3.ZERO
 var _tf := 0.0
 func _ready() -> void:
-	top_level = true; var j := Jeu.moi; var jo := j.joueur; _c = jo.global_position; _prendre()
-	for k in j.monde.lampes.size(): var x: Transform3D = j.monde.lampes[k]; if x.origin.distance_to(_c) < R and not j.monde.lampes_mortes.has(k): _lam.append({"i": k, "xf": x, "h": randf_range(4, 11), "g": randf() * TAU, "r": Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)).normalized()}); j.monde.lampes_mortes[k] = true
+	top_level = true; var j := Jeu.moi; var jo := j.joueur; _c = jo.global_position
+	var lm := j.monde.metaux.filter(func(m): return not m.pris and m.xf.origin.distance_to(_c) < R and m.masse <= Etat.masse()); lm.sort_custom(func(x, y): return x.xf.origin.distance_to(_c) < y.xf.origin.distance_to(_c)); for m in lm.slice(0, 24): m.eveiller()
+	_prendre()
 	var g := RandomNumberGenerator.new(); g.randomize(); var o := Objets.foule("", [], [], 0, true); _dal = o.multimesh; _dal.mesh = dalle(); _dal.instance_count = 46; o.custom_aabb = AABB(Vector3.ONE * -4000, Vector3.ONE * 8000); add_child(o)
 	for i in 46: var a := i * 2.39996; var r := 6.0 + sqrt((i + 0.5) / 46.0) * (R - 12); var p := j.monde.sol(_c + Vector3(cos(a) * r, 0, sin(a) * r)); _dal.set_instance_custom_data(i, Color.WHITE); _dal.set_instance_color(i, Color.WHITE); _d.append({"p": p, "s": g.randf_range(0.7, 2.4), "h": g.randf_range(2.5, 13.0) * (0.6 + 0.4 * r / R), "g": g.randf() * TAU, "t": r * 0.022, "v": Vector3(g.randf_range(-1, 1), g.randf_range(-1, 1), g.randf_range(-1, 1)).normalized()})
 ## Plaque de chaussée arrachée, avec ses fers à béton.
@@ -27,7 +27,7 @@ static func dalle() -> ArrayMesh:
 	_dm = st.commit(); return _dm
 func _prendre() -> void:
 	var j := Jeu.moi; var pris := _l.map(func(x): return x["n"])
-	for e in j.engins: if is_instance_valid(e) and not e.tenu and not e.epave and not e in pris and e.global_position.distance_to(_c) < R and e.masse <= Etat.masse() and e.genre != "eclat" and _l.size() < 34: e.saisir(); _l.append({"n": e, "p": e.global_position, "h": randf_range(5, 13), "g": randf() * TAU, "t": t})
+	for e in j.engins: if is_instance_valid(e) and not e.tenu and not e.epave and not e in pris and e.global_position.distance_to(_c) < R and e.masse <= Etat.masse() and e.genre != "eclat" and _l.size() < 36: e.saisir(); _l.append({"n": e, "p": e.global_position, "h": randf_range(5, 13), "g": randf() * TAU, "t": t})
 	for s in j.cibles.duplicate(): if is_instance_valid(s) and s is Soldat and s.vivant and not s.tenu and not s in pris and s.global_position.distance_to(_c) < R and _l.size() < 40: s.saisir(); _l.append({"n": s, "p": s.global_position, "h": randf_range(3, 9), "g": randf() * TAU, "t": t})
 func _physics_process(dt: float) -> void:
 	t += dt; var j := Jeu.moi; if fin: _tf += dt
@@ -36,11 +36,6 @@ func _physics_process(dt: float) -> void:
 		var n = x["n"]; if not is_instance_valid(n) or not n.tenu: continue
 		var k := smoothstep(0, 2.2, t - x["t"]); var p: Vector3 = x["p"]; var v := p - _c; v.y = 0; if v.length() < 7: p = Vector3(_c.x, p.y, _c.z) + (v.normalized() if v.length() > 0.2 else Vector3.FORWARD) * 7.0
 		n.but = p + Vector3.UP * (x["h"] * k + sin(t * 0.9 + x["g"]) * 0.5)
-	var lm: MultiMesh = j.monde.mm_lampes
-	for q in _lam:
-		var x: Transform3D = q["xf"]; var k := smoothstep(0.2, 2.6, t) if not fin else 0.0; var a: float = q["g"]; var b := Basis(q["r"], (0.5 * k + 0.12 * sin(t * 0.7 + a)) if not fin else 1.45) * x.basis; var y: float = q["h"] * k; if fin: y = maxf(0.15, q["h"] - 22.0 * _tf * _tf)
-		if fin and y > 0.2: b = Basis(q["r"], 0.6 + _tf * 1.3) * x.basis
-		lm.set_instance_transform(q["i"], Transform3D(b, x.origin + Vector3.UP * y))
 	for i in _d.size():
 		var q: Dictionary = _d[i]; var k := smoothstep(0, 1.6, t - q["t"]); var y: float = q["h"] * k + sin(t * 0.8 + q["g"]) * 0.3 * k; var s: float = q["s"]; if fin: y = q["h"] - 26.0 * _tf * _tf; s *= 1.0 - smoothstep(0.9, 1.9, _tf)
 		if k <= 0 or s < 0.01: _dal.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -90, 0))); continue

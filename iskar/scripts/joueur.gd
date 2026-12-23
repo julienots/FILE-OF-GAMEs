@@ -42,13 +42,20 @@ var _air := 0.0
 var _taper := 0.0
 var _tt := 0.0
 var _debris: MultiMesh
+var effort := {}               # objet lourd en train de céder
+var tient_emprise := false
+var tient_lancer := false
+var trace := false
+var _fil_t := 0
+var _part := 0.0               # charge portée / force
+var _tour := 0.0
 var lev: Levitation            # rue en lévitation
 var _champ := 0.0
 var _eau_t := 0.0
 var _cote := "r"
 var main_cam := 0.0            # temps depuis le dernier geste de caméra
-const CD := {"emprise": 0.25, "onde": 5.0, "dash": 1.1, "broyer": 5.0, "pieux": 6.0, "tempete": 26.0, "arrache": 14.0, "meteore": 40.0}
-const COUT := {"onde": 22.0, "dash": 9.0, "broyer": 22.0, "pieux": 20.0, "tempete": 50.0, "arrache": 45.0, "meteore": 75.0}
+const CD := {"emprise": 0.25, "onde": 5.0, "dash": 1.1, "broyer": 5.0, "pieux": 6.0, "fil": 3.0, "tempete": 26.0, "arrache": 14.0, "meteore": 40.0}
+const COUT := {"onde": 22.0, "dash": 9.0, "broyer": 22.0, "pieux": 20.0, "fil": 14.0, "tempete": 50.0, "arrache": 45.0, "meteore": 75.0}
 
 func _ready() -> void:
 	collision_layer = 8; collision_mask = 1 | 4 | 16; var c := CollisionShape3D.new(); var k := CapsuleShape3D.new(); k.radius = 0.38; k.height = 1.86; c.shape = k; c.position.y = 0.95; add_child(c); floor_max_angle = deg_to_rad(52); floor_snap_length = 0.5; safe_margin = 0.03
@@ -77,7 +84,7 @@ func _physics_process(dt: float) -> void:
 	for k in cd: cd[k] = maxf(0, cd[k] - dt)
 	invul = maxf(0, invul - dt); _dernier += dt; var fm := Etat.flux_max(); var regen := 15.0 + Etat.niveau * 1.1
 	if bouclier > 0.5: regen = -9.0
-	elif not tenus.is_empty(): regen *= 0.45
+	elif not effort.is_empty(): regen = 0
 	flux = clampf(flux + regen * dt, 0, fm)
 	if pv > 0 and _dernier > 4.0: pv = minf(Etat.vie_max(), pv + dt * (9.0 + Etat.niveau * 1.8))
 	if actif and pv > 0: _bouger(dt); _pouvoirs(dt)
@@ -92,13 +99,13 @@ func _bouger(dt: float) -> void:
 		p.pench = 0.0; p.allure = Vector3.ZERO; return
 	var mer := Jeu.moi.monde.h(global_position.x, global_position.z) < 0.2
 	if vol:
-		var vm := 27.0 + Etat.niveau * 2.2; var av := avant(); var v3 := (av * m.y + d * m.x) * vm; v3.y += monte * vm * 0.55; if m.y > 0.2 and absf(tangage) < 0.2: v3.y -= av.y * m.y * vm
+		var vm := (27.0 + Etat.niveau * 2.2) * lerpf(1.0, 0.55, minf(1, _part)); var av := avant(); var v3 := (av * m.y + d * m.x) * vm; v3.y += monte * vm * 0.55; if m.y > 0.2 and absf(tangage) < 0.2: v3.y -= av.y * m.y * vm
 		velocity = velocity.lerp(v3, 1 - exp(-3.6 * dt)); move_and_slide(); var sp := velocity.length(); p.mode = "vol"; p.pench = clampf(Vector3(velocity.x, 0, velocity.z).dot(Vector3(-sin(rotation.y), 0, -cos(rotation.y))) / vm, -0.2, 1.0)
 		var but := lacet; if m.length() > 0.3 and m.y > -0.2: but = atan2(-velocity.x, -velocity.z) if absf(velocity.x) + absf(velocity.z) > 2 else lacet
 		var ecart := angle_difference(rotation.y, but); p.roulis = clampf(ecart * 1.3, -0.7, 0.7); rotation.y = lerp_angle(rotation.y, but, 1 - exp(-6 * dt)); Son.boucle("b_vol", clampf(0.12 + sp / vm * 0.5, 0, 0.65)); FX.secouer(0.02 * sp / vm)
 		p.chute = false; p.allure = Vector3.ZERO; if is_on_floor() and (monte < 0 or m.length() < 0.1 and sp < 3): atterrir(sp)
 	else:
-		var vm := 7.6 + Etat.niveau * 0.12; if m.length() < 0.55: vm = 2.1 if m.length() > 0.1 else 0.0
+		var vm := (7.6 + Etat.niveau * 0.12) * lerpf(1.0, 0.6, minf(1, _part)); if m.length() < 0.55: vm = 2.1 if m.length() > 0.1 else 0.0
 		var h := Vector3(velocity.x, 0, velocity.z).lerp(dv.normalized() * vm if m.length() > 0.1 else Vector3.ZERO, 1 - exp(-(11.0 if is_on_floor() else 3.0) * dt)); velocity = Vector3(h.x, velocity.y - 23 * dt, h.z)
 		var ch := velocity.y; move_and_slide(); if is_on_floor() and _air > 0.35: p.action("atterrit" if ch < -16 else "recoit", 1.0, ch < -16 or h.length() < 2)
 		if is_on_floor() and ch < -14: FX.gerbe("poussiere", global_position, 0.9); FX.anneau(global_position + Vector3.UP * 0.2, 4, Color(0.8, 0.6, 0.45), 0.35); Son.la("lourd", global_position, -2); FX.secouer(0.3)
@@ -140,12 +147,12 @@ func _pouvoirs(dt: float) -> void:
 	else: Son.boucle("b_magnetisme", 0.0)
 	# Objets tenus
 	tenus = tenus.filter(func(e): return is_instance_valid(e) and e.tenu); var i := 0
-	for e in tenus:
-		var a := avant(); var d := Vector3(cos(lacet), 0, -sin(lacet)); if e is Soldat: var av := Vector3(-sin(lacet), 0, -cos(lacet)); e.but = centre() + av * (5.6 + (i % 2) * 1.3) + d * ((i - (tenus.size() - 1) * 0.5) * 2.1 + 0.5) + Vector3.UP * (1.7 + 0.35 * sin(_tt * 1.4 + i * 1.7)); i += 1; continue
-		var r: float = 2.6 + e.rayon * 1.25; var th := (float(i) - (tenus.size() - 1) * 0.5) * 0.75; var u := Vector3.UP; e.but = centre() + a * (1.0 + e.rayon * 0.6) + d * sin(th + (0.45 if tenus.size() == 1 else 0.0)) * r + u * (1.7 + e.rayon * 0.55 + cos(th) * r * 0.35); i += 1
-		if Engine.get_physics_frames() % 5 == 0: FX.trait_(p.main_("r"), e.global_position, Color(1, 0.5, 0.2), 0.025, 0.07, 0.0, randf_range(0.3, 1.0))
-	if not tenus.is_empty() and not vb: p.tenir("leve_tient" if tenus.size() > 2 or tenus[0].masse > 6 else "tient_boucle")
+	_orbite(dt)
+	if not tenus.is_empty() and not vb: p.tenir("leve_tient" if tenus.size() > 3 or _part > 0.35 else "tient_boucle")
 	var ch := maxf(maxf(0.35 * bouclier, 1.0 if tempete > 0 or bat else 0.0), minf(0.7, 0.25 * tenus.size())); _champ = move_toward(_champ, ch, dt * 1.6); RenderingServer.global_shader_parameter_set("champ", Vector4(global_position.x, global_position.y, global_position.z, _champ))
+	if not effort.is_empty(): _forcer(dt)
+	elif tient_emprise and cd.get("emprise", 0.0) <= 0 and prise and tenus.size() < capacite(): emprise()
+	if tient_lancer and cd.get("lancer", 0.0) <= 0 and not tenus.is_empty(): cd["lancer"] = 0.24; lancer_un()
 	if tempete > 0: _souffle(dt)
 	if bat: _arracher(dt)
 func _point(d: float) -> Vector3: return cam.global_position + avant() * d
@@ -157,53 +164,126 @@ func _viser() -> void:
 		var v: Vector3 = c.centre() - o; var d := v.length(); if d > 150: continue
 		var k := v.dot(a) / d; var tol := clampf(0.94 - 3.0 / maxf(d, 6), 0.75, 0.94); if k < tol: continue
 		var s := (k - tol) / (1 - tol) + 12.0 / (d + 12); if s > best: best = s; cible = c
-	best = 0; prise = null; var m := Etat.masse(); var trop := 1e9
-	for e in j.engins:
-		if not is_instance_valid(e) or e.tenu: continue
-		var v: Vector3 = e.global_position - o; var d := v.length(); var dj: float = e.global_position.distance_to(global_position); if dj > 60: continue
-		var k := v.dot(a) / d; if k < 0.72 and dj > 9: continue
-		var s := k * 2.0 + 14.0 / (dj + 14) + (0.35 if e.hostile and e.vivant else 0.0) - (0.4 if e.epave else 0.0); if e.masse > m: trop = minf(trop, e.masse); continue
-		if s > best: best = s; prise = e
+	best = 0; prise = null; var m := Etat.masse(); var l := j.engins + j.monde.metaux
+	for e in l:
+		if not is_instance_valid(e) or e.tenu or (e is Metal and e.pris): continue
+		var v: Vector3 = e.global_position - o; var d := v.length(); var dj: float = e.global_position.distance_to(global_position) - e.rayon; if dj > 62: continue
+		var r: float = e.masse / m; var an := acos(clampf(v.dot(a) / maxf(d, 0.1), -1, 1)) - asin(minf(0.95, e.rayon * 0.7 / maxf(d, 0.1))); if r > 1.6 and an > 0.10: continue
+		if an > 0.62 and dj > 7: continue
+		var s := 2.2 - maxf(an, 0) * 2.6 + 12.0 / (maxf(dj, 0) + 12) + (0.35 if e.hostile and e.vivant else 0.0) - (0.6 if e.epave else 0.0) - (0.9 if r > 1.6 else 0.25 * minf(r, 1.0)); if s > best: best = s; prise = e
 ## Soldats groupés sous le réticule : ils s'élèvent ensemble.
 func _groupe() -> Array:
 	var l := []; var o := cam.global_position; var a := avant()
 	for c in Jeu.moi.cibles: if is_instance_valid(c) and c is Soldat and c.vivant and not c.tenu and c._lance <= 0 and c.global_position.distance_to(global_position) < 42: var k: float = (c.centre() - o).normalized().dot(a); if k > 0.86: l.append([k, c])
 	l.sort_custom(func(x, y): return x[0] > y[0]); return l
-func capacite() -> int: return 1 if Etat.niveau < 6 else (2 if Etat.niveau < 8 else (3 if Etat.niveau < 10 else 5))
-## Saisit ce qui est visé ; s'il tient déjà quelque chose et que rien n'est à prendre, lance.
+func capacite() -> int: return 4 + int(Etat.niveau * 1.4) + Etat.poigne * 2
+func charge_() -> float: return tenus.reduce(func(t, e): return t + (e.masse if is_instance_valid(e) else 0.0), 0.0)
+## Tout ce qu'il a pris tourne autour de lui, les lourds plus haut et plus loin.
+func _orbite(dt: float) -> void:
+	_part = charge_() / Etat.masse(); if tenus.is_empty(): return
+	_tour += dt * (0.55 if tenus.size() > 1 else 0.0); var n := tenus.size(); var per := 0.0; var gros := 0.0
+	for e in tenus: per += e.rayon * 2.0 + 0.7; gros = maxf(gros, e.rayon)
+	var av := Vector3(-sin(lacet), 0, -cos(lacet)); var d := Vector3(cos(lacet), 0, -sin(lacet)); var cc := centre(); var R := maxf(per / TAU, 2.6 + gros); var an := _tour; var u := 0
+	for e in tenus:
+		var de: float = (e.rayon * 2.0 + 0.7) / per * TAU; an += de * 0.5; var h: float = 0.9 + 0.5 * sin(_tt * 1.3 + u * 2.1) + e.rayon * 0.55
+		if n == 1: e.but = cc + av * (2.4 + e.rayon * 1.3) + d * (1.2 + e.rayon * 0.6) + Vector3.UP * (0.9 + e.rayon * 0.75 + 0.12 * sin(_tt * 1.6))
+		elif e.rayon > 6: e.but = cc + av * (6.0 + e.rayon) + Vector3.UP * (4.0 + e.rayon * 0.8)
+		else: var ar := -cos(an); e.but = cc + (av * cos(an) + d * sin(an)) * (R + e.rayon * 0.3) + Vector3.UP * (h + smoothstep(0.2, 0.9, ar) * (2.6 + e.rayon))
+		an += de * 0.5; u += 1
+		if (Engine.get_physics_frames() + u * 3) % 11 == 0: FX.trait_(p.main_("r" if u % 2 else "l"), e.global_position, Color(1, 0.5, 0.2), 0.022, 0.09, 0.0, randf_range(0.3, 1.0))
+	flux -= dt * (3.0 + 16.0 * minf(_part, 1.6)) * 0.6
+	if flux <= 0.5 and _part > 0.25: var e = tenus.pop_back(); e.lacher(); message.emit("Il t'échappe : %s" % Engin.T[e.genre]["n"] if e is Engin else "Il t'échappe"); flux = 8; Son.la("lourd", e.global_position, 0); Etat.vibrer(120)
+## Prend ce qui est visé et le garde en orbite. Plus c'est lourd, plus il faut forcer.
 func emprise() -> void:
 	if not actif or pv <= 0 or cd.get("emprise", 0.0) > 0: return
 	if bat: lancer_bat(); return
-	cd["emprise"] = 0.25; _viser_force()
-	if tenus.size() >= capacite() or (not tenus.is_empty() and prise == null): lancer(); return
-	if tenus.size() > 0 and Etat.niveau < 6: lancer(); return
-	var j := Jeu.moi; var gr := _groupe(); var e: Engin = prise
+	if not effort.is_empty(): return
+	cd["emprise"] = 0.28; _viser_force(); var j := Jeu.moi; if tenus.size() >= capacite(): message.emit("Tu portes déjà %d objets : lance !" % tenus.size()); return
+	var gr := _groupe(); var e = prise
 	if not gr.is_empty() and (e == null or gr[0][0] >= (e.global_position - cam.global_position).normalized().dot(avant()) - 0.01):
 		var n := 0
-		for q in gr: if n < 2 + Etat.niveau / 2: q[1].saisir(); tenus.append(q[1]); n += 1; FX.trait_(p.main_("r"), q[1].centre(), Color(1, 0.55, 0.25), 0.05, 0.25, 0, 1.0)
+		for q in gr: if n < 2 + Etat.niveau / 2 and tenus.size() < capacite(): q[1].saisir(); tenus.append(q[1]); n += 1; FX.trait_(p.main_("r"), q[1].centre(), Color(1, 0.55, 0.25), 0.05, 0.25, 0, 1.0)
 		p.action("leve", 1.5); FX.distord(gr[0][1].centre(), 3.0, 0.4); Son.la("saisir", centre(), 1, 1.0); Etat.vibrer(50); j.bruit(); return
 	if e == null:
+		if tenus.size() >= 3 and Etat.niveau < 3: message.emit("Rien à prendre ici"); return
 		e = Engin.creer("eclat", j.monde.sol(global_position + avant() * 4) + Vector3.UP * 0.5); j.scene.add_child(e); FX.gerbe("poussiere", e.global_position, 0.7); FX.gerbe("debris", e.global_position, 0.5)
-	e.saisir(); tenus.append(e); p.action("leve" if e.masse > 1 else "tient", 1.5); FX.distord(e.global_position, e.rayon * 1.8, 0.45); FX.eclair_lum(e.global_position, Color(1, 0.5, 0.2), 4, 12); Etat.vibrer(35); j.bruit()
-	if e.masse > 5: FX.secouer(0.25)
+	var r: float = e.masse / Etat.masse(); if charge_() + e.masse > Etat.masse() * 1.6 and not tenus.is_empty(): message.emit("Trop lourd avec ce que tu portes : lance d'abord"); return
+	var dur := 0.0 if r < 0.12 else lerpf(0.35, 4.6, pow(minf(r, 1.6) / 1.6, 0.85)) / (1.0 + 0.16 * Etat.poigne + 0.04 * Etat.rang()); var trop := r > 1.6; if trop: dur = 1.4
+	if e is Metal and not trop: e = e.eveiller()
+	if dur < 0.3: _saisi(e, r); return
+	if e is Engin and e.hostile and e.vivant: e.vivant = false; e._compter()
+	if e is Engin: e.ia = ""; e.freeze = true; e._emprise(0.3)
+	effort = {"e": e, "t": 0.0, "d": dur, "r": r, "trop": trop, "o": e.global_position, "b": e.global_basis if e is Engin else Basis()}; Son.la("saisir", e.global_position, 2, clampf(1.0 - r * 0.3, 0.5, 1)); j.bruit()
+func _saisi(e, r: float) -> void:
+	e.saisir(); tenus.append(e); p.action("leve" if e.masse > 1 else "tient", 1.5); FX.distord(e.global_position, e.rayon * 1.8 + 1.0, 0.45); FX.eclair_lum(e.global_position, Color(1, 0.6, 0.35), 3, 12); Etat.vibrer(35 + int(minf(r, 1.6) * 160)); Jeu.moi.bruit(); Etat.exercer(minf(r, 1.6))
+	if e.masse > 5: FX.secouer(0.25 + minf(0.6, r * 0.5)); FX.gerbe("poussiere", e.global_position - Vector3.UP * e.rayon * 0.5, 1.0 + minf(4, e.rayon * 0.3))
+## Forcer : l'objet tremble, gémit, se décolle peu à peu.
+func _forcer(dt: float) -> void:
+	var f := effort; var e = f["e"]; if not is_instance_valid(e) or pv <= 0: effort = {}; return
+	f["t"] += dt; var k: float = clampf(f["t"] / f["d"], 0, 1); flux -= dt * (6.0 + 13.0 * minf(f["r"], 1.6)); p.tenir("leve_tient", vol); velocity *= exp(-5 * dt); FX.secouer(0.05 + 0.16 * k * minf(1, f["r"])); Son.boucle("b_magnetisme", 0.45 + 0.4 * k); _champ = maxf(_champ, 0.3 + 0.6 * k)
+	var am := 0.03 + 0.05 * k; if e is Engin: e.global_transform = Transform3D(Basis(Vector3(sin(_tt * 31), 0, cos(_tt * 27)).normalized(), 0.012 * k * sin(_tt * 43)) * f["b"], f["o"] + Vector3(randf_range(-am, am), pow(k, 2.2) * minf(2.0, 0.4 + e.rayon * 0.12), randf_range(-am, am)))
+	if Engine.get_physics_frames() % 4 == 0: FX.trait_(p.main_("l" if randf() < 0.5 else "r"), e.global_position + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * e.rayon * 0.5, Color(1, 0.5, 0.2), 0.03 + 0.05 * k, 0.12, 0, 1.4)
+	if Engine.get_physics_frames() % 14 == 0: var a := randf() * TAU; var q := Jeu.moi.monde.sol(f["o"] + Vector3(cos(a), 0, sin(a)) * e.rayon); q.y = maxf(q.y, 0.2); FX.gerbe("poussiere", q, 0.8 + minf(3, e.rayon * 0.25)); if randf() < 0.4: FX.gerbe("debris", q, 0.8); Son.la("lourd", q, -6, randf_range(0.6, 1.0))
+	if flux <= 0.5 or (f["trop"] and k >= 1): effort = {}; message.emit("%s : %s. Ta limite : %s" % [e.nom_().capitalize(), e.texte_masse(), Etat.texte_masse()] if f["trop"] else "À bout de force : il retombe"); Etat.exercer(0.5); Son.la("lourd", e.global_position, 2, 0.7); Etat.vibrer(140); p.action("touche_b"); if e is Engin: e.freeze = false; e.lacher(); return
+	if k >= 1: effort = {}; _saisi(e, f["r"]); message.emit("%s : %s" % [e.nom_().capitalize(), e.texte_masse()])
 func _viser_force() -> void:
-	var f := Engine.get_physics_frames(); if f % 4 == 0: return
 	var o = prise; if o == null or not is_instance_valid(o) or o.tenu: prise = null
+func _but_lancer() -> Vector3:
+	if cible and is_instance_valid(cible) and cible.vivant: return cible.centre()
+	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, _point(220), 1)); return r["position"] if r else _point(120)
+func _jeter(e, c: Vector3) -> void:
+	var d: Vector3 = c - e.global_position; var v := (46.0 + Etat.niveau * 3.0) * lerpf(1.0, 0.72, minf(1, e.masse / Etat.masse()))
+	if is_instance_valid(cible) and "velocity" in cible: d += cible.velocity * (d.length() / v) * 0.7
+	e.lancer((d.normalized() + Vector3.UP * 0.012).normalized(), v)
+## Un objet part vers le viseur ; bouton maintenu : tout part à la suite.
+func lancer_un() -> void:
+	tenus = tenus.filter(func(e): return is_instance_valid(e)); if tenus.is_empty(): return
+	var c := _but_lancer(); var b = tenus[0]; for e in tenus: if e.global_position.distance_to(c) < b.global_position.distance_to(c): b = e
+	tenus.erase(b); _jeter(b, c); _cote = "l" if _cote == "r" else "r"; p._an = ""; p.action("lance_" + _cote, 1.7); Son.joue("lancer", 1, clampf(1.2 - b.masse * 0.01, 0.6, 1.2)); FX.secouer(0.18 + minf(0.5, b.masse * 0.004)); Etat.vibrer(40); FX.distord(b.global_position, b.rayon + 2.0, 0.3)
 func lancer() -> void:
 	tenus = tenus.filter(func(e): return is_instance_valid(e)); if tenus.is_empty(): return
-	var c: Vector3 = cible.centre() if cible and is_instance_valid(cible) else Vector3.INF
-	if c == Vector3.INF: var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, _point(220), 1)); c = r["position"] if r else _point(120)
-	for e in tenus:
-		var d: Vector3 = c - e.global_position; var v := 44.0 + Etat.niveau * 3.0
-		if is_instance_valid(cible) and "velocity" in cible: d += cible.velocity * (d.length() / v) * 0.7
-		e.lancer((d.normalized() + Vector3.UP * 0.012).normalized(), v)
-	tenus.clear(); p._an = ""; p.action("lance_r" if _cote == "r" else "lance_l", 1.5); FX.distord(centre() + avant() * 2, 4.0, 0.3); Son.joue("lancer", 1); FX.secouer(0.25); Etat.vibrer(40); FX.anneau(centre() + avant() * 1.5, 3, Color(1, 0.6, 0.3), 0.3, avant())
+	var c := _but_lancer(); for e in tenus: _jeter(e, c)
+	tenus.clear(); p._an = ""; p.action("lance_r" if _cote == "r" else "lance_l", 1.5); FX.distord(centre() + avant() * 2, 4.0, 0.3); Son.joue("lancer", 1); FX.secouer(0.25); Etat.vibrer(40)
+# ---------- Tracer : le temps ralentit, le doigt dessine, le métal suit ----------
+func fil_debut() -> bool:
+	if trace: fil_fin(PackedVector2Array()); return false
+	if not _user("fil"): return false
+	trace = true; Engine.time_scale = 0.06; _fil_t = Time.get_ticks_msec(); p.action("tient", 6.0); Son.joue("onde", -6, 0.5); return true
+func fil_fin(l: PackedVector2Array) -> void:
+	if not trace: return
+	trace = false; Engine.time_scale = 1.0; if l.size() < 2: cd["fil"] = 0.6; flux = minf(Etat.flux_max(), flux + COUT["fil"]); return
+	tracer_monde(_projeter(l))
+## Le tracé à l'écran devient un chemin dans l'espace ; il s'accroche aux ennemis qu'il touche.
+func _projeter(l: PackedVector2Array) -> PackedVector3Array:
+	var o := PackedVector3Array(); var pr := PackedFloat32Array(); var ac := []; var es := get_world_3d().direct_space_state; var pas := maxi(1, l.size() / 44); var pts := PackedVector2Array()
+	for i in range(0, l.size(), pas): pts.append(l[i])
+	pts.append(l[-1])
+	for q in pts:
+		var c = sous(q); var ro := cam.project_ray_origin(q); var rd := cam.project_ray_normal(q); ac.append(c)
+		if c: pr.append((c.centre() - ro).length()); continue
+		var r := es.intersect_ray(PhysicsRayQueryParameters3D.create(ro, ro + rd * 70, 1)); pr.append(clampf((r["position"] - ro).length() - 1.2 if r else 34.0, 4.0, 60.0))
+	for t in 3: for i in range(1, pr.size() - 1): if ac[i] == null: pr[i] = (pr[i - 1] + pr[i] + pr[i + 1]) / 3.0
+	for i in pts.size():
+		if ac[i]:
+			if i == 0 or ac[i] != ac[i - 1]: o.append(ac[i].centre())
+		else: o.append(cam.project_ray_origin(pts[i]) + cam.project_ray_normal(pts[i]) * pr[i])
+	return o
+func sous(q: Vector2) -> Variant:
+	var b = null; var dm := 58.0
+	for c in Jeu.moi.cibles: if is_instance_valid(c) and c.vivant and c.hostile and not cam.is_position_behind(c.centre()) and c.centre().distance_to(centre()) < 90: var d := cam.unproject_position(c.centre()).distance_to(q); if d < dm: dm = d; b = c
+	return b
+func tracer_monde(l: PackedVector3Array) -> void:
+	if l.is_empty(): return
+	var s = null; for e in tenus: if e is Engin and e.masse < 30 and (s == null or e.masse < s.masse): s = e
+	var de: Vector3 = s.global_position if s else centre() + Vector3.UP * 0.6 + avant(); if not s: FX.gerbe("debris", Jeu.moi.monde.sol(global_position), 0.6)
+	l.insert(0, de); Fil.partir(l, s); p._an = ""; p.action("lance_r", 1.4); FX.distord(de, 4.0, 0.35); FX.ralenti(0.9, 0.42); Etat.vibrer(60)
 func onde() -> void:
 	if not _user("onde"): return
 	var R := 13.0 + Etat.niveau * 1.3; Son.joue("onde", 3); FX.anneau(centre(), R, Color(1, 0.55, 0.22), 0.6); FX.anneau(centre(), R * 0.8, Color(1, 0.8, 0.6), 0.45); FX.gerbe("poussiere", global_position, 2.0); FX.eclair_lum(centre(), Color(1, 0.55, 0.2), 9, R * 1.6); FX.secouer(0.55); Etat.vibrer(80); p._an = ""; p.action("onde", 1.0); p._at = 0.16; FX.distord(centre(), R, 0.55); FX.ralenti(0.16, 0.4)
 	var j := Jeu.moi; for t in j.tirs.l: if t["camp"] == 1 and t["p"].distance_to(centre()) < R: t["camp"] = 0; t["v"] = (t["p"] - centre()).normalized() * 80; t["vise"] = t["auteur"] if is_instance_valid(t["auteur"]) else null; t["t"] = 0
 	for c in j.proches(centre(), R):
 		var d: Vector3 = (c.centre() - centre()).normalized(); c.blesser(48 * Etat.degats(), (d + Vector3.UP * 0.5).normalized(), "onde"); if c is Soldat and c.vivant: c.desarmer()
+	var nm := 0; for m in j.monde.metaux: if nm < 10 and not m.pris and m.masse < Etat.masse() and m.masse < 20 and m.global_position.distance_to(centre()) < R: m.eveiller(); nm += 1
 	for e in j.engins.duplicate(): if is_instance_valid(e) and not e.tenu and not e.hostile and e.global_position.distance_to(centre()) < R and e.masse < Etat.masse() * 3: var d: Vector3 = (e.global_position - centre()).normalized() + Vector3.UP * 0.6; e.ia = ""; e.freeze = false; e.lancer(d.normalized(), 22)
 func broyer() -> void:
 	if not _user("broyer"): return
@@ -212,6 +292,7 @@ func broyer() -> void:
 		for e in tenus: if is_instance_valid(e): e.broyer()
 		tenus = tenus.filter(func(e): return is_instance_valid(e) and e is Engin); return
 	var n := 0; p.action("dechire")
+	if prise is Metal and not prise.pris and prise.masse <= Etat.masse() * 1.5 and prise.global_position.distance_to(centre()) < 62: prise.eveiller()
 	for e in Jeu.moi.engins.duplicate(): if is_instance_valid(e) and not e.boule and e.genre != "eclat" and e.global_position.distance_to(centre()) < 62 and (e.tenu or (e.global_position - cam.global_position).normalized().dot(avant()) > 0.62) and e.masse <= Etat.masse() * 1.5: FX.trait_(p.main_("l"), e.global_position, Color(1, 0.4, 0.12), 0.2, 0.5, 0, 1.5); FX.trait_(p.main_("r"), e.global_position, Color(1, 0.4, 0.12), 0.2, 0.5, 0, 1.5); e.demonter(); n += 1; if n >= 1 + Etat.niveau / 5: break
 	if n == 0: cd["broyer"] = 1.0; flux += COUT["broyer"]; message.emit("Aucune machine à démonter")
 	else: FX.distord(centre(), 9.0, 0.5); FX.secouer(0.4); Etat.vibrer(90)
@@ -287,7 +368,7 @@ func blesser(deg: float, _dir := Vector3.ZERO, src := "") -> void:
 	if pv <= 0: pv = 0; tomber()
 func tomber() -> void:
 	for e in tenus: if is_instance_valid(e): e.lacher()
-	tenus.clear(); tempete = 0; veut_bouclier = false; bouclier = 0; vol = false; p.mourir(); Son.couper_boucles(); mort.emit()
+	tenus.clear(); effort = {}; trace = false; Engine.time_scale = 1.0 if Engine.time_scale < 0.2 else Engine.time_scale; tempete = 0; veut_bouclier = false; bouclier = 0; vol = false; p.mourir(); Son.couper_boucles(); mort.emit()
 func relever(pos: Vector3) -> void: global_position = pos; velocity = Vector3.ZERO; pv = Etat.vie_max(); flux = Etat.flux_max(); p.mode = "sol"; p.clip = ""; vol = false; invul = 3.0; cd.clear()
 
 func _process(dt: float) -> void:
@@ -314,7 +395,7 @@ func _suivre_boss(dt: float) -> void:
 	if b == null or bat: return
 	var v: Vector3 = b.centre() - centre(); var k := 1 - exp(-2.6 * dt); lacet = lerp_angle(lacet, atan2(-v.x, -v.z), k); tangage = lerpf(tangage, clampf(atan2(v.y, Vector2(v.x, v.z).length()) - 0.06, -0.9, 0.8), k)
 func _camera(dt: float) -> void:
-	tangage = clampf(tangage, -1.25, 1.1); var a := avant(); var d := Vector3(cos(lacet), 0, -sin(lacet)); var gros := 0.0; for e in tenus: if is_instance_valid(e): gros = maxf(gros, e.rayon)
+	tangage = clampf(tangage, -1.25, 1.1); var a := avant(); var d := Vector3(cos(lacet), 0, -sin(lacet)); var gros := minf(3.0, tenus.size() * 0.35); for e in tenus: if is_instance_valid(e): gros = maxf(gros, e.rayon)
 	var but := (4.5 if vol else 3.0) + velocity.length() * (0.055 if vol else 0.05) + gros * 0.75 + (12.0 if bat else 0.0) + (6.5 if tempete > 0 else 0.0); _dist = lerpf(_dist, but, 1 - exp(-3.5 * dt)); var o := global_position + Vector3.UP * (1.62 if not vol else 1.5) + d * 0.52; var q := o - a * _dist + Vector3.UP * 0.12; var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.6, q, 1)); if r: q = r["position"] + r["normal"] * 0.25
 	if not vol and velocity.length() > 5 and is_on_floor(): q += d * sin(_tt * 9.0) * 0.018 + Vector3.UP * absf(sin(_tt * 9.0)) * 0.03
 	var hs := Jeu.moi.monde.h(q.x, q.z) + 0.3; q.y = maxf(q.y, hs); q.y = maxf(q.y, 0.7); cam.global_position = q; cam.look_at(q + a, Vector3.UP); var s := pow(Jeu.moi.fx.secousse, 1.6); var T := _tt * 31; cam.rotation += Vector3(sin(T * 1.3) + sin(T * 2.9), sin(T * 1.7 + 1) + sin(T * 3.1), sin(T * 1.1)) * 0.018 * s; cam.fov = lerpf(cam.fov, fov + clampf(velocity.length() * 0.28, 0, 16) * (1.0 if vol else 0.4) + (8 if _des > 0 else 0), 1 - exp(-6 * dt)); p.visible = cam.global_position.distance_to(global_position + Vector3.UP * 1.4) > 0.9

@@ -122,7 +122,8 @@ func _ville() -> void:
 					if maxf(q.x, q.y) < 13 or minf(q.x, q.y) < 7.5: continue
 					var vert: bool = q.x < q.y; lamp.append(Transform3D(Basis(Vector3.UP, (-PI / 2 if v.x > i * 80 else PI / 2) * -1.0 if vert else (0.0 if v.y > i * 80 else PI)), sol(Vector3(v.x, 0, v.y))))
 	for k in 24: var a := TAU * k / 24; arb.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * 0.6), sol(Vector3(cos(a) * 66, 0, sin(a) * 66))))
-	var fl := Objets.foule("lampadaire", lamp, [], 260.0, true); add_child(fl); mm_lampes = fl.multimesh; lampes = lamp; add_child(Objets.foule("sapin", arb, [Color(0.075, 0.12, 0.045), Color(0.10, 0.13, 0.05)], 520.0))
+	var fl := Objets.foule("lampadaire", lamp, [], 260.0, true); add_child(fl); for k in lamp.size(): _metal("lampadaire", lamp[k], [], fl.multimesh, k)
+	add_child(Objets.foule("sapin", arb, [Color(0.075, 0.12, 0.045), Color(0.10, 0.13, 0.05)], 520.0))
 	# Un MultiMesh par genre et par quartier
 	var par := {}; var fm := ShaderMaterial.new(); fm.shader = load("res://shaders/facade.gdshader")
 	for b in batiments: var k := "%d_%d_%d" % [b["g"], signf(b["pos"].x), signf(b["pos"].z)]; par.get_or_add(k, []).append(b)
@@ -141,42 +142,54 @@ func frapper(b: Dictionary, deg: float) -> bool:
 	if b["pv"] <= 0: b["chute"] = 0.0; b["corps"].queue_free(); return true
 	return false
 func restaurer(sans_tour: bool) -> void:
+	for m in metaux: m.revenir()
 	for b in batiments:
 		if b["chute"] >= 0 or b["pv"] < 220.0 + b["h"] * 9.0:
 			if b["chute"] >= 0: b["corps"] = bloc(b["pos"] + Vector3(0, b["h"] / 2, 0), Vector3(b["l"], b["h"], b["p"]), b["rot"]); b["corps"].set_meta("bat", b)
 			b["chute"] = -1.0; b["pv"] = 220.0 + b["h"] * 9.0; b["cd"].b = 0.0; b["mm"].set_instance_custom_data(b["i"], b["cd"]); b["mm"].set_instance_transform(b["i"], b["xf"])
 		if sans_tour and b["g"] == 13: b["chute"] = 99.0; b["corps"].queue_free(); b["mm"].set_instance_transform(b["i"], Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -80, 0)))
 func _process(dt: float) -> void:
-	regler(dt)
+	regler(dt); _repousse()
 	for b in batiments:
 		if b["chute"] >= 0 and b["chute"] < 6.0:
 			b["chute"] += dt; var t: float = b["chute"]; var k := minf(1.0, t * t / 14.0); var x: Transform3D = b["xf"]; x.basis = Basis(Vector3(1, 0, 0.4).normalized(), k * 0.3) * x.basis; x.origin += Vector3(sin(t * 31) * 0.25, -(b["h"] + 2) * k, cos(t * 27) * 0.25)
 			if t >= 6.0: x = x.scaled_local(Vector3.ONE * 0.001)
 			b["mm"].set_instance_transform(b["i"], x)
 
+func _metal(g: String, x: Transform3D, corps: Array, mm: MultiMesh = null, i := -1, noeud: Node3D = null, col := Color(0.5, 0.5, 0.5), k := 1.0) -> Metal:
+	var m := Metal.creer(g, x, corps, col, k); m.mm = mm; m.i = i; m.noeud = noeud; metaux.append(m); return m
+## Machine posée dans le décor, solide et arrachable.
+func engin_fixe(g: String, x: float, z: float, rot := 0.0, k := 1.0, col := Color.WHITE, loin := 700.0, dy := 0.0) -> Metal:
+	var o := pose(g, x, z, rot, k, dy, col, loin); var t: Vector3 = Engin.T[g]["b"] * k; return _metal(g, o.transform, [bloc(o.position + Vector3(0, t.y / 2 - (5.0 * k if g == "navire" else 0.0), 0), t, rot)], null, -1, o, col, k)
+## Le décor arraché réapparaît loin des yeux.
+func _repousse() -> void:
+	if metaux.is_empty() or Jeu.moi == null or Jeu.moi.joueur == null: return
+	for q in 12: _mr = (_mr + 1) % metaux.size(); var m := metaux[_mr]; if m.pris and m.xf.origin.distance_to(Jeu.moi.joueur.global_position) > 330: m.revenir()
 func pose(n: String, x: float, z: float, rot := 0.0, k := 1.0, dy := 0.0, col := Color(0.5, 0.5, 0.5), loin := 700.0) -> MeshInstance3D:
 	var o := Objets.noeud(n, col, loin); o.position = Vector3(x, h(x, z) + dy, z); o.rotation.y = rot; o.scale = Vector3.ONE * k; add_child(o); return o
 func _regions() -> void:
 	# Port
-	for i in 3: pose("grue", 748, 20 + i * 60, PI / 2, 1.0, 0, Color.WHITE, 1400); bloc(Vector3(748, 20, 20 + i * 60), Vector3(3, 40, 3))
-	var na := pose("navire", 800, 95, 0.0, 1.0, 0, Color.WHITE, 2000); na.position.y = 0; bloc(Vector3(800, 4, 95), Vector3(22, 16, 118)); pose("navire", 960, -210, 1.9, 1.0, 0, Color.WHITE, 2000).position.y = 0
+	for i in 3: var o := pose("grue", 748, 20 + i * 60, PI / 2, 1.0, 0, Color.WHITE, 1400); _metal("grue", o.transform, [bloc(Vector3(748, 20, 20 + i * 60), Vector3(3, 40, 3))], null, -1, o, Color.WHITE)
+	for q in [[800, 95, 0.0], [960, -210, 1.9]]: var na := pose("navire", q[0], q[1], q[2], 1.0, 0, Color.WHITE, 2000); na.position.y = 0; _metal("navire", na.transform, [bloc(Vector3(q[0], 4, q[1]), Vector3(22, 16, 118), q[2])], null, -1, na, Color.WHITE)
 	var r := RandomNumberGenerator.new(); r.seed = 3; var ct := []; var cc := []
 	for i in 7:
 		for j in 6:
 			var n := r.randi_range(0, 3)
 			for k in n: ct.append(Transform3D(Basis(Vector3.UP, r.randf_range(-0.03, 0.03)), Vector3(618 + i * 9.5 + (6 if i > 2 else 0), h(630, 100) + k * 2.62, 118 + j * 9))); cc.append([Color(0.62, 0.16, 0.10), Color(0.10, 0.26, 0.42), Color(0.75, 0.52, 0.12), Color(0.22, 0.36, 0.20), Color(0.6, 0.6, 0.6)][r.randi() % 5])
-			if n > 0: bloc(Vector3(618 + i * 9.5 + (6 if i > 2 else 0), h(630, 100) + n * 1.31, 118 + j * 9), Vector3(2.4, n * 2.62, 6))
-	add_child(Objets.foule("container", ct, cc, 900.0)); pose("halle", 622, 20, PI / 2); bloc(Vector3(622, 9, 20), Vector3(44, 12, 26))
+	var fc := Objets.foule("container", ct, cc, 900.0); add_child(fc); for k in ct.size(): _metal("container", ct[k], [bloc(ct[k].origin + Vector3(0, 1.3, 0), Vector3(2.4, 2.6, 6))], fc.multimesh, k, null, cc[k])
+	engin_fixe("halle", 622, 20, PI / 2)
 	# Forges
-	for q in [[-120, 640, 0.0], [-120, 700, 0.0], [10, 720, PI / 2]]: pose("halle", q[0], q[1], q[2], 1, 0, Color.WHITE, 1200); bloc(Vector3(q[0], h(q[0], q[1]) + 6, q[1]), Vector3(26, 13, 44), q[2])
-	for q in [[-165, 650], [-165, 690], [-90, 745]]: pose("cheminee", q[0], q[1], 0, 1, 0, Color.WHITE, 2000); bloc(Vector3(q[0], h(q[0], q[1]) + 22, q[1]), Vector3(6, 46, 6))
-	for q in [[40, 620], [58, 634], [40, 648]]: pose("cuve", q[0], q[1], r.randf() * 6, 1, 0, Color.WHITE, 1200); bloc(Vector3(q[0], h(q[0], q[1]) + 6, q[1]), Vector3(12, 13, 12))
+	for q in [[-120, 640, 0.0], [-120, 700, 0.0], [10, 720, PI / 2]]: engin_fixe("halle", q[0], q[1], q[2], 1.0, Color.WHITE, 1200)
+	for q in [[-165, 650], [-165, 690], [-90, 745]]: engin_fixe("cheminee", q[0], q[1], 0.0, 1.0, Color.WHITE, 2000)
+	for q in [[40, 620], [58, 634], [40, 648]]: engin_fixe("cuve", q[0], q[1], r.randf() * 6, 1.0, Color.WHITE, 1200)
+	for i in 6: engin_fixe("loco" if i == 0 else "wagon", 84, 600 + i * 10.4, 0.0, 1.0, Color.WHITE, 900)
+	for q in [[-60, 655, 0.3], [-52, 668, 1.4], [20, 690, 2.0], [66, 700, 0.1]]: engin_fixe("camion", q[0], q[1], q[2], 1.0, Color(0.6, 0.5, 0.2), 320)
 	# Base du Sel
-	for q in [[-630, 340, 0.4], [-640, 420, 1.2]]: pose("halle", q[0], q[1], q[2], 0.7); bloc(Vector3(q[0], h(q[0], q[1]) + 4, q[1]), Vector3(18, 9, 31), q[2])
-	for q in [[-700, 400], [-712, 392]]: pose("cuve", q[0], q[1], 1.0, 0.7); bloc(Vector3(q[0], h(q[0], q[1]) + 4, q[1]), Vector3(9, 9, 9))
+	for q in [[-630, 340, 0.4], [-640, 420, 1.2]]: engin_fixe("halle", q[0], q[1], q[2], 0.7)
+	for q in [[-700, 400], [-712, 392]]: engin_fixe("cuve", q[0], q[1], 1.0, 0.7)
 	# Puits 9 : baraquements et chevalement
 	for i in 3: for j in 2: var x := -500.0 + i * 14; var z := -590.0 + j * 26; pose("baraque", x, z); bloc(Vector3(x, h(x, z) + 2.2, z), Vector3(6, 4.4, 16))
-	pose("cheminee", -560, -530, 0, 0.5); bloc(Vector3(-560, h(-560, -530) + 11, -530), Vector3(3.4, 23, 3.4))
+	engin_fixe("cheminee", -560, -530, 0.0, 0.5)
 	_cloture(Vector2(-520, -560), 68, 58, 3, 1.35); _cloture(Vector2(-660, 380), 82, 74, 0, 2.6)
 	# Morne, le village en ruine
 	for q in VILLAGE: pose("maison", q[0], q[1], q[2]); bloc(Vector3(q[0], h(q[0], q[1]) + 3, q[1]), Vector3(6.4, 6, 8.4), q[2])
@@ -200,9 +213,8 @@ func _cloture(c: Vector2, a: float, b: float, cote: int, ang: float) -> void:
 	var x := MultiMeshInstance3D.new(); x.multimesh = mm; x.material_override = mt; x.visibility_range_end = 300; add_child(x)
 	var l := MeshInstance3D.new(); l.mesh = fil.commit(); l.material_override = mt; l.visibility_range_end = 220; l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(l)
 var portails := []
-var lampes := []            # lampadaires de la ville : la lévitation les arrache
-var lampes_mortes := {}
-var mm_lampes: MultiMesh
+var metaux: Array[Metal] = []      # tout ce qu'Iskar peut arracher au décor
+var _mr := 0
 var _bio: Image
 ## Distance à la route la plus proche (m), 32 au-delà.
 func biome_route(x: float, z: float) -> float:

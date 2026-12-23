@@ -65,6 +65,8 @@ func _physics_process(dt: float) -> void:
 	if but and Etat.a("tempete") and jo.pret("tempete") and pr > 0: jo.lancer_tempete(); use("tempete"); return
 	if but and Etat.a("arrache") and jo.pret("arrache") and jo.bat == null and randf() < 0.3: jo.arrachement(); use("arrache"); return
 	if but and Etat.a("broyer") and jo.pret("broyer") and but is Engin: jo.broyer(); use("broyer"); return
+	if but and Etat.a("fil") and jo.pret("fil") and d < 60 and jo._user("fil"): jo.tracer_monde(PackedVector3Array([jo.centre().lerp(p, 0.5) + Vector3.UP * 3, p])); use("fil"); return
+	if but and not jo.tenus.is_empty() and randf() < 0.55: jo.lancer(); use("lancer"); return
 	if but and randf() < 0.75: jo.emprise(); use("emprise")
 	elif randf() < 0.2: jo.dash(); use("dash")
 func _finir(ok: bool) -> void:
