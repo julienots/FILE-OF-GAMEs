@@ -12,7 +12,7 @@ func _ready() -> void:
 	t0 = 1
 func _physics_process(_dt: float) -> void:
 	if t0 == 0: return
-	var jo := j.joueur; f += 1; jo.pv = Etat.vie_max(); jo.flux = Etat.flux_max(); jo.main_cam = 0.0 if sc != "tirer" else 9.0; _acte(jo)
+	var jo := j.joueur; f += 1; jo.pv = Etat.vie_max(); jo.flux = Etat.flux_max(); _acte(jo)
 func _acte(jo: Joueur) -> void:
 	if sc == "budget" and f == 20: _budget()
 	if f in [20, 60, 85, 120] and OS.has_environment("LUMS"): for l in get_tree().root.find_children("*", "Light3D", true, false): print("LUM f", f, " ", l.get_path(), " ", l.visible, " e ", l.light_energy, " ", l.global_position, " ", l.get("omni_range"))
@@ -21,8 +21,9 @@ func _acte(jo: Joueur) -> void:
 	if f == 5 and sc == "lena": _lena()
 	if sc.begins_with("combat_"):
 		if f == 5: var h := Heros.creer(sc.trim_prefix("combat_"), j._place(16)); j.scene.add_child(h); h.position.y += 3.0; j.boss = [h]; h.actif = true; h.pv = h.pvm * 0.95
-		jo.main_cam = 9.0; jo.dep = Vector2(sin(f * 0.02), 0.2); jo.veut_bouclier = f % 160 > 120
+		jo.dep = Vector2(sin(f * 0.02), 0.2); jo.veut_bouclier = f % 160 > 120
 	if sc.begins_with("vitrine"): _vitrine(jo)
+	if sc == "parcours": _parcours(jo)
 	match sc:
 		"courir": jo.dep = Vector2(0, 1)
 		"marcher": jo.dep = Vector2(0, 0.4)
@@ -74,6 +75,30 @@ func _vitrine(jo: Joueur) -> void: # vitrine:objet[:couleur] : tour d'un objet, 
 	if f == 3: jo.visible = false; jo.suivi = false; var m := MeshInstance3D.new(); m.mesh = Objets.mesh(q[1]); m.material_override = Objets.mat(c, q[1]); m.name = "V"; j.scene.add_child(m); m.global_position = o; m.rotation.y = 0.5
 	if f < 4: return
 	var t: AABB = j.scene.get_node("V").mesh.get_aabb(); var r := t.size.length() * 0.62 + 0.6; var a := 0.35 + (t0 / int(self.a[3])) * TAU / 4.0; jo.cam.global_position = o + Vector3(cos(a) * r, t.size.y * float(OS.get_environment("VH") if OS.has_environment("VH") else "0.72") + 0.25, sin(a) * r); jo.cam.look_at(o + Vector3.UP * t.size.y * 0.42); jo.cam.fov = 48
+## Marche, course, arrêt, envol, sur place, vol, virage, arrêt, piqué. VUE=angle,distance,hauteur filme le corps ; RELEVE=fichier note os et cape à chaque image.
+var _re := []
+func _parcours(jo: Joueur) -> void:
+	var t := f / float(Engine.physics_ticks_per_second); var y := 0.0
+	if t > 0.8 and t < 2.2: y = 0.4
+	elif t > 2.2 and t < 4.4 or t > 7.0 and t < 14.0: y = 1.0
+	jo.dep = Vector2(0.0, y); if t > 12.0 and t < 13.6: jo.lacet += 0.016
+	if t > 14.0 and t < 15.2: jo.dep = Vector2(1.0, 0.0)
+	if f == int(5.2 * Engine.physics_ticks_per_second) or f == int(16.0 * Engine.physics_ticks_per_second): jo.sauter()
+	jo.monte = 0.35 if t > 5.4 and t < 7.0 else 0.0
+	if OS.has_environment("VUE"):
+		var q := OS.get_environment("VUE").split(","); jo.suivi = false; var a := jo.rotation.y + deg_to_rad(float(q[0])); var c := jo.global_position + Vector3.UP * 1.05; jo.cam.global_position = c + Vector3(sin(a), 0, cos(a)) * float(q[1]) + Vector3.UP * float(q[2]); jo.cam.look_at(c + Vector3.UP * (float(q[3]) if q.size() > 3 else 0.0)); jo.cam.fov = 45
+	if OS.has_environment("RELEVE") and f % 4 == 0:
+		var sk := jo.p.sk; var b := []; for i in sk.get_bone_count(): var T := sk.global_transform * sk.get_bone_global_pose(i); for v in [T.basis.x, T.basis.y, T.basis.z, T.origin - jo.global_position]: b.append_array([v.x, v.y, v.z])
+		var c := []; for v in jo.p.cape._x: var w: Vector3 = v - jo.global_position; c.append_array([w.x, w.y, w.z])
+		_re.append({"t": t, "os": b, "cape": c, "v": jo.velocity.length(), "clip": jo.p.clip, "an": jo.p._an})
+		if t > 18.0:
+			var bi := []; var k := jo.p.sk; var me: MeshInstance3D = null; for m in k.get_children(): if m is MeshInstance3D and me == null: me = m
+			for i in me.skin.get_bind_count():
+				var T := me.skin.get_bind_pose(i); var id := me.skin.get_bind_bone(i)
+				if id < 0: id = k.find_bone(me.skin.get_bind_name(i))
+				bi.append([id, [T.basis.x.x, T.basis.x.y, T.basis.x.z, T.basis.y.x, T.basis.y.y, T.basis.y.z, T.basis.z.x, T.basis.z.y, T.basis.z.z, T.origin.x, T.origin.y, T.origin.z]])
+			var ar := me.mesh.surface_get_arrays(0); var vs := []; for v in ar[0]: vs.append_array([v.x, v.y, v.z])
+			var fi := FileAccess.open(OS.get_environment("RELEVE"), FileAccess.WRITE); fi.store_string(JSON.stringify({"f": _re, "bind": bi, "v": vs, "b": Array(ar[Mesh.ARRAY_BONES]), "w": Array(ar[Mesh.ARRAY_WEIGHTS]), "ix": Array(ar[Mesh.ARRAY_INDEX])})); fi.close(); get_tree().quit()
 func _lena() -> void:
 	var h := Heros.creer("nox", j._place(12)); j.scene.add_child(h); await get_tree().process_frame; h.tomber_(); await j.film.lena(h)
 func _process(_dt: float) -> void:

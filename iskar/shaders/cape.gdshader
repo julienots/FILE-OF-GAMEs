@@ -24,9 +24,10 @@ void vertex(){
 	for (int b = 0; b < 4; b++) { vec3 l = vec3(0.0), d = vec3(0.0); int y = clamp(i.y + b - 1, 0, R - 1) * C; for (int a = 0; a < 4; a++) { vec3 q = pts[y + clamp(i.x + a - 1, 0, C - 1)]; l += q * wx[a]; d += q * dx[a]; } P += l * wy[b]; U += d * wy[b]; V += l * dy[b]; }
 	U *= float(C - 1); V *= float(R - 1); vec3 N = normalize(cross(V, U) + vec3(0.0, 1e-6, 0.0));
 	// Plis verticaux partis des épaules, plus amples vers le bas
-	float A = pli * (0.007 + 0.034 * smoothstep(0.05, 0.8, UV.y)); float p1 = UV.x * 29.0 + 1.3 * sin(UV.y * 2.6 + UV.x * 3.0) + 0.7 * sin(TIME * 0.9 + UV.y * 4.0); float p2 = UV.x * 47.0 - UV.y * 2.0 + 1.7;
+	float A = pli * (0.005 + 0.026 * smoothstep(0.05, 0.8, UV.y)); float p1 = UV.x * 29.0 + 1.3 * sin(UV.y * 2.6 + UV.x * 3.0) + 0.7 * sin(TIME * 0.9 + UV.y * 4.0); float p2 = UV.x * 47.0 - UV.y * 2.0 + 1.7;
 	float hh = sin(p1) + 0.35 * sin(p2); float du = (cos(p1) * (29.0 + 3.9 * cos(UV.y * 2.6 + UV.x * 3.0)) + 0.35 * cos(p2) * 47.0) * A; creux = hh;
-	VERTEX = P + N * hh * A; NORMAL = normalize(N - U * du / max(dot(U, U), 0.02));
+	VERTEX = P + N * (hh + 1.32) * A; // plis toujours vers le dehors : jamais dans le corps
+	 NORMAL = normalize(N - U * du / max(dot(U, U), 0.02));
 }
 void fragment(){
 	vec2 u = UV; float dc = abs(u.x - 0.5); float bas = 0.965 - 0.12 * dechire * n(vec2(u.x * 9.0, 2.0)) - 0.09 * dechire * n(vec2(u.x * 31.0, 7.0)) - dechire * 0.16 * smoothstep(0.62, 0.95, n(vec2(u.x * 14.0 + 3.0, 11.0))); if (u.y > bas) discard;

@@ -12,6 +12,8 @@ var mode := "sol"             # sol, vol, mort
 var fusil := false
 var pench := 0.0              # inclinaison avant en vol, 0 à 1
 var roulis := 0.0
+var allonge := -1.0            # 0 : vol debout, 1 : couché dans le vent ; -1 : suit pench
+var vv := Vector3.ZERO         # vitesse en vol (monde) : inertie des jambes, assiette
 var bras := {"l": [Vector3.ZERO, 0.0], "r": [Vector3.ZERO, 0.0]}   # direction visée (monde), poids
 var parle := 0.0
 var regard := Vector3.INF
@@ -55,12 +57,16 @@ var _pd := 0.0
 var _rg := Vector2.ZERO
 var puiss := 0.0                # effort magnétique 0 à 1 : les joints rougeoient, les yeux brûlent
 var _pu := 0.0
+var _vs := Vector3.ZERO
+var _in := Vector2.ZERO
+var _as := 0.0
+var _al := 0.0
 var turbo := 0.0
 var redresse := 0.0            # buste relevé, tête haute, par-dessus la pose à genoux
 var _red := 0.0
 var tonneau := 0.0             # vrille en cours, en radians
 static var _pistes := []
-const ALLURES := ["walk", "run", "sprint", "walk_rifle", "run_rifle"]
+const ALLURES := ["walk", "run", "sprint", "walk_i", "run_i", "sprint_i", "walk_rifle", "run_rifle"]
 const HAUT := ["spine_01", "spine_02", "spine_03", "neck_01", "head", "jaw", "clavicle_l", "clavicle_r", "upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r"]
 
 static func modele(n: String) -> Dictionary:
@@ -131,9 +137,18 @@ func _process(dt: float) -> void:
 		return
 	var ec := scale.y * sk.motion_scale; var arr := absf(_cap) > 1.75
 	if force_clip != "": jouer(force_clip, 0.3)
-	elif mode == "vol": jouer(("fonce" if turbo > 0.55 else "file") if pench > 0.42 else ("chute" if chute else "plane"), 0.35, 1.0)
+	elif mode == "vol":
+		var al := allonge if allonge >= 0 else pench * 1.2
+		if turbo > 0.55 and al > 0.5: jouer("fonce", 0.7)
+		elif al > 0.5: jouer("file", 1.1 if allonge >= 0 else 0.4)
+		elif chute: jouer("chute", 0.35)
+		elif pench > 0.16: jouer("debout", 0.65)
+		elif pench < -0.10: jouer("recul", 0.5)
+		else: jouer("plane", 0.75)
 	elif vit > 0.15:
-		var f := "" if not fusil else "_rifle"; var n := "walk" + f if vit < 2.7 else (("run" + f) if vit < 5.8 or fusil else "sprint"); jouer(n, 0.22, clampf(vit / (_lib.get_animation(n).get_meta("vitesse", 3.0) * ec), 0.55, 1.7) * (-1.0 if arr else 1.0))
+		var f := "" if not fusil else "_rifle"
+		if nom == "iskar" and not fusil: f = "_i"
+		var n := "walk" + f if vit < 2.7 else (("run" + f) if vit < 5.8 or fusil else ("sprint" + f)); jouer(n, 0.22, clampf(vit / (_lib.get_animation(n).get_meta("vitesse", 3.0) * ec), 0.55, 1.7) * (-1.0 if arr else 1.0))
 	else: jouer(("aim" if bras["r"][1] > 0 else "carry_rifle") if fusil else (("regne" if nom == "iskar" else "garde") if combat else "idle"), 0.28)
 	anim.advance(dt); _jambes(dt); _geste_corps(dt); _dessus(dt); if ds < 16 and mode == "sol" and vit < 3.2 and force_clip == "" and Jeu.moi and Jeu.moi.en_jeu: _pieds(dt)
 	if cape: cape.visible = ds < 70; if ds < 45: cape.simuler(dt)
@@ -164,6 +179,9 @@ func _poser(n: String, t: float, w: float, wj: float) -> void:
 		var q := A.rotation_track_interpolate(i, t); if ap: q = q.slerp(ap.rotation_track_interpolate(i, minf(_apt, ap.length)), smoothstep(0, 1, _apw))
 		sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b).slerp(q, ww))
 
+## Tourne un os dans le repère du squelette, quel que soit son parent.
+func _pivote(b: String, q: Quaternion) -> void:
+	var i: int = _b[b]; var P := sk.get_bone_global_pose(sk.get_bone_parent(i)).basis.get_rotation_quaternion(); sk.set_bone_pose_rotation(i, (P.inverse() * q * P * sk.get_bone_pose_rotation(i)).normalized())
 func _tour(b: String, q: Quaternion) -> void: var i: int = _b[b]; sk.set_bone_pose_rotation(i, (sk.get_bone_pose_rotation(i) * q).normalized())
 ## Oriente un os pour que son enfant parte dans la direction voulue (repère du squelette).
 func _vise(b: String, enfant: String, dir: Vector3, w: float) -> void:
@@ -178,7 +196,16 @@ func _dessus(dt: float) -> void:
 	var inv := sk.global_transform.basis.orthonormalized().inverse(); var ry := global_rotation.y; var om := angle_difference(_ry, ry) / maxf(dt, 0.004); _ry = ry; _om = lerpf(_om, clampf(om, -7, 7), 1 - exp(-7 * dt)); _acc = lerpf(_acc, clampf((vit - _vp) / maxf(dt, 0.004), -30, 30), 1 - exp(-8 * dt)); _vp = vit
 	_vol = move_toward(_vol, 1.0 if mode == "vol" else 0.0, dt * 3.5); _px = lerpf(_px, pench, 1 - exp(-6 * dt)); _rx = lerpf(_rx, roulis, 1 - exp(-5 * dt)); var sv := 1.0 - _vol
 	# Au sol : on se couche dans le virage, on se jette vers l'avant au départ, on freine en arrière. En vol : l'assiette suit la vitesse.
-	racine.rotation = Vector3(-_px * 0.30 * _vol - clampf(_acc * 0.012, -0.22, 0.20) * sv, 0, (_rx + tonneau) * _vol + clampf(_om * vit * 0.012, -0.30, 0.30) * sv); racine.position.y = lerpf(racine.position.y, _info[nom]["lift"] + (0.07 * sin(_t * 1.25) * _vol * (1.0 - clampf(_px, 0, 1))), 1 - exp(-10 * dt))
+	_al = lerpf(_al, clampf(allonge if allonge >= 0 else pench, 0, 1), 1 - exp(-3.5 * dt)); var pl := lerpf(0.22, 0.30, _al); var ass := 0.0; if _vol > 0.5 and vv.length() > 6: ass = asin(clampf(vv.y / vv.length(), -0.95, 0.95)) * (0.75 * _al)
+	_as = lerpf(_as, ass, 1 - exp(-4 * dt)); var rz_ := (_rx * lerpf(0.42, 1.0, _al) + tonneau) * _vol
+	racine.rotation = Vector3((-_px * pl + _as) * _vol - clampf(_acc * 0.012, -0.22, 0.20) * sv, 0, rz_ + clampf(_om * vit * 0.012, -0.30, 0.30) * sv)
+	# En vol on pivote autour du bassin, pas des pieds ; le corps flotte doucement quand il est suspendu.
+	var piv := Vector3(0, 1.0, 0); var dec := (piv - racine.basis * piv) * _vol; var flot := 0.07 * sin(_t * 1.25) * _vol * (1.0 - clampf(_al, 0, 1)); racine.position = Vector3(dec.x, _info[nom]["lift"] + dec.y + flot, dec.z)
+	# Les jambes et le buste ont du poids : elles traînent quand il accélère, partent devant quand il freine.
+	_vs = _vs.lerp(vv, 1 - exp(-2.4 * dt)); var ia := inv * (vv - _vs) if mode == "vol" else Vector3.ZERO; _in = _in.lerp(Vector2(clampf(ia.z * 0.030, -0.55, 0.70), clampf(-ia.x * 0.026, -0.45, 0.45)) * (1.0 - 0.8 * _al), 1 - exp(-7 * dt))
+	if _in.length() > 0.01 and _vol > 0.3:
+		for c in ["l", "r"]: _pivote("thigh_" + c, Quaternion(Vector3.RIGHT, _in.x * (1.0 if c == "l" else 0.75)) * Quaternion(Vector3.BACK, _in.y)); _tour("calf_" + c, Quaternion(Vector3.RIGHT, -absf(_in.x) * 0.35))
+		_pivote("spine_02", Quaternion(Vector3.RIGHT, -_in.x * 0.30) * Quaternion(Vector3.BACK, -_in.y * 0.35)); _pivote("neck_01", Quaternion(Vector3.RIGHT, _in.x * 0.25))
 	if clip == "idle_b": _vise("spine_01", "neck_01", Vector3(0, 1, -0.05), 0.85); _vise("neck_01", "head", Vector3(0, 1, -0.22), 0.8)
 	_red = move_toward(_red, redresse, dt * 0.9); if _red > 0.01: var rw := smoothstep(0, 1, _red); _vise("spine_01", "neck_01", Vector3(0, 1, -0.10), rw * 0.9); _vise("neck_01", "head", Vector3(0, 1, -0.18), rw * 0.9); for c in ["l", "r"]: _vise("upperarm_" + c, "lowerarm_" + c, Vector3(-0.18 if c == "l" else 0.18, -1, -0.10), rw * 0.9); _vise("lowerarm_" + c, "hand_" + c, Vector3(0, -1, -0.55), rw * 0.9)
 	for c in ["l", "r"]:

@@ -23,7 +23,7 @@ var regions := []
 var heros := []
 var clous := []
 var bilan := {"soldats": 0, "blindes": 0, "immeubles": 0, "temps": 0.0}
-var opt := {"musique": 0.7, "sons": 0.9, "voix": 1.0, "sensib": 1.0, "qualite": 1, "soustitres": true, "vibre": true, "lumiere": 1.0}
+var opt := {"musique": 0.7, "sons": 0.9, "voix": 1.0, "sensib": 1.0, "qualite": 1, "soustitres": true, "vibre": true, "lumiere": 1.0, "cinema": false}
 var sauver_actif := true
 
 func _ready() -> void: charger()

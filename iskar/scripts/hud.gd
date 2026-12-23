@@ -123,7 +123,7 @@ func _input(e: InputEvent) -> void:
 		var ro: String = _doigts.get(e.index, "")
 		if ro == "manche":
 			_manche = (e.position - _origine).limit_length(72); var v := _manche / 72.0; j.dep = Vector2(v.x, -v.y) if v.length() > 0.12 else Vector2.ZERO; if (e.position - _origine).length() > 105: _origine += (e.position - _origine).normalized() * ((e.position - _origine).length() - 105)
-		elif ro in ["cam", "eclats", "bouclier"]: var k: float = 0.0042 * Etat.opt["sensib"]; j.main_cam = 0.0; j.lacet -= e.relative.x * k; j.tangage -= e.relative.y * k * 0.85
+		elif ro in ["cam", "eclats", "bouclier"]: var k: float = 0.0042 * Etat.opt["sensib"]; j.lacet -= e.relative.x * k; j.tangage -= e.relative.y * k * 0.85
 func appuyer(n: String, b: bool) -> void:
 	var j := Jeu.moi.joueur; _tenu[n] = b; if b and n not in ["pause", "carte"]: Etat.vibrer(8)
 	match n:
@@ -351,7 +351,7 @@ func reglages() -> void:
 	for q in [["musique", "Musique", 0, 1], ["sons", "Bruitages", 0, 1], ["voix", "Voix", 0, 1], ["sensib", "Sensibilité de la caméra", 0.4, 2.2], ["lumiere", "Luminosité", 0.8, 1.4]]:
 		_label(q[1], v, inter, 17, Color(1, 1, 1, 0.8)); var s := HSlider.new(); s.min_value = q[2]; s.max_value = q[3]; s.step = 0.05; s.value = Etat.opt[q[0]]; s.custom_minimum_size = Vector2(400, 34); s.focus_mode = Control.FOCUS_NONE; v.add_child(s); s.value_changed.connect(func(x): Etat.opt[q[0]] = x; Son.volumes(); Jeu.moi.monde.env.adjustment_brightness = Etat.opt["lumiere"])
 	var w := _colonne(taille().x / 2 + 50, 112, 380); var ql := ["Économique", "Équilibrée", "Belle"]
-	_bouton("Image : " + ql[Etat.opt["qualite"]], w, func(): Etat.opt["qualite"] = (Etat.opt["qualite"] + 1) % 3; Jeu.moi.qualite(); reglages(), 380); _bouton("Sous-titres : " + ("oui" if Etat.opt["soustitres"] else "non"), w, func(): Etat.opt["soustitres"] = not Etat.opt["soustitres"]; reglages(), 380); _bouton("Vibrations : " + ("oui" if Etat.opt["vibre"] else "non"), w, func(): Etat.opt["vibre"] = not Etat.opt["vibre"]; reglages(), 380)
+	_bouton("Image : " + ql[Etat.opt["qualite"]], w, func(): Etat.opt["qualite"] = (Etat.opt["qualite"] + 1) % 3; Jeu.moi.qualite(); reglages(), 380); _bouton("Sous-titres : " + ("oui" if Etat.opt["soustitres"] else "non"), w, func(): Etat.opt["soustitres"] = not Etat.opt["soustitres"]; reglages(), 380); _bouton("Plans de caméra sur les pouvoirs : " + ("oui" if Etat.opt["cinema"] else "non"), w, func(): Etat.opt["cinema"] = not Etat.opt["cinema"]; reglages(), 380); _bouton("Vibrations : " + ("oui" if Etat.opt["vibre"] else "non"), w, func(): Etat.opt["vibre"] = not Etat.opt["vibre"]; reglages(), 380)
 	var e := Control.new(); e.custom_minimum_size.y = 40; w.add_child(e); _bouton("Retour", w, func(): Etat.sauver(); (titre() if au_titre else pause(true)), 380)
 func credits() -> void:
 	_vide("credits"); _voile(0.86); var v := _colonne(taille().x / 2 - 400, 70, 800); _label("CRÉDITS", v, cinzel, 40); var l := _label("Une idée de Julien.\n\nCorps : MakeHuman et MPFB (CC0). Mouvements : base de capture CMU.\nVoix de synthèse : Supertonic (licence MIT).\nPolices Cinzel et Inter (OFL). Moteur Godot (MIT).\nMatières et ciels photographiques : ambientCG et Poly Haven (CC0). Quelques bruits d'ambiance CC0.\nMusique, décors, objets et effets faits pour le jeu.", v, inter, 19, Color(1, 1, 1, 0.82)); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 800; _bouton("Retour", v, titre, 220)

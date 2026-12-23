@@ -67,7 +67,11 @@ var _mp := {}
 var _rc := 0.0
 var _hc := 0.0
 var _pic := 0.0               # dernier pouvoir lancé, retombe en une seconde
-var main_cam := 0.0            # temps depuis le dernier geste de caméra
+var _lance := 0.0              # secondes de vol plein avant sans interruption : il ne se couche qu'ensuite
+var _arme := 0.0              # il se ramasse avant de partir
+var _frein := 0.0
+var _vmax := 0.0
+var _cour := 0.0
 const CD := {"emprise": 0.25, "onde": 5.0, "dash": 1.1, "broyer": 5.0, "pieux": 6.0, "fil": 3.0, "tempete": 26.0, "arrache": 14.0, "meteore": 40.0}
 const COUT := {"onde": 22.0, "dash": 9.0, "broyer": 22.0, "pieux": 20.0, "fil": 14.0, "tempete": 50.0, "arrache": 45.0, "meteore": 75.0}
 
@@ -111,14 +115,20 @@ func _bouger(dt: float) -> void:
 	var f := Vector3(-sin(lacet), 0, -cos(lacet)); var d := Vector3(cos(lacet), 0, -sin(lacet)); var m := dep.limit_length(1); var dv := (f * m.y + d * m.x)
 	if _des > 0:
 		_des -= dt; velocity = _dv; move_and_slide(); if _des <= 0: velocity *= 0.4
-		p.pench = 1.0 if vol else 0.0; p.allure = Vector3.ZERO
+		p.pench = 0.8 if vol else 0.0; p.allure = Vector3.ZERO; p.vv = velocity
 		if _ton > 0: _ton = maxf(0, _ton - dt / 0.62); p.tonneau = _tsens * TAU * (1.0 - smoothstep(0, 1, 1.0 - _ton))
 		return
 	var mer := Jeu.moi.monde.h(global_position.x, global_position.z) < 0.2
+	if _arme > 0:
+		_arme -= dt; velocity = Vector3(velocity.x * 0.8, -2.0, velocity.z * 0.8); move_and_slide(); p.vit = 0.0; if _arme <= 0: _jaillir()
+		return
 	if vol:
-		var elan := m.y > 0.8 and _part < 0.6 and bouclier < 0.5 and tempete <= 0; turbo = move_toward(turbo, 1.0 if elan else 0.0, dt * (0.62 if elan else 1.8)); var vt := smoothstep(0.45, 1.0, turbo)
+		var droit := m.y > 0.8 and _part < 0.6 and bouclier < 0.5 and tempete <= 0 and not tient_eclats; _lance = minf(6.0, _lance + dt) if droit and velocity.length() > 14 else maxf(0, _lance - dt * 5.0); p.allonge = smoothstep(2.6, 4.2, _lance); var elan := droit and _lance > 3.0
+		turbo = move_toward(turbo, 1.0 if elan else 0.0, dt * (0.62 if elan else 1.8)); var vt := smoothstep(0.45, 1.0, turbo)
 		var vm := (27.0 + Etat.niveau * 2.2) * lerpf(1.0, 0.55, minf(1, _part)) * (1.0 + 0.9 * vt); var av := avant(); var v3 := (av * m.y + d * m.x) * vm; v3.y += monte * vm * 0.55; if m.y > 0.2 and absf(tangage) < 0.2: v3.y -= av.y * m.y * vm
-		velocity = velocity.lerp(v3, 1 - exp(-lerpf(3.2, 2.2, vt) * dt)); var va := velocity; move_and_slide(); var sp := velocity.length(); p.mode = "vol"; p.turbo = turbo; p.pench = clampf(Vector3(velocity.x, 0, velocity.z).dot(Vector3(-sin(rotation.y), 0, -cos(rotation.y))) / minf(vm, 40.0), -0.2, 1.0)
+		velocity = velocity.lerp(v3, 1 - exp(-lerpf(3.2, 2.2, vt) * dt)); var va := velocity; move_and_slide(); var sp := velocity.length(); p.mode = "vol"; p.turbo = turbo; p.vv = velocity; p.pench = clampf(Vector3(velocity.x, 0, velocity.z).dot(Vector3(-sin(rotation.y), 0, -cos(rotation.y))) / minf(vm, 40.0), -0.2, 1.0)
+		_frein = maxf(0, _frein - dt); var spl := Vector2(velocity.x, velocity.z).length(); if m.length() < 0.15 and spl > 15 and _frein <= 0 and _vmax > 22: p.action("frein", 1.0, true); _frein = 1.2; Son.joue("dash", -14, 0.6)
+		_vmax = maxf(spl, _vmax - 40 * dt)
 		if turbo > 0.72 and not _bang and sp > 34: _bang = true; FX.bang(centre(), velocity); _hc = 1.0
 		elif turbo < 0.3: _bang = false
 		var but := lacet; if m.length() > 0.3 and m.y > -0.2: but = atan2(-velocity.x, -velocity.z) if absf(velocity.x) + absf(velocity.z) > 2 else lacet
@@ -132,7 +142,9 @@ func _bouger(dt: float) -> void:
 		var ch := velocity.y; move_and_slide(); if is_on_floor() and _air > 0.35: p.action("atterrit" if ch < -16 else "recoit", 1.0, ch < -16 or h.length() < 2)
 		if is_on_floor() and pique: pique = false; _ecraser(-ch)
 		elif is_on_floor() and ch < -14: FX.fissure(global_position, 1.8, 0.4, 6.0); FX.gerbe("poussiere", global_position, 0.9); FX.anneau(global_position + Vector3.UP * 0.2, 4, Color(0.8, 0.6, 0.45), 0.35); Son.la("lourd", global_position, -2); FX.secouer(0.3)
-		_air = 0.0 if is_on_floor() else _air + dt; p.mode = "vol" if _air > 0.18 else "sol"; p.chute = _air > 0.18; p.allure = h; p.pench = 0.0; p.roulis = 0; p.vit = h.length(); Son.boucle("b_vol", 0)
+		_air = 0.0 if is_on_floor() else _air + dt; p.mode = "vol" if _air > 0.18 else "sol"; p.chute = _air > 0.18; p.allure = h; p.pench = 0.0; p.roulis = 0; p.vit = h.length(); p.vv = velocity; Son.boucle("b_vol", 0)
+		# Arrêt net après une course : un pied planté devant, le buste en arrière.
+		_cour = minf(1.0, _cour + dt) if h.length() > 6.0 and is_on_floor() else maxf(0, _cour - dt * 3.0); if m.length() < 0.1 and _cour > 0.35 and h.length() > 3.5 and is_on_floor() and p._an == "": p.action("freine", 1.0, true); _cour = 0.0; FX.gerbe("poussiere", global_position + h * 0.06, 0.35)
 		if m.length() > 0.1: rotation.y = lerp_angle(rotation.y, atan2(-dv.x, -dv.z), 1 - exp(-11 * dt))
 		if h.length() > 1 and is_on_floor(): _pas += h.length() * dt; if _pas > (1.95 if h.length() > 5.8 else (1.45 if h.length() > 2.7 else 0.8)): _pas = 0; Son.la("pas_pierre" if Jeu.moi.monde.region_de(global_position) in ["ville", "port", "usine"] else "pas_terre", global_position, -9)
 		if mer:
@@ -142,10 +154,15 @@ func _bouger(dt: float) -> void:
 	if tient_eclats or bouclier > 0.5 or not tenus.is_empty():
 		if not vol or m.length() < 0.2: rotation.y = lerp_angle(rotation.y, lacet, 1 - exp(-12 * dt))
 func decoller() -> void:
-	var sol := is_on_floor(); vol = true; pique = false; turbo = 0.0; velocity.y = 26 if sol else 9; p.action("saut", 1.0, true); FX.distord(global_position, 6.0, 0.4); Son.joue("dash", -2, 0.8); Etat.vibrer(40); _hc = 0.6
-	if sol: FX.fissure(global_position, 2.6, 0.9); FX.gerbe("poussiere", global_position, 1.8); FX.gerbe("debris", global_position, 0.8); FX.anneau(global_position + Vector3.UP * 0.2, 8, Color(1, 0.7, 0.45), 0.5); FX.secouer(0.4); Son.la("lourd", global_position, 0, 1.1)
+	vol = true; pique = false; turbo = 0.0; _lance = 0.0; p.mode = "sol"; p.chute = false; p.action("envol", 1.0, true)
+	if is_on_floor(): _arme = 0.13; Etat.vibrer(20)
+	else: p._at = 0.13; _arme = 0.0; velocity.y = 9; p.mode = "vol"; FX.distord(global_position, 6.0, 0.4); Son.joue("dash", -2, 0.8); _hc = 0.6
+## Le sol cède sous l'appui et il part.
+func _jaillir() -> void:
+	_arme = 0.0; p.mode = "vol"; velocity.y = 26; FX.distord(global_position, 6.0, 0.4); Son.joue("dash", -2, 0.8); Etat.vibrer(40); _hc = 0.6
+	FX.fissure(global_position, 2.6, 0.9); FX.gerbe("poussiere", global_position, 1.8); FX.gerbe("debris", global_position, 0.8); FX.anneau(global_position + Vector3.UP * 0.2, 8, Color(1, 0.7, 0.45), 0.5); FX.secouer(0.4); Son.la("lourd", global_position, 0, 1.1)
 func atterrir(sp := 0.0) -> void:
-	vol = false; turbo = 0.0; _ton = 0.0; p.tonneau = 0.0; p.turbo = 0.0; p.action("atterrit" if sp > 14 else "recoit", 1.0, true); p.pench = 0; p.roulis = 0; Son.la("impact", global_position, -8); FX.gerbe("poussiere", global_position, 0.7); if sp > 24: _ecraser(sp)
+	vol = false; turbo = 0.0; _ton = 0.0; _lance = 0.0; _arme = 0.0; p.allonge = 0.0; p.tonneau = 0.0; p.turbo = 0.0; p.action("atterrit" if sp > 14 else "recoit", 1.0, true); p.pench = 0; p.roulis = 0; Son.la("impact", global_position, -8); FX.gerbe("poussiere", global_position, 0.7); if sp > 24: _ecraser(sp)
 ## Il tombe du ciel et le sol cède : genou à terre, onde de choc.
 func _ecraser(v: float) -> void:
 	var k := clampf(v / 70.0, 0.4, 1.0); var R := 4.0 + 9.0 * k; p.action("atterrit", 0.85, true); _pic = 1.2; FX.fissure(global_position, 3.0 + 4.0 * k); FX.gerbe("poussiere", global_position, 3.2 * k); FX.gerbe("debris", global_position + Vector3.UP * 0.3, 2.2 * k); FX.anneau(global_position + Vector3.UP * 0.3, R * 1.3, Color(1, 0.72, 0.5), 0.55); FX.distord(global_position, R, 0.5); FX.eclair_lum(global_position + Vector3.UP, Color(1, 0.5, 0.2), 8, R * 2); FX.secouer(0.95 * k); FX.ralenti(0.32, 0.25); Son.la("explosion", global_position, 0, 0.7); Son.la("lourd", global_position, 6, 0.6); Etat.vibrer(260); velocity = Vector3.ZERO; Jeu.moi.bruit()
@@ -163,7 +180,7 @@ func _sillage(sp: float) -> void:
 func sauter() -> void:
 	if not actif or pv <= 0: return
 	if vol:
-		var hs := global_position.y - Jeu.moi.monde.h(global_position.x, global_position.z); vol = false; turbo = 0; p.turbo = 0; p.tonneau = 0; _ton = 0; p.pench = 0; p.roulis = 0
+		var hs := global_position.y - Jeu.moi.monde.h(global_position.x, global_position.z); vol = false; turbo = 0; _lance = 0; _arme = 0; p.allonge = 0; p.turbo = 0; p.tonneau = 0; _ton = 0; p.pench = 0; p.roulis = 0
 		if hs > 9 and tenus.is_empty(): pique = true; velocity.y = -30; Son.joue("dash", 0, 0.6); FX.distord(centre(), 5, 0.4)
 		else: velocity.y = -6
 		return
@@ -435,10 +452,10 @@ func _process(dt: float) -> void:
 		if tempete > 0: for i in 150: var h := fmod(i * 0.137 + _ang * 0.12 * (1 + i % 3), 1.0); var a := i * 2.4 + _ang * (2.6 - h * 0.9); var r := (5.0 + 13.0 * pow(h, 0.7) + (i % 7) * 0.5) * (0.4 + 0.6 * k); var o := global_position + Vector3(cos(a) * r, h * 26 - 0.5, sin(a) * r); _debris.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(_ang * 4 + i, a, i)).scaled(Vector3.ONE * (0.45 + (i % 5) * 0.32) * k), o))
 	if tempete <= 0 and Jeu.moi.monde.orage > 0 and not Jeu.moi.orage_force: Jeu.moi.monde.orage = move_toward(Jeu.moi.monde.orage, 0, dt * 0.2)
 	champ_.f = p.puiss if visible and pv > 0 else 0.0; champ_.suivre(c, dt)
-	main_cam += dt; if suivi: _suivre_boss(dt); _camera(dt); _jouer_cine(dt)
+	if suivi: _camera(dt); _jouer_cine(dt)
 ## Plan de coupe : f(k, dt) → [position, regard, focale]. Le jeu continue, au ralenti ; le geste reste lisible.
 func cine(d: float, f: Callable, lent := 0.4) -> void:
-	if not suivi or not actif or not _cine.is_empty() or Jeu.moi.fige_qualite and not OS.has_environment("CINE"): return
+	if not Etat.opt["cinema"] or not suivi or not actif or not _cine.is_empty() or Jeu.moi.fige_qualite and not OS.has_environment("CINE"): return
 	_cine = {"t": 0.0, "d": d, "f": f, "l": lent}; Jeu.moi.hud.bandes(true); Jeu.moi.hud.discret = true; if Engine.time_scale == Jeu.moi._ech: Engine.time_scale = lent * Jeu.moi._ech
 func _jouer_cine(dt: float) -> void:
 	if _cine.is_empty():
@@ -453,15 +470,8 @@ func finir_cine() -> void:
 	_cine = {}; _cfin = 1.0; _cxf = cam.global_transform; Jeu.moi.hud.discret = false; if actif: Jeu.moi.hud.bandes(false)
 ## Repère du plan : avant, droite, haut par rapport au regard.
 func _rep(a: float, d: float, h: float) -> Vector3: return Vector3(-sin(lacet), 0, -cos(lacet)) * a + Vector3(cos(lacet), 0, -sin(lacet)) * d + Vector3.UP * h
-## Caméra assistée : sans geste du joueur, elle revient doucement sur le héros affronté ou la cible.
-func _suivre_boss(dt: float) -> void:
-	if main_cam < 0.9 or pv <= 0 or not actif: return
-	var b = null; var dm := 200.0; for h in Jeu.moi.boss: if is_instance_valid(h) and h.vivant and h.centre().distance_to(centre()) < dm: dm = h.centre().distance_to(centre()); b = h
-	if b == null and tient_eclats and cible and is_instance_valid(cible): b = cible
-	if b == null or bat: return
-	var v: Vector3 = b.centre() - centre(); var k := 1 - exp(-2.6 * dt); lacet = lerp_angle(lacet, atan2(-v.x, -v.z), k); tangage = lerpf(tangage, clampf(atan2(v.y, Vector2(v.x, v.z).length()) - 0.06, -0.9, 0.8), k)
 func _camera(dt: float) -> void:
 	tangage = clampf(tangage, -1.25, 1.1); var a := avant(); var d := Vector3(cos(lacet), 0, -sin(lacet)); var gros := minf(3.0, tenus.size() * 0.35); for e in tenus: if is_instance_valid(e): gros = maxf(gros, e.rayon)
-	var but := (3.7 if vol else 3.0) + minf(velocity.length() * (0.012 if vol else 0.05), 0.8) + gros * 0.75 + (12.0 if bat else 0.0) + (6.5 if tempete > 0 else 0.0); _dist = lerpf(_dist, but, 1 - exp(-3.5 * dt)); var o := global_position + Vector3.UP * (1.62 if not vol else 1.5 + 0.62 * clampf(p.pench, 0, 1)) + d * (0.52 - 0.30 * p.roulis if vol else 0.52); var q := o - a * _dist + Vector3.UP * 0.12; var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.6, q, 1)); if r: q = r["position"] + r["normal"] * 0.25
+	var but := (3.7 if vol else 3.0) + minf(velocity.length() * (0.012 if vol else 0.05), 0.8) + gros * 0.75 + (12.0 if bat else 0.0) + (6.5 if tempete > 0 else 0.0); _dist = lerpf(_dist, but, 1 - exp(-3.5 * dt)); var o := global_position + Vector3.UP * (1.62 if not vol else 1.62 + 0.45 * p._al) + d * (0.52 - 0.30 * p.roulis if vol else 0.52); var q := o - a * _dist + Vector3.UP * 0.12; var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.6, q, 1)); if r: q = r["position"] + r["normal"] * 0.25
 	if not vol and velocity.length() > 5 and is_on_floor(): q += d * sin(_tt * 9.0) * 0.018 + Vector3.UP * absf(sin(_tt * 9.0)) * 0.03
 	var hs := Jeu.moi.monde.h(q.x, q.z) + 0.3; q.y = maxf(q.y, hs); q.y = maxf(q.y, 0.7); cam.global_position = q; cam.look_at(q + a, Vector3.UP); var s := pow(Jeu.moi.fx.secousse, 1.6); var T := _tt * 31; cam.rotation += Vector3(sin(T * 1.3) + sin(T * 2.9), sin(T * 1.7 + 1) + sin(T * 3.1), sin(T * 1.1)) * 0.018 * s; _rc = lerpf(_rc, p._rx * 0.30 if vol else 0.0, 1 - exp(-4 * dt)); _hc = maxf(0, _hc - dt * 1.4); cam.rotate_object_local(Vector3.BACK, _rc); cam.fov = lerpf(cam.fov, fov + clampf(velocity.length() * 0.28, 0, 16) * (1.0 if vol else 0.4) + 5.0 * smoothstep(0.5, 1.0, turbo) + 12.0 * _hc + (8 if _des > 0 else 0), 1 - exp(-6 * dt)); p.visible = cam.global_position.distance_to(global_position + Vector3.UP * 1.4) > 0.9

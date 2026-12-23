@@ -67,6 +67,9 @@ def cyc(K, x):
 ALL = {
  "walk": dict(d=1.06, app=.61, h=[(0, 29), (12, 24), (30, 6), (50, -13), (60, -8), (74, 18), (87, 31)], k=[(0, 5), (13, 19), (28, 9), (40, 5), (50, 14), (62, 42), (72, 60), (85, 28), (95, 5)], c=[(0, 1), (7, -6), (20, 4), (45, 11), (61, -19), (74, 0), (87, 4)], dos=2, bras=(-22, 17), coude=(12, 30), lac=5, rou=3.5, ecart=9, doigts=.32),
  "run": dict(d=.70, app=.36, h=[(0, 38), (15, 22), (36, -20), (46, -14), (60, 18), (75, 52), (86, 56), (95, 45)], k=[(0, 18), (13, 42), (26, 28), (36, 17), (48, 62), (61, 106), (72, 96), (85, 50), (95, 20)], c=[(0, 5), (15, 22), (36, -24), (48, -14), (70, 0), (90, 6)], dos=9, bras=(-52, 34), coude=(82, 104), lac=8, rou=5, ecart=13, doigts=.62, vol=.045),
+ "walk_i": dict(d=1.14, app=.61, h=[(0, 28), (12, 23), (30, 6), (50, -14), (60, -9), (74, 17), (87, 30)], k=[(0, 4), (13, 16), (28, 7), (40, 4), (50, 13), (62, 40), (72, 58), (85, 26), (95, 4)], c=[(0, 3), (7, -6), (20, 4), (45, 12), (61, -20), (74, 0), (87, 6)], dos=-4, bras=(-20, 13), coude=(16, 30), lac=7, rou=4.5, ecart=17, doigts=.40, epaule=1.25, tete=-6),
+ "run_i": dict(d=.70, app=.36, h=[(0, 40), (15, 22), (36, -23), (46, -16), (60, 20), (75, 57), (86, 60), (95, 47)], k=[(0, 16), (13, 42), (26, 28), (36, 14), (48, 64), (61, 110), (72, 100), (85, 50), (95, 18)], c=[(0, 6), (15, 23), (36, -28), (48, -16), (70, 0), (90, 8)], dos=12, bras=(-56, 38), coude=(66, 98), lac=10, rou=5, ecart=20, doigts=.45, vol=.055, epaule=1.2, tete=-2),
+ "sprint_i": dict(d=.54, app=.27, h=[(0, 36), (12, 14), (27, -28), (38, -25), (52, 18), (68, 72), (80, 80), (92, 50)], k=[(0, 20), (10, 38), (20, 26), (27, 12), (40, 72), (54, 126), (66, 120), (80, 66), (92, 22)], c=[(0, 0), (12, 20), (27, -34), (40, -26), (66, 4), (88, 6)], dos=22, bras=(-74, 50), coude=(58, 100), lac=13, rou=6, ecart=18, doigts=.35, vol=.085, epaule=1.2, tete=-4),
  "sprint": dict(d=.52, app=.27, h=[(0, 34), (12, 14), (27, -25), (38, -22), (52, 16), (68, 66), (80, 74), (92, 48)], k=[(0, 22), (10, 38), (20, 26), (27, 16), (40, 70), (54, 122), (66, 116), (80, 66), (92, 24)], c=[(0, 0), (12, 20), (27, -30), (40, -22), (66, 4), (88, 4)], dos=15, bras=(-64, 42), coude=(80, 106), lac=11, rou=5, ecart=11, doigts=.5, vol=.075)}
 def locomotion(n, fusil=False):
     a = ALL[n]; N = max(8, int(round(a["d"] * FPS))); P = []
@@ -76,8 +79,8 @@ def locomotion(n, fusil=False):
             x = f + o; q["jh" + s] = cyc(a["h"], x); q["jk" + s] = cyc(a["k"], x); q["jc" + s] = cyc(a["c"], x); q["ja" + s] = 1.5; q["jt" + s] = 7
         # Balancier : le bras accompagne la jambe opposée, avec un léger retard ; le coude se ferme en avant, s'ouvre en arrière.
         for s, o in (("r", .5), ("l", 0.)):
-            w = math.cos((f + o) * 2 * math.pi - .22); lo, hi = a["bras"]; q["bf" + s] = (lo + hi) / 2 + (hi - lo) / 2 * w; w2 = math.cos((f + o) * 2 * math.pi - .75); q["bc" + s] = a["coude"][0] + (a["coude"][1] - a["coude"][0]) * (.5 + .5 * w2); q["ba" + s] = a["ecart"] * (.35 + .8 * (1 - w) * .5) + (4 if n == "walk" else 0); q["bv" + s] = -14 * (.5 + .5 * w) if n != "walk" else -4; q["bd" + s] = a["doigts"]; q["bp" + s] = 0; q["bw" + s] = 5 * w2; q["ep" + s] = 2; q["epf" + s] = -5 * w
-        w = math.cos(f * 2 * math.pi - .1); q["lac"] = a["lac"] * w; q["dosy"] = -a["lac"] * 2.1 * w; q["couy"] = a["lac"] * 1.0 * w; z = math.sin(f * 2 * math.pi + .35); q["rou"] = -a["rou"] * z; q["dosr"] = a["rou"] * 1.3 * z; q["teter"] = -a["rou"] * .3 * z; q["cou"] = -a["dos"] * .75; q["x"] = .018 * z * (1.4 if n == "walk" else .6)
+            w = math.cos((f + o) * 2 * math.pi - .22); lo, hi = a["bras"]; q["bf" + s] = (lo + hi) / 2 + (hi - lo) / 2 * w; w2 = math.cos((f + o) * 2 * math.pi - .75); q["bc" + s] = a["coude"][0] + (a["coude"][1] - a["coude"][0]) * (.5 + .5 * w2); q["ba" + s] = a["ecart"] * (.35 + .8 * (1 - w) * .5) + (4 if n[:4] == "walk" else 0); q["bv" + s] = -14 * (.5 + .5 * w) if n[:4] != "walk" else -4; q["bd" + s] = a["doigts"]; q["bp" + s] = 0; q["bw" + s] = 5 * w2; q["ep" + s] = 2; q["epf" + s] = -5 * w
+        w = math.cos(f * 2 * math.pi - .1); q["lac"] = a["lac"] * w; q["dosy"] = -a["lac"] * 2.1 * a.get("epaule", 1.) * w; q["couy"] = a["lac"] * 1.0 * w; z = math.sin(f * 2 * math.pi + .35); q["rou"] = -a["rou"] * z; q["dosr"] = a["rou"] * 1.3 * z; q["teter"] = -a["rou"] * .3 * z; q["cou"] = -a["dos"] * .75 + a.get("tete", 0.); q["x"] = .018 * z * (1.4 if n[:4] == "walk" else .6)
         if fusil: q.update(FUSIL); q["dosy"] = q["dosy"] * .35 - 14; q["couy"] = 12 + q["couy"] * .3; q["bfr"] += 3 * z; q["bfl"] += 3 * z
         P.append(q)
     v = a.get("vol", 0.); ap = a["app"]
@@ -122,11 +125,17 @@ def variantes(p, L, D, vie=.6, sol=True):
     """Boucle vivante : petites dérives entre des variantes proches de la même pose."""
     n = len(L); K = [(D * i / n, g(p, **L[i]), "s") for i in range(n)] + [(D, g(p, **L[0]), "s")]; return cles(K, True, sol, vie)
 C = {}
-for n in ("walk", "run", "sprint"): C[n] = locomotion(n)
+for n in ("walk", "run", "sprint", "walk_i", "run_i", "sprint_i"): C[n] = locomotion(n)
 C["walk_rifle"] = locomotion("walk", True); C["run_rifle"] = locomotion("run", True)
 C["idle"] = variantes(FIER, [{}, dict(lac=-3, rou=1.6, x=.016, jhl=2, jkl=3, couy=-9, dosy=1), dict(lac=-7, rou=-1.4, x=-.014, jkr=7, jhr=0, couy=12, bcr=30, bdr=.55)], 9.6, 1.)
 C["garde"] = variantes(GARDE, [{}, dict(tan=8, x=.02, jkl=41, jkr=26, bcl=58, couy=4), dict(tan=5, x=-.02, jkl=32, jkr=35, bcr=66, bfl=38)], 4.8, .7)
 C["plane"] = variantes(PLANE, [{}, dict(jhl=32, jkl=58, jhr=4, jkr=20, bal=47, bfl=4, rou=2.5, y=.03, dos=-7), dict(jhl=17, jkl=36, jhr=-6, jkr=26, bar=45, bfr=18, rou=-2.5, y=-.02, bcr=22)], 5.4, .8, False)
+# Vol debout : torse fier, un genou monté, l'autre jambe tendue derrière, bras écartés vers l'arrière. C'est l'allure normale ; il ne s'allonge qu'une fois lancé.
+DEBOUT = pose(tan=9, dos=-13, cou=2, bfl=-20, bfr=-13, bal=27, bar=24, bcl=16, bcr=26, bvl=20, bvr=16, bpl=14, bpr=14, bwl=14, bwr=8, bdl=.22, bdr=.34, epl=-2, epr=-2, epfl=-8, epfr=-8, jhl=40, jkl=74, jcl=-32, jal=5, jtl=8, jol=-8, jhr=-13, jkr=13, jcr=-42, jar=4, jtr=8, jor=-10)
+C["debout"] = variantes(DEBOUT, [{}, dict(jhl=45, jkl=82, jhr=-9, jkr=18, bal=32, bfl=-15, rou=2, dos=-11), dict(jhl=35, jkl=66, jhr=-16, jkr=9, bar=29, bfr=-18, rou=-2, dos=-15)], 3.8, .7, False)
+RECUL = pose(tan=-9, dos=6, cou=6, bfl=34, bfr=26, bal=42, bar=46, bcl=34, bcr=30, bpl=20, bpr=20, bwl=26, bwr=28, bdl=.12, bdr=.12, jhl=46, jkl=52, jcl=-24, jal=6, jtl=8, jhr=20, jkr=34, jcr=-34, jar=6, jtr=10)
+C["recul"] = variantes(RECUL, [{}, dict(jhl=40, jkl=60, jhr=26, bal=48), dict(jhl=50, jkl=46, jhr=15, bar=40)], 3.2, .7, False)
+C["frein"] = cles([(0, DEBOUT), (.16, g(RECUL, tan=-22, dos=2, cou=12, bfl=46, bfr=40, bal=58, bar=62, bcl=24, bcr=22, jhl=62, jkl=48, jhr=38, jkr=40), "out"), (.40, g(RECUL, tan=-15, jhl=52, jkl=56), "s"), (.95, PLANE, "s")], sol=False)
 C["file"] = variantes(FILE, [{}, dict(jhl=-4, jkl=10, jhr=5, jkr=20, bal=24, bfr=-18, rou=2), dict(jhl=8, jkl=24, jkr=6, bar=26, bfl=-22, rou=-2)], 2.4, .4, False)
 REGNE = pose(dos=-7, cou=9, bfl=-10, bal=24, bcl=22, bvl=20, bdl=.30, bwl=14, bfr=16, bar=20, bcr=78, bvr=10, bpr=125, bwr=-14, bdr=.46, epl=-2, epr=2, jal=9, jar=9, jtl=16, jtr=20, jhl=8, jkl=9, jcl=2, jhr=-5, jkr=4, jcr=8, lac=-12, dosy=8, couy=6)
 C["regne"] = variantes(REGNE, [{}, dict(bcr=86, bdr=.62, bwr=-8, x=.012, rou=1.2, couy=0), dict(bcr=70, bdr=.34, bfr=20, x=-.012, rou=-1.0, couy=10, bdl=.42)], 6.4, 1.)
@@ -136,6 +145,12 @@ C["chute"] = variantes(pose(tan=8, dos=10, cou=-14, bfl=50, bfr=38, bal=58, bar=
 SAUT0 = pose(tan=14, dos=18, cou=-14, bfl=-42, bfr=-42, bal=16, bar=16, bcl=26, bcr=26, jhl=58, jkl=82, jcl=26, jhr=58, jkr=82, jcr=26, bdl=.6, bdr=.6)
 SAUT1 = pose(tan=2, dos=-8, cou=10, bfl=128, bfr=120, bal=22, bar=24, bcl=26, bcr=30, jhl=-6, jkl=6, jcl=-36, jhr=-10, jkr=10, jcr=-38, jol=20, jor=20, bdl=.15, bdr=.15)
 C["saut"] = cles([(0, SAUT0), (.10, SAUT1, "out"), (.42, pose(tan=4, dos=2, bfl=72, bfr=60, bal=44, bar=50, bcl=34, bcr=38, jhl=52, jkl=84, jcl=-10, jhr=10, jkr=48, jcr=-24), "s")], sol=False)
+# Envol : il se ramasse, le sol cède, il monte bras ouverts vers le bas, menton haut, puis un genou se lève.
+RAMASSE = pose(tan=24, dos=24, cou=-26, bfl=-34, bfr=-30, bal=30, bar=32, bcl=30, bcr=34, bdl=.9, bdr=.9, jhl=76, jkl=100, jcl=26, jhr=52, jkr=96, jcr=34, jal=12, jar=12, jtl=16, jtr=14)
+TENDU = pose(tan=3, dos=-16, cou=-14, bfl=-24, bfr=-24, bal=20, bar=20, bcl=8, bcr=8, bvl=20, bvr=20, bpl=-30, bpr=-30, bwl=34, bwr=34, bdl=.05, bdr=.05, epl=-4, epr=-4, jhl=-4, jkl=6, jcl=-44, jol=16, jhr=-10, jkr=5, jcr=-46, jor=16)
+C["envol"] = cles([(0, g(GARDE, dos=12)), (.13, RAMASSE, "s"), (.23, TENDU, "out"), (.62, g(TENDU, bal=26, bar=24, jhl=14, jkl=34, dos=-18), "s"), (1.15, DEBOUT, "s")], sol=False)
+FREINE = pose(tan=-9, dos=12, cou=2, bfl=26, bfr=-16, bal=34, bar=34, bcl=36, bcr=36, bdl=.25, bdr=.3, jhl=31, jkl=26, jcl=6, jal=8, jtl=14, jhr=2, jkr=54, jcr=34, jar=9, jtr=22, lac=-18, dosy=14, couy=6)
+C["freine"] = cles([(0, pose(tan=6, dos=8, jhl=38, jkl=20, jcl=6, jhr=-14, jkr=40, jcr=20, bfl=-20, bfr=26, bcl=50, bcr=70, bal=20, bar=20)), (.14, FREINE, "out"), (.32, g(FREINE, tan=-3, jhl=26, jkl=30, jkr=46), "s"), (.74, FIER, "s")])
 HEROS = pose(tan=34, dos=20, cou=-34, bfl=-46, bfr=66, bal=34, bar=6, bcl=8, bcr=12, bdl=.1, bdr=1., bpr=40, bwl=-20, jhl=100, jkl=122, jcl=30, jal=20, jtl=24, jhr=22, jkr=118, jcr=-22, jor=52, jar=10, jtr=8, lac=10, dosy=-16, couy=10)
 C["atterrit"] = cles([(0, pose(tan=10, jhl=50, jkl=56, jcl=8, jhr=36, jkr=48, jcr=6, bfl=20, bfr=30, bal=62, bar=62, bcl=24, bcr=24)), (.12, HEROS, "out"), (.52, g(HEROS, tan=36, dos=23, cou=-40), "s"), (1.05, FIER, "s")])
 C["recoit"] = cles([(0, pose(jhl=26, jkl=34, jcl=6, jhr=18, jkr=30, jcr=10, bal=40, bar=40)), (.10, pose(tan=18, dos=22, cou=-16, bfl=22, bfr=18, bal=46, bar=48, bcl=40, bcr=42, jhl=66, jkl=88, jcl=24, jhr=56, jkr=82, jcr=28, jal=10, jar=10), "out"), (.46, FIER, "s")])
