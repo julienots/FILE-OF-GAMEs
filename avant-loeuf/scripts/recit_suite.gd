@@ -132,3 +132,147 @@ func _gobe(o: Node3D) -> void:
 	jeu.contexte = {}; var p: Dictionary = o.proche(j.gorge(), 5.0); if p.is_empty(): return
 	p.avale = true; var n: Node3D = p.n; var a := n.global_position; Son.joue("machoire_ouvre", j.global_position, -2.0); var w := create_tween(); w.tween_property(j, "machoire", .9, .10); w.tween_interval(.16); w.tween_property(j, "machoire", 0.0, .14); var v := create_tween(); v.tween_method(func(x: float): n.global_position = a.lerp(j.gorge(), x); n.scale = Vector3.ONE * lerpf(1.15, .3, x), 0.0, 1.0, .24); await v.finished; n.queue_free()
 	Son.joue("machoire_claque", j.global_position); jeu.fx.plumes(j.gorge(), Color(.6, .56, .5), 1.4); Etat.partie["oies"] += 1; Etat.partie["devores"] += 1; j.taille(1.62 + .05 * Etat.partie["oies"])
+
+# ================================================================ 6. La ville
+## Ce qu’elle est devenue : plus noire, braises sous les plumes, yeux rouges puis blancs.
+func _monstre(k: float, yeux := Color(1.0, .04, .02), force := 4.0) -> void:
+	jeu.aspect(); var m: Array = j.corps.mats; m[0].set_shader_parameter("braise", .35 + .65 * k); m[1].set_shader_parameter("noirceur", .55 + .3 * k); m[1].set_shader_parameter("teinte_patte", Color(.20, .15, .14)); m[1].set_shader_parameter("teinte_peau", Color(.62, .30, .28)); m[1].set_shader_parameter("lueur", yeux); m[1].set_shader_parameter("iris", yeux * .6); m[1].set_shader_parameter("lueur_force", force); j.corps.envergure = 1.6
+func _etape_ville(d: Dictionary) -> void:
+	var neuf: bool = jeu.ici != "ville"; jeu.gloutonne = false
+	if neuf: await noir(1.0, .4); await jeu.va_au("ville"); j.devient("poule"); j.visible = true; jeu.crainte = 1.0
+	_monstre(d.k); boutons(true); hud.bouton("gratte", "serre", "Piétiner"); hud.bouton("saut", "aile", "Voler"); hud.bouton("cri", "cri", ""); jeu.heure = d.h; j.ailes = 999.0; j.limites = jeu.ville.bornes.grow(-12.0) if "bornes" in jeu.ville else Rect2(-440, -590, 880, 1200); j.plafond = 30.0 + d.a * 5.0
+	var g := preload("res://scripts/geante.gd").new(); g.jeu = jeu; g.j = j; g.ville = jeu.ville; g.hud = hud; g.de = d.de; g.a = d.a; g.besoin = d.besoin; jeu.ville.taille = d.de; _n.append(g); jeu.add_child(g); Son.ambiance(d.son)
+	if neuf: j.place(jeu.au_sol(jeu.lieu(d.ou)) + Vector3.UP * (d.de * .1 + .2), d.cap); vue.derriere(d.cap); vue.rend()
+	else: await noir(1.0, .5)
+	await hud.carton(d.titre, d.sous, 2.4); jeu.chantier = g; noir(0.0, 1.2); hud.dit("", d.dit); hud.objectif(d.objectif); tache = {"ville": g}
+	var lignes: Array = d.radio.duplicate(); var pas := 1.0 / (lignes.size() + 1.0); var suiv := pas; var al := -1; var palier := .5; var tombe := [false]; g.terrassee.connect(func(): tombe[0] = true); g.pts = 0.0; var fin: Callable = d.get("fin", func(): return g.pts >= g.besoin)
+	while not fin.call():
+		await image(); var k: float = g.pts / g.besoin
+		if k > suiv and not lignes.is_empty(): suiv += pas; var l: Array = lignes.pop_front(); hud.dit(l[0], l[1]); if l[0] == "Haut-parleur": Son.joue("haut_parleur", j.global_position + Vector3(20, 4, -20))
+		var na: int = 0; for q in d.alertes: if k >= q[0]: na = q[1]
+		if na != al: al = na; jeu.ville.alerte(al)
+		if k > palier: palier += .5; Son.joue("grandit", null, 0.0); Son.joue("etape_taille", null, -4.0)
+		if tombe[0]:
+			tombe[0] = false; tache = {}; cinema(true); Son.joue("chute_appareil", j.global_position, -4.0, .6); vue.secoue(1.0); await noir(1.0, .35); await attends(.9); await pense(["Ils ont applaudi. Pas longtemps.", "On ne tue pas ce qui a faim.", "Elle s’est relevée avant la poussière."].pick_random()); g.vie = 1.0; g.pts *= .92; var p: Vector3 = jeu.au_sol(jeu.lieu(d.ou)); j.place(p + Vector3.UP * (g._taille * .1 + .2), d.cap); vue.derriere(d.cap); vue.rend(); cinema(false); noir(0.0, .8); tache = {"ville": g}
+	jeu.chantier = null; hud.but = null; hud.objectif(""); tache = {}; hud.geante = false; j.taille(d.a / .45 / j.corps.ech); jeu.ville.taille = d.a
+func _rugit_plan(d := 3.4) -> void:
+	cinema(true); if j.en_vol: j.place(jeu.au_sol(j.global_position) + Vector3.UP * .1 * j.ech, j.cap)
+	var e: float = j.ech; var fr := -Basis(Vector3.UP, j.cap).z; var cote := Vector3(-fr.z, 0, fr.x); var c := j.global_position; vue.near = .1 * e; vue.plan(c + (fr * 1.25 + cote * .35) * e + Vector3.UP * .10 * e, c + (fr * 1.05 + cote * .45) * e + Vector3.UP * .14 * e, j, d, 52.0, Vector3.UP * .33 * e); await attends(.7); Son.joue("rugit_geant", c, 4.0); j.corps.crie(1.4); vue.secoue(1.0); create_tween().tween_property(j, "machoire", 1.0, .25); await attends(d - 1.4); create_tween().tween_property(j, "machoire", 0.0, .3); await attends(.6)
+
+func le_village() -> void:
+	await _etape_ville({"k": .1, "h": 21.8, "ou": "arrivee", "cap": 0.0, "de": 1.2, "a": 4.0, "besoin": 95.0, "titre": "La ville", "sous": "Elle commence par un village.", "dit": "Ils dînent. Toi aussi.", "objectif": "Avale le village", "son": {"a_village": .9, "m_ville": .6}, "alertes": [[.7, 1]],
+		"radio": [["Une femme", "Maurice. Y a une poule dans la rue."], ["Maurice", "Et alors ?"], ["Une femme", "Elle est à hauteur de fenêtre."], ["La radio", "On nous signale une volaille. Une seule."]]})
+	await _rugit_plan(); await noir(1.0, .6)
+func les_faubourgs() -> void:
+	await _etape_ville({"k": .35, "h": 23.0, "ou": "sortie_village", "cap": 0.0, "de": 4.0, "a": 14.0, "besoin": 230.0, "titre": "Les faubourgs", "sous": "Les maisons ont un goût de tuile et de sommeil.", "dit": "Tu dépasses les toits. Ils ont appelé quelqu’un.", "objectif": "Avale les faubourgs", "son": {"a_panique": .8, "sirene": .4, "m_ville": .9}, "alertes": [[0.0, 1], [.45, 2]],
+		"radio": [["La radio", "Restez chez vous."], ["La radio", "Ne restez pas chez vous."], ["Haut-parleur", "Volatile ! Posez cette voiture !"], ["La radio", "L’armée demande si quelqu’un a du grain."]]})
+	await _rugit_plan(); await noir(1.0, .6)
+func la_capitale() -> void:
+	await _etape_ville({"k": .65, "h": 2.4, "ou": "capitale", "cap": 0.0, "de": 14.0, "a": 45.0, "besoin": 620.0, "titre": "La capitale", "sous": "Huit siècles de pierre. Une bouchée après l’autre.", "dit": "Les cloches sonnent pour toi.", "objectif": "Avale la capitale", "son": {"a_panique": .6, "chars": .5, "helico": .4, "m_armee": 1.0}, "alertes": [[0.0, 2], [.35, 3]],
+		"radio": [["La radio", "Le ministre a déclaré que c’était une poule."], ["La radio", "Le ministre ne déclare plus rien."], ["Haut-parleur", "Feu à volonté !"], ["La radio", "Il fait nuit. Il va faire nuit longtemps."]]})
+	await _rugit_plan(); await noir(1.0, .6)
+func la_tour() -> void:
+	jeu.ciel.rouge = .6; var fin := func(): return jeu.ville.reste("tour") < .45 or (jeu.chantier and jeu.chantier.pts > 900.0)
+	await _etape_ville({"k": 1.0, "h": 5.2, "ou": "jardin", "cap": 0.0, "de": 45.0, "a": 90.0, "besoin": 420.0, "titre": "La tour", "sous": "Le plus haut perchoir du monde.", "dit": "Tout ce qui vole est là-haut. Avec toi.", "objectif": "Abats la tour", "son": {"a_ruines": .7, "helico": .7, "m_armee": 1.0}, "alertes": [[0.0, 3]], "fin": fin,
+		"radio": [["La radio", "S’il reste quelqu’un, éteignez la radio."]]})
+	await _rugit_plan(4.2); jeu.ville.alerte(0); Son.ambiance({"a_ruines": 1.0}); vue.plan(j.global_position + Vector3(-140, 60, 170), j.global_position + Vector3(-170, 95, 220), j, 9.0, 50.0, Vector3.UP * 40.0); await attends(2.0); await pense("Plus une voix. Le vent dans les fenêtres."); await pense("Tu as encore faim."); await noir(1.0, 1.4); jeu.ciel.rouge = 0.0
+
+# ================================================================ 7. La Terre
+func _astral(monde: String, mode: String, h: float) -> Node:
+	jeu.gloutonne = false; j.ailes = 0.0; j.pose_toi()
+	if jeu.ici != monde: await noir(1.0, .4); await jeu.va_au(monde)
+	j.devient("poule"); j.visible = true; var a := preload("res://scripts/astrale.gd").new(); a.jeu = jeu; a.j = j; a.monde = jeu.cosmos; a.hud = hud; a.vue = vue; a.mode = mode; a.h = h; _n.append(a); boutons(true); return a
+func _entre(a: Node) -> void: jeu.add_child(a); jeu.cosmos.eclaire(j)
+func la_coquille() -> void:
+	var a := await _astral("terre", "globe", 34.0); _monstre(1.0, Color(1.0, .30, .22), 5.0); _entre(a); var t = jeu.cosmos; hud.taille = 9e6; Son.ambiance({"a_orbite": .8, "m_terre": .8}); hud.bouton("gratte", "gratte", "Gratter"); hud.bouton("saut", "aile", "", false); await hud.carton("La Terre", "Ronde. Tiède. Fermée.", 2.6); jeu.chantier = a; a.icone = "bec"; a.mot = "Toquer"; noir(0.0, 1.4)
+	hud.dit("", "C’est une coquille. Tu sais t’y prendre."); var fissure := func(d: Vector3):
+		var av: float = t.avancement; var v: float = t.coup(d, 1.0); var bon: bool = v - av > .06; Son.joue("coquille_terre" if not bon else "croute_craque", null, 3.0); vue.secoue(.5 if not bon else 1.0); if Etat.reglages["vibre"]: Input.vibrate_handheld(40 if not bon else 160)
+	a.mord.connect(fissure); var tombe := [false]; a.terrassee.connect(func(): tombe[0] = true); t.explose.connect(func(_p, _r): Son.joue("missile_explose", null, -4.0)); var ts := 5.0; var dit_ := 0; tache = {"globe": a}
+	while t.avancement < 1.0:
+		await image(); ts -= get_process_delta_time(); a.but = t.faible() * 101.0; hud.croit = t.avancement; hud.objectif("Brise la coquille là où elle cède")
+		if ts < 0.0: ts = lerpf(7.0, 3.6, t.avancement); t.salve(2 + int(t.avancement * 4.0)); Son.joue("missile_part", null, -6.0); if dit_ == 0: dit_ = 1; hud.dit("", "Ils ont encore des missiles. Marche, ils visent mal.")
+		if dit_ == 1 and t.avancement > .5: dit_ = 2; hud.dit("", "Dessous, c’est chaud. Et ça bouge.")
+		if tombe[0]: tombe[0] = false; tache = {}; cinema(true); await noir(1.0, .3); await pense("Une plume tombe pendant neuf jours."); a.releve(); cinema(false); noir(0.0, .8); tache = {"globe": a}
+	tache = {}; a.but = null; hud.objectif(""); jeu.chantier = null; await attends(.8); cinema(true); await noir(1.0, 1.0)
+func le_jaune() -> void:
+	var a := await _astral("terre", "vol", 40.0); _monstre(1.0, Color(1.0, .55, .45), 6.0); var t = jeu.cosmos; a.pos = Vector3(0, 118, 128); a.b = Basis.looking_at(Vector3(0, -.62, -1).normalized(), Vector3.UP); _entre(a); a.fige = true; hud.taille = 9e6; hud.croit = 0.0; cinema(true); t.ouvre(0.0); Son.ambiance({"a_orbite": .6, "m_terre": 1.0})
+	vue.plan(Vector3(-150, 60, 330), Vector3(-90, 110, 290), Vector3(0, 10, 0), 8.0, 48.0); noir(0.0, 1.2); await attends(1.4); Son.joue("coquille_ouvre", null, 5.0); vue.secoue(1.0); create_tween().tween_method(t.ouvre, 0.0, 1.0, 5.0).set_trans(Tween.TRANS_SINE); await attends(5.2); await pense("Dedans, il y a un jaune."); cinema(false); a._cadre(1.0); boutons(false); hud.bouton("action", "machoire", "Boire")
+	hud.croit = 0.0; j.bloquee = false; var w := create_tween(); w.tween_property(j, "machoire", .9, .8); var ok := [false]; hud.objectif("Garde le doigt appuyé et bois"); jeu.action_tient("machoire", "Boire", 6.0, func(): ok[0] = true); hud.pulse("action"); tache = {"tient": true}; var bu := 0.0; var son := 0.0
+	while not ok[0]:
+		await image(); var x: float = jeu.tenu / 6.0; son -= get_process_delta_time(); if x > bu: bu = x; if son < 0.0: son = 1.1; Son.joue("jaune_boit", null, 0.0)
+		t.boit(bu); hud.croit = bu; if jeu._tient: vue.secoue(.25); a.pos = a.pos.lerp(Vector3(0, 78, 84), .01)
+	t.boit(1.0); tache = {}; jeu.contexte = {}; hud.objectif(""); boutons(false); create_tween().tween_property(j, "machoire", 0.0, .4); Son.joue("engloutit", null, 3.0, .5); vue.secoue(1.0); cinema(true); await attends(1.4); await pense("Il était encore tiède."); Son.joue("gloussement_geant", null, 0.0); await noir(1.0, 1.4)
+
+# ================================================================ 8. La fin de tout
+func les_grains() -> void:
+	var a := await _astral("espace", "vol", 26.0); _monstre(1.0, Color(1.0, .75, .65), 7.0); _entre(a); var e = jeu.cosmos; a.centre = e.P_SOLEIL; a.bord = 1500.0; a.evite = [[e.P_SOLEIL, 250.0]]; hud.taille = 9e6; hud.bouton("gratte", "gratte", "", false); hud.bouton("saut", "aile", "Accélérer"); Son.ambiance({"a_vide": .7, "m_espace": .9}); await hud.carton("La fin de tout", "Le ciel est plein de grains.", 2.6); jeu.chantier = a; noir(0.0, 1.4); hud.dit("", "Le premier grain est gris.")
+	var mots := {"Lune": "La Lune croque. Les marées s’arrêtent.", "Mars": "Un goût de rouille.", "Ceinture": "Du gravier. C’est bon pour le gésier.", "Jupiter": "Celui-là, il a fallu ouvrir grand.", "Saturne": "L’anneau est resté coincé une seconde.", "Uranus": "Froid.", "Neptune": "Plus froid.", "Vénus": "Bouillante. Tu ne recraches pas.", "Mercure": "Une miette, tout près du feu."}
+	var n: int = e.astres.size(); var pris := [0]; var occupe := [false]
+	var croque := func(_p: Vector3):
+		var i := _prochain(e.astres, a.pos); if i < 0 or occupe[0]: return
+		var s: Dictionary = e.astres[i]; if a.bouche().distance_to(s.noeud.global_position) > s.rayon + a.h * 2.2: return
+		occupe[0] = true; Son.joue("astre_avale", null, 3.0, clampf(1.3 - s.rayon * .006, .6, 1.2)); vue.secoue(.9); create_tween().tween_property(j, "machoire", 1.15, .12); var w := create_tween(); w.tween_method(func(x: float): e.avale(i, x), 0.0, 1.0, 1.1).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); await w.finished; e.avale(i, 1.0); s.avale = true; Son.joue("machoire_claque", null, 3.0, .5); vue.secoue(1.0); if Etat.reglages["vibre"]: Input.vibrate_handheld(120)
+		create_tween().tween_property(j, "machoire", 0.0, .3); pris[0] += 1; a.grandit(lerpf(26.0, 70.0, float(pris[0]) / n)); hud.dit("", mots.get(s.nom, "")); occupe[0] = false
+	a.mord.connect(croque); tache = {"astre": a}
+	while pris[0] < n: await image(); var i := _prochain(e.astres, a.pos); a.but = e.astres[i].noeud.global_position if i >= 0 else null; tache["r"] = e.astres[i].rayon + a.h * 1.7 if i >= 0 else 0.0; hud.objectif("Picore les planètes  %d / %d" % [pris[0], n]); hud.croit = float(pris[0]) / n
+	tache = {}; a.but = null; hud.objectif(""); await attends(3.0); await noir(1.0, 1.2)
+func _prochain(l: Array, _p: Vector3) -> int:
+	for i in l.size(): if not l[i].avale: return i
+	return -1
+func le_soleil() -> void:
+	var a := await _astral("espace", "vol", 74.0); _monstre(1.0, Color(1.0, .9, .85), 8.0); var e = jeu.cosmos; for i in e.astres.size(): e.avale(i, 1.0); e.astres[i].avale = true
+	a.pos = e.P_SOLEIL + Vector3(330, 60, 1150); a.b = Basis.looking_at((e.P_SOLEIL - a.pos).normalized(), Vector3.UP); a.centre = e.P_SOLEIL; a.bord = 1500.0; a.evite = [[e.P_SOLEIL, 285.0]]; _entre(a); hud.taille = 9e6; hud.bouton("gratte", "gratte", "", false); hud.bouton("saut", "aile", "Accélérer"); jeu.chantier = a; Son.ambiance({"a_soleil": .9, "m_soleil": 1.0}); noir(0.0, 1.6); hud.dit("", "Le jaune du ciel."); var tombe := [false]; a.terrassee.connect(func(): tombe[0] = true); e.annonce.connect(func(_d): Son.joue("eruption", null, 0.0); vue.secoue(.4))
+	var te := 3.0; var ok := [false]; tache = {"astre": a, "r": 470.0}
+	while not ok[0]:
+		await image(); te -= get_process_delta_time(); a.but = e.P_SOLEIL; var d: float = a.pos.distance_to(e.P_SOLEIL); hud.croit = clampf(1.0 - (d - 440.0) / 760.0, 0, 1)
+		if te < 0.0 and d > 500.0: te = 4.2; e.eruption()
+		if d < 500.0 and jeu.contexte.is_empty(): jeu.action_tient("machoire", "Ouvrir grand", 1.6, func(): ok[0] = true); hud.pulse("action"); tache = {"tient": true}
+		elif d > 560.0 and not jeu.contexte.is_empty(): jeu.contexte = {}; tache = {"astre": a, "r": 470.0}
+		hud.objectif("Traverse les éruptions" if d > 500.0 else "Ouvre la gueule assez grand"); if jeu._tient: j.machoire = lerpf(j.machoire, 1.2, .05)
+		if tombe[0]: tombe[0] = false; cinema(true); tache = {}; await noir(1.0, .3, ); await pense("Les plumes repoussent. Elles repoussent toujours."); a.releve(); a.pos = e.P_SOLEIL + Vector3(330, 60, 1150); cinema(false); noir(0.0, .8); tache = {"astre": a, "r": 470.0}
+	tache = {}; jeu.contexte = {}; a.but = null; hud.objectif(""); jeu.chantier = null; a.fige = true; cinema(true); var dir: Vector3 = (e.P_SOLEIL - a.pos).normalized(); var cote := dir.cross(Vector3.UP).normalized(); vue.far = 9000.0; vue.plan(a.pos + cote * 620.0 - dir * 60.0, a.pos + cote * 560.0 + dir * 60.0, a.pos + dir * 210.0, 7.0, 55.0); j.corps.gueule_ouvre = 1.2; create_tween().tween_property(j, "machoire", 1.4, 1.2); create_tween().tween_property(a, "h", 190.0, 2.2); await attends(1.2); Son.joue("soleil_avale", null, 5.0); vue.secoue(1.0)
+	var w := create_tween(); w.tween_method(e.avale_soleil, 0.0, 1.0, 3.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); await w.finished; Son.joue("machoire_claque", null, 6.0, .5); create_tween().tween_property(j, "machoire", 0.0, .25); j.corps.gueule_ouvre = 1.0; Son.ambiance({}); await attends(1.2); await pense("Il fait noir."); await pense("Il ne fera plus jamais autre chose."); await noir(1.0, 1.4)
+func les_etoiles() -> void:
+	var a := await _astral("vide", "vol", 34.0); _monstre(1.0, Color(1, 1, 1), 9.0); var v = jeu.cosmos; v.eteint(0.0); v.oeil(0.0); v.naissance(0.0); _entre(a); a.bord = 1200.0; hud.taille = 9e6; hud.bouton("gratte", "gratte", "", false); hud.bouton("saut", "aile", "Accélérer"); jeu.chantier = a; Son.ambiance({"a_vide": .9, "m_vide": .8}); noir(0.0, 1.6); hud.dit("", "Il restait les lumières du plafond.")
+	var n: int = mini(12, v.galaxies.size()); var pris := [0]; var occupe := [false]; var vis := [-1]
+	a.mord.connect(func(_p: Vector3):
+		var i: int = vis[0]; if i < 0 or occupe[0]: return
+		var s: Dictionary = v.galaxies[i]; if a.bouche().distance_to(s.noeud.global_position) > s.rayon + a.h * 2.4: return
+		occupe[0] = true; Son.joue("galaxie_avale", null, 2.0); vue.secoue(.7); create_tween().tween_property(j, "machoire", 1.1, .12); var w := create_tween(); w.tween_method(func(x: float): v.avale(i, x), 0.0, 1.0, .9).set_ease(Tween.EASE_IN); await w.finished; v.avale(i, 1.0); s.avale = true; pris[0] += 1; Son.joue("etoile_eteint", null, 0.0); create_tween().tween_property(j, "machoire", 0.0, .25); var p: int = pris[0]; create_tween().tween_method(v.eteint, (p - 1.0) / n * .9, float(p) / n * .9, 1.0); a.grandit(34.0 + 2.5 * p); occupe[0] = false
+		if p == 3: hud.dit("", "Celle-là avait des gens, sûrement.")
+		elif p == 7: hud.dit("", "Elles ne crient pas. C’est presque dommage.")
+		elif p == 10: hud.dit("", "Tu commences à voir le fond."))
+	tache = {"astre": a}
+	while pris[0] < n:
+		await image(); if vis[0] < 0 or v.galaxies[vis[0]].avale: vis[0] = _voisine(v.galaxies, a)
+		if vis[0] >= 0: a.but = v.galaxies[vis[0]].noeud.global_position; tache["r"] = v.galaxies[vis[0]].rayon + a.h * 1.8
+		hud.objectif("Éteins les galaxies  %d / %d" % [pris[0], n]); hud.croit = float(pris[0]) / n
+	tache = {}; hud.dit("", "Les autres ont compris. Elles s’éteignent seules."); create_tween().tween_method(v.eteint, .9, 1.0, 3.0); Son.ambiance({"a_vide": .7, "coeur_lent": .5}); await attends(3.0); hud.croit = 1.0; hud.objectif("La dernière étoile"); var ok := [false]; tache = {"astre": a, "r": a.h * 2.2}
+	while not ok[0]:
+		await image(); a.but = v.derniere.global_position; var d: float = a.bouche().distance_to(a.but)
+		if d < a.h * 2.6 and jeu.contexte.is_empty(): jeu.action_tient("etoile" if hud._ic.has("etoile") else "bec", "Picorer", 0.0, func(): ok[0] = true); hud.pulse("action"); tache = {"tient": true}
+		elif d > a.h * 3.6 and not jeu.contexte.is_empty(): jeu.contexte = {}; tache = {"astre": a, "r": a.h * 2.2}
+	tache = {}; jeu.contexte = {}; a.but = null; a.fige = true; jeu.chantier = null; hud.objectif(""); cinema(true); create_tween().tween_property(j, "machoire", .35, .2); await attends(.4); v.derniere.visible = false; Son.joue("etoile_eteint", null, 3.0, .7); create_tween().tween_property(j, "machoire", 0.0, .2); Son.ambiance({}); await noir(1.0, .15); await attends(1.6); await pense("Zéro."); await attends(.6)
+func _voisine(l: Array, a: Node) -> int:
+	var k := -1; var m := 1e12
+	for i in l.size(): if not l[i].avale: var o: Vector3 = l[i].noeud.global_position - a.pos; var d: float = o.length() * (1.0 + .8 * (1.0 - (-a.b.z).dot(o.normalized()))); if d < m: m = d; k = i
+	return k
+func qui_etait_la() -> void:
+	var a := await _astral("vide", "vol", 34.0); _monstre(1.0, Color(1, 1, 1), 9.0); var v = jeu.cosmos; v.eteint(1.0); v.derniere.visible = false; v.oeil(0.0); v.naissance(0.0); a.pos = Vector3(0, 10, 60); _entre(a); a.fige = true; cinema(true); hud.geante = false; Son.ambiance({"a_vide": .6, "coeur_lent": .8}); noir(0.0, 2.0)
+	vue.far = 9000.0; vue.plan(Vector3(46, 40, 250), Vector3(20, 34, 215), Vector3(0, 60, -600), 16.0, 58.0); await attends(2.0); await pense("Plus rien à manger. Plus rien pour voir."); await attends(.8); Son.joue("oeil_ouvre", null, 4.0); vue.secoue(.8); var w := create_tween(); w.tween_method(v.oeil, 0.0, 1.0, 5.0).set_trans(Tween.TRANS_SINE); await attends(3.0); await pense("Quelque chose te regardait."); 
+	if w.is_running(): await w.finished
+	await attends(1.0); await pense("Tu connais cet œil."); await pense("C’est le tien.")
+	if Etat.partie["bulle"] == "laissee": await dit("Bulle", "Je t’avais dit que je te garderais une place.")
+	create_tween().tween_method(v.oeil, 1.0, 0.0, 3.5).set_trans(Tween.TRANS_SINE); await attends(3.6); await pense("Il fait froid. Tu fais ce que font les poules.")
+	# Couver, pondre
+	a.pos = Vector3(0, 15.0, 0); a.b = Basis.IDENTITY; a.h = 34.0; a._pose(0.0); await noir(1.0, .8); a.mode = "couve"; a.set_process(false); j.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, -2.0, 0)); j.corps.etat = "couve"; j.corps.en_air = 0.0; j.corps.gueule = 0.0; var bat := [true]; (func(): while bat[0] and is_instance_valid(a) and a.is_inside_tree(): j.corps.anime(get_process_delta_time() * .6); await image()).call()
+	vue.plan(Vector3(48, 22, -62), Vector3(40, 18, -52), Vector3(0, 12, 0), 9.0, 46.0); Son.ambiance({"a_vide": .3, "coeur_lent": 1.0, "m_fin": .6}); noir(0.0, 1.6); await attends(1.0); cinema(false); vue.film = true; boutons(false); hud.bouton("action", "nid", "Couver"); var ok := [false]; hud.objectif("Couve"); jeu.action_tient("nid", "Couver", 5.0, func(): ok[0] = true); hud.pulse("action"); tache = {"tient": true}
+	while not ok[0]: await image(); var x: float = jeu.tenu / 5.0; v.naissance(x * .5); j.corps.mats[0].set_shader_parameter("braise", 1.0 - x)
+	tache = {}; jeu.contexte = {}; hud.objectif(""); boutons(false); cinema(true); vue.film = true; Son.joue("pond_univers", null, 4.0); vue.secoue(.6); create_tween().tween_method(v.naissance, .5, 1.0, 5.0); create_tween().tween_property(j, "global_position", Vector3(0, 34, 30), 4.0).set_trans(Tween.TRANS_SINE); vue.plan(Vector3(34, 14, -44), Vector3(9, 5, -20), v.oeuf, 8.0, 40.0); await attends(3.4); await pense("L’univers est encore tiède."); await pense("Quelqu’un devrait rester à côté."); bat[0] = false; await noir(1.0, 2.0)
+const GENERIQUE := [["Avant l’œuf", "Super Essence Studio"], ["Une idée du développeur", "Poule, mâchoire, renards, fermier, univers"], ["Et maintenant", "Il fait rouge. Il fait chaud."]]
+func avant_l_oeuf() -> void:
+	await noir(1.0, 0.0); if jeu.ici != "ferme": await jeu.va_au("ferme"); await noir(1.0, 0.0)
+	hud.jauges = false; hud.geante = false; boutons(false); cinema(true); j.visible = false; jeu.heure = 6.4; var o := preload("res://scripts/oeuf.gd").new(); o.jeu = jeu; _n.append(o); jeu.add_child(o); Son.filtre(1.0); Son.ambiance({"dans_oeuf": 1.0, "coeur": .9, "m_fin": 1.0}); hud.voile(0.0, .1); o.eveille(6.0); await attends(2.0)
+	for g in GENERIQUE: await attends(1.2); await hud.carton(g[0], g[1], 3.4)
+	var p: Dictionary = Etat.partie["ville"]; await pense("Renards : %d.  Oies : %d.  Fermier : 1." % [int(Etat.partie["devores"]), int(Etat.partie["oies"])]); await pense("Voitures : %d.  Maisons : %d.  Immeubles : %d." % [int(p.voitures), int(p.maisons), int(p.immeubles)]); await pense("Univers : 1.")
+	o.passe_ombre(7.0); Son.joue("contente", null, -4.0, .8); await attends(1.0); await pense("Dehors, quelqu’un respire au-dessus de toi."); await pense("Tu sais qui c’est, maintenant."); await attends(1.0); Etat.partie["fini"] = int(Etat.partie["fini"]) + 1; Etat.partie["atteint"] = ETAPES.size() - 1; Etat.partie["etape"] = 0; Etat.sauve(); await noir(1.0, 2.0); Son.filtre(0.0); fini = true; tache = {"fin": true}; jeu.fin_atteinte.emit()

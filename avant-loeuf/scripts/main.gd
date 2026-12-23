@@ -13,7 +13,7 @@ func _ready() -> void:
 	splash.chargement(); await get_tree().process_frame; await get_tree().process_frame
 	jeu = load("res://scripts/jeu.gd").new(); jeu.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(jeu); jeu.construit()
 	while not jeu.pret: splash.progres = jeu.progres; await get_tree().process_frame
-	splash.progres = 1.0; jeu.hud.pause.connect(ouvre_pause)
+	splash.progres = 1.0; jeu.hud.pause.connect(ouvre_pause); jeu.fin_atteinte.connect(func(): await titre(); _noir(0.0, 1.5))
 	if not rapide: await splash.toucher
 	splash.ferme(); titre()
 

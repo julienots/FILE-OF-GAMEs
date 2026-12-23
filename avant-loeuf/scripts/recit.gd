@@ -18,7 +18,7 @@ func lance() -> void:
 	j = jeu.joueuse; hud = jeu.hud; vue = jeu.vue
 	if int(Etat.partie["etape"]) >= ETAPES.size(): Etat.partie["etape"] = ETAPES.size() - 1
 	while true:
-		var i := int(Etat.partie["etape"]); Etat.partie["chapitre"] = [1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 4, 4, 4, 4, 5, 6, 6, 6, 7, 7, 8, 8, 8, 8, 9, 9, 10, 10, 10, 10, 11][i]; Etat.partie["atteint"] = maxi(int(Etat.partie["atteint"]), i); cinema(false); hud.jauges = i >= 4; jeu.gloutonne = i >= 13
+		var i := int(Etat.partie["etape"]); Etat.partie["chapitre"] = [1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 4, 4, 4, 4, 5, 6, 6, 6, 7, 7, 8, 8, 8, 8, 9, 9, 10, 10, 10, 10, 11][i]; Etat.partie["atteint"] = maxi(int(Etat.partie["atteint"]), i); cinema(false); hud.jauges = i >= 4 and i < 22; jeu.gloutonne = i >= 13
 		if i >= 9: jeu.parti("Rousse")
 		if i >= 17: Etat.partie["graines"] = maxi(7, int(Etat.partie["graines"])); Etat.partie["devores"] = maxi(4, int(Etat.partie["devores"]))
 		if i > 0: Etat.sauve()

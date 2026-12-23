@@ -31,7 +31,7 @@ func _process(dt: float) -> void:
 		_e = e; _ec = 0.0
 		if e >= fin: _bilan(true); return
 	if OS.has_environment("FIN") and (Time.get_ticks_msec() - t0) / 1000.0 > float(OS.get_environment("FIN")): _bilan(true); return
-	if _ec > (1500.0 if e == 16 else 260.0): print("BLOQUÉ à l'étape %d %s, tache %s, joueuse %s objectif « %s »" % [e, jeu.recit.ETAPES[e], jeu.recit.tache, jeu.joueuse.global_position, jeu.hud._obj.text]); _bilan(false); return
+	if _ec > (1500.0 if e == 16 else (900.0 if e > 21 else 260.0)): print("BLOQUÉ à l'étape %d %s, tache %s, joueuse %s objectif « %s »" % [e, jeu.recit.ETAPES[e], jeu.recit.tache, jeu.joueuse.global_position, jeu.hud._obj.text]); _bilan(false); return
 	var j = jeu.joueuse; var t: Dictionary = jeu.recit.tache; j.commande = Vector2.ZERO; j.course = false; _k -= dt
 	if t.has("oeuf"):
 		_oeuf -= dt
@@ -39,6 +39,16 @@ func _process(dt: float) -> void:
 	if not jeu.hud._choix.is_empty(): jeu.hud.repond(int(t.get("choix", 0)))
 	if j.bloquee: _lache(); return
 	j.saut = false
+	if t.has("fin"): _bilan(true); return
+	if t.has("ville"): _ville(t.ville, dt); return
+	if t.has("globe"):
+		var a = t.globe; var d: Vector3 = a.but.normalized(); if a.u.angle_to(d) < .22: if _k < 0.0: _k = .9; jeu.presse("action"); return
+		var m: Vector3 = (d - a.u * d.dot(a.u)).normalized(); j.commande = Vector2(m.dot(a.f.cross(a.u).normalized()), m.dot(a.f)); return
+	if t.has("astre"):
+		var a = t.astre; if a.but == null: return
+		var d: Vector3 = a.b.inverse() * (a.but - a.pos); var l: float = d.length(); d = d.normalized(); j.commande = Vector2(clampf(d.x * 3.0, -1, 1), clampf(d.y * 3.0, -1, 1)) if d.z < 0.0 else Vector2(signf(d.x), 0); j.saut = l > t.get("r", 0.0) * 2.0 and d.z < -.8
+		if l < t.get("r", 0.0) and _k < 0.0: _k = .7; jeu.presse("action")
+		return
 	if t.has("vole"): j.commande = Vector2(.15, 1); j.saut = fmod(_ec, 1.1) > .12 if j.is_on_floor() or j.velocity.y < .5 or j.souffle > .5 else false; return
 	if t.has("suit"): var w: Vector3 = t.suit - j.global_position; j.commande = Vector2(w.x, -w.z).normalized().rotated(-jeu.vue.lacet) * (1.0 if w.length() > 6.0 else .4); j.saut = w.y > .5; if jeu.a_portee() and _k < 0.0 and _ec > 40.0: _k = 4.0; jeu.presse("action")
 	if t.has("suit"): return
@@ -105,5 +115,11 @@ func _vers(p: Vector3, dt: float, m := 1.0) -> void:
 	_immo = _immo + dt if o.distance_to(_dern) < .02 * j.ech * Engine.time_scale else 0.0; _dern = o
 	if _immo > 1.2: j.commande = j.commande.rotated(1.3 if fmod(_immo, 4.0) < 2.6 else -1.3); j.saut = fmod(_immo, 1.0) < .5
 	else: j.saut = false
+var _g0 := 0.0; var _gt := 0.0
+func _ville(g, dt: float) -> void:
+	var j = jeu.joueuse; if g.but != null: _vers(g.but, dt)
+	if _k < 0.0: _k = .75; jeu.presse("action"); if randf() < .15: jeu.presse("gratte")
+	j.saut = j.saut and not j.en_vol; _gt += dt
+	if _gt > 20.0: _gt = 0.0; print("    %.0f s : %s  taille %.1f  points %.0f/%.0f  vie %.2f  but %s  %s" % [_ec, j.global_position.snappedf(.1), g._taille, g.pts, g.besoin, g.vie, g.but, g.bilan])
 func _bilan(b: bool) -> void:
 	print("%s en %.0f s réelles ; partie %s" % ["RÉUSSI" if b else "ÉCHEC", (Time.get_ticks_msec() - t0) / 1000.0, JSON.stringify(Etat.partie)]); _planche(); set_process(false); get_tree().quit(0 if b else 1)

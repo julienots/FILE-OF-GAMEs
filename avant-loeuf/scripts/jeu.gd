@@ -4,6 +4,7 @@ const Corps := preload("res://scripts/poule_corps.gd")
 signal vide                           # retour au titre demandé
 const Matieres = preload("res://scripts/matieres.gd")
 const COLLEGUES := [["Rousse", "rousse", 1], ["Duchesse", "blanche", 0], ["Griffue", "noire", 2], ["Margot", "sussex", 3], ["Ficelle", "coucou", 4], ["Bulle", "fauve", 5]]
+signal fin_atteinte
 var monde: Node3D
 var ciel: Node3D
 var joueuse: CharacterBody3D

@@ -10,19 +10,38 @@ const COUPS := {
 	"chien_loin": 2, "vache_loin": 2, "cloche_loin": 1, "porte_bois": 2, "bois_brise": 2, "verrou": 2, "pas_homme": 5, "grain_jete": 2, "seau": 2, "siffle": 2, "homme_marmonne": 3, "homme_effroi": 2, "lanterne": 2, "fusil": 1,
 	"coeur": 1, "bec_coquille": 5, "coquille_craque": 4, "coquille_cede": 1,
 	"graine_mange": 1, "mue": 1, "machoire_ouvre": 2, "machoire_claque": 3, "devore": 3, "rugit": 3,
+	# Deuxième partie : le fermier, le vol, la ville, l'armée, la Terre et l'espace.
+	"lampe_casse": 3, "homme_souffle": 2, "homme_appel": 2, "fusil_clic": 1, "chute_corps": 1, "lanterne_tombe": 1, "carreau": 1, "plomb": 2,
+	"grande_aile": 5, "decolle": 1, "atterrit": 3, "oies": 3, "claque_vent": 2,
+	"foule_cri": 4, "cri_homme": 3, "cri_femme": 3, "klaxon": 3, "voiture_froisse": 3, "vitres": 4, "mur_craque": 3, "immeuble_tombe": 4, "gravats": 3, "cloche_folle": 1, "train_siffle": 1,
+	"pas_geant": 4, "engloutit": 4, "rugit_geant": 3, "gloussement_geant": 3, "grandit": 2, "haut_parleur": 2,
+	"coup_feu": 4, "mitrailleuse": 2, "char_tir": 3, "obus_siffle": 2, "explosion": 4, "avion_passe": 2, "chute_appareil": 1,
+	"coquille_terre": 5, "croute_craque": 4, "coquille_ouvre": 1, "jaune_boit": 2, "missile_part": 2, "missile_explose": 3, "astre_avale": 4, "eruption": 2, "soleil_avale": 1, "etoile_eteint": 4, "galaxie_avale": 3, "oeil_ouvre": 1, "pond_univers": 1, "coeur_lent": 1,
+	"etape_taille": 1, "choix": 1,
 	"ui_touche": 2, "ui_retour": 1, "ui_ouvre": 1, "objectif": 1, "chapitre": 1, "splash_pop": 1, "splash_goutte": 1, "splash_reflet": 1}
 ## Boucles : gain propre en dB, à ajouter au volume demandé. Les noms en m_ vont sur le bus Musique.
 const NAPPES := {"a_aube": 0.0, "a_jour": 0.0, "a_soir": 0.0, "a_nuit": 0.0, "a_poulailler": 0.0, "a_foret": 0.0, "a_vent_ble": 0.0, "coeur": 0.0, "dans_oeuf": 0.0, "graine_pulse": 0.0, "souffle_monstre": 0.0,
 	"m_titre": 0.0, "m_ferme": -2.0, "m_nuit": -1.0, "m_renard": 0.0, "m_graine": 0.0, "m_film": 0.0, "m_monstre": 0.0,
+	"a_vol": 0.0, "a_village": 0.0, "a_ville": 0.0, "a_panique": 0.0, "a_ruines": 0.0, "sirene": 0.0, "helico": 0.0, "chars": 0.0, "a_orbite": 0.0, "a_soleil": 0.0, "a_vide": 0.0,
+	"m_fermier": 0.0, "m_envol": 0.0, "m_ville": 0.0, "m_armee": 0.0, "m_terre": 0.0, "m_espace": 0.0, "m_soleil": 0.0, "m_vide": 0.0, "m_fin": 0.0,
 	"pluie": -8.0, "bourrasque": -8.0}  # ces deux-là viennent de kit/son
-const UNE_FOIS := ["m_film"]  ## se joue en entier, sans reprise
-const PRES := ["coeur", "dans_oeuf", "bec_coquille", "coquille_craque", "coquille_cede", "graine_mange"]
+const UNE_FOIS := ["m_film", "m_fin"]  ## se joue en entier, sans reprise
+const PRES := ["coeur", "dans_oeuf", "bec_coquille", "coquille_craque", "coquille_cede", "graine_mange",
+	# Dans le vide, on n'entend que ce qui traverse le corps de la poule.
+	"coquille_terre", "croute_craque", "coquille_ouvre", "jaune_boit", "missile_part", "missile_explose", "astre_avale", "eruption", "soleil_avale", "etoile_eteint", "galaxie_avale", "oeil_ouvre", "pond_univers", "coeur_lent", "a_orbite", "a_soleil", "a_vide", "etape_taille", "choix"]
 ## Distance (m) où un son garde toute sa force : 3 pour une poule, davantage pour ce qui porte loin.
-const PORTEE := {"chant_coq": 9.0, "alerte_ciel": 5.0, "panique": 4.0, "caquet": 4.0, "renard_cri": 7.0, "porte_bois": 6.0, "bois_brise": 6.0, "fusil": 18.0, "homme_effroi": 7.0, "siffle": 6.0, "seau": 4.0, "rugit": 9.0, "machoire_claque": 6.0, "machoire_ouvre": 5.0, "chien_loin": 40.0, "vache_loin": 40.0, "cloche_loin": 60.0}
+const PORTEE := {"chant_coq": 9.0, "alerte_ciel": 5.0, "panique": 4.0, "caquet": 4.0, "renard_cri": 7.0, "porte_bois": 6.0, "bois_brise": 6.0, "fusil": 18.0, "homme_effroi": 7.0, "siffle": 6.0, "seau": 4.0, "rugit": 9.0, "machoire_claque": 6.0, "machoire_ouvre": 5.0, "chien_loin": 40.0, "vache_loin": 40.0, "cloche_loin": 60.0,
+	"lampe_casse": 8.0, "homme_appel": 7.0, "homme_souffle": 3.5, "chute_corps": 5.0, "lanterne_tombe": 6.0, "carreau": 8.0, "plomb": 6.0,
+	"grande_aile": 14.0, "decolle": 14.0, "atterrit": 14.0, "oies": 40.0, "claque_vent": 8.0,
+	"foule_cri": 45.0, "cri_homme": 16.0, "cri_femme": 16.0, "klaxon": 28.0, "voiture_froisse": 30.0, "vitres": 24.0, "mur_craque": 40.0, "immeuble_tombe": 90.0, "gravats": 30.0, "cloche_folle": 90.0, "train_siffle": 110.0,
+	"pas_geant": 80.0, "engloutit": 45.0, "rugit_geant": 120.0, "gloussement_geant": 90.0, "grandit": 50.0, "haut_parleur": 50.0,
+	"coup_feu": 45.0, "mitrailleuse": 55.0, "char_tir": 90.0, "obus_siffle": 35.0, "explosion": 90.0, "avion_passe": 90.0, "chute_appareil": 100.0,
+	"coquille_terre": 200.0, "croute_craque": 200.0, "jaune_boit": 200.0, "missile_part": 120.0, "missile_explose": 150.0, "astre_avale": 200.0, "eruption": 200.0, "etoile_eteint": 200.0, "galaxie_avale": 200.0}
 ## Justesse : ces sons-là ne varient pas de hauteur.
-const JUSTES := ["objectif", "chapitre", "splash_pop", "splash_goutte", "splash_reflet", "siffle", "coquille_cede", "graine_mange", "mue", "cloche_loin"]
-const N3 := 20
-const N2 := 8
+const JUSTES := ["objectif", "chapitre", "splash_pop", "splash_goutte", "splash_reflet", "siffle", "coquille_cede", "graine_mange", "mue", "cloche_loin",
+	"coquille_ouvre", "soleil_avale", "etoile_eteint", "galaxie_avale", "oeil_ouvre", "pond_univers", "etape_taille", "choix", "cloche_folle", "train_siffle"]
+const N3 := 32  ## une voix au repos ne coûte rien ; une ville qui tombe en demande beaucoup
+const N2 := 14
 var _v3: Array[AudioStreamPlayer3D] = []
 var _v2: Array[AudioStreamPlayer] = []
 var _s := {}        ## chemin : flux, ou null
