@@ -49,6 +49,7 @@ var trace := false
 var _fil_t := 0
 var _part := 0.0               # charge portée / force
 var _tour := 0.0
+var _nbe := 0.0
 var lev: Levitation            # rue en lévitation
 var _champ := 0.0
 var _eau_t := 0.0
@@ -62,7 +63,7 @@ func _ready() -> void:
 	habiller(modele); cam = Camera3D.new(); cam.far = 2400; cam.near = 0.12; cam.fov = fov; cam.top_level = true; add_child(cam)
 	var f := Objets.foule("eclat", [], [], 0, false); f.top_level = true; f.custom_aabb = AABB(Vector3.ONE * -4000, Vector3.ONE * 8000); add_child(f); _mm = f.multimesh; _mm.instance_count = 40
 	var g := Objets.foule("eclat", [], [], 0, false); g.top_level = true; g.custom_aabb = AABB(Vector3.ONE * -4000, Vector3.ONE * 8000); add_child(g); _plaques = g.multimesh; _plaques.instance_count = 14; _plaques.visible_instance_count = 0
-	var h := Objets.foule("eclat", [], [], 0, false); h.top_level = true; h.custom_aabb = AABB(Vector3.ONE * -4000, Vector3.ONE * 8000); add_child(h); _debris = h.multimesh; _debris.instance_count = 150; _debris.visible_instance_count = 0
+	var h := Objets.foule("eclat", [], [], 0, false); h.top_level = true; h.custom_aabb = AABB(Vector3.ONE * -4000, Vector3.ONE * 8000); add_child(h); _debris = h.multimesh; _debris.instance_count = 150; _debris.visible_instance_count = 0; var ma := StandardMaterial3D.new(); ma.albedo_color = Color(0.50, 0.52, 0.56); ma.metallic = 0.55; ma.roughness = 0.38; for q in [f, g, h]: q.material_override = ma
 	for m in [_mm, _plaques, _debris]: for i in m.instance_count: m.set_instance_custom_data(i, Color(0.5, 0.5, 0.5)); m.set_instance_color(i, Color.WHITE)
 	_dome = MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 2.2; s.height = 4.4; s.radial_segments = 40; s.rings = 20; _dome.mesh = s; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/bouclier.gdshader"); _dome.material_override = sm; _dome.position.y = 1.0; _dome.visible = false; _dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_dome)
 	pv = Etat.vie_max(); flux = Etat.flux_max()
@@ -313,7 +314,7 @@ func lancer_tempete() -> void:
 	lev = Levitation.new(); Jeu.moi.scene.add_child(lev); if not vol: decoller()
 	velocity.y = 6; FX.distord(centre(), 40, 1.2); p._an = ""; tempete = 9.0; Son.joue("onde", 0, 0.6); Son.joue("tonnerre", 0); FX.secouer(0.6); Etat.vibrer(150)
 func _souffle(dt: float) -> void:
-	var av := tempete; tempete -= dt; var R := 17.0; var j := Jeu.moi; j.monde.orage = move_toward(j.monde.orage, 1.0, dt * 0.8); Son.boucle("b_tempete", 0.9); FX.secouer(0.16)
+	var av := tempete; tempete -= dt; var R := 17.0; var j := Jeu.moi; j.monde.orage = move_toward(j.monde.orage, 0.62, dt * 0.6); Son.boucle("b_tempete", 0.9); FX.secouer(0.16)
 	if int(av * 4) != int(tempete * 4):
 		for c in j.proches(centre(), R): c.blesser(13 * Etat.degats(), (c.centre() - centre()).cross(Vector3.UP).normalized() * -1 + Vector3.UP * 0.4, "tempete"); FX.gerbe("etincelles", c.centre(), 0.7)
 		if randf() < 0.5: var a := randf() * TAU; var q := centre() + Vector3(cos(a), 0, sin(a)) * R; FX.gerbe("poussiere", j.monde.sol(q), 1.6)
@@ -374,17 +375,18 @@ func relever(pos: Vector3) -> void: global_position = pos; velocity = Vector3.ZE
 func _process(dt: float) -> void:
 	_ang += dt; var c := centre(); _taper = maxf(0, _taper - dt * 3)
 	# Éclats en orbite
-	var n := 0 if modele == "evade" and Etat.xp < 20 else mini(16, 5 + Etat.niveau); if not visible or sans_eclats: n = 0
+	var n := 0 if modele == "evade" and Etat.xp < 20 else mini(16, 5 + Etat.niveau); if not visible or sans_eclats or not (tient_eclats or (cible and is_instance_valid(cible)) or bouclier > 0.3): n = 0
+	_nbe = move_toward(_nbe, n, dt * 22); n = int(_nbe)
 	for i in n:
 		var a := i * 2.39996 + _ang * (0.9 + (i % 3) * 0.25); var r := 0.95 + (i % 5) * 0.13; var y := sin(i * 1.7 + _ang * 0.8) * 0.55 - 0.15; var o := c + Vector3(cos(a) * r, y - 0.1, sin(a) * r); _mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(_ang + i, a, i)).scaled(Vector3.ONE * (0.20 + 0.06 * (i % 4))), o))
 	_mm.visible_instance_count = n
 	if bouclier > 0.02:
-		_dome.visible = true; _dome.material_override.set_shader_parameter("k", bouclier); _dome.material_override.set_shader_parameter("choc", _taper); var f := avant(); var b := Basis.looking_at(f, Vector3.UP); _plaques.visible_instance_count = 14
-		for i in 14: var u := (i + 0.5) / 14.0; var ph := i * 2.39996 + _ang * 1.3; var th := acos(1.0 - u * 0.95); var d := b * Vector3(sin(th) * cos(ph), sin(th) * sin(ph), -cos(th)); _plaques.set_instance_transform(i, Transform3D(Basis.looking_at(d.cross(b.y if absf(d.dot(b.y)) < 0.9 else b.x).rotated(d, 0.5 + 0.25 * sin(_ang + i)), d) * Basis.from_scale(Vector3(1.9, 1.5, 0.8) * bouclier), c + d * lerpf(0.8, 1.75, bouclier)))
+		_dome.visible = true; _dome.material_override.set_shader_parameter("k", bouclier); _dome.material_override.set_shader_parameter("choc", _taper); var f := avant(); var b := Basis.looking_at(f, Vector3.UP); _plaques.visible_instance_count = 9
+		for i in 9: var u := (i + 0.5) / 9.0; var ph := i * 2.39996 + _ang * 1.3; var th := acos(1.0 - u * 0.95); var d := b * Vector3(sin(th) * cos(ph), sin(th) * sin(ph), -cos(th)); _plaques.set_instance_transform(i, Transform3D(Basis.looking_at(d.cross(b.y if absf(d.dot(b.y)) < 0.9 else b.x).rotated(d, 0.5 + 0.25 * sin(_ang + i)), d) * Basis.from_scale(Vector3(0.62, 0.5, 0.34) * bouclier), c + d * lerpf(0.8, 2.25, bouclier)))
 	else: _dome.visible = false; _plaques.visible_instance_count = 0
 	if tempete > 0 or _debris.visible_instance_count > 0:
 		var k := smoothstep(0, 1.5, 9.0 - tempete) * smoothstep(0, 1.2, tempete); _debris.visible_instance_count = 150 if tempete > 0 else 0
-		if tempete > 0: for i in 150: var h := fmod(i * 0.137 + _ang * 0.12 * (1 + i % 3), 1.0); var a := i * 2.4 + _ang * (2.6 - h * 0.9); var r := (5.0 + 13.0 * pow(h, 0.7) + (i % 7) * 0.5) * (0.4 + 0.6 * k); var o := global_position + Vector3(cos(a) * r, h * 26 - 0.5, sin(a) * r); _debris.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(_ang * 4 + i, a, i)).scaled(Vector3.ONE * (1.2 + (i % 5) * 0.9) * k), o))
+		if tempete > 0: for i in 150: var h := fmod(i * 0.137 + _ang * 0.12 * (1 + i % 3), 1.0); var a := i * 2.4 + _ang * (2.6 - h * 0.9); var r := (5.0 + 13.0 * pow(h, 0.7) + (i % 7) * 0.5) * (0.4 + 0.6 * k); var o := global_position + Vector3(cos(a) * r, h * 26 - 0.5, sin(a) * r); _debris.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(_ang * 4 + i, a, i)).scaled(Vector3.ONE * (0.45 + (i % 5) * 0.32) * k), o))
 	if tempete <= 0 and Jeu.moi.monde.orage > 0 and not Jeu.moi.orage_force: Jeu.moi.monde.orage = move_toward(Jeu.moi.monde.orage, 0, dt * 0.2)
 	main_cam += dt; if suivi: _suivre_boss(dt); _camera(dt)
 ## Caméra assistée : sans geste du joueur, elle revient doucement sur le héros affronté ou la cible.

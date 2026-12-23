@@ -9,13 +9,14 @@ static func mesh(n: String) -> Mesh:
 		var l := s.find_children("*", "MeshInstance3D", true, false)
 		_m[n] = (l[0] if not l.is_empty() else s).mesh; s.free()
 	return _m[n]
-static func mat(c := Color(0.5, 0.5, 0.5)) -> ShaderMaterial:
-	var k := c.to_html()
+const STYLE := {"halle": 1, "baraque": 2, "maison": 2, "navire": 3, "grue": 3, "cuve": 3, "wagon": 3, "loco": 3, "cheminee": 4, "relais": 3, "mirador": 2}
+static func mat(c := Color(0.5, 0.5, 0.5), n := "") -> ShaderMaterial:
+	var st: int = STYLE.get(n, 0); var k := c.to_html() + str(st)
 	if not _mat.has(k):
-		var m := ShaderMaterial.new(); m.shader = load("res://shaders/objet.gdshader"); m.set_shader_parameter("peinture", c); _mat[k] = m
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/objet.gdshader"); m.set_shader_parameter("peinture", c); m.set_shader_parameter("style", st); m.set_shader_parameter("bruit", load("res://tex/clouds.png")); _mat[k] = m
 	return _mat[k]
 static func noeud(n: String, c := Color(0.5, 0.5, 0.5), loin := 0.0) -> MeshInstance3D:
-	var o := MeshInstance3D.new(); o.mesh = mesh(n); o.material_override = mat(c); o.name = n
+	var o := MeshInstance3D.new(); o.mesh = mesh(n); o.material_override = mat(c, n); o.name = n
 	if loin > 0: o.visibility_range_end = loin
 	return o
 static func foule(n: String, xf: Array, cols: Array = [], loin := 0.0, ombre := true) -> MultiMeshInstance3D:

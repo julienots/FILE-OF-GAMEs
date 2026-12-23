@@ -41,6 +41,18 @@ lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=1
 environment/defaults/default_clear_color=Color(0.01, 0.012, 0.018, 1)
 
 [shader_globals]
+ciel_mix={
+"type": "vec4",
+"value": Vector4(1, 0, 0, 0)
+}
+ciel_ho={
+"type": "color",
+"value": Color(0.62, 0.74, 0.84, 1)
+}
+souffle={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 champ={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

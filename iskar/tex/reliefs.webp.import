@@ -1,0 +1,30 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://cb23j62vdw8hs"
+path.s3tc="res://.godot/imported/reliefs.webp-42de4b2d3b3d706a26b4dab94c329ad6.s3tc.ctexarray"
+path.etc2="res://.godot/imported/reliefs.webp-42de4b2d3b3d706a26b4dab94c329ad6.etc2.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://tex/reliefs.webp"
+dest_files=["res://.godot/imported/reliefs.webp-42de4b2d3b3d706a26b4dab94c329ad6.s3tc.ctexarray", "res://.godot/imported/reliefs.webp-42de4b2d3b3d706a26b4dab94c329ad6.etc2.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=1
+slices/vertical=12

@@ -15,6 +15,8 @@ var tex_relief: ImageTexture
 var soleil: DirectionalLight3D
 var env: Environment
 var ciel: ShaderMaterial
+var dome: MeshInstance3D
+var herbe: MultiMeshInstance3D
 var heure := 9.5
 var fige := false
 var orage := 0.0
@@ -39,26 +41,33 @@ func region_de(p: Vector3) -> String:
 	return ""
 
 func _ciel() -> void:
-	env = Environment.new(); var s := Sky.new(); ciel = ShaderMaterial.new(); ciel.shader = load("res://shaders/ciel.gdshader"); ciel.set_shader_parameter("nuages", load("res://tex/clouds.png")); s.sky_material = ciel; s.radiance_size = Sky.RADIANCE_SIZE_64; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
-	env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 5.0; env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_sky_affect = 0.12; env.fog_aerial_perspective = 0.0
-	env.glow_enabled = true; env.glow_intensity = 0.5; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.0; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE; env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 1.08
+	env = Environment.new(); var s := Sky.new(); ciel = ShaderMaterial.new(); ciel.shader = load("res://shaders/ciel.gdshader"); _photos(ciel); s.sky_material = ciel; s.radiance_size = Sky.RADIANCE_SIZE_64; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	env.background_mode = Environment.BG_COLOR; env.sky = s; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; exterieur()
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.12; env.tonemap_white = 6.0; env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_sky_affect = 0.0
+	env.glow_enabled = true; env.glow_intensity = 0.55; env.glow_bloom = 0.03; env.glow_hdr_threshold = 1.15; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE; env.adjustment_enabled = true; env.adjustment_contrast = 1.07; env.adjustment_saturation = 1.22
 	var w := WorldEnvironment.new(); w.environment = env; add_child(w)
+	dome = MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 2100; sp.height = 4200; sp.radial_segments = 48; sp.rings = 24; dome.mesh = sp; var md := ShaderMaterial.new(); md.shader = load("res://shaders/dome.gdshader"); md.render_priority = -100; _photos(md); md.set_shader_parameter("nuages", load("res://tex/clouds.png")); dome.material_override = md; dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; dome.custom_aabb = AABB(Vector3.ONE * -9000, Vector3.ONE * 18000); add_child(dome)
 	soleil = DirectionalLight3D.new(); soleil.shadow_enabled = true; soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; soleil.directional_shadow_max_distance = 130.0; soleil.directional_shadow_split_1 = 0.22; soleil.shadow_bias = 0.04; soleil.shadow_normal_bias = 1.4; soleil.directional_shadow_blend_splits = false; add_child(soleil)
+func _photos(m: ShaderMaterial) -> void: for k in ["jour", "soir", "voile"]: m.set_shader_parameter("photo_" + k, load("res://tex/ciel_%s.webp" % k))
+## Lumière du ciel (dehors) ou lumière plate d'une pièce fermée (dedans).
+func exterieur() -> void:
+	env.background_mode = Environment.BG_COLOR; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_sky_contribution = 1.0; env.fog_enabled = true; if dome: dome.visible = true
+	if soleil: soleil.visible = true; regler(0, true)
+func interieur(c: Color, e: float, fond := Color(0.004, 0.004, 0.006)) -> void: env.background_mode = Environment.BG_COLOR; env.background_color = fond; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = c; env.ambient_light_energy = e; env.fog_enabled = false; dome.visible = false; soleil.visible = false
 
 func regler(dt: float, force := false) -> void:
 	if not fige: heure = fposmod(heure + dt * 24.0 / 1100.0, 24.0)
+	var a := (heure - 6.0) / 12.0 * PI; var d := Vector3(cos(a) * 0.75, sin(a), 0.42).normalized(); RenderingServer.global_shader_parameter_set("soleil", d)
 	_maj -= dt
 	if _maj > 0 and not force: return
-	_maj = 1.5
-	var a := (heure - 6.0) / 12.0 * PI; var d := Vector3(cos(a) * 0.75, sin(a), 0.42).normalized(); var j := smoothstep(-0.10, 0.22, d.y); var rouge := smoothstep(0.42, 0.04, d.y) * smoothstep(-0.16, 0.02, d.y)
-	var zen := Color(0.030, 0.042, 0.085).lerp(Color(0.10, 0.25, 0.56), j).lerp(Color(0.16, 0.15, 0.34), rouge * 0.6); var hor := Color(0.085, 0.105, 0.165).lerp(Color(0.58, 0.69, 0.80), j).lerp(Color(0.86, 0.50, 0.33), rouge * 0.62)
-	zen = zen.lerp(Color(0.05, 0.055, 0.065), orage * 0.85); hor = hor.lerp(Color(0.16, 0.17, 0.19), orage * 0.8)
-	ciel.set_shader_parameter("dir", d); ciel.set_shader_parameter("jour", j); ciel.set_shader_parameter("zen", zen); ciel.set_shader_parameter("hor", hor); ciel.set_shader_parameter("orage", orage)
-	var l := d if d.y > 0.03 else Vector3(-0.45, 0.62, -0.45).normalized()
-	soleil.look_at_from_position(l * 10, Vector3.ZERO, Vector3.UP); soleil.light_color = Color(1.0, 0.95, 0.86).lerp(Color(1.0, 0.55, 0.28), rouge) if d.y > 0.03 else Color(0.66, 0.74, 1.0); soleil.light_energy = (1.45 * smoothstep(0.03, 0.25, d.y) + 0.25 if d.y > 0.03 else 0.34) * (1.0 - 0.6 * orage)
-	env.ambient_light_color = Color(0.50, 0.57, 0.74).lerp(Color(0.66, 0.71, 0.79), j).lerp(Color(0.72, 0.66, 0.70), rouge * 0.6); env.ambient_light_energy = lerpf(1.15, 0.62, j) + rouge * 0.55; env.fog_light_color = hor.lerp(zen, 0.35 + rouge * 0.2) * 0.9; env.fog_density = lerpf(0.0010, 0.00062, j) + orage * 0.0022; env.fog_light_energy = 1.0
-	RenderingServer.global_shader_parameter_set("nuit", 1.0 - smoothstep(-0.02, 0.2, d.y) * (1.0 - orage * 0.5)); RenderingServer.global_shader_parameter_set("soleil", d); RenderingServer.global_shader_parameter_set("teinte_ciel", hor.lerp(zen, 0.45))
+	_maj = 0.5; var y := d.y; var jr := smoothstep(0.12, 0.38, y); var so := smoothstep(-0.16, -0.02, y) * (1.0 - smoothstep(0.08, 0.24, y)); if d.x > 0: so *= 0.5
+	var vo := clampf(1.0 - jr - so, 0, 1) * smoothstep(-0.17, 0.02, y); var nu := 1.0 - minf(1.0, jr + so + vo); var cl := 1.0 - 0.72 * orage
+	var ho := (Color(0.66, 0.78, 0.87) * jr + Color(0.98, 0.60, 0.40) * so * 0.9 + Color(0.60, 0.62, 0.62) * vo + Color(0.030, 0.040, 0.070) * nu); ho = ho.lerp(Color(0.20, 0.22, 0.25) * (1.0 - nu * 0.8), orage * 0.9); ho.a = 1
+	RenderingServer.global_shader_parameter_set("ciel_mix", Vector4(jr, so, vo, orage)); RenderingServer.global_shader_parameter_set("ciel_ho", ho.linear_to_srgb())
+	var l := d if y > 0.03 else Vector3(-0.45, 0.62, -0.45).normalized(); soleil.look_at_from_position(l * 10, Vector3.ZERO, Vector3.UP)
+	soleil.light_color = Color(1.0, 0.955, 0.88).lerp(Color(1.0, 0.58, 0.30), 1.0 - smoothstep(0.05, 0.42, y)) if y > 0.03 else Color(0.62, 0.74, 1.0); soleil.light_energy = (2.05 * smoothstep(0.03, 0.34, y) + 0.30 if y > 0.03 else 0.42) * (1.0 - 0.72 * orage)
+	env.ambient_light_energy = (1.30 * jr + 1.15 * so + 1.1 * vo + 1.55 * nu) * lerpf(1.0, 0.85, orage); env.fog_light_color = ho.linear_to_srgb(); env.fog_density = 0.00042 * jr + 0.0010 * so + 0.0010 * vo + 0.0010 * nu + orage * 0.0016; env.fog_light_energy = 0.92; env.fog_sun_scatter = 0.12 * (1.0 - nu)
+	RenderingServer.global_shader_parameter_set("nuit", 1.0 - smoothstep(-0.02, 0.2, y) * (1.0 - orage * 0.4)); RenderingServer.global_shader_parameter_set("teinte_ciel", (ho * cl).linear_to_srgb())
 
 func _grille(q: int, t: float, jupe: float) -> ArrayMesh:
 	var v := PackedVector3Array(); var ix := PackedInt32Array(); var k := q + 3
@@ -69,8 +78,10 @@ func _grille(q: int, t: float, jupe: float) -> ArrayMesh:
 	for j in k - 1:
 		for i in k - 1: var a := j * k + i; ix.append_array([a, a + 1, a + k + 1, a, a + k + 1, a + k])
 	var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = v; ar[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar); return m
+func _matiere(n: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % n); m.set_shader_parameter("matieres", load("res://tex/matieres.webp")); m.set_shader_parameter("reliefs", load("res://tex/reliefs.webp")); m.set_shader_parameter("bruit", load("res://tex/clouds.png")); return m
 func _terrain() -> void:
-	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/terrain.gdshader"); mat.set_shader_parameter("relief", tex_relief); mat.set_shader_parameter("biomes", load("res://tex/biomes.png")); mat.set_shader_parameter("herbe", load("res://tex/grass_detail.png")); mat.set_shader_parameter("roche", load("res://tex/rock_detail.png"))
+	var mat := _matiere("terrain"); mat.set_shader_parameter("relief", tex_relief); mat.set_shader_parameter("biomes", load("res://tex/biomes.png"))
 	var fin := _grille(32, 128.0, 3.0); var loin := _grille(8, 128.0, 9.0)
 	for j in 16:
 		for i in 16:
@@ -102,7 +113,7 @@ func _ville() -> void:
 			var c := Vector2((i + 0.5) * 80, (j + 0.5) * 80); var d := c.length()
 			if d > 325 or (i in [-1, 0] and j in [-1, 0]) or c == TOUR: continue
 			if (i * 7 + j * 13) % 11 == 0 and d > 100:
-				for k in 16: arb.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.55, 0.9)), sol(Vector3(c.x + r.randf_range(-26, 26), 0, c.y + r.randf_range(-26, 26)))))
+				for k in 16: arb.append([Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.75, 1.15)), sol(Vector3(c.x + r.randf_range(-26, 26), 0, c.y + r.randf_range(-26, 26)))), 3 + r.randi() % 2, _vert(r)])
 				_bat(11, c.x, c.y, 0.0) if r.randf() < 0.3 else null; continue
 			if d < 175:
 				var g: int = [0, 1, 3, 12, 10, 9, 2][r.randi() % 7]
@@ -121,17 +132,37 @@ func _ville() -> void:
 					var q := Vector2(absf(fposmod(v.x + 40, 80) - 40), absf(fposmod(v.y + 40, 80) - 40))
 					if maxf(q.x, q.y) < 13 or minf(q.x, q.y) < 7.5: continue
 					var vert: bool = q.x < q.y; lamp.append(Transform3D(Basis(Vector3.UP, (-PI / 2 if v.x > i * 80 else PI / 2) * -1.0 if vert else (0.0 if v.y > i * 80 else PI)), sol(Vector3(v.x, 0, v.y))))
-	for k in 24: var a := TAU * k / 24; arb.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * 0.6), sol(Vector3(cos(a) * 66, 0, sin(a) * 66))))
+	for k in 24: var a := TAU * k / 24; arb.append([Transform3D(Basis(Vector3.UP, a * 7).scaled(Vector3.ONE * 0.72), sol(Vector3(cos(a) * 66, 0, sin(a) * 66))), 3 + k % 2, _vert(r)])
+	_mobilier(r, arb)
 	var fl := Objets.foule("lampadaire", lamp, [], 260.0, true); add_child(fl); for k in lamp.size(): _metal("lampadaire", lamp[k], [], fl.multimesh, k)
-	add_child(Objets.foule("sapin", arb, [Color(0.075, 0.12, 0.045), Color(0.10, 0.13, 0.05)], 520.0))
+	Arbres.planter(self, arb)
 	# Un MultiMesh par genre et par quartier
-	var par := {}; var fm := ShaderMaterial.new(); fm.shader = load("res://shaders/facade.gdshader")
+	var par := {}; var fm := _matiere("facade"); _photos(fm); fm.set_shader_parameter("enseignes", load("res://tex/enseignes.png"))
 	for b in batiments: var k := "%d_%d_%d" % [b["g"], signf(b["pos"].x), signf(b["pos"].z)]; par.get_or_add(k, []).append(b)
 	for k in par:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true; mm.mesh = _bmesh[par[k][0]["g"]][0]; mm.instance_count = par[k].size(); var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = fm; add_child(o)
 		for i in par[k].size():
 			var b: Dictionary = par[k][i]; b["mm"] = mm; b["i"] = i; b["xf"] = Transform3D(Basis(Vector3.UP, b["rot"]) * Basis.from_scale(Vector3(1, b["sy"], 1)), b["pos"]); mm.set_instance_transform(i, b["xf"]); mm.set_instance_custom_data(i, b["cd"]); mm.set_instance_color(i, Color.WHITE)
 			b["corps"] = bloc(b["pos"] + Vector3(0, b["h"] / 2, 0), Vector3(b["l"], b["h"], b["p"]), b["rot"]); b["corps"].set_meta("bat", b)
+func _vert(r: RandomNumberGenerator) -> Color: return Color(0.5, 0.5, 0.5).lerp(Color(0.66, 0.55, 0.36), r.randf() * 0.5) * r.randf_range(0.85, 1.2)
+## Rue vivante : voitures garées, feux, bancs, corbeilles, bornes, kiosques, alignements d'arbres ; tout métal se prend.
+func _mobilier(r: RandomNumberGenerator, arb: Array) -> void:
+	var lots := {"banc": [], "poubelle": [], "borne": [], "feu_rouge": [], "kiosque": []}; var pe := [Color(0.42, 0.44, 0.47), Color(0.07, 0.075, 0.085), Color(0.62, 0.62, 0.60), Color(0.30, 0.045, 0.04), Color(0.05, 0.10, 0.20), Color(0.12, 0.16, 0.13), Color(0.36, 0.30, 0.22), Color(0.20, 0.21, 0.23)]
+	for i in range(-4, 5):
+		for vert in [true, false]:
+			for s: int in [-1, 1]:
+				var u := -330.0
+				while u < 330:
+					u += 3.3; var f := absf(fposmod(u + 40, 80) - 40); var v := Vector2(i * 80 + s * 5.9, u) if vert else Vector2(u, i * 80 + s * 5.9); if v.length() > 335 or v.length() < 84 or f < 12: continue
+					var q := posmod(int(roundf(u / 3.3)), 1000); var rot := (0.0 if s > 0 else PI) if vert else (PI / 2 if s > 0 else -PI / 2); var o := Vector2(s, 0) if vert else Vector2(0, s)
+					if q % 2 == 0 and r.randf() < 0.17 and v.distance_to(TOUR) > 30: engin_fixe("voiture" if r.randf() < 0.93 else "camion", v.x, v.y, rot + r.randf_range(-0.03, 0.03), 1.0, pe[r.randi() % pe.size()], 125)
+					var t := v + o * 3.7; if absf(fposmod(u, 36) - 18) < 3.0: continue # lampadaire
+					if q % 4 == 0 and r.randf() < 0.55: arb.append([Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.52, 0.66, 0.52) * r.randf_range(0.85, 1.1)), sol(Vector3(t.x, 0, t.y))), 3 + r.randi() % 2, _vert(r)]); continue
+					var k := r.randf(); var n := "banc" if k < 0.05 else ("poubelle" if k < 0.10 else ("borne" if k < 0.125 else ("kiosque" if k < 0.135 else ""))); if n != "": var w := v + o * (3.2 if n != "kiosque" else 4.6); lots[n].append(Transform3D(Basis(Vector3.UP, rot - PI / 2), sol(Vector3(w.x, 0, w.y))))
+		for j in range(-4, 5):
+			var c := Vector2(i, j) * 80; if c.length() < 84 or c.length() > 335: continue
+			lots["feu_rouge"].append(Transform3D(Basis(Vector3.UP, PI / 2), sol(Vector3(c.x + 8.0, 0, c.y + 8.0)))); lots["feu_rouge"].append(Transform3D(Basis(Vector3.UP, -PI / 2), sol(Vector3(c.x - 8.0, 0, c.y - 8.0))))
+	for n in lots: var fl := Objets.foule(n, lots[n], [], 150.0, true); add_child(fl); for k in lots[n].size(): var t: Vector3 = Engin.T[n]["b"]; var x: Transform3D = lots[n][k]; _metal(n, x, [bloc(x.origin + Vector3(0, t.y / 2, 0), t if n != "feu_rouge" else Vector3(0.3, 5.4, 0.3), x.basis.get_euler().y)], fl.multimesh, k)
 func bloc(c: Vector3, t: Vector3, rot := 0.0) -> StaticBody3D:
 	var s := StaticBody3D.new(); var f := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = t; f.shape = x; s.add_child(f); s.position = c; s.rotation.y = rot; s.collision_layer = 1; add_child(s); return s
 
@@ -149,7 +180,8 @@ func restaurer(sans_tour: bool) -> void:
 			b["chute"] = -1.0; b["pv"] = 220.0 + b["h"] * 9.0; b["cd"].b = 0.0; b["mm"].set_instance_custom_data(b["i"], b["cd"]); b["mm"].set_instance_transform(b["i"], b["xf"])
 		if sans_tour and b["g"] == 13: b["chute"] = 99.0; b["corps"].queue_free(); b["mm"].set_instance_transform(b["i"], Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -80, 0)))
 func _process(dt: float) -> void:
-	regler(dt); _repousse()
+	regler(dt); _repousse(); var c := get_viewport().get_camera_3d()
+	if c: dome.global_position = Vector3(c.global_position.x, 0, c.global_position.z); herbe.material_override.set_shader_parameter("centre", c.global_position - c.global_basis.z * 14.0); herbe.visible = c.global_position.y < h(c.global_position.x, c.global_position.z) + 45 and c.global_position.y > -50
 	for b in batiments:
 		if b["chute"] >= 0 and b["chute"] < 6.0:
 			b["chute"] += dt; var t: float = b["chute"]; var k := minf(1.0, t * t / 14.0); var x: Transform3D = b["xf"]; x.basis = Basis(Vector3(1, 0, 0.4).normalized(), k * 0.3) * x.basis; x.origin += Vector3(sin(t * 31) * 0.25, -(b["h"] + 2) * k, cos(t * 27) * 0.25)
@@ -222,7 +254,7 @@ func biome_route(x: float, z: float) -> float:
 	return _bio.get_pixel(clampi(int((x + DEMI) / PAS), 0, 512), clampi(int((z + DEMI) / PAS), 0, 512)).a * 32.0
 const VILLAGE := [[-262, -780, 0.2], [-262, -764, -0.1], [-262, -746, 0.05], [-240, -782, PI], [-239, -765, PI + 0.15], [-240, -748, PI - 0.1], [-276, -772, 1.6], [-226, -774, 1.5]]
 func _nature() -> void:
-	var r := RandomNumberGenerator.new(); r.seed = 9; var lots := {}; var img: Image = (load("res://tex/biomes.png") as Texture2D).get_image()
+	var r := RandomNumberGenerator.new(); r.seed = 9; var l := []; var img: Image = (load("res://tex/biomes.png") as Texture2D).get_image()
 	if img.is_compressed(): img.decompress()
 	var n := 0; var essais := 0
 	while n < 2600 and essais < 14000:
@@ -231,5 +263,6 @@ func _nature() -> void:
 		if c.b > 0.02 or c.g > 0.2 or c.a < 0.30 or normale(x, z).y < 0.80: continue
 		if sin(x * 0.017) + sin(z * 0.021 + 1.3) + sin((x + z) * 0.011) < -0.1: continue
 		if Vector2(x + 520, z + 560).length() < 100 or Vector2(x + 250, z + 762).length() < 50 : continue
-		var s := r.randf_range(0.7, 1.5); lots.get_or_add(Vector2i(int(floor(x / 240)), int(floor(z / 240))), []).append([Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * r.randf_range(0.9, 1.3), s)), Vector3(x, y - 0.3, z)), Color(0.055, 0.095, 0.045).lerp(Color(0.55, 0.62, 0.68), c.r * 0.55) * r.randf_range(0.8, 1.25)]); n += 1
-	for k in lots: add_child(Objets.foule("sapin", lots[k].map(func(q): return q[0]), lots[k].map(func(q): return q[1]), 620.0, false))
+		var s := r.randf_range(0.62, 1.12); var fe: bool = c.r < 0.1 and y < 60 and sin(x * 0.009 + 2.0) + sin(z * 0.012) > 0.35 and r.randf() < 0.8
+		var te := (_vert(r) if fe else Color(0.5, 0.5, 0.5) * r.randf_range(0.75, 1.25)).lerp(Color(1.5, 1.7, 1.9), c.r * 0.35); l.append([Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * r.randf_range(0.9, 1.15), s)), Vector3(x, y - 0.2, z)), (3 + r.randi() % 2) if fe else r.randi() % 3, te]); n += 1
+	Arbres.planter(self, l); herbe = Arbres.herbe(tex_relief); add_child(herbe)

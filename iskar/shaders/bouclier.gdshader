@@ -6,5 +6,5 @@ void vertex(){ op = VERTEX; }
 void fragment(){
 	float f = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.6); vec3 n = normalize(op); float l = abs(sin(n.y * 13.0 + sin(atan(n.z, n.x) * 4.0 + TIME) * 0.8 - TIME * 2.4)); float li = smoothstep(0.93, 1.0, l) * 0.30;
 	float d = distance(n, normalize(impact)); float r = choc * smoothstep(0.12, 0.0, abs(d - (1.0 - choc) * 0.9)) * 2.0;
-	float a = (f * 0.55 + li * (0.3 + f) + r) * k; ALBEDO = mix(vec3(1.0, 0.42, 0.12), vec3(1.0, 0.85, 0.65), r) * a; ALPHA = clamp(a, 0.0, 1.0);
+	float a = (pow(f, 1.6) * 0.30 + li * (0.10 + f) * 0.45 + r * 0.45) * k; ALBEDO = mix(vec3(0.80, 0.72, 0.66), vec3(1.0, 0.72, 0.45), clamp(r + f * 0.4, 0.0, 1.0)) * a; ALPHA = clamp(a, 0.0, 1.0);
 }

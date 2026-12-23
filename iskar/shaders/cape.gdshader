@@ -14,5 +14,5 @@ void fragment(){
 	vec3 c = (FRONT_FACING ? dehors.rgb : dedans.rgb) * (0.65 + 0.35 * mix(0.5, fil, d) + 0.35 * us); float m = 0.0; float r = 0.88 - 0.12 * us;
 	if (FRONT_FACING) { c = mix(c, vec3(0.32, 0.33, 0.36), ac * 0.35 * d); m = ac * 0.6 * d; r -= ac * 0.3 * d; }
 	float g = smoothstep(0.034, 0.030, bd) * smoothstep(0.016, 0.019, bd); c = mix(c, ourlet.rgb * (0.7 + 0.5 * us), g); m = mix(m, 0.9, g); r = mix(r, 0.35 + 0.3 * us, g);
-	c *= mix(0.55, 1.0, smoothstep(0.0, 0.16, u.y)); ALBEDO = c; METALLIC = m; ROUGHNESS = r; SPECULAR = 0.35; if (!FRONT_FACING) NORMAL = -NORMAL; BACKLIGHT = dedans.rgb * 0.18;
+	c *= mix(0.55, 1.0, smoothstep(0.0, 0.16, u.y)); ALBEDO = c; METALLIC = m; ROUGHNESS = r; SPECULAR = 0.35; if (!FRONT_FACING) NORMAL = -NORMAL; BACKLIGHT = c * 0.45;
 }

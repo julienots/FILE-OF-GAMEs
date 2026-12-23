@@ -8,5 +8,6 @@ def regle(f,**k):
 for f in glob.glob(R+"/models/human/*.import"):
     if f.endswith(".glb.import"): continue
     regle(f,compress__mode="2",mipmaps__generate="true",process__fix_alpha_border="false",compress__normal_map="1" if "_n.jpg" in f else "2",detect_3d__compress_to="0")
-for n in ("clouds","grass_detail","rock_detail","rock_normal","fumee","halo"):
-    regle(R+"/tex/%s.png.import"%n,mipmaps__generate="true",compress__mode="0" if n in("fumee","halo","clouds") else "2",compress__normal_map="1" if n=="rock_normal" else "2",detect_3d__compress_to="0")
+for n in ("clouds","fumee","halo","feuillage","imposteurs","enseignes"):
+    if not os.path.exists(R+"/tex/%s.png.import"%n): continue
+    regle(R+"/tex/%s.png.import"%n,mipmaps__generate="true",compress__mode="0" if n in("fumee","halo","clouds") else "2",compress__normal_map="2",process__fix_alpha_border="false",detect_3d__compress_to="0")

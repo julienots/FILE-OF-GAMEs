@@ -79,7 +79,7 @@ func _physics_process(dt: float) -> void:
 	l = garde; var n := {"eclat": 0, "lame": 0, "balle": 0, "roquette": 0}
 	for t in l:
 		if t["g"] in ["balle", "obus", "roquette"]:
-			var g2: String = "roquette" if t["g"] == "roquette" else "balle"; if n[g2] < 100: var vd: Vector3 = t["v"].normalized(); var e2 := {"balle": 0.17, "obus": 0.55, "roquette": 1.25}[t["g"]] as float; var bz := Basis.looking_at(vd, Vector3.UP if absf(vd.y) < 0.95 else Vector3.RIGHT) * Basis(Vector3.FORWARD, t["t"] * 30.0 + t["att"] * 5.0); _mm[g2].set_instance_transform(n[g2], Transform3D(bz.scaled(Vector3.ONE * e2), t["p"])); n[g2] += 1
+			var g2: String = "roquette" if t["g"] == "roquette" else "balle"; if n[g2] < 100: var vd: Vector3 = t["v"].normalized(); var e2 := {"balle": 0.17, "obus": 0.55, "roquette": 1.25}[t["g"]] as float; if t["fige"]: e2 *= 1.7; var bz := Basis.looking_at(vd, Vector3.UP if absf(vd.y) < 0.95 else Vector3.RIGHT) * Basis(Vector3.FORWARD, t["t"] * 30.0 + t["att"] * 5.0); _mm[g2].set_instance_transform(n[g2], Transform3D(bz.scaled(Vector3.ONE * e2), t["p"])); n[g2] += 1
 			continue
 		if t["g"] in n and n[t["g"]] < 90: var b := Basis.looking_at(t["v"].normalized(), Vector3.UP if absf(t["v"].normalized().y) < 0.95 else Vector3.RIGHT) * Basis(Vector3.FORWARD, t["tour"] + t["t"] * 9.0); _mm[t["g"]].set_instance_transform(n[t["g"]], Transform3D(b.scaled(Vector3.ONE * 1.5), t["p"])); n[t["g"]] += 1
 	for k in n: _mm[k].visible_instance_count = n[k]
