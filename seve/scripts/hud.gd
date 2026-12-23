@@ -1,0 +1,435 @@
+class_name HUD extends Control
+## Commandes à deux pouces, barres de vie, score. Tout est dessiné ici en un seul passage.
+
+signal pause
+var c: Combat
+var actif := false
+var manche_g := {"i": -1, "o": Vector2.ZERO, "p": Vector2.ZERO}
+var manche_d := {"i": -1, "o": Vector2.ZERO, "p": Vector2.ZERO, "vise": false}
+var manche_s := {"i": -1, "o": Vector2.ZERO, "p": Vector2.ZERO, "vise": false}
+const RAY := 92.0
+var annonces: Array = []
+var journal: Array = []
+var compte := ""
+var compte_t := 0.0
+var temps := 0.0
+var alerte := 0.0
+var super_t := 0.0
+var saut := [0.0, 0.0]
+var vu := [0.0, 0.0]
+var marge := Vector2.ZERO
+var aide := "" ## consigne d'entraînement
+var aide_t := 0.0
+var alpha := 0.0
+var clavier := false
+var gaucher := false
+var montre_tir := true
+var montre_super := true
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gaucher = Sauve.p.reglages.gaucher
+	get_viewport().size_changed.connect(_marges)
+	_marges()
+
+func _marges() -> void:
+	var e := DisplayServer.window_get_size()
+	var s := DisplayServer.get_display_safe_area()
+	var v := get_viewport_rect().size
+	marge = Vector2.ZERO
+	if OS.has_feature("mobile") and e.x > 0:
+		marge.x = maxf(0.0, s.position.x) * v.x / e.x
+		marge.y = maxf(0.0, e.x - s.end.x) * v.x / e.x
+
+func brancher(combat: Combat) -> void:
+	c = combat
+	c.annonce.connect(func(t: String, s: String, col: Color): annonces.append({"t": 0.0, "txt": t, "sous": s, "c": col}))
+	c.evenement.connect(_evt)
+
+func _evt(n: String, i: Dictionary) -> void:
+	match n:
+		"ko":
+			var a: Acteur = i.qui
+			var b: Acteur = i.par
+			if not a.sec and not a.fixe:
+				journal.append({"t": 0.0, "a": b.nom if b else "", "ca": _coul(b) if b else Color.WHITE, "b": a.nom, "cb": _coul(a)})
+				if journal.size() > 4: journal.pop_front()
+			if a == c.joueur: _lacher()
+		"arbre_touche": alerte = 1.0
+		"super_pret": super_t = 1.0
+		"stade": saut[i.equipe] = 1.0
+
+func _coul(a: Acteur) -> Color:
+	return a.couleur()
+
+func _lacher() -> void:
+	manche_d.i = -1
+	manche_s.i = -1
+	if c and c.fx: c.fx.cache_visee()
+
+func relache_tout() -> void:
+	_lacher()
+	manche_g.i = -1
+	if c and c.joueur: c.joueur.veut = Vector2.ZERO
+
+func _m(x: float) -> float: return size.x - x if gaucher else x
+func centre_tir() -> Vector2: return Vector2(_m(size.x - 185 - marge.y), size.y - 175)
+func centre_super() -> Vector2: return Vector2(_m(size.x - 365 - marge.y), size.y - 105)
+func centre_dep() -> Vector2: return Vector2(_m(210 + marge.x), size.y - 185)
+func rect_pause() -> Rect2: return Rect2(size.x - 84 - marge.y, 18, 64, 60)
+
+func _input(e: InputEvent) -> void:
+	if not is_visible_in_tree() or c == null: return
+	if e is InputEventScreenTouch:
+		var p := _local(e.position)
+		if e.pressed:
+			if rect_pause().grow(14).has_point(p) and c.phase != "fin":
+				get_viewport().set_input_as_handled()
+				pause.emit()
+				return
+			if not actif: return
+			if montre_super and manche_s.i < 0 and p.distance_to(centre_super()) < 80.0:
+				if c.joueur.charge >= 1.0: manche_s = {"i": e.index, "o": centre_super(), "p": p, "vise": false}
+				return
+			var droite := (p.x > size.x * 0.52) != gaucher
+			if droite and montre_tir and manche_d.i < 0: manche_d = {"i": e.index, "o": p if p.distance_to(centre_tir()) > 130.0 else centre_tir(), "p": p, "vise": false}
+			elif not droite and manche_g.i < 0: manche_g = {"i": e.index, "o": p, "p": p}
+		else: _leve(e.index)
+	elif e is InputEventScreenDrag:
+		var p := _local(e.position)
+		if e.index == manche_g.i:
+			manche_g.p = p
+			var d: Vector2 = p - manche_g.o
+			if d.length() > RAY * 1.25: manche_g.o = p - d.normalized() * RAY * 1.25
+		for m: Dictionary in [manche_d, manche_s]:
+			if e.index == m.i:
+				m.p = p
+				if (p - m.o).length() > RAY * 0.3: m.vise = true
+
+func _local(p: Vector2) -> Vector2:
+	return get_global_transform_with_canvas().affine_inverse() * p
+
+func _leve(i: int) -> void:
+	if i == manche_g.i: manche_g.i = -1
+	if i == manche_d.i:
+		var d: Vector2 = manche_d.p - manche_d.o
+		manche_d.i = -1
+		c.fx.cache_visee()
+		if not actif: return
+		if manche_d.vise:
+			if d.length() > RAY * 0.3: _tire(d.normalized(), _dist(d, false))
+		else: auto(false)
+	if i == manche_s.i:
+		var d: Vector2 = manche_s.p - manche_s.o
+		manche_s.i = -1
+		c.fx.cache_visee()
+		if not actif: return
+		if manche_s.vise:
+			if d.length() > RAY * 0.3: c.lance_super(c.joueur, d.normalized(), _dist(d, true))
+		else: auto(true)
+
+func _dist(d: Vector2, sup: bool) -> float:
+	var portee: float = c.joueur.s.super_portee if sup else c.joueur.s.portee
+	return portee * clampf((d.length() / RAY - 0.2) / 0.8, 0.12, 1.0)
+
+func _tire(dir: Vector2, dist: float) -> void:
+	if c.joueur.vivant and c.joueur.munitions < 1.0:
+		Son.jouer("sans_munition")
+		return
+	c.attaque(c.joueur, dir, dist)
+
+## Tir automatique : le plus proche, puis l'arbre adverse, puis une cosse.
+func auto(sup: bool) -> void:
+	var j := c.joueur
+	if j == null or not j.vivant: return
+	var portee: float = j.s.super_portee if sup else j.s.portee
+	var cloche: bool = j.s.genre in ["cloche", "nuage"] if not sup else j.s.super in ["bond", "rejeton", "tunnel"]
+	var b: Acteur = null
+	var dm := portee + 0.8
+	if sup and j.s.super in ["tunnel", "boule", "ruee"]: dm = 9.0
+	for a in c.ennemis(j.equipe):
+		if not c.visible_pour(a, j.equipe) or not a.ciblable(): continue
+		var d := a.pos.distance_to(j.pos) - a.rayon
+		if d < dm and (cloche or c.vue(j.pos, a.pos, 0.05)):
+			dm = d
+			b = a
+	var but := Vector2.INF
+	if j.id == "luce" and not sup and b == null:
+		for a in c.acteurs:
+			if a.equipe == 0 and a != j and a.vivant and not a.fixe and a.pv < a.pv_max * 0.9 and a.pos.distance_to(j.pos) < portee: but = a.pos
+	if b:
+		var t := b.pos.distance_to(j.pos) / maxf(8.0, j.s.v) + float(j.s.delai) + (0.25 if cloche else 0.0)
+		but = b.pos + b.vit * t * 0.75
+	elif but == Vector2.INF and c.mode == "floraison" and c.arbre2(1).distance_to(j.pos) < portee + 1.4: but = c.arbre2(1)
+	elif but == Vector2.INF:
+		var dc := portee
+		for o in c.cosses:
+			if o.t <= 0.0 and o.pos.distance_to(j.pos) < dc:
+				dc = o.pos.distance_to(j.pos)
+				but = o.pos
+	var dir := (but - j.pos) if but != Vector2.INF else Vector2(sin(j.regard), cos(j.regard))
+	var dist := dir.length() if but != Vector2.INF else portee
+	if sup: c.lance_super(j, dir, dist)
+	else: _tire(dir.normalized(), dist)
+
+func _process(dt: float) -> void:
+	temps += dt
+	alpha = move_toward(alpha, 1.0 if actif else 0.0, dt * 4.0)
+	alerte = maxf(0.0, alerte - dt * 0.8)
+	super_t = maxf(0.0, super_t - dt * 1.5)
+	aide_t += dt
+	for e in 2:
+		saut[e] = maxf(0.0, saut[e] - dt * 1.4)
+		if c: vu[e] = lerpf(vu[e], float(c.score[e]) / c.objectif, 1.0 - exp(-7.0 * dt))
+	if annonces.size():
+		annonces[0].t += dt * (1.0 if annonces.size() == 1 else 1.7)
+		if annonces[0].t > 2.3: annonces.pop_front()
+	for i in range(journal.size() - 1, -1, -1):
+		journal[i].t += dt
+		if journal[i].t > 4.5: journal.remove_at(i)
+	compte_t += dt
+	if c and c.joueur and actif:
+		var j := c.joueur
+		var v := Vector2.ZERO
+		if manche_g.i >= 0:
+			v = (manche_g.p - manche_g.o) / RAY
+			v = Vector2.ZERO if v.length() < 0.14 else v.normalized() * clampf(v.length() * 1.15, 0.35, 1.0)
+		if OS.has_feature("pc"): v = _clavier(v)
+		j.veut = v if j.vivant else Vector2.ZERO
+		if manche_s.i >= 0 and manche_s.vise: _montre(manche_s, true)
+		elif manche_d.i >= 0 and manche_d.vise: _montre(manche_d, false)
+		else: c.fx.cache_visee()
+	queue_redraw()
+
+func _clavier(v: Vector2) -> Vector2:
+	var k := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
+	return k.normalized() if k != Vector2.ZERO else v
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if not actif or not e.is_pressed() or e.is_echo(): return
+	if e.keycode == KEY_SPACE: auto(false)
+	elif e.keycode == KEY_E: auto(true)
+
+func _montre(m: Dictionary, sup: bool) -> void:
+	var d: Vector2 = m.p - m.o
+	if d.length() < RAY * 0.3 or not c.joueur.vivant: c.fx.cache_visee()
+	else: c.fx.montre_visee(c.joueur, d.normalized(), _dist(d, sup), sup)
+
+# ------------------------------------------------------------ dessin
+
+func ecran(p: Vector3) -> Vector2:
+	return c.fx.cam.unproject_position(p)
+
+func _draw() -> void:
+	if c == null or c.fx == null: return
+	if c.phase != "intro" or actif: _acteurs()
+	_nombres()
+	if alpha > 0.01:
+		_reperes()
+		_commandes()
+	_haut()
+	_journal()
+	_annonces()
+	if compte != "":
+		var k := minf(1.0, compte_t / 0.18)
+		var t := int(lerpf(230, 140, k))
+		Style.ecrit(self, Vector2(size.x / 2, size.y * 0.5), compte, t, Style.OR if compte.length() > 1 else Color.WHITE, 26, null, 1)
+	if aide != "": _aide()
+
+func _acteurs() -> void:
+	for a in c.acteurs:
+		if not a.vivant or a.actes.get("sous_terre", false) and a.equipe == 1 or a.voile < 0.3 and a.equipe == 1: continue
+		if c.phase == "fin": continue
+		var h: float = (a.corps.hauteur if a.corps is Corps else 1.0) + 0.45
+		var p := ecran(a.p3(h))
+		if p.x < -80 or p.x > size.x + 80 or p.y < -40 or p.y > size.y + 60: continue
+		var l := 84.0 if not a.sec else (56.0 if a.rayon < 0.8 else 120.0)
+		var e := 10.0 if a.humain else 8.0
+		if a == c.boss and c.mode == "final": continue
+		var col := Color("6fe04a") if a.humain else (Donnees.ALLIE if a.equipe == 0 else Donnees.ADVERSE)
+		var r := Rect2(p.x - l / 2, p.y - e, l, e)
+		Style.barre(self, r, a.pv / a.pv_max, col)
+		if a.bouclier > 0.0: Style.barre(self, Rect2(r.position + Vector2(0, -7), Vector2(l * minf(1.0, a.bouclier / (a.pv_max * 0.42)), 4)), 1.0, Color("d8ff8a"), Color.TRANSPARENT, 0.0)
+		if not a.sec and not a.fixe:
+			Style.ecrit(self, p + Vector2(0, -e - 8), a.nom, 17, Color.WHITE if not a.humain else Donnees.JOUEUR, 5, Style.gras(), 1)
+			if a.humain:
+				for i in 3:
+					var k := clampf(a.munitions - i, 0.0, 1.0)
+					Style.barre(self, Rect2(p.x - l / 2 + i * (l + 4) / 3.0, p.y + 5, (l - 8) / 3.0, 6), k, Color("ffb02e") if k >= 1.0 else Color("a8743a"), Color(0.05, 0.12, 0.12, 0.85), 2.0)
+			if a.gouttes > 0:
+				var q := p + Vector2(l / 2 + 20, -4)
+				Style.image(self, "goutte", q, 30)
+				Style.ecrit(self, q + Vector2(9, 15), str(a.gouttes), 21, Color.WHITE if a.gouttes < Donnees.PORTAGE else Style.OR, 6)
+			if a.charge >= 1.0 and a.equipe == 1 or a.charge >= 1.0 and not a.humain: Style.image(self, "eclair", p + Vector2(-l / 2 - 14, -4), 20)
+		if a.etourdi > 0.0:
+			for i in 3:
+				var an := temps * 5.0 + i * TAU / 3
+				draw_texture_rect(FX.tex("etoile"), Rect2(p + Vector2(cos(an) * 30 - 11, sin(an) * 9 - 8), Vector2(22, 22)), false, Color("ffe45a"))
+
+func _nombres() -> void:
+	for n in c.fx.nombres:
+		var k: float = n.t / 0.85
+		var p := ecran(n.p) + Vector2(n.dx * 46, -62.0 * (1.0 - pow(1.0 - k, 2.5)))
+		var t := int((24 + minf(12.0, n.v / 130.0)) * (1.35 - 0.35 * minf(1.0, n.t / 0.1)))
+		var col: Color = n.c
+		col.a = 1.0 - maxf(0.0, (k - 0.6) / 0.4)
+		Style.ecrit(self, p, str(int(n.v)), t, col, 7, null, 1, Color(Style.ENCRE, col.a))
+
+func _fleche(p: Vector3, ic: String, col: Color, fort: float) -> void:
+	var cam := c.fx.cam
+	var q := ecran(p)
+	if cam.is_position_behind(p): q = size - q
+	var r := Rect2(Vector2(90 + marge.x, 120), size - Vector2(180 + marge.x + marge.y, 210))
+	if r.has_point(q): return
+	var o := size / 2
+	var d := q - o
+	var k := minf((r.size.x / 2) / maxf(1.0, absf(d.x)), (r.size.y / 2) / maxf(1.0, absf(d.y)))
+	var f := o + d * k
+	var n := d.normalized()
+	var t := 26.0 + 3.0 * sin(temps * 6.0) * fort
+	draw_circle(f, t + 4, Color(Style.ENCRE, 0.75))
+	draw_circle(f, t, Color(col, 0.95))
+	var l := PackedVector2Array([f + n * (t + 20), f + n * (t + 1) + n.orthogonal() * 13, f + n * (t + 1) - n.orthogonal() * 13])
+	draw_colored_polygon(l, col)
+	Style.image(self, ic, f, 34)
+
+func _reperes() -> void:
+	var j := c.joueur
+	if j == null or not j.vivant: return
+	if c.mode == "floraison":
+		if j.gouttes > 0: _fleche(c.arene.arbres[0] + Vector3(0, 1, 0), "arbre", Donnees.ALLIE, 1.0)
+		elif alerte > 0.0: _fleche(c.arene.arbres[0] + Vector3(0, 1, 0), "arbre", Donnees.ADVERSE, 2.0)
+	elif c.mode == "nuit": _fleche(c.arene.arbres[0] + Vector3(0, 1, 0), "arbre", Donnees.ADVERSE if alerte > 0.0 else Donnees.ALLIE, 1.0)
+	elif c.mode == "final" and c.boss: _fleche(c.boss.p3(1.5), "arbre", Donnees.SEVE, 1.0)
+
+func _commandes() -> void:
+	var j := c.joueur
+	var A := alpha
+	# déplacement
+	var o: Vector2 = manche_g.o if manche_g.i >= 0 else centre_dep()
+	var d: Vector2 = manche_g.p - manche_g.o if manche_g.i >= 0 else Vector2.ZERO
+	_socle(o, RAY, Color(1, 1, 1, (0.16 if manche_g.i >= 0 else 0.1) * A))
+	_bille(o + d.limit_length(RAY * 0.8), 42, Color("4aa8ff"), A * (0.95 if manche_g.i >= 0 else 0.55), "")
+	if montre_tir:
+		o = manche_d.o if manche_d.i >= 0 else centre_tir()
+		d = manche_d.p - manche_d.o if manche_d.i >= 0 else Vector2.ZERO
+		_socle(o, RAY, Color(1.0, 0.45, 0.35, (0.24 if manche_d.i >= 0 else 0.13) * A))
+		_bille(o + d.limit_length(RAY * 0.8), 54, Color("ff5a4a"), A * (1.0 if j.munitions >= 1.0 else 0.5), "cible")
+		for i in 3:
+			var k := clampf(j.munitions - i, 0.0, 1.0)
+			var a0 := -PI / 2 - 0.75 + i * 0.52
+			draw_arc(o, RAY + 12, a0, a0 + 0.44, 12, Color(Style.ENCRE, 0.6 * A), 13, true)
+			if k > 0.02: draw_arc(o, RAY + 12, a0 + 0.03, a0 + 0.03 + 0.38 * k, 12, Color("ffb02e", A) if k >= 1.0 else Color("b98a4a", A), 8, true)
+	if montre_super:
+		o = centre_super()
+		d = manche_s.p - manche_s.o if manche_s.i >= 0 else Vector2.ZERO
+		var plein := j.charge >= 1.0
+		if manche_s.i >= 0 and manche_s.vise: _socle(o, RAY, Color(1.0, 0.8, 0.2, 0.25 * A))
+		if plein:
+			var q := 74.0 + 6.0 * sin(temps * 5.0) + 40.0 * super_t
+			draw_texture_rect(FX.tex("doux"), Rect2(o - Vector2(q, q) * 1.4, Vector2(q, q) * 2.8), false, Color(1.0, 0.78, 0.2, 0.6 * A))
+		_bille(o + d.limit_length(RAY * 0.8), 50 if plein else 42, Color("ffb71e") if plein else Color("5b6f6c"), A * (1.0 if plein else 0.8), "eclair")
+		draw_arc(o, 58, -PI / 2, -PI / 2 + TAU, 48, Color(Style.ENCRE, 0.55 * A), 11, true)
+		if j.charge > 0.01: draw_arc(o, 58, -PI / 2, -PI / 2 + TAU * j.charge, 48, Color(Style.OR, A), 7, true)
+	if not j.vivant:
+		Style.ecrit(self, Vector2(size.x / 2, size.y * 0.66), "De retour dans %d" % ceili(maxf(0.0, j.t_retour)), 44, Color.WHITE, 12, null, 1)
+
+func _socle(p: Vector2, r: float, col: Color) -> void:
+	draw_circle(p, r, col)
+	draw_arc(p, r, 0, TAU, 56, Color(1, 1, 1, col.a * 1.8), 4, true)
+
+func _bille(p: Vector2, r: float, col: Color, a: float, ic: String) -> void:
+	draw_circle(p + Vector2(0, 6), r, Color(0, 0.05, 0.05, 0.3 * a))
+	draw_circle(p, r, Color(col.darkened(0.4), a))
+	draw_circle(p + Vector2(0, -3), r - 4, Color(col, a))
+	draw_circle(p + Vector2(0, -r * 0.38), r * 0.55, Color(1, 1, 1, 0.16 * a))
+	if ic != "": Style.image(self, ic, p + Vector2(0, -2), r * 1.15, Color(1, 1, 1, a))
+
+func _haut() -> void:
+	var x := size.x / 2
+	if c.phase == "intro" or c.phase == "fin": return
+	if c.mode == "floraison":
+		for e in 2:
+			var s := -1.0 if e == 0 else 1.0
+			var l := minf(330.0, size.x * 0.22)
+			var col := Donnees.ALLIE if e == 0 else Donnees.ADVERSE
+			var r := Rect2(x + s * 86 - (l if e == 0 else 0.0), 30, l, 24)
+			Style.barre(self, r, 0.0, col, Color(0.05, 0.13, 0.13, 0.85), 5)
+			var k := clampf(vu[e], 0.0, 1.0)
+			if k > 0.005:
+				var lk := maxf(24.0, l * k)
+				Style.barre(self, Rect2(r.end.x - lk if e == 0 else r.position.x, r.position.y, lk, 24), 1.0, col.lerp(Color.WHITE, saut[e] * 0.6), Color.TRANSPARENT, 0)
+			for i in range(1, 4):
+				var m: float = roundf(Donnees.SEUILS[i] * c.objectif / 55.0) / c.objectif
+				var px := r.end.x - l * m if e == 0 else r.position.x + l * m
+				draw_circle(Vector2(px, 42), 6, Style.ENCRE)
+				draw_circle(Vector2(px, 42), 4, Color.WHITE if c.score[e] >= m * c.objectif - 0.01 else Color(1, 1, 1, 0.35))
+			var q := Vector2(x + s * (86 + l + 20), 40)
+			var t: float = 58.0 + 26.0 * saut[e] + (6.0 * sin(temps * 26.0) * alerte if e == 0 else 0.0)
+			draw_circle(q, t * 0.56, Color(Style.ENCRE, 0.85))
+			Style.image(self, "arbre", q, t, Color.WHITE if e == 0 else Color(1.0, 0.72, 0.75))
+			Style.ecrit(self, Vector2(r.get_center().x, 52), str(c.score[e]), 28, Color.WHITE, 8, null, 1)
+		var t := ceili(maxf(0.0, c.temps))
+		var urg := c.temps < 10.0 and not c.derniere
+		Style.bloc(self, Rect2(x - 66, 12, 132, 62), Color("c2412f") if urg else (Color("c07a14") if c.crue else Color("21564e")), 26, 6, 5, false)
+		Style.ecrit(self, Vector2(x, 53), "fin !" if c.derniere else "%d:%02d" % [t / 60, t % 60], 34, Color.WHITE, 8, null, 1)
+		Style.ecrit(self, Vector2(x, 98), "premier à %d" % c.objectif, 18, Color(1, 1, 1, 0.9), 5, Style.gras(), 1)
+	elif c.mode == "nuit":
+		var l := 420.0
+		Style.image(self, "arbre", Vector2(x - l / 2 - 34, 40), 60)
+		Style.barre(self, Rect2(x - l / 2, 28, l, 24), c.chene_pv / c.chene_max, Color("6fe04a").lerp(Donnees.ADVERSE, clampf(1.2 - c.chene_pv / c.chene_max * 1.5, 0, 1)).lerp(Color.WHITE, alerte * 0.4), Color(0.05, 0.13, 0.13, 0.85), 5)
+		Style.ecrit(self, Vector2(x, 82), "Vague %d%s" % [maxi(1, c.vague), " / %d" % c.vagues_max if c.vagues_max > 0 else ""], 28, Color.WHITE, 8, null, 1)
+		Style.image(self, "crane", Vector2(x + l / 2 + 34, 40), 42)
+		Style.ecrit(self, Vector2(x + l / 2 + 60, 51), str(c.points), 30, Style.OR, 8)
+		_barre_boss(112)
+	elif c.mode == "final":
+		var l := 460.0
+		Style.image(self, "goutte", Vector2(x - l / 2 - 34, 40), 56)
+		Style.barre(self, Rect2(x - l / 2, 28, l, 26), float(c.verse) / c.objectif, Style.OR, Color(0.05, 0.13, 0.13, 0.85), 5)
+		Style.ecrit(self, Vector2(x, 51), "%d / %d" % [c.verse, c.objectif], 28, Color.WHITE, 8, null, 1)
+		var t := ceili(maxf(0.0, c.temps))
+		Style.ecrit(self, Vector2(x, 90), "%d:%02d" % [t / 60, t % 60], 26, Color.WHITE, 7, null, 1)
+	if c.mode != "entrainement" or true:
+		var r := rect_pause()
+		Style.bloc(self, r, Color("21564e"), 22, 6, 2, false)
+		Style.image(self, "pause", r.get_center() + Vector2(0, -3), 34)
+
+func _barre_boss(y: float) -> void:
+	if c.boss == null or not is_instance_valid(c.boss) or not c.boss.vivant: return
+	var x := size.x / 2
+	Style.barre(self, Rect2(x - 260, y, 520, 18), c.boss.pv / c.boss.pv_max, Color("ff8a2e"), Color(0.05, 0.13, 0.13, 0.85), 4)
+	Style.ecrit(self, Vector2(x, y + 16), "Grand Sec", 20, Color.WHITE, 6, null, 1)
+
+func _journal() -> void:
+	var y := 110.0
+	for n in journal:
+		var a := clampf(4.5 - n.t, 0.0, 1.0) * clampf(n.t * 6.0, 0.0, 1.0)
+		var f := Style.gras()
+		var lb := Style.largeur(n.b, 20, f)
+		var x := size.x - 26 - marge.y - lb
+		Style.ecrit(self, Vector2(x, y + 7), n.b, 20, Color(n.cb, a), 5, f, 0, Color(Style.ENCRE, a))
+		Style.image(self, "crane", Vector2(x - 20, y), 26, Color(1, 1, 1, a))
+		Style.ecrit(self, Vector2(x - 38, y + 7), n.a, 20, Color(n.ca, a), 5, f, 2, Color(Style.ENCRE, a))
+		y += 30
+
+func _annonces() -> void:
+	if annonces.is_empty() or c.phase == "fin": return
+	var n: Dictionary = annonces[0]
+	var e := clampf(n.t / 0.22, 0.0, 1.0)
+	var k := 1.0 + 0.5 * pow(1.0 - e, 2.0)
+	var a := clampf((2.3 - n.t) / 0.35, 0.0, 1.0) * e
+	var y := size.y * 0.27
+	Style.ecrit(self, Vector2(size.x / 2, y), n.txt, int(58 * k), Color((n.c as Color).lightened(0.25), a), 14, null, 1, Color(Style.ENCRE, a))
+	if n.sous != "": Style.ecrit(self, Vector2(size.x / 2, y + 38), n.sous, 26, Color(1, 1, 1, a), 7, Style.gras(), 1, Color(Style.ENCRE, a))
+
+func _aide() -> void:
+	var e := clampf(aide_t / 0.25, 0.0, 1.0)
+	var f := Style.gras()
+	var lignes := aide.split("\n")
+	var l := 0.0
+	for x in lignes: l = maxf(l, Style.largeur(x, 28, f))
+	var h := 34.0 * lignes.size() + 34
+	var r := Rect2(size.x / 2 - l / 2 - 40, 120 - 20 * (1.0 - e), l + 80, h)
+	Style.bloc(self, r, Color("1d4a43"), 30, 7, 4, false)
+	for i in lignes.size(): Style.ecrit(self, Vector2(size.x / 2, r.position.y + 42 + i * 34), lignes[i], 28, Style.CREME, 0, f, 1)

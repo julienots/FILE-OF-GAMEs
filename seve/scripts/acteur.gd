@@ -1,0 +1,196 @@
+class_name Acteur extends Node3D
+## Un combattant : héros, Sec ou tourelle. La logique est en 2D (x, z), le corps 3D suit.
+
+var c: Combat
+var id := ""
+var nom := ""
+var equipe := 0
+var humain := false
+var fixe := false
+var sec := false
+var s: Dictionary
+var niveau := 1
+var habillage := 0
+var corps
+var ia: RefCounted
+
+var pos := Vector2.ZERO
+var vit := Vector2.ZERO
+var veut := Vector2.ZERO ## déplacement demandé, longueur 0..1
+var regard := 0.0
+var rayon := 0.5
+var depart := Vector2.ZERO
+
+var pv := 1.0
+var pv_max := 1.0
+var bouclier := 0.0
+var bouclier_t := 0.0
+var munitions := 3.0
+var delai := 0.0
+var charge := 0.0
+var gouttes := 0
+var vivant := true
+var t_retour := 0.0
+var invuln := 0.0
+var etourdi := 0.0
+var lent := 0.0
+var lent_f := 1.0
+var revele := 0.0
+var calme := 0.0 ## temps depuis le dernier coup donné ou reçu
+var pousse := Vector2.ZERO
+var file: Array = [] ## coups en attente : [dans, Callable]
+var actes := {} ## super en cours
+var depot_t := 0.0
+var hauteur := 0.0
+var cache := false
+var voile := 1.0
+var degats_f := 1.0
+var stats := {"degats": 0, "soins": 0, "ko": 0, "morts": 0, "depots": 0, "vols": 0, "supers": 0, "cosses": 0}
+var vie_duree := -1.0
+var dernier: Acteur
+var pas_t := 0.0
+
+func prepare(combat: Combat, ident: String, eq: int, fiche: Dictionary, p: Vector2) -> void:
+	c = combat
+	id = ident
+	equipe = eq
+	pos = p
+	depart = p
+	niveau = fiche.get("niveau", 1)
+	habillage = fiche.get("habillage", 0)
+	nom = fiche.get("nom", Donnees.nom(id))
+	humain = fiche.get("humain", false)
+	sec = Donnees.SECS.has(id)
+	fixe = id == "rejeton"
+	if fixe: s = {"pv": 2200, "vitesse": 0.0, "portee": 6.5, "degats": 420, "cadence": 0.85}
+	else: s = Donnees.SECS[id] if sec else Donnees.HEROS[id]
+	var f := 1.0 + 0.05 * (niveau - 1)
+	degats_f = f * fiche.get("force", 1.0)
+	pv_max = roundf(s.pv * f * fiche.get("vie", 1.0))
+	pv = pv_max
+	rayon = s.get("rayon", 0.5)
+	regard = PI / 2 if eq == 0 else -PI / 2
+	if c.visuel:
+		if fixe:
+			var sc := load("res://decor/rejeton.glb") as PackedScene
+			corps = sc.instantiate() if sc else Node3D.new()
+			c.fx.rebond(corps, 0.1, 1.0)
+		else:
+			corps = Corps.creer(id, habillage)
+			corps.contour(couleur())
+		add_child(corps)
+		position = Vector3(pos.x, 0, pos.y)
+		corps.rotation.y = regard if fixe else 0.0
+
+func couleur() -> Color:
+	if humain: return Donnees.JOUEUR
+	return Donnees.ALLIE if equipe == 0 else Donnees.ADVERSE
+
+func p3(h := 0.0) -> Vector3: return Vector3(pos.x, h + hauteur, pos.y)
+func ciblable() -> bool: return vivant and invuln <= 0.0 and not actes.get("intouchable", false)
+func vitesse_max() -> float:
+	var v: float = s.vitesse
+	if not sec: v *= 1.0 - 0.022 * gouttes
+	if c.mode == "floraison" and c.stades[equipe] >= 2: v *= 1.08
+	if lent > 0.0: v *= lent_f
+	return v
+
+func anim(n: String) -> void:
+	if c.visuel and not fixe: corps.jouer(n)
+
+func avancer(dt: float) -> void:
+	if not vivant:
+		if not sec and not fixe:
+			t_retour -= dt
+			if t_retour <= 0.0: c.retour(self)
+		return
+	if vie_duree > 0.0:
+		vie_duree -= dt
+		if vie_duree <= 0.0:
+			c.tuer(self, null)
+			return
+	invuln = maxf(0.0, invuln - dt)
+	revele = maxf(0.0, revele - dt)
+	delai = maxf(0.0, delai - dt)
+	lent = maxf(0.0, lent - dt)
+	calme += dt
+	if bouclier > 0.0:
+		bouclier_t -= dt
+		if bouclier_t <= 0.0: bouclier = 0.0
+	if not sec and not fixe:
+		munitions = minf(3.0, munitions + dt / float(s.recharge))
+		if calme > 3.0 and pv < pv_max: pv = minf(pv_max, pv + pv_max * 0.13 * dt)
+	if etourdi > 0.0:
+		etourdi -= dt
+		file.clear()
+		veut = Vector2.ZERO
+	var i := 0
+	while i < file.size():
+		file[i][0] -= dt
+		if file[i][0] <= 0.0:
+			var f: Callable = file[i][1]
+			file.remove_at(i)
+			f.call()
+			if not vivant: return
+		else: i += 1
+	if not actes.is_empty():
+		c.super_avance(self, dt)
+		if not vivant: return
+	var cible := veut.limit_length(1.0) * vitesse_max()
+	if actes.get("fige", false): cible = Vector2.ZERO
+	if not actes.get("mene", false):
+		vit = vit.move_toward(cible, dt * (34.0 if cible != Vector2.ZERO else 26.0))
+		var d := (vit + pousse) * dt
+		if d != Vector2.ZERO: pos = c.glisse(pos, d, rayon * 0.9)
+	pousse = pousse.move_toward(Vector2.ZERO, dt * 40.0)
+	if delai <= 0.0 and vit.length() > 0.4 and actes.is_empty():
+		regard = lerp_angle(regard, atan2(vit.x, vit.y), 1.0 - exp(-14.0 * dt))
+
+func montre(dt: float) -> void:
+	position = Vector3(pos.x, hauteur, pos.y)
+	if fixe:
+		if vivant: corps.rotation.y = lerp_angle(corps.rotation.y, regard, 1.0 - exp(-12.0 * dt))
+		return
+	if vivant:
+		var v := Vector3(vit.x, 0, vit.y)
+		if etourdi > 0.0: v = Vector3.ZERO
+		corps.allure(v, regard)
+		if c.arene.herbe(pos) and vit.length() > 1.0:
+			pas_t -= dt
+			if pas_t <= 0.0:
+				pas_t = 0.34
+				if humain: Son.jouer("herbe_entree", p3(), -8.0)
+	var but := 1.0
+	if actes.get("sous_terre", false): but = 0.0
+	elif vivant and c.arene.herbe(pos):
+		if equipe == 0: but = 0.55
+		elif cache: but = 0.0
+	voile = move_toward(voile, but, dt * 6.0)
+	corps.opacite(voile)
+	corps.visible = voile > 0.02
+
+## Retire des points de vie. Renvoie les dégâts réels.
+func encaisse(n: float, de: Acteur) -> float:
+	if not ciblable(): return 0.0
+	n *= actes.get("resiste", 1.0)
+	calme = 0.0
+	revele = maxf(revele, 0.6)
+	if de: dernier = de
+	var r := n
+	if bouclier > 0.0:
+		var a := minf(bouclier, r)
+		bouclier -= a
+		r -= a
+	pv -= r
+	if c.visuel:
+		if not fixe:
+			corps.flash(Color(1, 1, 1), 0.09)
+			if n > pv_max * 0.07 and actes.is_empty() and delai <= 0.0: corps.jouer("touche")
+		else: c.fx.rebond(corps, 0.86, 1.0)
+	return n
+
+func soigne(n: float) -> float:
+	if not vivant: return 0.0
+	var a := pv
+	pv = minf(pv_max, pv + n)
+	return pv - a

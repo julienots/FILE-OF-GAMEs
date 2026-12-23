@@ -1,0 +1,177 @@
+class_name Partie extends Node
+## Une partie complète : présentation, décompte, jeu, pause, final.
+
+signal terminee(r: Dictionary)
+signal quittee
+var regle: Dictionary
+var c: Combat
+var hud: HUD
+var couche: CanvasLayer
+var ecran_pause: Control
+var _t := 0.0
+var _etape := ""
+var _res: Dictionary
+var _passe := false
+var lecon: Lecon
+var _banniere := {}
+
+func demarrer(r: Dictionary) -> void:
+	regle = r
+	c = Combat.new()
+	c.prepare(r)
+	add_child(c)
+	couche = CanvasLayer.new()
+	couche.layer = 5
+	add_child(couche)
+	hud = HUD.new()
+	couche.add_child(hud)
+	hud.brancher(c)
+	hud.pause.connect(pauser)
+	c.fini.connect(_fini)
+	c.fx.libre_cam = true
+	_etape = "presente"
+	Son.musique({"nuit": "nuit", "final": "boss"}.get(r.mode, ["combat_a", "combat_b"][randi() % 2]))
+	Son.tension(0.0)
+	Son.ambiance(r.arene)
+	if r.mode == "entrainement":
+		lecon = Lecon.new()
+		add_child(lecon)
+		lecon.commence(self)
+	c.fx.cible_cam = c.arbre2(1) if c.arene.arbres.size() > 1 else c.arbre2(0) + Vector2(6, 0)
+	c.fx.suit(0.0)
+
+func _input(e: InputEvent) -> void:
+	if _etape == "presente" and _t > 0.4 and (e is InputEventScreenTouch and e.pressed): _passe = true
+
+func _process(dt: float) -> void:
+	if c == null: return
+	_t += dt
+	match _etape:
+		"presente":
+			var d := 3.6 if regle.mode != "entrainement" else 1.6
+			var k := clampf(_t / d, 0.0, 1.0)
+			k = k * k * (3 - 2 * k)
+			var a := c.arbre2(1) if c.arene.arbres.size() > 1 else c.arbre2(0) + Vector2(7, -2)
+			var b := c.joueur.pos
+			c.fx.cible_cam = a.lerp(b, k)
+			c.fx.recul_cam = lerpf(16.0, 19.5, k)
+			if _t >= d or _passe:
+				c.fx.cible_cam = b
+				c.fx.recul_cam = 19.5
+				c.fx.libre_cam = false
+				_etape = "compte"
+				_t = 0.0
+				_n = 4
+				for x in c.acteurs:
+					if not x.fixe and x != c.boss: x.anim("apparition")
+		"compte":
+			if regle.mode == "entrainement": _go()
+			else:
+				var n := 3 - int(_t / 0.75)
+				if n < _n and n > 0:
+					_n = n
+					hud.compte = str(n)
+					hud.compte_t = 0.0
+					Son.jouer("compte")
+				if n <= 0: _go()
+		"jeu":
+			if hud.compte != "" and _t > 0.8: hud.compte = ""
+			if regle.mode == "floraison":
+				var x := maxf(float(c.score[0]), float(c.score[1])) / c.objectif
+				Son.tension(1.0 if c.crue or c.derniere else clampf((x - 0.55) * 2.5, 0.0, 0.8))
+			elif regle.mode == "nuit": Son.tension(clampf(1.2 - c.chene_pv / c.chene_max, 0.0, 1.0))
+		"final":
+			var b: bool = _res.gagnant == 0
+			var but := c.arbre2(maxi(0, _res.gagnant)) if c.mode == "floraison" else (c.boss.pos if c.mode == "final" else c.arbre2(0))
+			c.fx.cible_cam = c.fx.cible_cam.lerp(but + Vector2(0, 0.5), 1.0 - exp(-3.0 * dt))
+			c.fx.recul_cam = lerpf(c.fx.recul_cam, 14.5, 1.0 - exp(-1.6 * dt))
+			if _t > 0.9 and _banniere.is_empty():
+				_banniere = {"t": 0.0}
+				var v := Banniere.new()
+				v.texte = "Victoire !" if b else "Défaite"
+				v.sous = _raison()
+				v.col = Style.OR if b else Color("9fb4c4")
+				couche.add_child(v)
+				Son.musique("victoire" if b else "defaite", 0.25)
+				Sauve.vibre(60 if b else 25)
+			if _t > (5.2 if c.mode != "final" else 7.0):
+				_etape = "fini"
+				terminee.emit(_res)
+
+var _n := 4
+
+func _go() -> void:
+	_etape = "jeu"
+	_t = 0.0
+	c.phase = "jeu"
+	hud.actif = true
+	if regle.mode != "entrainement":
+		hud.compte = {"nuit": "Tenez bon !", "final": "À boire !"}.get(regle.mode, "Ça pousse !")
+		hud.compte_t = 0.0
+		Son.jouer("partez")
+
+func _raison() -> String:
+	match c.mode:
+		"floraison":
+			if _res.gagnant == 0: return "Votre arbre est en fleur" if c.score[0] >= c.objectif else "Votre arbre est le plus grand"
+			return "Leur arbre a fleuri le premier" if c.score[1] >= c.objectif else "Leur arbre est le plus grand"
+		"nuit": return "Le chêne a tenu" if _res.gagnant == 0 else "Le chêne est tombé à la vague %d" % c.vague
+		"final": return "Il a bu" if _res.gagnant == 0 else "Il a encore soif"
+	return ""
+
+func _fini(r: Dictionary) -> void:
+	_res = r
+	_etape = "final"
+	_t = 0.0
+	hud.relache_tout()
+	hud.actif = false
+	hud.compte = ""
+	hud.annonces.clear()
+	c.fx.cache_visee()
+	c.fx.libre_cam = true
+	c.lent_visuel = 0.35
+	Son.tension(0.0)
+
+func pauser() -> void:
+	if ecran_pause or _etape in ["final", "fini", ""]: return
+	Son.jouer("ui_onglet")
+	hud.relache_tout()
+	get_tree().paused = true
+	Son.etouffer(true)
+	ecran_pause = Control.new()
+	ecran_pause.process_mode = Node.PROCESS_MODE_ALWAYS
+	ecran_pause.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	couche.add_child(ecran_pause)
+	var v := get_viewport().get_visible_rect().size
+	var f := ColorRect.new()
+	f.color = Color(0.02, 0.09, 0.09, 0.62)
+	f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ecran_pause.add_child(f)
+	var p := Cadre.neuf(Rect2(v.x / 2 - 290, v.y / 2 - 240, 580, 470), Color("1d4a43"), "Pause")
+	ecran_pause.add_child(p)
+	var y := 90.0
+	for x in [["musique", "Musique"], ["effets", "Effets"]]:
+		p.add_child(Curseur.neuf(x[1], Rect2(50, y, 480, 60), Sauve.p.reglages[x[0]], func(k: float):
+			Sauve.p.reglages[x[0]] = k
+			Son.volumes(Sauve.p.reglages.musique, Sauve.p.reglages.effets)))
+		y += 70
+	p.add_child(Galet.neuf("Reprendre", "jouer", Style.VERT, Rect2(70, 250, 440, 84), reprendre, 34))
+	p.add_child(Galet.neuf("Abandonner" if regle.mode != "entrainement" else "Passer la leçon", "", Color("b8574a"), Rect2(130, 352, 320, 66), func():
+		reprendre()
+		quittee.emit(), 26))
+
+func reprendre() -> void:
+	get_tree().paused = false
+	Son.etouffer(false)
+	Sauve.sauver()
+	if ecran_pause:
+		ecran_pause.queue_free()
+		ecran_pause = null
+
+func _notification(n: int) -> void:
+	if n == NOTIFICATION_APPLICATION_PAUSED or n == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if OS.has_feature("mobile") and is_inside_tree() and _etape in ["jeu", "compte", "presente"]: pauser()
+
+func retour_android() -> void:
+	if ecran_pause: reprendre()
+	else: pauser()

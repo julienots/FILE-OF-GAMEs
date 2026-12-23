@@ -1,0 +1,43 @@
+shader_type spatial;
+render_mode cull_back, diffuse_lambert, specular_disabled;
+// Peau des personnages : lumière enveloppée à terminateur doux, reflet net selon COLOR.r,
+// lueur selon COLOR.g, liseré d'équipe, éclair de coup, trame quand on se cache.
+uniform sampler2D peinture : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 eclat : source_color = vec4(1.0, 1.0, 1.0, 0.0);
+uniform vec4 equipe : source_color = vec4(1.0, 1.0, 1.0, 0.0);
+uniform vec3 ombre : source_color = vec3(0.40, 0.42, 0.66);
+uniform float lueur = 1.0;
+#ifdef CACHE
+uniform float voile = 1.0;
+#endif
+varying vec3 matiere;
+void vertex() { matiere = COLOR.rgb; }
+void fragment() {
+#ifdef CACHE
+	float t = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
+	if (t > voile) discard;
+#endif
+	vec3 c = texture(peinture, UV).rgb;
+	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float bord = pow(1.0 - nv, 3.0);
+	vec3 haut = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	float ciel = clamp(dot(NORMAL, haut) * 0.6 + 0.4, 0.0, 1.0);
+	ALBEDO = mix(c, eclat.rgb, eclat.a);
+	ROUGHNESS = matiere.r;
+	EMISSION = c * matiere.g * lueur * 1.5
+		+ bord * ciel * (c * 0.5 + 0.10) * 0.55
+		+ equipe.rgb * equipe.a * bord * 0.75
+		+ eclat.rgb * eclat.a * 0.6;
+}
+void light() {
+	float nl = dot(NORMAL, LIGHT);
+	float d = smoothstep(-0.22, 0.52, nl);
+	float a = LIGHT_IS_DIRECTIONAL ? mix(0.15, 1.0, ATTENUATION) : ATTENUATION;
+	float l = d * a;
+	vec3 teinte = mix(ombre * 0.55, vec3(1.0), l);
+	DIFFUSE_LIGHT += teinte * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? 1.0 : l);
+	vec3 h = normalize(LIGHT + VIEW);
+	float g = ROUGHNESS;
+	float s = pow(max(dot(NORMAL, h), 0.0), mix(12.0, 90.0, g));
+	SPECULAR_LIGHT += LIGHT_COLOR * smoothstep(0.25, 0.75, s) * g * g * 0.55 * l / PI;
+}
