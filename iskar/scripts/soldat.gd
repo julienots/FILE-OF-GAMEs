@@ -50,7 +50,8 @@ func _physics_process(dt: float) -> void:
 	var but := Vector3.ZERO; var vm := 0.0; _dec -= dt; _c -= dt; _choix -= dt; var cap := rotation.y
 	if not arme: but = -ec; vm = 5.6
 	elif not vu:
-		if (d < 62 and j.alerte > 0) or d < 34: vu = true; if randf() < 0.3: Son.crier(["s1", "s8"][randi() % 2])
+		if (d < 62 and j.alerte > 0) or d < 34:
+			vu = true; if randf() < 0.3: Son.crier(["s1", "s8"][randi() % 2])
 		elif garde != Vector3.INF and _choix < 0: _choix = randf_range(4, 9); _dec = randf_range(1, 4); cap = randf() * TAU; rotation.y = cap
 		if _dec > 0 and garde != Vector3.INF: but = garde - g if g.distance_to(garde) > 9 else Vector3(-sin(cap), 0, -cos(cap)); vm = 1.25
 	else:

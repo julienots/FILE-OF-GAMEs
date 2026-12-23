@@ -132,7 +132,8 @@ func _piloter(dt: float) -> void:
 			var vm := 12.0; var av := Vector3(-sin(cap), 0, -cos(cap))
 			for e in j.engins: if e != self and is_instance_valid(e) and (e.global_position - p).dot(av) > 0 and (e.global_position - p).dot(av) < 10 + vit * 0.6 and absf((e.global_position - p).cross(av).y) < 1.9: vm = 0.0; break
 			if vm > 0 and j.alerte > 1 and plat < 70: vm = 20.0
-			if vm == 0: _bloque += dt; if _bloque > 9: retirer(); return
+			if vm == 0:
+				_bloque += dt; if _bloque > 9: retirer(); return
 			else: _bloque = 0
 			vit = move_toward(vit, vm, dt * (7 if vm > vit else 16)); cap = rotate_toward(cap, atan2(-v.x, -v.y), dt * (0.6 + vit * 0.16)); _sol(p + Vector3(-sin(cap), 0, -cos(cap)) * vit * dt, by, dt)
 		"blinde", "char":

@@ -51,11 +51,11 @@ func _qm(t: Texture2D, add: bool, s: Vector2, etire := false) -> QuadMesh:
 func _fab(n: String, k: int, nb: int, vie: float, mp: ParticleProcessMaterial, mesh: Mesh) -> void:
 	_p[n] = []; _pi[n] = 0
 	for i in k:
-		var g := GPUParticles3D.new(); g.amount = nb; g.lifetime = vie; g.one_shot = true; g.explosiveness = 0.92; g.process_material = mp.duplicate() if n == "lumiere" else mp; g.draw_pass_1 = mesh; g.emitting = false; g.visibility_aabb = AABB(Vector3.ONE * -30, Vector3.ONE * 60); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.fixed_fps = 30; g.interpolate = true; add_child(g); _p[n].append(g)
+		var g := GPUParticles3D.new(); g.amount = nb; g.lifetime = vie; g.one_shot = true; g.explosiveness = 0.92; g.process_material = mp.duplicate() if n == "lumiere" else mp; g.draw_pass_1 = mesh; g.emitting = false; g.local_coords = true; g.visibility_aabb = AABB(Vector3.ONE * -30, Vector3.ONE * 60); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.fixed_fps = 30; g.interpolate = true; add_child(g); _p[n].append(g)
 		if n == "etincelles": g.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Y_TO_VELOCITY
 static func gerbe(n: String, pos: Vector3, k := 1.0, col := Color.WHITE) -> void:
 	if moi == null: return
-	var l: Array = moi._p[n]; var g: GPUParticles3D = l[moi._pi[n]]; moi._pi[n] = (moi._pi[n] + 1) % l.size(); g.global_position = pos; g.scale = Vector3.ONE * k
+	var l: Array = moi._p[n]; var g: GPUParticles3D = l[moi._pi[n]]; moi._pi[n] = (moi._pi[n] + 1) % l.size(); g.global_position = pos; g.scale = Vector3.ONE * (k if k < 1 else pow(k, 0.8))
 	if n == "lumiere": g.process_material.color = col
 	g.restart(); g.emitting = true
 static func anneau(pos: Vector3, r: float, col := Color(1, 0.6, 0.3), d := 0.6, axe := Vector3.UP) -> void:
@@ -72,6 +72,11 @@ static func secouer(f: float, pos := Vector3.INF) -> void:
 	if moi == null: return
 	if pos != Vector3.INF: var c := moi.get_viewport().get_camera_3d(); f *= clampf(1.4 - c.global_position.distance_to(pos) / 90.0, 0, 1) if c else 0.0
 	moi.secousse = minf(1.0, maxf(moi.secousse, f))
+## Traînée continue de feu et de fumée derrière un objet en chute. k : taille en mètres.
+static func trainee(n: Node3D, k: float) -> void:
+	if moi == null: return
+	for q in [["fumee", 2.2, 34, 1.5], ["feu", 0.7, 30, 1.0]]:
+		var src: GPUParticles3D = moi._p[q[0]][0]; var g := GPUParticles3D.new(); g.amount = q[2]; g.lifetime = q[1]; g.local_coords = false; g.top_level = false; var m: ParticleProcessMaterial = src.process_material.duplicate(); m.scale_min = k * 0.5 * q[3]; m.scale_max = k * q[3]; m.emission_sphere_radius = k * 0.22; m.initial_velocity_min = 0; m.initial_velocity_max = k * 0.5; m.gravity = Vector3.ZERO; g.process_material = m; g.draw_pass_1 = src.draw_pass_1; g.visibility_aabb = AABB(Vector3.ONE * -400, Vector3.ONE * 800); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.interpolate = true; n.add_child(g)
 static func explosion(pos: Vector3, r := 6.0) -> void:
 	var k := r / 6.0; gerbe("feu", pos + Vector3.UP * k, k); gerbe("fumee", pos + Vector3.UP * 1.6 * k, k); gerbe("etincelles", pos, k * 1.3); gerbe("debris", pos + Vector3.UP * 0.5, 0.8 + k * 0.3); anneau(pos + Vector3.UP * 0.6, r * 1.5, Color(1, 0.62, 0.3), 0.5); eclair_lum(pos + Vector3.UP * 2, Color(1, 0.6, 0.25), 7.0 * k, 20.0 * k)
 	Son.la("explosion", pos, 4.0, clampf(1.25 - k * 0.2, 0.6, 1.2)); secouer(0.35 + 0.18 * k, pos)

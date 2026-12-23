@@ -27,7 +27,8 @@ func plan(a: Vector3, b: Vector3, ra: Vector3, rb: Vector3, D: float, fov := 45.
 	c.make_current(); var t := 0.0; var g := randf() * 50; c.fov = fov
 	while t < D and not saut():
 		var dt := get_process_delta_time(); t += dt; var k := clampf(t / D, 0, 1); if doux: k = lerpf(k, smoothstep(0, 1, k), 0.6)
-		var p := a.lerp(b, k); var r := ra.lerp(rb, k); var s := Vector3(sin(t * 0.9 + g), sin(t * 1.3 + g * 2), sin(t * 0.7)) * 0.012; var tr := tremble + _j().fx.secousse * 0.12; s += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * tr * 0.35; c.global_position = p + s; c.look_at(r + s * 0.6, Vector3.UP); if f.is_valid(): f.call(t, dt)
+		var p := a.lerp(b, k); var r := ra.lerp(rb, k); var s := Vector3(sin(t * 0.9 + g), sin(t * 1.3 + g * 2), sin(t * 0.7)) * 0.012; var tr := tremble + _j().fx.secousse * 0.12; s += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * tr * 0.35; p += s; if p.y > -50: p.y = maxf(p.y, j_h(p) + 0.45)
+		c.global_position = p; c.look_at(r + s * 0.6, Vector3.UP); if f.is_valid(): f.call(t, dt)
 		await get_tree().process_frame
 func dire(id: String, qui: Perso = null) -> float:
 	if saut(): return 0.0
@@ -48,7 +49,7 @@ func _film() -> void:
 	var mere := act("mere", v + Vector3(-1.5, 0, -0.9), -2.2 + PI * 0.0, "warm"); var enf := act("enfant", v + Vector3(1.0, 0, -1.35), PI * 0.80, "idle"); var lena := act("lena", v + Vector3(1.62, 0, -0.95), PI * 0.72, "idle"); mere.rotation.y = atan2(-1.5, -0.9) ; act("civil_a", v + Vector3(-7, 0, -8), 0.4, "idle_b"); act("civil_c", v + Vector3(-6, 0, -8.6), 2.6, "idle")
 	mere.regard = lena.position + Vector3.UP * 1.0
 	var brule := func(t: float, _d: float):
-		feu.light_energy = 2.6 + sin(t * 13) * 0.3 + sin(t * 29) * 0.25
+		if is_instance_valid(feu): feu.light_energy = 2.6 + sin(t * 13) * 0.3 + sin(t * 29) * 0.25
 		if randf() < 0.05: FX.gerbe("etincelles", v + Vector3(0, 0.4, 0), 0.12)
 	jour_(2.4); await plan(v + Vector3(16, 17, 46), v + Vector3(9, 8, 26), v + Vector3(0, 4, -8), v + Vector3(0, 2, -4), 1.0 + 0.2 + dire("f01"), 42, brule); if saut(): return
 	await plan(v + Vector3(4.6, 1.6, 4.4), v + Vector3(3.0, 1.45, 3.4), v + Vector3(0, 0.95, -1), v + Vector3(0.2, 0.95, -1.1), 0.8 + dire("f02"), 38, brule); if saut(): return
@@ -65,13 +66,13 @@ func _film() -> void:
 	mere.force_clip = "worry"; mere.regard = enf.position + Vector3(0, 1.2, 0); mere.position = v + Vector3(0.35, 0, -2.2); mere.rotation.y = atan2(-0.9, -1.0); lena.force_clip = "cry"; enf.regard = mere.position + Vector3(0, 1.5, 0); var m := v + Vector3(0.8, 1.2, -1.6); await plan(m + Vector3(-1.5, 0.1, 1.9), m + Vector3(-1.1, 0.12, 1.5), m, m + Vector3(-0.1, 0.1, 0), 0.7 + dire("f06", mere), 36, av); if saut(): return
 	await noir(0.5); net(); Son.boucle("b_moteur", 0.0)
 	# 3. Le train
-	heure(9.0, 0.7); Son.mus("perte"); Son.boucle("train", 0.6); var tr := []; var z0 := -640.0; var fx := func(i: int, t: float) -> Vector3: var z := z0 + i * 10.2 - t * 15.0; return _sol(-330.0 + sin(z * 0.012) * 6, z)
+	heure(9.0, 0.7); Son.mus("perte"); Son.boucle("train", 0.6); var tr := []; var z0 := -668.0; var yv := _viaduc(-330.0, -860.0, -672.0); var fx := func(i: int, t: float) -> Vector3: var z := z0 + i * 10.2 - t * 15.0; return Vector3(-330.0, yv, z)
 	for i in 7: tr.append(obj("loco" if i == 0 else "wagon", Vector3.ZERO))
 	var roule := func(t: float, _d: float):
 		for i in 7: var a: Vector3 = fx.call(i, t); var b: Vector3 = fx.call(i, t + 0.4); tr[i].position = a + Vector3(0, sin(t * 9 + i * 2) * 0.03, 0); if a.distance_to(b) > 0.1: tr[i].look_at(b, Vector3.UP)
 		if randf() < 0.25: FX.gerbe("fumee", tr[0].position + Vector3(0, 5, -3), 0.8)
 		if randf() < 0.3: FX.gerbe("neige", tr[randi() % 7].position + Vector3(randf_range(-2, 2), 0.3, 0), 0.7)
-	var d7 := 0.8 + dire("f07"); jour_(0.8); var q := _sol(-318, -690); await plan(q + Vector3(6, 3.2, 0), q + Vector3(9, 5.5, -10), q + Vector3(-12, 2.5, 26), q + Vector3(-13, 2.5, -26), d7, 50, roule, true, 0.01); if saut(): return
+	var d7 := 0.8 + dire("f07"); jour_(0.8); var q := Vector3(-330, yv, -712); await plan(q + Vector3(15, 1.2, -6), q + Vector3(19, 3.4, -14), q + Vector3(0, 1.8, 22), q + Vector3(0, 1.6, -4), d7, 50, roule, true, 0.01); if saut(): return
 	await noir(0.5); net(); Son.boucle("train", 0.0)
 	# 4. Puits 9
 	heure(8.0, 0.8); var file := []; for i in 14: file.append(act(["civil_a", "civil_b", "civil_c", "civil_d"][i % 4], _sol(-478 - i * 1.7, -548 - (i % 2) * 1.3 - i * 0.6), PI * 0.42, "walk_worry"))
@@ -84,9 +85,11 @@ func _film() -> void:
 	var me := va + Vector3(3.6, 0, 5.2); var m2 := act("mere", me, 0.3, "scream"); var s1 := act("soldat", me + Vector3(-0.62, 0, 0.45), 0.15, "aim"); var s2 := act("soldat", me + Vector3(0.62, 0, 0.45), 0.45, "aim"); for s in [s1, s2]: s.fusil = false
 	m2.regard = e2.position + Vector3(0, 1.2, 0); e2.rotation.y = PI + 0.3; e2.force_clip = "cry"; await plan(me + Vector3(-0.2, 1.35, -2.5), me + Vector3(-0.1, 1.4, -1.9), me + Vector3(0, 1.3, 0), me + Vector3(0, 1.42, 0), 0.6 + dire("f10", m2), 40, func(t, _d): for q2 in [[s1, "r", 1.0], [s2, "l", -1.0]]: q2[0].geste(q2[1], me + Vector3(0, 1.25, 0) - q2[0].centre_(), 0.3); m2.geste("l" if sin(t * 2) > 0 else "r", Vector3(-0.2, 0.1, -1), 0.4), true, 0.02); if saut(): return
 	await noir(0.6); net(); neige(false); Son.boucle("b_vent", 0.0)
+	await _fin_intro()
+func _fin_intro() -> void:
 	# 5. La mine
-	var o := Vector3(0, -300, 0); _mine(o); var mo := j_monde(); mo.soleil.visible = false; mo.env.background_mode = Environment.BG_COLOR; mo.env.background_color = Color(0.004, 0.004, 0.006); mo.env.ambient_light_color = Color(0.32, 0.36, 0.48); mo.env.ambient_light_energy = 0.42; mo.env.fog_enabled = false
-	var l1 := lum(o + Vector3(-1.4, 2.4, 2), Color(1, 0.62, 0.3), 2.6, 11); var l2 := lum(o + Vector3(1.3, 2.4, -9), Color(1, 0.62, 0.3), 2.6, 11); var l3 := lum(o + Vector3(-1.2, 2.4, -20), Color(1, 0.62, 0.3), 2.2, 10)
+	var o := Vector3(0, -300, 0); _mine(o); var mo := j_monde(); mo.soleil.visible = false; mo.env.background_mode = Environment.BG_COLOR; mo.env.background_color = Color(0.004, 0.004, 0.006); mo.env.ambient_light_color = Color(0.42, 0.44, 0.56); mo.env.ambient_light_energy = 1.0; mo.env.fog_enabled = false
+	var l1 := lum(o + Vector3(-1.4, 2.4, 2), Color(1, 0.66, 0.36), 5.0, 13); var l2 := lum(o + Vector3(1.3, 2.4, -9), Color(1, 0.66, 0.36), 5.0, 13); var l3 := lum(o + Vector3(-1.2, 2.4, -20), Color(1, 0.66, 0.36), 5.0, 12)
 	var en := act("enfant", o + Vector3(0.1, 0, 0.3), 0.0, "walk_worry"); var le := act("lena", o + Vector3(-0.7, 0, -13), PI, "worry"); var ma := act("mere", o + Vector3(0.6, 0, -13.8), PI, "worry"); var ou := []; for i in 5: ou.append(act(["civil_a", "civil_b", "civil_d", "civil_c", "civil_a"][i], o + Vector3([-1.3, 1.2, -1.1, 1.3, 0.8][i], 0, -2.5 - i * 1.7), [1.2, -1.2, 0.6, -0.9, 0.2][i], ["sweep", "idle", "sweep", "worry", "sweep"][i]))
 	jour_(1.0); await plan(o + Vector3(0.9, 1.5, 6.5), o + Vector3(0.5, 1.4, 4.0), o + Vector3(0, 1.3, -6), o + Vector3(0, 1.3, -8), 0.6 + dire("f11"), 52, func(_t, dt): en.position.z -= 0.55 * dt); if saut(): return
 	Son.joue("lourd", 6, 0.4); Son.joue("tonnerre", 2, 0.6); FX.secouer(1.0); en.force_clip = "startle"; for i in 5: FX.gerbe("poussiere", o + Vector3(randf_range(-1.5, 1.5), 2.9, -i * 4), 1.0); FX.gerbe("debris", o + Vector3(randf_range(-1, 1), 3.0, -i * 4), 0.45)
@@ -95,7 +98,7 @@ func _film() -> void:
 	en.position = o + Vector3(0, 0, -3); en.rotation.y = 0; en.force_clip = "idle"; for w in ou: w.position = o + Vector3(w.position.x * 0.8, 0, w.position.z + 2.2); w.force_clip = "run"; w.rotation.y = PI
 	var ar := func(a: float) -> Vector3: return en.position + Vector3(sin(a) * 2.6, 0.95 + 0.25 * sin(a), cos(a) * 2.2)
 	var D := 1.0 + dire("f13", en); Son.boucle("b_magnetisme", 0.8); Son.mus("zenith"); var tient := func(t: float, dt: float):
-		en.geste("l", Vector3(-0.55, 1, -0.25), 0.4); en.geste("r", Vector3(0.55, 1, -0.25), 0.4); FX.secouer(0.28); l1.light_color = Color(1, 0.5, 0.2); l1.light_energy = 3.5 + sin(t * 20) * 0.5; l1.position = en.position + Vector3(0, 2.0, 0.6)
+		en.geste("l", Vector3(-0.55, 1, -0.25), 0.4); en.geste("r", Vector3(0.55, 1, -0.25), 0.4); FX.secouer(0.28); l1.light_color = Color(1, 0.5, 0.2); l1.light_energy = 5.5 + sin(t * 20) * 0.5; l1.position = en.position + Vector3(0, 2.0, 0.6)
 		for m3 in _etais: m3.set_shader_parameter("emprise", minf(1.6, 0.5 + t * 0.5) + 0.3 * sin(t * 15))
 		for h in ["l", "r"]: if randf() < 0.75: var z := -3.0 - randi_range(-1, 2) * 3.0; FX.trait_(en.main_(h), o + Vector3((-1.75 if h == "l" else 1.75), randf_range(2.0, 3.2), z), Color(1, 0.45, 0.14), 0.045, 0.08, 0.0, 0.5)
 		if randf() < 0.1: FX.gerbe("poussiere", o + Vector3(randf_range(-1.6, 1.6), 3, randf_range(-8, 1)), 0.6)
@@ -111,18 +114,38 @@ func _film() -> void:
 	jour_(0.7); await plan(n + Vector3(-1.1, 0.75, 2.5), n + Vector3(-0.7, 0.95, 1.9), n + Vector3(0.3, 1.2, -1.5), n + Vector3(0.4, 1.45, -2.0), 0.7 + dire("f16", v2), 40); if saut(): return
 	await noir(0.7); net(); neige(false)
 	# 7. La cellule en bois
-	mo.soleil.visible = false; mo.env.background_mode = Environment.BG_COLOR; mo.env.ambient_light_color = Color(0.32, 0.38, 0.52); mo.env.ambient_light_energy = 0.5; mo.env.fog_enabled = false; Son.boucle("b_vent", 0.16); _cellule(o); lum(o + Vector3(-1.2, 2.3, -0.4), Color(0.62, 0.76, 1.0), 2.8, 6.5); var is_ := act("evade", o + Vector3(0.2, 0, -0.5), PI + 0.4, "pray"); is_.regard = o + Vector3(1.75, 1.35, 0.6)
-	jour_(1.2); await plan(o + Vector3(-1.5, 1.75, 1.75), o + Vector3(-0.9, 1.35, 1.55), o + Vector3(0.2, 0.9, -0.5), o + Vector3(0.25, 0.95, -0.4), 0.6 + dire("f17"), 48); if saut(): return
+	mo.soleil.visible = false; mo.env.background_mode = Environment.BG_COLOR; mo.env.ambient_light_color = Color(0.36, 0.42, 0.58); mo.env.ambient_light_energy = 1.0; mo.env.fog_enabled = false; Son.boucle("b_vent", 0.16); _cellule(o); lum(o + Vector3(-1.2, 2.3, -0.4), Color(0.62, 0.76, 1.0), 5.0, 8.0); var is_ := act("evade", o + Vector3(0.2, 0, -0.5), PI + 0.4, "pray"); is_.regard = o + Vector3(1.75, 1.35, 0.6)
+	jour_(1.2); await plan(o + Vector3(-1.6, 1.8, 1.9), o + Vector3(-1.1, 1.55, 1.7), o + Vector3(0.2, 1.2, -0.5), o + Vector3(0.25, 1.3, -0.4), 0.6 + dire("f17"), 48); if saut(): return
 	is_.force_clip = "idle"; is_.position = o + Vector3(0.1, 0, -0.2); is_.rotation.y = -PI * 0.72; var clou := Node3D.new(); var cm := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.011; cy.bottom_radius = 0.002; cy.height = 0.13; cy.radial_segments = 8; cm.mesh = cy; var te := MeshInstance3D.new(); var tc := CylinderMesh.new(); tc.top_radius = 0.024; tc.bottom_radius = 0.022; tc.height = 0.008; te.mesh = tc; te.position.y = 0.066; var ma2 := StandardMaterial3D.new(); ma2.albedo_color = Color(0.3, 0.25, 0.22); ma2.metallic = 0.8; ma2.roughness = 0.45; ma2.emission_enabled = true; ma2.emission = Color(1, 0.4, 0.1); ma2.emission_energy_multiplier = 0.2; cm.material_override = ma2; te.material_override = ma2; clou.add_child(cm); clou.add_child(te); add_child(clou); _l.append(clou)
 	var mur := o + Vector3(1.93, 1.42, 0.55); clou.position = mur; clou.rotation = Vector3(0, 0, -PI / 2); Son.boucle("b_magnetisme", 0.5); var but := is_.position + Vector3(0.62, 1.38, 0.42); await plan(mur + Vector3(-0.55, 0.05, 0.42), mur + Vector3(-0.72, 0.04, 0.36), mur, mur + Vector3(-0.25, 0, 0), 2.6, 30, func(t, _d):
 		clou.position = mur + Vector3(-smoothstep(0.7, 2.6, t) * 0.32 + (sin(t * 60) * 0.004 if t < 1.2 else 0.0), 0, 0); ma2.emission_energy_multiplier = 0.2 + t * 0.9; if t < 1.2 and randf() < 0.3: Son.la("eclat", mur, -18, 1.6)); if saut(): return
 	is_.geste("r", Vector3(1, 0.35, 0.6), 9.0); var dep := clou.position; await plan(but + Vector3(0.45, 0.1, 1.0), but + Vector3(0.22, 0.12, 0.72), but + Vector3(-0.2, 0.1, -0.2), but + Vector3(-0.3, 0.16, -0.3), 1.4 + dire("f18", is_), 36, func(t, d2): clou.position = dep.lerp(but, smoothstep(0, 1.1, t)); clou.rotation += Vector3(1.2, 3.4, 0.6) * d2; ma2.emission_energy_multiplier = 2.6 + sin(t * 9) * 0.5); if saut(): return
 	Son.boucle("b_magnetisme", 0.0); Son.joue("explosion", 4, 0.8); _hud().flash(0.9); await noir(0.08); _hud().bandeau("ISKAR", "LE RÈGNE DU FER"); await _j().attendre(3.4)
 var _etais := []
+## Viaduc d'acier droit : pose la voie au-dessus du relief et rend sa hauteur.
+func _viaduc(x: float, z1: float, z2: float) -> float:
+	var y := -99.0; var z := z1
+	while z <= z2 - 8: y = maxf(y, maxf(j_h(Vector3(x - 3, 0, z)), j_h(Vector3(x + 3, 0, z)))); z += 4
+	y += 1.6; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bo := func(a: Vector3, b: Vector3, w: float, h2: float): var m := BoxMesh.new(); m.size = Vector3(w, h2, a.distance_to(b)); st.append_from(m, 0, Transform3D(Basis.looking_at(b - a, Vector3.UP if absf((b - a).normalized().y) < 0.9 else Vector3.BACK), (a + b) / 2))
+	for q in [-1.9, 1.9]: bo.call(Vector3(x + q, y - 0.75, z1), Vector3(x + q, y - 0.75, z2), 0.28, 0.9)
+	for q in [-0.72, 0.72]: bo.call(Vector3(x + q, y - 0.06, z1), Vector3(x + q, y - 0.06, z2), 0.09, 0.12)
+	z = z1
+	while z < z2: bo.call(Vector3(x - 2.1, y - 0.2, z), Vector3(x + 2.1, y - 0.2, z), 0.26, 0.16); z += 0.9
+	z = z1
+	while z <= z2:
+		for d in [-1.2, 1.2]:
+			var hg := y - 1.1 - j_h(Vector3(x, 0, z + d)); if hg < 1.0: continue
+			var e := 1.8 + hg * 0.14
+			for q in [-1.0, 1.0]: bo.call(Vector3(x + q * 1.8, y - 1.1, z + d), Vector3(x + q * e, y - 2.6 - hg, z + d), 0.3, 0.3)
+			var n := int(hg / 4.5) + 1
+			for i in n: var a := float(i) / n; var b := float(i + 1) / n; bo.call(Vector3(x - lerpf(1.8, e, a), y - 1.1 - hg * a, z + d), Vector3(x + lerpf(1.8, e, b), y - 1.1 - hg * b, z + d), 0.13, 0.13); bo.call(Vector3(x + lerpf(1.8, e, a), y - 1.1 - hg * a, z + d), Vector3(x - lerpf(1.8, e, b), y - 1.1 - hg * b, z + d), 0.13, 0.13)
+		z += 14
+	var o := MeshInstance3D.new(); o.mesh = st.commit(); var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.16, 0.13, 0.12); mt.metallic = 0.4; mt.roughness = 0.75; o.material_override = mt; add_child(o); _l.append(o); return y
 func _feu(p: Vector3) -> void:
 	var mb := StandardMaterial3D.new(); mb.albedo_color = Color(0.13, 0.075, 0.045); mb.roughness = 0.95
 	for i in 6: var o := MeshInstance3D.new(); var c2 := CylinderMesh.new(); c2.top_radius = 0.045; c2.bottom_radius = 0.065; c2.height = 0.85; c2.radial_segments = 9; o.mesh = c2; o.material_override = mb; var a := TAU * i / 6; o.position = p + Vector3(cos(a) * 0.22, 0.24, sin(a) * 0.22); o.rotation = Vector3(0, -a, 0); o.rotate_object_local(Vector3.BACK, 0.75); add_child(o); _l.append(o)
-	var g := GPUParticles3D.new(); g.amount = 22; g.lifetime = 0.8; g.preprocess = 1; var m: ParticleProcessMaterial = _j().fx._p["feu"][0].process_material.duplicate(); m.initial_velocity_min = 0.6; m.initial_velocity_max = 1.3; m.spread = 14; m.gravity = Vector3(0, 0.8, 0); m.scale_min = 0.35; m.scale_max = 0.7; m.emission_sphere_radius = 0.16; m.damping_min = 0; m.damping_max = 0.2; m.scale_curve = null
+	var g := GPUParticles3D.new(); g.amount = 22; g.lifetime = 0.8; g.preprocess = 1; g.local_coords = false; var m: ParticleProcessMaterial = _j().fx._p["feu"][0].process_material.duplicate(); m.initial_velocity_min = 0.6; m.initial_velocity_max = 1.3; m.spread = 14; m.gravity = Vector3(0, 0.8, 0); m.scale_min = 0.35; m.scale_max = 0.7; m.emission_sphere_radius = 0.16; m.damping_min = 0; m.damping_max = 0.2; m.scale_curve = null
 	var gr := Gradient.new(); gr.offsets = PackedFloat32Array([0, 0.25, 0.7, 1]); gr.colors = PackedColorArray([Color(1, 0.7, 0.3, 0), Color(1, 0.55, 0.16, 0.5), Color(0.9, 0.22, 0.04, 0.3), Color(0.3, 0.05, 0, 0)]); var gt := GradientTexture1D.new(); gt.gradient = gr; m.color_ramp = gt; g.process_material = m; g.draw_pass_1 = _j().fx._p["feu"][0].draw_pass_1; g.position = p + Vector3(0, 0.35, 0); add_child(g); _l.append(g)
 func j_monde() -> Monde: return _j().monde
 func j_h(p: Vector3) -> float: return _j().monde.h(p.x, p.z)
@@ -136,7 +159,8 @@ func _mine(o: Vector3) -> void:
 		for a in A + 1:
 			var th := TAU * (a % A) / A; var d := Vector3(cos(th) * 2.35, sin(th) * 1.95 + 1.55, 0); var z := 9.0 - k * 0.55; var b := no.get_noise_3d(d.x, d.y, z) * 0.55 + no.get_noise_3d(d.x * 3, d.y * 3, z * 3) * 0.22; var p := d + Vector3(cos(th), sin(th), 0) * b; p.y = maxf(p.y, 0.0 + no.get_noise_2d(d.x * 4, z * 4) * 0.05); s.add_vertex(o + Vector3(p.x, p.y, z))
 	for k in L: for a in A: var i := k * (A + 1) + a; for q in [i, i + 1, i + A + 2, i, i + A + 2, i + A + 1]: s.add_index(q)
-	s.generate_normals(true); var m := MeshInstance3D.new(); m.mesh = s.commit(); m.material_override = _mat("rock_detail", 0.35, Color(0.34, 0.30, 0.28)); add_child(m); _l.append(m); _etais.clear()
+	s.generate_normals(true); var m := MeshInstance3D.new(); m.mesh = s.commit(); m.material_override = _mat("rock_detail", 0.35, Color(0.55, 0.49, 0.45)); add_child(m); _l.append(m); _etais.clear()
+	for zc in [8.9, -23.8]: var cap := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(7, 7); cap.mesh = qm; cap.position = o + Vector3(0, 1.5, zc); cap.material_override = _mat("rock_detail", 0.35, Color(0.2, 0.18, 0.17)); add_child(cap); _l.append(cap)
 	for i in 9: var e := obj("etai", o + Vector3(0, 0, 4.5 - i * 3.0)); e.scale = Vector3(0.9, 1.0, 1.0); e.material_override = e.material_override.duplicate(); _etais.append(e.material_override)
 	obj("wagonnet", o + Vector3(1.0, 0.05, -5.5), 0.1, 0.85); for x in [-0.42, 0.42]: var r := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(0.06, 0.08, 32); r.mesh = b; var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.2, 0.17, 0.15); mt.metallic = 0.7; mt.roughness = 0.5; r.material_override = mt; r.position = o + Vector3(1.0 + x, 0.05, -7); add_child(r); _l.append(r)
 func _cellule(o: Vector3) -> void:
@@ -148,22 +172,22 @@ func _cellule(o: Vector3) -> void:
 func zenith_vaincu(b: Array) -> void:
 	var j := _j(); var jo := j.joueur; debut_leger(); var o := j.monde.sol(Vector3(0, 0, 0)); var P := [Vector3(0, 0, -2), Vector3(-3.6, 0, -3.4), Vector3(3.2, 0, -3.2), Vector3(5.8, 0, -1.2)]; for i in b.size(): if is_instance_valid(b[i]): b[i].global_position = j.monde.sol(o + P[i]); b[i].rotation.y = PI
 	jo.global_position = o + Vector3(0, 2.6, 6.5); jo.vol = true; jo.p.mode = "vol"; jo.rotation.y = 0; jo.velocity = Vector3.ZERO; await get_tree().process_frame
-	await plan(o + Vector3(-7, 1.2, 9), o + Vector3(-4, 1.6, 8.5), o + Vector3(0, 1.6, 0), o + Vector3(0, 1.8, 0), 0.6 + dire("z3", b[1].p), 50); var a: Vector3 = b[0].global_position; b[0].p.force_clip = "worry"; await plan(a + Vector3(0.7, 1.35, 2.0), a + Vector3(0.45, 1.5, 1.5), a + Vector3(0, 1.45, 0), a + Vector3(0, 1.55, 0), 0.8 + dire("z4", b[0].p), 36); var q := jo.global_position + Vector3(0, 1.6, 0); await plan(q + Vector3(-0.9, -0.5, -2.6), q + Vector3(-0.55, -0.25, -1.9), q, q, 1.0 + dire("z5", jo.p), 38); _hud().passer = false; j.monde.set_process(true); jo.visible = true
+	await plan(o + Vector3(-7, 1.2, 9), o + Vector3(-4, 1.6, 8.5), o + Vector3(0, 1.6, 0), o + Vector3(0, 1.8, 0), 0.6 + dire("z3", b[1].p), 50); var a: Vector3 = b[0].global_position; b[0].p.force_clip = "worry"; await plan(a + Vector3(0.7, 1.35, 2.0), a + Vector3(0.45, 1.5, 1.5), a + Vector3(0, 1.45, 0), a + Vector3(0, 1.55, 0), 0.8 + dire("z4", b[0].p), 36); jo._mm.visible_instance_count = 0; var q := jo.global_position + Vector3(0, 1.6, 0); await plan(q + Vector3(-0.9, -0.5, -2.6), q + Vector3(-0.55, -0.25, -1.9), q, q, 1.0 + dire("z5", jo.p), 38); jo._mm.visible_instance_count = -1; _hud().passer = false; j.monde.set_process(true); jo.visible = true
 func debut_leger() -> void: var j := _j(); j.joueur.actif = false; j.joueur.suivi = false; j.joueur.dep = Vector2.ZERO; j.joueur.tient_eclats = false; j.joueur.veut_bouclier = false; _hud().afficher(false); _hud().bandes(true); _hud().passer = false
 func chute() -> void:
 	var j := _j(); var jo := j.joueur; debut_leger(); var T := Vector3(Monde.TOUR.x, 0, Monde.TOUR.y); T.y = j.monde.h(T.x, T.z); jo.global_position = T + Vector3(-30, 60, 100); jo.vol = true; jo.p.mode = "vol"; jo.velocity = Vector3.ZERO; jo.p.pench = 0; var vd := T - jo.global_position; jo.rotation.y = atan2(-vd.x, -vd.z); jo.lacet = jo.rotation.y; await get_tree().process_frame; Son.mus("perte")
 	var q := jo.global_position + Vector3(0, 1.55, 0); var f := Vector3(vd.x, 0, vd.z).normalized(); await plan(q + f * 2.6 + Vector3(0.4, -0.5, 0), q + f * 2.0 + Vector3(0.3, -0.35, 0), q, q + Vector3(0, 0.1, 0), 0.6 + dire("z7", jo.p), 40, func(_t, _d): jo.p.geste("r", Vector3.UP + f * 0.2, 0.4))
 	var va := T + Vector3(-12, 97.3, 17.5); var ve := act("vael", va, atan2(12, -17.5) + PI * 0.0, "panic"); ve.rotation.y = atan2(12.0, -17.5); ve.regard = va + Vector3(-60, 160, 60); var dv := ve.global_basis * Vector3.FORWARD; Son.joue("meteore", 4); var s := obj("satellite", T + Vector3(-160, 480, 160), 0.4, 1.6, Color(0.7, 0.7, 0.7))
-	await plan(va + dv * 2.4 + Vector3(0.5, 1.2, 0), va + dv * 1.7 + Vector3(0.35, 1.5, 0), va + Vector3(0, 1.55, 0), va + Vector3(0, 1.6, 0), 0.5 + dire("z8", ve), 40)
-	var a := T + Vector3(-160, 480, 160); var b := T + Vector3(0, 120, 0); Son.mus("zenith"); await plan(T + Vector3(-120, 12, 150), T + Vector3(-112, 10, 142), T + Vector3(-60, 230, 60), T + Vector3(0, 110, 0), 2.6, 60, func(t, _d): var k := pow(clampf(t / 2.6, 0, 1), 1.6); s.position = a.lerp(b, k); s.rotation += Vector3(0.03, 0.02, 0.04); var v := (b - a).normalized(); FX.trait_(s.position - v * 90, s.position, Color(1, 0.45, 0.12), 9.0, 0.09); FX.trait_(s.position - v * 140, s.position, Color(1, 0.75, 0.4), 3.5, 0.1); FX.gerbe("feu", s.position, 3.0); FX.secouer(0.2 + 0.5 * k))
-	net(); j.impact_geant(b, 24, 100); FX.explosion(b, 34); FX.explosion(b - Vector3(0, 40, 0), 24); for x in j.monde.batiments: if x["g"] == 13: x["chute"] = 0.0; x["corps"].queue_free()
-	j._ecroule(j.monde.batiments[0]); await plan(T + Vector3(-112, 10, 142), T + Vector3(-125, 16, 165), T + Vector3(0, 100, 0), T + Vector3(0, 30, 0), 5.6, 60, func(t, _d): FX.secouer(0.5); if fmod(t, 0.5) < 0.02: FX.explosion(T + Vector3(randf_range(-14, 14), maxf(4, 150 - t * 26), randf_range(-14, 14)), 12)); _hud().passer = false
+	await plan(va + dv * 2.5 + Vector3(0.5, 1.35, 0), va + dv * 1.8 + Vector3(0.35, 1.6, 0), va + Vector3(0, 1.74, 0), va + Vector3(0, 1.84, 0), 0.5 + dire("z8", ve), 40)
+	var a := T + Vector3(480, 640, -300); var b := T + Vector3(0, 120, 0); Son.mus("zenith"); FX.trainee(s, 26.0); await plan(T + Vector3(-120, 12, 150), T + Vector3(-112, 10, 142), T + Vector3(90, 190, -40), T + Vector3(10, 118, 0), 2.6, 60, func(t, _d): var k := pow(clampf(t / 2.6, 0, 1), 1.6); s.position = a.lerp(b, k); s.rotation += Vector3(0.03, 0.02, 0.04); var v := (b - a).normalized(); FX.trait_(s.position - v * 90, s.position, Color(1, 0.45, 0.12), 9.0, 0.09); FX.trait_(s.position - v * 140, s.position, Color(1, 0.75, 0.4), 3.5, 0.1); pass; FX.secouer(0.2 + 0.5 * k))
+	net(); j.impact_geant(b, 24, 100); _hud().flash(0.7); FX.explosion(b + Vector3(-17, 0, 21), 80); FX.explosion(b + Vector3(-19, -42, 23), 60); for x in j.monde.batiments: if x["g"] == 13: x["chute"] = 0.0; x["corps"].queue_free()
+	j._ecroule(j.monde.batiments[0]); await plan(T + Vector3(-112, 10, 142), T + Vector3(-125, 16, 165), T + Vector3(0, 100, 0), T + Vector3(0, 30, 0), 5.6, 60, func(t, _d): FX.secouer(0.5); for i2 in 2: if randf() < 6.0 * _d: var an := randf() * TAU; FX.gerbe("poussiere" if randf() < 0.7 else "fumee", T + Vector3(cos(an) * randf_range(8, 24 + t * 9), randf_range(3, 12), sin(an) * randf_range(8, 24 + t * 9)), 30.0); if randf() < 2.2 * _d: FX.explosion(T + Vector3(randf_range(-12, 12), maxf(6, 125 - t * 24), randf_range(-12, 12)), 60)); _hud().passer = false
 func fin() -> void:
 	var j := _j(); var jo := j.joueur; await noir(1.2); _hud().fondu(1.0, 0.1); debut(); Son.mus("perte"); j.vider(); heure(18.0, 0.2); var r := _sol(10, -60); jo.visible = false; var a := act("iskar", r, PI, "walk"); for i in 10: obj("eclat", _sol(10 + randf_range(-16, 16), -80 + randf_range(-10, 16)), randf() * 6, randf_range(5, 14), Color(0.3, 0.3, 0.3))
 	var _s := func(t: float, dt: float): a.position.z += 1.3 * dt; a.position.y = j_h(a.position); if fmod(t, 0.7) < 0.03: FX.gerbe("fumee", _sol(10 + randf_range(-20, 20), -88), 2.4)
 	jour_(1.5); await plan(r + Vector3(-1.8, 0.8, 7.5), r + Vector3(-1.2, 1.0, 9.5), r + Vector3(0, 1.4, 0), r + Vector3(0, 1.4, 5), 1.2 + dire("n1"), 42, _s); await noir(0.6); net(); if not saut():
-		var R: Vector2 = Monde.REGIONS["ville"]["relais"]; var m := _sol(R.x, R.y); var b := act("iskar", m + Vector3(0, 6.0, 9), PI, "idle"); b.mode = "vol"; b.force_clip = ""; for i in 12: var th := TAU * i / 12; act("soldat", m + Vector3(cos(th) * (11 + i % 2 * 2), 0, 14 + sin(th) * 5), 0, "cower")
-		heure(8.5); jour_(0.8); await plan(m + Vector3(-9, 1.0, 27), m + Vector3(-5, 1.8, 24), m + Vector3(0, 5, 8), m + Vector3(0, 6.6, 8), 1.2 + dire("n2"), 48); await noir(0.6); net()
+		var R: Vector2 = Monde.REGIONS["ville"]["relais"]; var m := _sol(R.x, R.y); var b := act("iskar", m + Vector3(-1.5, 4.2, 18), PI, "idle"); b.mode = "vol"; b.force_clip = ""; for i in 12: var th := TAU * i / 12; act("soldat", m + Vector3(cos(th) * (11 + i % 2 * 2), 0, 17 + sin(th) * 5), 0, "cower")
+		heure(8.5); jour_(0.8); await plan(m + Vector3(-9, 1.0, 27), m + Vector3(-5, 1.8, 24), m + Vector3(-1.5, 5, 18), m + Vector3(-1.5, 5.6, 18), 1.2 + dire("n2"), 48); await noir(0.6); net()
 	if not saut():
 		heure(18.35); neige(true); Son.boucle("b_vent", 0.3); var v := _sol(-250, -762); var c2 := act("iskar", v, 0.25, "idle"); lum(v + Vector3(0.9, 0.6, -0.9), Color(1, 0.6, 0.3), 2.6, 9); var gerb := []; for i in 40: gerb.append(obj("eclat", v + Vector3(randf_range(-7, 7), 0.2, randf_range(-9, 1)), randf() * 6, 0.9))
 		for g in gerb: g.material_override = g.material_override.duplicate(); g.material_override.set_shader_parameter("emprise", 3.0)

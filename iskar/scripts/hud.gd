@@ -108,7 +108,8 @@ func _input(e: InputEvent) -> void:
 			elif ro != "cam": appuyer(ro, false)
 	else:
 		var ro: String = _doigts.get(e.index, "")
-		if ro == "manche": _manche = (e.position - _origine).limit_length(72); var v := _manche / 72.0; j.dep = Vector2(v.x, -v.y) if v.length() > 0.12 else Vector2.ZERO; if (e.position - _origine).length() > 105: _origine += (e.position - _origine).normalized() * ((e.position - _origine).length() - 105)
+		if ro == "manche":
+			_manche = (e.position - _origine).limit_length(72); var v := _manche / 72.0; j.dep = Vector2(v.x, -v.y) if v.length() > 0.12 else Vector2.ZERO; if (e.position - _origine).length() > 105: _origine += (e.position - _origine).normalized() * ((e.position - _origine).length() - 105)
 		elif ro in ["cam", "eclats", "bouclier"]: var k: float = 0.0042 * Etat.opt["sensib"]; j.main_cam = 0.0; j.lacet -= e.relative.x * k; j.tangage -= e.relative.y * k * 0.85
 func appuyer(n: String, b: bool) -> void:
 	var j := Jeu.moi.joueur; _tenu[n] = b; if b and n not in ["pause", "carte"]: Etat.vibrer(8)

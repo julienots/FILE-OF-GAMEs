@@ -81,7 +81,7 @@ func debuter(pos: Vector3, lacet := 0.0, m := "iskar") -> void:
 
 # ---------- Évasion ----------
 func _evasion(id: int) -> void:
-	vider(); _viser_relais(false); monde.heure = 7.4; monde.fige = true; monde.orage = 0.35; orage_force = true; monde.regler(0, true); Son.mus("perte"); var c := Vector3(-520, 0, -560); var g := monde.portails.filter(func(q): return q[1].distance_to(Vector2(c.x, c.z)) < 120); var pg := Vector2.ZERO; for q in g: pg += q[1]
+	vider(); _viser_relais(false); monde.heure = 8.4; monde.fige = true; monde.orage = 0.35; orage_force = true; monde.regler(0, true); Son.mus("perte"); var c := Vector3(-520, 0, -560); var g := monde.portails.filter(func(q): return q[1].distance_to(Vector2(c.x, c.z)) < 120); var pg := Vector2.ZERO; for q in g: pg += q[1]
 	pg = pg / g.size() if not g.is_empty() else Vector2(-452, -540); var rg: float = -g[0][2] if not g.is_empty() else PI / 2
 	var porte := Structure.creer("portail", monde.sol(Vector3(pg.x, 0, pg.y)), rg, 60); _porte_tombee = false; porte.detruit.connect(func(_s): _porte_tombee = true); scene.add_child(porte); var mir := []
 	for q in [Vector2(-575, -606), Vector2(-575, -512), Vector2(-466, -508)]: var m := Structure.creer("mirador", monde.sol(Vector3(q.x, 0, q.y)), 0, 90); scene.add_child(m); mir.append(m)
@@ -115,7 +115,8 @@ func _monde_ouvert(id: int, debut: bool) -> void:
 	if not debut and not Etat.regions.is_empty(): var r: Vector2 = Monde.REGIONS[Etat.regions[-1]]["pos"]; p = Vector3(r.x + 40, 0, r.y + 60)
 	if Etat.etape >= 3: p = Vector3(0, 0, 60)
 	debuter(monde.sol(p) + Vector3.UP * 34, atan2(p.x, p.z)); joueur.vol = true
-	if debut: Son.dire("r01"); Son.dire("r02"); await attendre(3); hud.bandeau("LE RÈGNE DU FER", "Cinq régions à prendre"); await attendre(22); if id == _partie: Son.dire("v01")
+	if debut:
+		Son.dire("r01"); Son.dire("r02"); await attendre(3); hud.bandeau("LE RÈGNE DU FER", "Cinq régions à prendre"); await attendre(22); if id == _partie: Son.dire("v01")
 	elif Etat.etape == 4: hud.bandeau("RÈGNE LIBRE", "La Terre est à toi. Elle résiste encore.")
 	_suivre(id)
 func _suivre(id: int) -> void:
@@ -135,10 +136,17 @@ func _cap() -> void:
 func objectif(t: String, pos := Vector3.INF) -> void: objectif_pos = pos if pos == Vector3.INF or pos.y != 0 else monde.sol(pos) + Vector3.UP * 1.5; hud.objectif(t)
 func _poser_region(k: String) -> void:
 	var r: Vector2 = Monde.REGIONS[k]["relais"]; var s := Structure.creer("relais", monde.sol(Vector3(r.x, 0, r.y)), 0, 900 if k != "ville" else 1500); add_child(s); s.detruit.connect(_relais_detruit.bind(k)); relais[k] = s
+## Le monument de Concorde gêne la bataille finale : il n'apparaît qu'après.
+func _cacher_monument(b: bool) -> void:
+	for m in get_tree().get_nodes_in_group("monuments"):
+		if m.get_meta("region", "") != "ville": continue
+		m.visible = not b
+		for c in m.find_children("*", "CollisionShape3D", true, false): c.disabled = b
 func _monument(k: String, anime: bool) -> void:
 	var r: Vector2 = Monde.REGIONS[k]["relais"]; var o := Objets.noeud("monument", Color.WHITE, 1600); o.name = "monument_" + k; o.position = monde.sol(Vector3(r.x, 0, r.y)); o.set_meta("region", k); add_child(o); o.add_to_group("monuments")
 	if anime: var y := o.position.y; o.position.y = y - 14; var tw := create_tween(); tw.tween_interval(3.4); tw.tween_property(o, "position:y", y + 5.6, 3.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	else: o.position.y += 5.6
+	if final_en_cours: _cacher_monument(true)
 func _rafraichir_regions() -> void:
 	for m in get_tree().get_nodes_in_group("monuments"): m.queue_free()
 	for k in Monde.REGIONS:
@@ -183,11 +191,11 @@ func _presenter(h: Heros, ligne: String) -> void:
 	hud.passer = false; joueur.suivi = true; joueur.actif = true; hud.afficher(true); hud.bandes(false)
 
 func _final(id: int) -> void:
-	final_en_cours = true; Etat.etape = 3; Etat.sauver(); objectif("Rejoins la place de Concorde", monde.sol(Vector3(0, 0, 40)) + Vector3.UP * 4); hud.bandeau("LE ZÉNITH AU COMPLET", "Ils t'attendent à Concorde"); await _tant(id, func(): return Vector2(joueur.global_position.x, joueur.global_position.z).length() > 95); if id != _partie: return
+	final_en_cours = true; Etat.etape = 3; Etat.sauver(); _cacher_monument(true); objectif("Rejoins la place de Concorde", monde.sol(Vector3(0, 0, 40)) + Vector3.UP * 4); hud.bandeau("LE ZÉNITH AU COMPLET", "Ils t'attendent à Concorde"); await _tant(id, func(): return Vector2(joueur.global_position.x, joueur.global_position.z).length() > 95); if id != _partie: return
 	for c in cibles.duplicate(): if is_instance_valid(c) and (c is Soldat or c is Engin): c.retirer()
 	Etat.atteindre(11); orage_force = true; create_tween().tween_property(monde, "orage", 0.75, 4.0); boss = []
 	var i := 0
-	for g in ["aster", "bastion", "volta", "cendre"]: var a := -0.9 + i * 0.6; var h := Heros.creer(g, monde.sol(Vector3(sin(a) * 30, 0, -cos(a) * 30)), 0.62); h.position.y += 6.0 if g == "aster" else 0.0; scene.add_child(h); boss.append(h); i += 1
+	for g in ["aster", "bastion", "volta", "cendre"]: var a := -0.9 + i * 0.6; var h := Heros.creer(g, monde.sol(Vector3(sin(a) * 30, 0, -cos(a) * 30)), 0.85); h.position.y += 6.0 if g == "aster" else 0.0; scene.add_child(h); boss.append(h); i += 1
 	joueur.velocity = Vector3.ZERO; var lc := atan2(joueur.global_position.x, joueur.global_position.z + 25); joueur.lacet = lc; await _presenter(boss[0], "z1"); if id != _partie: return
 	Son.dire("z2"); for h in boss: h.actif = true
 	hud.boss(boss); objectif("Bats le Zénith"); Son.mus("zenith"); await attendre(6); Son.dire("p_meteore"); hud.surligner("meteore"); await attendre(4); hud.surligner("")
@@ -195,16 +203,16 @@ func _final(id: int) -> void:
 	hud.boss([]); Engine.time_scale = 0.35; await get_tree().create_timer(1.1, false, false, true).timeout; Engine.time_scale = _ech; tirs.l.clear(); Etat.bilan["zenith"] = 1; Etat.gagner(900); joueur.actif = false; hud.afficher(false); hud.bandes(true); Son.mus("perte"); await film.zenith_vaincu(boss); if id != _partie: return
 	for h in boss: if is_instance_valid(h): h.partir()
 	boss.clear(); joueur.actif = true; joueur.suivi = true; joueur.cam.make_current(); hud.afficher(true); hud.bandes(false); joueur.pv = Etat.vie_max(); joueur.flux = Etat.flux_max(); joueur.cd.erase("meteore"); Son.mus("combat"); Son.dire("z6")
-	_tour = true; objectif("Vise la tour de Vael et déclenche MÉTÉORE", Vector3(Monde.TOUR.x, 90, Monde.TOUR.y)); hud.surligner("meteore"); await _tant(id, func(): return _tour); if id != _partie: return
+	_tour = true; joueur.cd.erase("meteore"); joueur.flux = Etat.flux_max(); objectif("Vise la tour de Vael et déclenche MÉTÉORE", Vector3(Monde.TOUR.x, 90, Monde.TOUR.y)); hud.surligner("meteore"); await _tant(id, func(): return _tour); if id != _partie: return
 	hud.surligner(""); joueur.actif = false; hud.afficher(false); hud.bandes(true); await film.chute(); if id != _partie: return
 	await film.fin(); if id != _partie: return
-	Etat.atteindre(12); Etat.etape = 4; Etat.sauver(); final_en_cours = false; orage_force = false; _monde_ouvert(id, false)
+	_cacher_monument(false); Etat.atteindre(12); Etat.etape = 4; Etat.sauver(); final_en_cours = false; orage_force = false; _monde_ouvert(id, false)
 func meteore(c: Vector3) -> void:
 	var tv := Vector3(Monde.TOUR.x, 0, Monde.TOUR.y)
-	if _tour and Vector2(c.x - tv.x, c.z - tv.z).length() < 75: _tour = false; return
-	var o := c + Vector3(110, 330, 70); var s := Objets.noeud("satellite", Color(0.7, 0.7, 0.7)); scene.add_child(s); s.global_position = o; s.scale = Vector3.ONE * 0.8; FX.anneau(c + Vector3.UP * 0.5, 34, Color(1, 0.4, 0.15), 2.4); Son.joue("meteore", 3); var t := 0.0; var id := _partie
+	var vt := Vector2(tv.x - joueur.global_position.x, tv.z - joueur.global_position.z).normalized(); if _tour and (Vector2(c.x - tv.x, c.z - tv.z).length() < 75 or vt.dot(Vector2(-sin(joueur.lacet), -cos(joueur.lacet))) > 0.85): _tour = false; return
+	var o := c + Vector3(110, 330, 70); var s := Objets.noeud("satellite", Color(0.7, 0.7, 0.7)); scene.add_child(s); s.global_position = o; s.scale = Vector3.ONE * 0.8; FX.trainee(s, 12.0); FX.anneau(c + Vector3.UP * 0.5, 34, Color(1, 0.4, 0.15), 2.4); Son.joue("meteore", 3); var t := 0.0; var id := _partie
 	while t < 2.3 and id == _partie and is_instance_valid(s):
-		var dt := get_physics_process_delta_time(); t += dt; var k := pow(t / 2.3, 1.7); s.global_position = o.lerp(c, k); s.rotation += Vector3(1.5, 0.8, 2.1) * dt; var v := (c - o).normalized(); FX.trait_(s.global_position - v * 60, s.global_position, Color(1, 0.45, 0.12), 5.5, 0.09); FX.trait_(s.global_position - v * 90, s.global_position, Color(1, 0.7, 0.3), 2.2, 0.12); if Engine.get_physics_frames() % 4 == 0: FX.gerbe("feu", s.global_position - v * 3, 2.4)
+		var dt := get_physics_process_delta_time(); t += dt; var k := pow(t / 2.3, 1.7); s.global_position = o.lerp(c, k); s.rotation += Vector3(1.5, 0.8, 2.1) * dt; var v := (c - o).normalized(); FX.trait_(s.global_position - v * 60, s.global_position, Color(1, 0.45, 0.12), 5.5, 0.09); FX.trait_(s.global_position - v * 90, s.global_position, Color(1, 0.7, 0.3), 2.2, 0.12)
 		FX.secouer(0.2 + 0.4 * k); await get_tree().physics_frame
 	if is_instance_valid(s): s.queue_free()
 	if id != _partie: return
@@ -217,7 +225,8 @@ func impact_geant(c: Vector3, r: float, deg: float) -> void:
 # ---------- Combats ----------
 func proches(p: Vector3, r: float) -> Array: return cibles.filter(func(c): return is_instance_valid(c) and c.vivant and c.hostile and c.centre().distance_to(p) < r + c.rayon)
 func zone(p: Vector3, r: float, deg: float, camp: int, exclu = null) -> void:
-	if camp == 1: var d := joueur.centre().distance_to(p); if d < r: joueur.blesser(deg * (1.0 - 0.6 * d / r), (joueur.centre() - p).normalized(), "souffle")
+	if camp == 1:
+		var d := joueur.centre().distance_to(p); if d < r: joueur.blesser(deg * (1.0 - 0.6 * d / r), (joueur.centre() - p).normalized(), "souffle")
 	else: for c in proches(p, r): if c != exclu: c.blesser(deg * (1.0 - 0.5 * clampf(c.centre().distance_to(p) / (r + c.rayon), 0, 1)), (c.centre() - p + Vector3.UP * 2).normalized(), "zone")
 	for e in engins.duplicate(): if is_instance_valid(e) and not e.hostile and not e.epave and not e.tenu and e != exclu and e.lance <= 0 and e.global_position.distance_to(p) < r + 1: e.blesser(deg * 0.7, (e.global_position - p + Vector3.UP * 2).normalized(), "zone")
 	for c in civils: if is_instance_valid(c) and c.global_position.distance_to(p) < 45: c.peur = 14

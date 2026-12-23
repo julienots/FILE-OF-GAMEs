@@ -13,7 +13,8 @@ func _physics_process(dt: float) -> void:
 	if d > 130: queue_free(); j.civils.erase(self); return
 	if peur <= 0 and ((d < 45 and j.alerte > 0) or (d < 14 and (j.joueur.vol or not j.joueur.tenus.is_empty()))): peur = 12.0; if randf() < 0.3: Son.crier("c3" if j.joueur.vol else ["c1", "c2", "c4", "c5"][randi() % 4])
 	peur -= dt; _t -= dt; var vm := 1.3
-	if peur > 0: vm = 4.6; var u := Vector2(ec.x, ec.z).normalized(); if absf(dir.dot(u)) > 0.1 and dir.dot(u) < 0: dir = -dir
+	if peur > 0:
+		vm = 4.6; var u := Vector2(ec.x, ec.z).normalized(); if absf(dir.dot(u)) > 0.1 and dir.dot(u) < 0: dir = -dir
 	elif _t < 0: _t = randf_range(6, 16); if _arr <= 0: _arr = randf_range(1, 4)
 	if _arr > 0 and peur <= 0: _arr -= dt; vm = 0
 	_v = move_toward(_v, vm, dt * 6); g.x += dir.x * _v * dt; g.z += dir.y * _v * dt

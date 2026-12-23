@@ -108,7 +108,8 @@ func _foudre(jo: Joueur, deg: float) -> void:
 	elif not _libre(a, but): var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, but, 1)); if r: but = r["position"]; deg = 0
 	for k in 3: FX.trait_(a, but, _coul, 0.22 - 0.05 * k, 0.16 + 0.05 * k, 0.9 + 0.3 * k)
 	FX.gerbe("lumiere", but, 0.9, _coul)
-	if abs_: abs_.charge = 1.0; Jeu.moi.hud.bandeau_court("OBJET CHARGÉ : LANCE-LE"); if randf() < 0.35: Son.crier("vo4")
+	if abs_:
+		abs_.charge = 1.0; Jeu.moi.hud.bandeau_court("OBJET CHARGÉ : LANCE-LE"); if randf() < 0.35: Son.crier("vo4")
 	elif deg > 0: jo.blesser(deg * (1.35 if jo.bouclier > 0.5 else 1.0), (but - a).normalized(), "foudre")
 
 func _cendre(dt: float, j: Jeu, jo: Joueur, ec: Vector3, d: float, y: float) -> void:

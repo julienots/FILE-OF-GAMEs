@@ -20,7 +20,8 @@ func _physics_process(dt: float) -> void:
 	var jo := j.joueur; var es := get_world_3d().direct_space_state; var garde := []; var cj := jo.centre()
 	for t in l:
 		t["t"] += dt; var inf: Dictionary = G[t["g"]]; var p: Vector3 = t["p"]; var v: Vector3 = t["v"]; var fini := false; var touche = null
-		if t["camp"] == 0 and is_instance_valid(t["vise"]) and t["vise"].vivant: var d: Vector3 = (t["vise"].centre() - p); if d.dot(v) > 0: v = v.lerp(d.normalized() * v.length(), minf(1, dt * 9.0)).normalized() * v.length(); t["v"] = v
+		if t["camp"] == 0 and is_instance_valid(t["vise"]) and t["vise"].vivant:
+			var d: Vector3 = (t["vise"].centre() - p); if d.dot(v) > 0: v = v.lerp(d.normalized() * v.length(), minf(1, dt * 9.0)).normalized() * v.length(); t["v"] = v
 		elif t["g"] in ["roquette", "orbe"] and t["camp"] == 1 and t["t"] < 1.6: v = v.lerp((cj - p).normalized() * v.length(), dt * 1.5).normalized() * v.length(); t["v"] = v
 		var q := p + v * dt; var seg := v * dt; var L2 := seg.length_squared()
 		if t["camp"] == 1:

@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
-uniform sampler2D relief : filter_linear, repeat_disable;
+uniform highp sampler2D relief : filter_linear, repeat_disable;
 uniform sampler2D bruit : filter_linear_mipmap, repeat_enable;
 global uniform vec4 teinte_ciel : source_color;
 global uniform float nuit;

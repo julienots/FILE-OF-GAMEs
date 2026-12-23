@@ -86,7 +86,7 @@ func _terrain() -> void:
 	# Jolt n'aime pas l'échelle non uniforme sur une carte de hauteurs : elle est portée par la forme seule.
 	s.add_child(c); s.collision_layer = 1; add_child(s)
 func _mer() -> void:
-	eau = MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2(5200, 5200); p.subdivide_depth = 90; p.subdivide_width = 90; eau.mesh = p; var m := ShaderMaterial.new(); m.shader = load("res://shaders/eau.gdshader"); m.set_shader_parameter("relief", tex_relief); m.set_shader_parameter("bruit", load("res://tex/clouds.png")); eau.material_override = m; eau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(eau)
+	eau = MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2(5200, 5200); p.subdivide_depth = 90; p.subdivide_width = 90; eau.mesh = p; var m := ShaderMaterial.new(); m.shader = load("res://shaders/eau.gdshader"); var demi := Image.create_from_data(N, N, false, Image.FORMAT_RF, rel.to_byte_array()); demi.convert(Image.FORMAT_RH); m.set_shader_parameter("relief", ImageTexture.create_from_image(demi)); m.set_shader_parameter("bruit", load("res://tex/clouds.png")); eau.material_override = m; eau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(eau)
 
 func _bat(g: int, x: float, z: float, rot: float, sy := 1.0, style := -1) -> void:
 	if not _bmesh.has(g): _bmesh[g] = Batiments.genre(g)
@@ -150,7 +150,7 @@ func _process(dt: float) -> void:
 	regler(dt)
 	for b in batiments:
 		if b["chute"] >= 0 and b["chute"] < 6.0:
-			b["chute"] += dt; var t: float = b["chute"]; var k := minf(1.0, t * t / 14.0); var x: Transform3D = b["xf"]; x.basis = Basis(Vector3(1, 0, 0.4).normalized(), k * 0.16) * x.basis; x.origin += Vector3(sin(t * 31) * 0.25, -(b["h"] + 2) * k, cos(t * 27) * 0.25)
+			b["chute"] += dt; var t: float = b["chute"]; var k := minf(1.0, t * t / 14.0); var x: Transform3D = b["xf"]; x.basis = Basis(Vector3(1, 0, 0.4).normalized(), k * 0.3) * x.basis; x.origin += Vector3(sin(t * 31) * 0.25, -(b["h"] + 2) * k, cos(t * 27) * 0.25)
 			if t >= 6.0: x = x.scaled_local(Vector3.ONE * 0.001)
 			b["mm"].set_instance_transform(b["i"], x)
 
