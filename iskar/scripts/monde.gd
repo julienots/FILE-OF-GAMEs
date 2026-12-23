@@ -1,0 +1,220 @@
+class_name Monde extends Node3D
+## L'île : relief, ville, régions, mer, ciel, circulation du soleil.
+const N := 513
+const PAS := 4.0
+const DEMI := 1024.0
+const REGIONS := {
+	"puits": {"nom": "Puits 9", "pos": Vector2(-520, -560), "r": 105.0, "relais": Vector2(-545, -590)},
+	"port": {"nom": "Port-Acier", "pos": Vector2(690, 90), "r": 135.0, "relais": Vector2(672, 20)},
+	"usine": {"nom": "Les Forges", "pos": Vector2(-60, 660), "r": 140.0, "relais": Vector2(-20, 650)},
+	"desert": {"nom": "Base du Sel", "pos": Vector2(-660, 380), "r": 110.0, "relais": Vector2(-690, 350)},
+	"ville": {"nom": "Concorde", "pos": Vector2(0, 0), "r": 370.0, "relais": Vector2(0, 0)}}
+const TOUR := Vector2(40, -120)
+var rel := PackedFloat32Array()
+var tex_relief: ImageTexture
+var soleil: DirectionalLight3D
+var env: Environment
+var ciel: ShaderMaterial
+var heure := 9.5
+var fige := false
+var orage := 0.0
+var batiments := []        # {pos, mm, i, xf, l, p, h, corps, pv, chute}
+var _bmesh := {}
+var _maj := 0.0
+var eau: MeshInstance3D
+var arbres_solides := []
+
+func _ready() -> void:
+	var f := FileAccess.open("res://data/relief.bin", FileAccess.READ); var brut := f.get_buffer(N * N * 4); rel = brut.to_float32_array()
+	tex_relief = ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RF, brut))
+	_ciel(); _terrain(); _mer(); _ville(); _regions(); _nature(); regler(0.0, true)
+
+func h(x: float, z: float) -> float:
+	var u := clampf((x + DEMI) / PAS, 0, N - 1.001); var v := clampf((z + DEMI) / PAS, 0, N - 1.001); var i := int(u); var j := int(v); var a := u - i; var b := v - j; var k := j * N + i
+	return lerpf(lerpf(rel[k], rel[k + 1], a), lerpf(rel[k + N], rel[k + N + 1], a), b)
+func sol(p: Vector3) -> Vector3: return Vector3(p.x, h(p.x, p.z), p.z)
+func normale(x: float, z: float) -> Vector3: return Vector3(h(x - 2, z) - h(x + 2, z), 4.0, h(x, z - 2) - h(x, z + 2)).normalized()
+func region_de(p: Vector3) -> String:
+	for k in REGIONS: if Vector2(p.x, p.z).distance_to(REGIONS[k]["pos"]) < REGIONS[k]["r"]: return k
+	return ""
+
+func _ciel() -> void:
+	env = Environment.new(); var s := Sky.new(); ciel = ShaderMaterial.new(); ciel.shader = load("res://shaders/ciel.gdshader"); ciel.set_shader_parameter("nuages", load("res://tex/clouds.png")); s.sky_material = ciel; s.radiance_size = Sky.RADIANCE_SIZE_64; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 5.0; env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_sky_affect = 0.12; env.fog_aerial_perspective = 0.0
+	env.glow_enabled = true; env.glow_intensity = 0.5; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.0; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE; env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 1.08
+	var w := WorldEnvironment.new(); w.environment = env; add_child(w)
+	soleil = DirectionalLight3D.new(); soleil.shadow_enabled = true; soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; soleil.directional_shadow_max_distance = 130.0; soleil.directional_shadow_split_1 = 0.22; soleil.shadow_bias = 0.04; soleil.shadow_normal_bias = 1.4; soleil.directional_shadow_blend_splits = false; add_child(soleil)
+
+func regler(dt: float, force := false) -> void:
+	if not fige: heure = fposmod(heure + dt * 24.0 / 1100.0, 24.0)
+	_maj -= dt
+	if _maj > 0 and not force: return
+	_maj = 1.5
+	var a := (heure - 6.0) / 12.0 * PI; var d := Vector3(cos(a) * 0.75, sin(a), 0.42).normalized(); var j := smoothstep(-0.10, 0.22, d.y); var rouge := smoothstep(0.42, 0.04, d.y) * smoothstep(-0.16, 0.02, d.y)
+	var zen := Color(0.030, 0.042, 0.085).lerp(Color(0.10, 0.25, 0.56), j).lerp(Color(0.16, 0.15, 0.34), rouge * 0.6); var hor := Color(0.085, 0.105, 0.165).lerp(Color(0.58, 0.69, 0.80), j).lerp(Color(0.86, 0.50, 0.33), rouge * 0.62)
+	zen = zen.lerp(Color(0.05, 0.055, 0.065), orage * 0.85); hor = hor.lerp(Color(0.16, 0.17, 0.19), orage * 0.8)
+	ciel.set_shader_parameter("dir", d); ciel.set_shader_parameter("jour", j); ciel.set_shader_parameter("zen", zen); ciel.set_shader_parameter("hor", hor); ciel.set_shader_parameter("orage", orage)
+	var l := d if d.y > 0.03 else Vector3(-0.45, 0.62, -0.45).normalized()
+	soleil.look_at_from_position(l * 10, Vector3.ZERO, Vector3.UP); soleil.light_color = Color(1.0, 0.95, 0.86).lerp(Color(1.0, 0.55, 0.28), rouge) if d.y > 0.03 else Color(0.66, 0.74, 1.0); soleil.light_energy = (1.45 * smoothstep(0.03, 0.25, d.y) + 0.25 if d.y > 0.03 else 0.34) * (1.0 - 0.6 * orage)
+	env.ambient_light_color = Color(0.50, 0.57, 0.74).lerp(Color(0.66, 0.71, 0.79), j).lerp(Color(0.72, 0.66, 0.70), rouge * 0.6); env.ambient_light_energy = lerpf(1.15, 0.62, j) + rouge * 0.55; env.fog_light_color = hor.lerp(zen, 0.35 + rouge * 0.2) * 0.9; env.fog_density = lerpf(0.0010, 0.00062, j) + orage * 0.0022; env.fog_light_energy = 1.0
+	RenderingServer.global_shader_parameter_set("nuit", 1.0 - smoothstep(-0.02, 0.2, d.y) * (1.0 - orage * 0.5)); RenderingServer.global_shader_parameter_set("soleil", d); RenderingServer.global_shader_parameter_set("teinte_ciel", hor.lerp(zen, 0.45))
+
+func _grille(q: int, t: float, jupe: float) -> ArrayMesh:
+	var v := PackedVector3Array(); var ix := PackedInt32Array(); var k := q + 3
+	for j in k:
+		for i in k:
+			var b := i == 0 or j == 0 or i == k - 1 or j == k - 1
+			v.append(Vector3(clampi(i - 1, 0, q) * t / q, -jupe if b else 0.0, clampi(j - 1, 0, q) * t / q))
+	for j in k - 1:
+		for i in k - 1: var a := j * k + i; ix.append_array([a, a + 1, a + k + 1, a, a + k + 1, a + k])
+	var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = v; ar[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar); return m
+func _terrain() -> void:
+	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/terrain.gdshader"); mat.set_shader_parameter("relief", tex_relief); mat.set_shader_parameter("biomes", load("res://tex/biomes.png")); mat.set_shader_parameter("herbe", load("res://tex/grass_detail.png")); mat.set_shader_parameter("roche", load("res://tex/rock_detail.png"))
+	var fin := _grille(32, 128.0, 3.0); var loin := _grille(8, 128.0, 9.0)
+	for j in 16:
+		for i in 16:
+			var o := Vector3(i * 128.0 - DEMI, 0, j * 128.0 - DEMI); var lo := 1e9; var hi := -1e9
+			for b in range(0, 33, 4): for a in range(0, 33, 4): var y := rel[(j * 32 + b) * N + i * 32 + a]; lo = minf(lo, y); hi = maxf(hi, y)
+			if hi < -20: continue
+			for k in 2:
+				var m := MeshInstance3D.new(); m.mesh = fin if k == 0 else loin; m.material_override = mat; m.position = o; m.custom_aabb = AABB(Vector3(0, lo - 10, 0), Vector3(128, hi - lo + 16, 128)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if k == 0: m.visibility_range_end = 330.0
+				else: m.visibility_range_begin = 330.0
+				add_child(m)
+	var s := StaticBody3D.new(); var c := CollisionShape3D.new(); var hm := HeightMapShape3D.new(); hm.map_width = N; hm.map_depth = N; hm.map_data = rel; c.shape = hm; s.scale = Vector3.ONE; c.scale = Vector3(PAS, 1, PAS)
+	# Jolt n'aime pas l'échelle non uniforme sur une carte de hauteurs : elle est portée par la forme seule.
+	s.add_child(c); s.collision_layer = 1; add_child(s)
+func _mer() -> void:
+	eau = MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2(5200, 5200); p.subdivide_depth = 90; p.subdivide_width = 90; eau.mesh = p; var m := ShaderMaterial.new(); m.shader = load("res://shaders/eau.gdshader"); m.set_shader_parameter("relief", tex_relief); m.set_shader_parameter("bruit", load("res://tex/clouds.png")); eau.material_override = m; eau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(eau)
+
+func _bat(g: int, x: float, z: float, rot: float, sy := 1.0, style := -1) -> void:
+	if not _bmesh.has(g): _bmesh[g] = Batiments.genre(g)
+	var b: Array = _bmesh[g]; var r := RandomNumberGenerator.new(); r.seed = int(x * 31 + z * 77) + 5
+	var st: int = style if style >= 0 else [1, 4, 1, 0, 3, 2, 2, 4, 5, 1, 5, 4, 1, 5][mini(g, 13)]
+	if style < 0 and g in [5, 6] and r.randf() < 0.35: st = 0
+	batiments.append({"g": g, "pos": Vector3(x, h(x, z) - 0.3, z), "rot": rot, "sy": sy, "cd": Color(st / 5.0, r.randf(), 0, 0), "l": b[1], "p": b[2], "h": b[3] * sy, "pv": 220.0 + b[3] * sy * 9.0, "chute": -1.0})
+func _ville() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = 42; var lamp := []; var arb := []
+	_bat(13, TOUR.x, TOUR.y, 0.0)
+	for j in range(-5, 5):
+		for i in range(-5, 5):
+			var c := Vector2((i + 0.5) * 80, (j + 0.5) * 80); var d := c.length()
+			if d > 325 or (i in [-1, 0] and j in [-1, 0]) or c == TOUR: continue
+			if (i * 7 + j * 13) % 11 == 0 and d > 100:
+				for k in 16: arb.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.55, 0.9)), sol(Vector3(c.x + r.randf_range(-26, 26), 0, c.y + r.randf_range(-26, 26)))))
+				_bat(11, c.x, c.y, 0.0) if r.randf() < 0.3 else null; continue
+			if d < 175:
+				var g: int = [0, 1, 3, 12, 10, 9, 2][r.randi() % 7]
+				_bat(g, c.x - 15, c.y - 14, PI / 2 * (r.randi() % 4), r.randf_range(0.85, 1.15))
+				_bat([8, 2, 4, 5][r.randi() % 4], c.x + 16, c.y - 15, PI / 2 * (r.randi() % 4), r.randf_range(0.8, 1.1)); _bat([4, 5, 6, 11][r.randi() % 4], c.x - 15, c.y + 16, PI / 2 * (r.randi() % 4)); _bat([8, 0, 2, 6][r.randi() % 4], c.x + 16, c.y + 16, PI / 2 * (r.randi() % 4), r.randf_range(0.6, 1.0))
+			elif r.randf() < 0.2:
+				_bat(7, c.x, c.y, PI / 2 * (r.randi() % 4), r.randf_range(0.6, 1.0)); _bat(11, c.x + 0.0, c.y + 0.0, 0.0, 0.7) if false else null
+			else:
+				for q in [Vector2(-15.5, -15.5), Vector2(15.5, -15.5), Vector2(-15.5, 15.5), Vector2(15.5, 15.5)]:
+					if r.randf() < 0.93: _bat([5, 6, 5, 6, 4, 8 if d < 260 else 5][r.randi() % 6], c.x + q.x, c.y + q.y, PI / 2 * (r.randi() % 4), r.randf_range(0.85, 1.1))
+	for i in range(-4, 5):
+		for j in range(-9, 10):
+			for s in [-1, 1]:
+				for v in [Vector2(i * 80 + s * 8.2, j * 36 + 18), Vector2(j * 36 + 18, i * 80 + s * 8.2)]:
+					if v.length() > 335 or v.length() < 82: continue
+					var q := Vector2(absf(fposmod(v.x + 40, 80) - 40), absf(fposmod(v.y + 40, 80) - 40))
+					if maxf(q.x, q.y) < 13 or minf(q.x, q.y) < 7.5: continue
+					var vert: bool = q.x < q.y; lamp.append(Transform3D(Basis(Vector3.UP, (-PI / 2 if v.x > i * 80 else PI / 2) * -1.0 if vert else (0.0 if v.y > i * 80 else PI)), sol(Vector3(v.x, 0, v.y))))
+	for k in 24: var a := TAU * k / 24; arb.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * 0.6), sol(Vector3(cos(a) * 66, 0, sin(a) * 66))))
+	add_child(Objets.foule("lampadaire", lamp, [], 260.0, false)); add_child(Objets.foule("sapin", arb, [Color(0.075, 0.12, 0.045), Color(0.10, 0.13, 0.05)], 520.0))
+	# Un MultiMesh par genre et par quartier
+	var par := {}; var fm := ShaderMaterial.new(); fm.shader = load("res://shaders/facade.gdshader")
+	for b in batiments: var k := "%d_%d_%d" % [b["g"], signf(b["pos"].x), signf(b["pos"].z)]; par.get_or_add(k, []).append(b)
+	for k in par:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true; mm.mesh = _bmesh[par[k][0]["g"]][0]; mm.instance_count = par[k].size(); var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = fm; add_child(o)
+		for i in par[k].size():
+			var b: Dictionary = par[k][i]; b["mm"] = mm; b["i"] = i; b["xf"] = Transform3D(Basis(Vector3.UP, b["rot"]) * Basis.from_scale(Vector3(1, b["sy"], 1)), b["pos"]); mm.set_instance_transform(i, b["xf"]); mm.set_instance_custom_data(i, b["cd"]); mm.set_instance_color(i, Color.WHITE)
+			b["corps"] = bloc(b["pos"] + Vector3(0, b["h"] / 2, 0), Vector3(b["l"], b["h"], b["p"]), b["rot"]); b["corps"].set_meta("bat", b)
+func bloc(c: Vector3, t: Vector3, rot := 0.0) -> StaticBody3D:
+	var s := StaticBody3D.new(); var f := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = t; f.shape = x; s.add_child(f); s.position = c; s.rotation.y = rot; s.collision_layer = 1; add_child(s); return s
+
+## Dégâts d'un immeuble ; s'écroule à zéro. Renvoie vrai s'il tombe.
+func frapper(b: Dictionary, deg: float) -> bool:
+	if b["chute"] >= 0: return false
+	b["pv"] -= deg; var cd: Color = b["cd"]; cd.b = clampf(1.0 - b["pv"] / (220.0 + b["h"] * 9.0), 0, 1); b["cd"] = cd; b["mm"].set_instance_custom_data(b["i"], cd)
+	if b["pv"] <= 0: b["chute"] = 0.0; b["corps"].queue_free(); return true
+	return false
+func restaurer(sans_tour: bool) -> void:
+	for b in batiments:
+		if b["chute"] >= 0 or b["pv"] < 220.0 + b["h"] * 9.0:
+			if b["chute"] >= 0: b["corps"] = bloc(b["pos"] + Vector3(0, b["h"] / 2, 0), Vector3(b["l"], b["h"], b["p"]), b["rot"]); b["corps"].set_meta("bat", b)
+			b["chute"] = -1.0; b["pv"] = 220.0 + b["h"] * 9.0; b["cd"].b = 0.0; b["mm"].set_instance_custom_data(b["i"], b["cd"]); b["mm"].set_instance_transform(b["i"], b["xf"])
+		if sans_tour and b["g"] == 13: b["chute"] = 99.0; b["corps"].queue_free(); b["mm"].set_instance_transform(b["i"], Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -80, 0)))
+func _process(dt: float) -> void:
+	regler(dt)
+	for b in batiments:
+		if b["chute"] >= 0 and b["chute"] < 6.0:
+			b["chute"] += dt; var t: float = b["chute"]; var k := minf(1.0, t * t / 14.0); var x: Transform3D = b["xf"]; x.basis = Basis(Vector3(1, 0, 0.4).normalized(), k * 0.16) * x.basis; x.origin += Vector3(sin(t * 31) * 0.25, -(b["h"] + 2) * k, cos(t * 27) * 0.25)
+			if t >= 6.0: x = x.scaled_local(Vector3.ONE * 0.001)
+			b["mm"].set_instance_transform(b["i"], x)
+
+func pose(n: String, x: float, z: float, rot := 0.0, k := 1.0, dy := 0.0, col := Color(0.5, 0.5, 0.5), loin := 700.0) -> MeshInstance3D:
+	var o := Objets.noeud(n, col, loin); o.position = Vector3(x, h(x, z) + dy, z); o.rotation.y = rot; o.scale = Vector3.ONE * k; add_child(o); return o
+func _regions() -> void:
+	# Port
+	for i in 3: pose("grue", 748, 20 + i * 60, PI / 2, 1.0, 0, Color.WHITE, 1400); bloc(Vector3(748, 20, 20 + i * 60), Vector3(3, 40, 3))
+	var na := pose("navire", 800, 95, 0.0, 1.0, 0, Color.WHITE, 2000); na.position.y = 0; bloc(Vector3(800, 4, 95), Vector3(22, 16, 118)); pose("navire", 960, -210, 1.9, 1.0, 0, Color.WHITE, 2000).position.y = 0
+	var r := RandomNumberGenerator.new(); r.seed = 3; var ct := []; var cc := []
+	for i in 7:
+		for j in 6:
+			var n := r.randi_range(0, 3)
+			for k in n: ct.append(Transform3D(Basis(Vector3.UP, r.randf_range(-0.03, 0.03)), Vector3(618 + i * 9.5 + (6 if i > 2 else 0), h(630, 100) + k * 2.62, 118 + j * 9))); cc.append([Color(0.62, 0.16, 0.10), Color(0.10, 0.26, 0.42), Color(0.75, 0.52, 0.12), Color(0.22, 0.36, 0.20), Color(0.6, 0.6, 0.6)][r.randi() % 5])
+			if n > 0: bloc(Vector3(618 + i * 9.5 + (6 if i > 2 else 0), h(630, 100) + n * 1.31, 118 + j * 9), Vector3(2.4, n * 2.62, 6))
+	add_child(Objets.foule("container", ct, cc, 900.0)); pose("halle", 622, 20, PI / 2); bloc(Vector3(622, 9, 20), Vector3(44, 12, 26))
+	# Forges
+	for q in [[-120, 640, 0.0], [-120, 700, 0.0], [10, 720, PI / 2]]: pose("halle", q[0], q[1], q[2], 1, 0, Color.WHITE, 1200); bloc(Vector3(q[0], h(q[0], q[1]) + 6, q[1]), Vector3(26, 13, 44), q[2])
+	for q in [[-165, 650], [-165, 690], [-90, 745]]: pose("cheminee", q[0], q[1], 0, 1, 0, Color.WHITE, 2000); bloc(Vector3(q[0], h(q[0], q[1]) + 22, q[1]), Vector3(6, 46, 6))
+	for q in [[40, 620], [58, 634], [40, 648]]: pose("cuve", q[0], q[1], r.randf() * 6, 1, 0, Color.WHITE, 1200); bloc(Vector3(q[0], h(q[0], q[1]) + 6, q[1]), Vector3(12, 13, 12))
+	# Base du Sel
+	for q in [[-630, 340, 0.4], [-640, 420, 1.2]]: pose("halle", q[0], q[1], q[2], 0.7); bloc(Vector3(q[0], h(q[0], q[1]) + 4, q[1]), Vector3(18, 9, 31), q[2])
+	for q in [[-700, 400], [-712, 392]]: pose("cuve", q[0], q[1], 1.0, 0.7); bloc(Vector3(q[0], h(q[0], q[1]) + 4, q[1]), Vector3(9, 9, 9))
+	# Puits 9 : baraquements et chevalement
+	for i in 3: for j in 2: var x := -500.0 + i * 14; var z := -590.0 + j * 26; pose("baraque", x, z); bloc(Vector3(x, h(x, z) + 2.2, z), Vector3(6, 4.4, 16))
+	pose("cheminee", -560, -530, 0, 0.5); bloc(Vector3(-560, h(-560, -530) + 11, -530), Vector3(3.4, 23, 3.4))
+	_cloture(Vector2(-520, -560), 68, 58, 3, 1.35); _cloture(Vector2(-660, 380), 82, 74, 0, 2.6)
+	# Morne, le village en ruine
+	for q in VILLAGE: pose("maison", q[0], q[1], q[2]); bloc(Vector3(q[0], h(q[0], q[1]) + 3, q[1]), Vector3(6.4, 6, 8.4), q[2])
+## Clôture barbelée ouverte d'un côté (cote : 0 est, 1 sud, 2 ouest, 3 nord).
+func _cloture(c: Vector2, a: float, b: float, cote: int, ang: float) -> void:
+	var po := []; var fil := SurfaceTool.new(); fil.begin(Mesh.PRIMITIVE_LINES); var coins := [Vector2(-a, -b), Vector2(a, -b), Vector2(a, b), Vector2(-a, b)]; var pm := CylinderMesh.new(); pm.top_radius = 0.06; pm.bottom_radius = 0.09; pm.height = 3.6; pm.radial_segments = 6
+	for k in 4:
+		var p: Vector2 = coins[k]; var q: Vector2 = coins[(k + 1) % 4]; var n := int(p.distance_to(q) / 5.0); var av := Vector3.INF
+		for i in n + 1:
+			var t := float(i) / n; var v := c + p.lerp(q, t).rotated(0.0)
+			if absf(biome_route(v.x, v.y)) < 7.0: portails.append([k, v, p.angle_to_point(q)]); av = Vector3.INF; continue
+			var o := Vector3(v.x, h(v.x, v.y), v.y); po.append(Transform3D(Basis(), o + Vector3(0, 1.7, 0)))
+			if av != Vector3.INF:
+				var mur := bloc((av + o) / 2 + Vector3(0, 2.6, 0), Vector3(av.distance_to(o) + 0.2, 6, 0.3), -Vector2(av.x, av.z).angle_to_point(Vector2(o.x, o.z))); mur.collision_layer = 16
+				for y in [0.5, 1.1, 1.7, 2.3, 2.9, 3.4]: fil.add_vertex(av + Vector3(0, y, 0)); fil.add_vertex(o + Vector3(0, y - 0.0, 0))
+				for e in 4: var w := (float(e) + 0.5) / 4.0; var m := av.lerp(o, w); fil.add_vertex(m + Vector3(-0.1, 3.3, 0)); fil.add_vertex(m + Vector3(0.1, 3.6, 0.1))
+			av = o
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = pm; mm.instance_count = po.size()
+	for i in po.size(): mm.set_instance_transform(i, po[i])
+	var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.10, 0.10, 0.11); mt.metallic = 0.6; mt.roughness = 0.6
+	var x := MultiMeshInstance3D.new(); x.multimesh = mm; x.material_override = mt; x.visibility_range_end = 300; add_child(x)
+	var l := MeshInstance3D.new(); l.mesh = fil.commit(); l.material_override = mt; l.visibility_range_end = 220; l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(l)
+var portails := []
+var _bio: Image
+## Distance à la route la plus proche (m), 32 au-delà.
+func biome_route(x: float, z: float) -> float:
+	if _bio == null: _bio = (load("res://tex/biomes.png") as Texture2D).get_image(); if _bio.is_compressed(): _bio.decompress()
+	return _bio.get_pixel(clampi(int((x + DEMI) / PAS), 0, 512), clampi(int((z + DEMI) / PAS), 0, 512)).a * 32.0
+const VILLAGE := [[-262, -780, 0.2], [-262, -764, -0.1], [-262, -746, 0.05], [-240, -782, PI], [-239, -765, PI + 0.15], [-240, -748, PI - 0.1], [-276, -772, 1.6], [-226, -774, 1.5]]
+func _nature() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = 9; var lots := {}; var img: Image = (load("res://tex/biomes.png") as Texture2D).get_image()
+	if img.is_compressed(): img.decompress()
+	var n := 0; var essais := 0
+	while n < 2600 and essais < 14000:
+		essais += 1; var x := r.randf_range(-960, 960); var z := r.randf_range(-960, 960); var y := h(x, z); if y < 5 or y > 125: continue
+		var c := img.get_pixel(clampi(int((x + DEMI) / PAS), 0, 512), clampi(int((z + DEMI) / PAS), 0, 512))
+		if c.b > 0.02 or c.g > 0.2 or c.a < 0.30 or normale(x, z).y < 0.80: continue
+		if sin(x * 0.017) + sin(z * 0.021 + 1.3) + sin((x + z) * 0.011) < -0.1: continue
+		if Vector2(x + 520, z + 560).length() < 100 or Vector2(x + 250, z + 762).length() < 50 : continue
+		var s := r.randf_range(0.7, 1.5); lots.get_or_add(Vector2i(int(floor(x / 240)), int(floor(z / 240))), []).append([Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * r.randf_range(0.9, 1.3), s)), Vector3(x, y - 0.3, z)), Color(0.055, 0.095, 0.045).lerp(Color(0.55, 0.62, 0.68), c.r * 0.55) * r.randf_range(0.8, 1.25)]); n += 1
+	for k in lots: add_child(Objets.foule("sapin", lots[k].map(func(q): return q[0]), lots[k].map(func(q): return q[1]), 620.0, false))

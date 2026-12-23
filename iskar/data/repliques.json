@@ -1,0 +1,374 @@
+{
+"f01": [
+"Iskar",
+"On m'a souvent demandé à quel moment je suis devenu un monstre."
+],
+"f02": [
+"Iskar",
+"J'avais dix ans. Il neigeait sur Morne. Ma mère chantait, et ma sœur avait peur du noir."
+],
+"f03": [
+"Lena",
+"Iskar, tu restes avec moi, hein ? Même quand je dors ?"
+],
+"f04": [
+"Iskar, 10 ans",
+"Toujours, Lena. Toujours."
+],
+"f05": [
+"La Directive",
+"Par ordre de la Directive, les Éveillés et leurs familles doivent sortir. Vous avez une minute."
+],
+"f06": [
+"Mère",
+"Prends ta sœur par la main. Ne la lâche jamais. Tu m'entends ? Jamais."
+],
+"f07": [
+"Iskar",
+"Ils appelaient ça un recensement. Le train a roulé trois jours."
+],
+"f08": [
+"Iskar",
+"Au bout des rails, il y avait le Puits neuf. On y creusait le fer, jusqu'à en mourir."
+],
+"f09": [
+"Directeur Vael",
+"Les enfants dans les galeries étroites. Ils passent mieux."
+],
+"f10": [
+"Mère",
+"Non ! Rendez-moi mes enfants !"
+],
+"f11": [
+"Iskar",
+"Et puis un matin, la montagne a bougé."
+],
+"f12": [
+"Lena",
+"Iskar ! Iskar, j'ai peur !"
+],
+"f13": [
+"Iskar, 10 ans",
+"Tenez bon ! Je vous en prie, tenez bon !"
+],
+"f14": [
+"Iskar",
+"Quarante tonnes d'acier. Je les ai tenues pendant une heure. J'ai sauvé onze inconnus."
+],
+"f15": [
+"Iskar",
+"Ma mère et Lena étaient de l'autre côté."
+],
+"f16": [
+"Directeur Vael",
+"Gardez celui-là. Et gardez-le loin de tout ce qui est en métal."
+],
+"f17": [
+"Iskar",
+"Ils m'ont gardé quinze ans, dans une cellule en bois. Ils avaient oublié une seule chose."
+],
+"f18": [
+"Iskar",
+"Un clou."
+],
+"e01": [
+"Iskar",
+"Un clou. Un seul. Ça suffira."
+],
+"e02": [
+"Soldat",
+"Alerte ! Il est sorti de sa cellule ! Il est dehors !"
+],
+"e03": [
+"Iskar",
+"Vos fusils. Vos ceintures. Tout est à moi."
+],
+"e04": [
+"Iskar",
+"Ce camion. Je le sens. Chaque boulon."
+],
+"e05": [
+"Iskar",
+"Leurs miradors. Je les ai comptés pendant quinze ans."
+],
+"e06": [
+"Iskar",
+"Maman. Lena. Je vais leur montrer ce que pèse une montagne."
+],
+"e07": [
+"Soldat",
+"Mais tirez ! Tirez !"
+],
+"e08": [
+"Iskar",
+"Quinze ans que je n'avais pas vu le ciel."
+],
+"r01": [
+"Iskar",
+"Le monde avait changé de drapeau, mais pas de maître. La Directive tenait les villes, les ports et les usines."
+],
+"r02": [
+"Iskar",
+"Cinq régions. Cinq relais. Je vais les prendre, un par un."
+],
+"r_port": [
+"Iskar",
+"Le port est à moi. Que les navires le sachent."
+],
+"r_usine": [
+"Iskar",
+"Cette usine forgeait des chaînes. Elle forgera ma couronne."
+],
+"r_desert": [
+"Iskar",
+"Même le désert cache du fer."
+],
+"r_puits": [
+"Iskar",
+"Ici, plus jamais personne ne creusera."
+],
+"r_ville": [
+"Iskar",
+"Concorde. Leur capitale. Ma capitale."
+],
+"v01": [
+"Directeur Vael",
+"Citoyens, restez chez vous. Un Éveillé dangereux est en liberté."
+],
+"v02": [
+"Directeur Vael",
+"Tu te souviens de moi, petit ? Moi, je me souviens de ta sœur."
+],
+"v03": [
+"Directeur Vael",
+"Les blindés ne suffisent plus. Réveillez le Zénith."
+],
+"v04": [
+"Directeur Vael",
+"Trois héros à terre. Ce n'est plus un homme. C'est une catastrophe naturelle."
+],
+"vo1": [
+"Volta",
+"C'est toi qui fais sauter mon réseau ? Moi, c'est Volta. Et toi, tu es fini."
+],
+"vo2": [
+"Volta",
+"Tu conduis le courant, mon grand. Très mauvaise idée."
+],
+"vo3": [
+"Volta",
+"Aster... Il est trop fort. Il apprend."
+],
+"vo4": [
+"Iskar",
+"La foudre cherche toujours le métal. Merci de m'avoir trouvé."
+],
+"ce1": [
+"Cendre",
+"Mes lames sont en verre. Tu ne les sentiras pas venir."
+],
+"ce2": [
+"Cendre",
+"Trop lent."
+],
+"ce3": [
+"Cendre",
+"Je ne t'ai même pas touché."
+],
+"ce4": [
+"Iskar",
+"Tu cours sur mon sol. Et mon sol est plein de fer."
+],
+"ba1": [
+"Bastion",
+"Pas un gramme de métal sur moi. On va faire ça à l'ancienne."
+],
+"ba2": [
+"Bastion",
+"C'est tout ce que tu as ?"
+],
+"ba3": [
+"Bastion",
+"Quinze ans dans un trou. On ne savait pas, petit. Je te le jure."
+],
+"ba4": [
+"Iskar",
+"Sur toi, il n'y a pas de métal. Mais il y en a tout autour."
+],
+"as1": [
+"Aster",
+"Je ne suis pas venue te tuer. Je suis venue t'arrêter."
+],
+"as2": [
+"Aster",
+"Regarde cette ville ! Regarde ce que tu fais !"
+],
+"as3": [
+"Aster",
+"Si tu deviens comme eux, elles seront mortes pour rien."
+],
+"as4": [
+"Iskar",
+"Vous arrivez quinze ans trop tard."
+],
+"z1": [
+"Aster",
+"Zénith, tous ensemble ! Maintenant !"
+],
+"z2": [
+"Iskar",
+"Tous les quatre. Enfin."
+],
+"z3": [
+"Bastion",
+"Il est trop fort. Repliez-vous !"
+],
+"z4": [
+"Aster",
+"Alors promets-moi une chose. Épargne ceux qui n'ont rien fait."
+],
+"z5": [
+"Iskar",
+"Je ne suis pas eux."
+],
+"z6": [
+"Directeur Vael",
+"Tu n'es qu'un outil que j'ai mal rangé."
+],
+"z7": [
+"Iskar",
+"Regarde en l'air, Directeur."
+],
+"z8": [
+"Directeur Vael",
+"Qu'est-ce que c'est ? Non. Non !"
+],
+"n1": [
+"Iskar",
+"Ce soir-là, le ciel de la Directive est tombé."
+],
+"n2": [
+"Iskar",
+"Ils m'avaient pris le monde. Je l'ai repris."
+],
+"n3": [
+"Iskar",
+"Lena. Il ne fait plus noir."
+],
+"n4": [
+"Iskar",
+"Maintenant, c'est la Terre entière qui tourne autour de moi."
+],
+"p_vol": [
+"Iskar",
+"Le sol ne me retient plus."
+],
+"p_onde": [
+"Iskar",
+"Tout ce qui est en métal va reculer."
+],
+"p_broyer": [
+"Iskar",
+"Leurs machines se plient comme du papier."
+],
+"p_tempete": [
+"Iskar",
+"Écoutez. C'est le bruit du fer qui se lève."
+],
+"p_arrache": [
+"Iskar",
+"Même les immeubles ont un squelette d'acier."
+],
+"p_meteore": [
+"Iskar",
+"Là-haut, des tonnes de métal tournent autour de la Terre. Je les entends."
+],
+"i1": [
+"Iskar",
+"À genoux."
+],
+"i2": [
+"Iskar",
+"Pliez."
+],
+"i3": [
+"Iskar",
+"Tout ce métal, rien que pour moi."
+],
+"i4": [
+"Iskar",
+"Encore."
+],
+"i5": [
+"Iskar",
+"C'est tout ?"
+],
+"i6": [
+"Iskar",
+"Je vous entends rouiller."
+],
+"i7": [
+"Iskar",
+"Vous appelez ça une armée ?"
+],
+"i8": [
+"Iskar",
+"Debout. Pas encore."
+],
+"s1": [
+"Soldat",
+"Cible en vue !"
+],
+"s2": [
+"Soldat",
+"Il arrête les balles !"
+],
+"s3": [
+"Soldat",
+"Mon arme ! Elle m'échappe !"
+],
+"s4": [
+"Soldat",
+"On se replie ! Vite !"
+],
+"s5": [
+"Soldat",
+"Envoyez les blindés !"
+],
+"s6": [
+"Soldat",
+"Hélicoptère en approche."
+],
+"s7": [
+"Soldat",
+"Ne restez pas près des véhicules !"
+],
+"s8": [
+"Soldat",
+"Ouvrez le feu !"
+],
+"c1": [
+"Passant",
+"C'est lui ! Courez !"
+],
+"c2": [
+"Passante",
+"Au secours !"
+],
+"c3": [
+"Passante",
+"Mon Dieu, il vole !"
+],
+"c4": [
+"Passant",
+"Ne restez pas là, fuyez !"
+],
+"c5": [
+"Passante",
+"Laissez-nous tranquilles !"
+],
+"c6": [
+"Passant",
+"Il est du côté de qui, lui ?"
+]
+}

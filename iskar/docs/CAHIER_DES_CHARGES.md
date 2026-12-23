@@ -1,0 +1,33 @@
+# ISKAR, LE RÈGNE DU FER : cahier des charges
+
+Jeu Android hors ligne, paysage tactile, Godot 4.5.1 (GL Compatibility). Projet autonome dans `iskar/`, demandé par Julien le 22/12/2026. Aucun fichier de « The Thing in the Woods » n'est touché.
+
+## Idée
+Enfant arraché aux siens, enfermé dans un camp minier, tu découvres que le métal t'obéit. Tu en sors, tu montes en puissance, et tu finis maître du monde. Même les plus grands héros ne peuvent plus t'arrêter.
+
+Univers, noms, costumes et intrigue originaux : ni Magneto, ni X-Men, ni Avengers. Les « Éveillés » ont des dons. L'équipe adverse s'appelle le Zénith.
+
+## Histoire
+1. Film : le village de Morne, la rafle de la Directive, le train, le tri, le Puits 9, l'effondrement. Iskar, dix ans, retient la montagne par ses étais d'acier et perd sa mère et sa sœur Lena.
+2. Quinze ans plus tard, évasion jouable du Puits 9.
+3. Monde ouvert : cinq régions tenues par la Directive.
+4. Le Zénith intervient, héros après héros, puis au complet.
+5. Le Directeur Vael, la tour Concorde, le satellite. Fin, puis règne libre.
+
+## Pouvoirs (débloqués par la puissance)
+Éclats, Emprise (saisir et lancer), Bouclier (renvoie les balles), Vol, Onde, Broyer, Tempête de fer, Arrachement, Météore.
+La masse maximale soulevable, affichée en permanence, sert de mesure de progression.
+
+## Le Zénith (chaque héros contre le métal à sa façon)
+- Aster, lumière : vole, tire des rayons.
+- Bastion, céramique : rien à saisir sur lui, charge et onde de choc.
+- Volta, foudre : téléportations, arcs.
+- Cendre, verre : très rapide, lames non métalliques.
+
+## Exigences
+- Humains réalistes riggés, visages distincts, mouvements captés et poses de pouvoir procédurales.
+- Voix françaises pour tous les dialogues, sous-titrées, contrôlées par reconnaissance vocale.
+- Ville, port, usine, camp, désert, montagnes, mer, jour et nuit.
+- Musique et sons originaux, réglages, sauvegarde, pause, retour Android.
+- Un robot termine le jeu entier avant livraison. Captures relues.
+- Fluidité : qualité adaptative, budget 300 000 triangles visibles.

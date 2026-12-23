@@ -1,0 +1,59 @@
+config_version=5
+
+[application]
+config/name="Iskar"
+config/description="Le règne du fer."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.5", "GL Compatibility")
+config/icon="res://icon.png"
+config/quit_on_go_back=false
+boot_splash/bg_color=Color(0.02, 0.02, 0.026, 1)
+boot_splash/show_image=false
+
+[autoload]
+Etat="*res://scripts/etat.gd"
+Son="*res://scripts/son.gd"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+pointing/emulate_touch_from_mouse=true
+
+[physics]
+3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=60
+common/max_physics_steps_per_frame=3
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+textures/default_filters/anisotropic_filtering_level=2
+limits/opengl/max_lights_per_object=4
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/size.mobile=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=1
+environment/defaults/default_clear_color=Color(0.01, 0.012, 0.018, 1)
+
+[shader_globals]
+nuit={
+"type": "float",
+"value": 0.0
+}
+soleil={
+"type": "vec3",
+"value": Vector3(0.4, 0.7, 0.3)
+}
+teinte_ciel={
+"type": "color",
+"value": Color(0.55, 0.65, 0.8, 1)
+}
+regne={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

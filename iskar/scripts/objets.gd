@@ -1,0 +1,28 @@
+class_name Objets
+## Maillages d'objets (models/objets) et matières partagées.
+static var _m := {}
+static var _mat := {}
+const DIR := "res://models/objets/"
+static func mesh(n: String) -> Mesh:
+	if not _m.has(n):
+		var s: Node = (load(DIR + n + ".glb") as PackedScene).instantiate()
+		var l := s.find_children("*", "MeshInstance3D", true, false)
+		_m[n] = (l[0] if not l.is_empty() else s).mesh; s.free()
+	return _m[n]
+static func mat(c := Color(0.5, 0.5, 0.5)) -> ShaderMaterial:
+	var k := c.to_html()
+	if not _mat.has(k):
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/objet.gdshader"); m.set_shader_parameter("peinture", c); _mat[k] = m
+	return _mat[k]
+static func noeud(n: String, c := Color(0.5, 0.5, 0.5), loin := 0.0) -> MeshInstance3D:
+	var o := MeshInstance3D.new(); o.mesh = mesh(n); o.material_override = mat(c); o.name = n
+	if loin > 0: o.visibility_range_end = loin
+	return o
+static func foule(n: String, xf: Array, cols: Array = [], loin := 0.0, ombre := true) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true; mm.mesh = mesh(n) if n != "" else null; mm.instance_count = xf.size()
+	for i in xf.size(): mm.set_instance_transform(i, xf[i]); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, cols[i % cols.size()] if not cols.is_empty() else Color(0.5, 0.5, 0.5))
+	var o := MultiMeshInstance3D.new(); o.multimesh = mm
+	if not _mat.has("multi"): var m := ShaderMaterial.new(); m.shader = load("res://shaders/multi.gdshader"); _mat["multi"] = m
+	o.material_override = _mat["multi"]; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ombre else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if loin > 0: o.visibility_range_end = loin
+	return o

@@ -1,0 +1,439 @@
+{
+"aster": {
+"tris": 5691,
+"far": 1350,
+"verts": 4344,
+"scale": 0.97784,
+"lift": 0.00665,
+"height": 1.8,
+"eye": [
+-0.0323,
+1.6743,
+-0.1307
+],
+"pieces": [
+"skin",
+"eye0",
+"eye1",
+"teeth0",
+"teeth1",
+"hair",
+"bun",
+"suit",
+"boots",
+"band",
+"pauld",
+"brassard",
+"pans",
+"collar"
+],
+"sex": "f"
+},
+"bastion": {
+"tris": 5681,
+"far": 1350,
+"verts": 5881,
+"scale": 1.17655,
+"lift": -0.00056,
+"height": 2.05,
+"eye": [
+-0.0347,
+1.9283,
+-0.1512
+],
+"pieces": [
+"skin",
+"eye0",
+"eye1",
+"teeth0",
+"teeth1",
+"hair",
+"suit",
+"cuirasse",
+"abdo",
+"pauld",
+"avantbras",
+"cuisse",
+"tibia",
+"boots",
+"band",
+"casque"
+],
+"sex": "m"
+},
+"cendre": {
+"tris": 5687,
+"far": 1350,
+"verts": 4854,
+"scale": 1.01402,
+"lift": -0.00503,
+"height": 1.8,
+"eye": [
+-0.0319,
+1.6815,
+-0.1305
+],
+"pieces": [
+"skin",
+"eye0",
+"eye1",
+"teeth0",
+"teeth1",
+"hair",
+"suit",
+"boots",
+"vest",
+"pans",
+"band",
+"bande",
+"masque",
+"coif",
+"scarf"
+],
+"sex": "m"
+},
+"civil_a": {
+"tris": 4913,
+"far": 1350,
+"verts": 3909,
+"scale": 1.0105,
+"lift": -0.00494,
+"height": 1.77,
+"eye": [
+-0.0297,
+1.655,
+-0.1305
+],
+"pieces": [
+"skin",
+"eye0",
+"eye1",
+"teeth0",
+"teeth1",
+"hair",
+"beard",
+"trousers",
+"boots",
+"shirt",
+"veste",
+"collar"
+],
+"sex": "m"
+},
+"civil_b": {
+"tris": 4710,
+"far": 1350,
+"verts": 3597,
+"scale": 1.02475,
+"lift": 0.0017,
+"height": 1.79,
+"eye": [
+-0.0294,
+1.6805,
+-0.127
+],
+"pieces": [
+"skin",
+"eye0",
+"eye1",
+"teeth0",
+"teeth1",
+"hair",
+"trousers",
+"boots",
+"shirt",
+"collar",
+"veste",
+"lapel"
+],
+"sex": "m"
+},
+"civil_c": {
+"tris": 5690,
+"far": 1350,
+"verts": 4140,
+"scale": 0.9082,
+"lift": 0.00555,
+"height": 1.67,
+"eye": [
+-0.03,
+1.5545,
+-0.1199
+],
+"pieces": [
+"skin",
+"eye0",
+"eye1",
+"teeth0",
+"teeth1",
+"hair",
+"bun",
+"trousers",
+"boots",
+"manteau",
+"pans",
+"band",
+"scarf"
+],
+"sex": "f"
+},
+"civil_d": {
+"tris": 5479,
+"far": 1350,
+"verts": 3921,
+"scale": 0.89582,
+"lift": 0.00831,
+"height": 1.63,
+"eye": [
+-0.03,
+1.5261,
+-0.1291
+],
+"pieces": [
+"skin",
+"eye0",
+"eye1",
+"teeth0",
+"teeth1",
+"hair",
+"bun",
+"boots",
+"trousers",
+"skirt",
+"veste",
+"band"
+],
+"sex": "f"
+},
+"enfant": {
+"tris": 5136,
+"far": 1350,
+"verts": 4149,
+"scale": 0.77897,
+"lift": -0.01559,
+"height": 1.4,
+"eye": [
+-0.0279,
+1.2937,
+-0.1213
+],
+"pieces": [
+"skin",
+"eye0",
+"eye1",
+"teeth0",
+"teeth1",
+"hair",
+"trousers",
+"boots",
+"shirt",
+"collar",
+"veste",
+"scarf"
+],
+"sex": "m"
+},
+"iskar": {
+"tris": 5687,
+"far": 1350,
+"verts": 4849,
+"scale": 1.08682,
+"lift": -0.00163,
+"height": 1.9,
+"eye": [
+-0.032,
+1.7818,
+-0.1402
+],
+"pieces": [
+"skin",
+"eye0",
+"eye1",
+"teeth0",
+"teeth1",
+"hair",
+"beard",
+"suit",
+"boots",
+"waistcoat",
+"poitrail",
+"manteau",
+"pans",
+"collar",
+"band",
+"pauld",
+"gantelet"
+],
+"sex": "m"
+},
+"lena": {
+"tris": 5496,
+"far": 1349,
+"verts": 4066,
+"scale": 0.64216,
+"lift": 0.02697,
+"height": 1.2,
+"eye": [
+-0.0258,
+1.1029,
+-0.0843
+],
+"pieces": [
+"skin",
+"eye0",
+"eye1",
+"teeth0",
+"teeth1",
+"hair",
+"bun",
+"boots",
+"skirt",
+"suit",
+"veste",
+"scarf"
+],
+"sex": "f"
+},
+"mere": {
+"tris": 5536,
+"far": 1350,
+"verts": 4296,
+"scale": 0.91772,
+"lift": 0.00744,
+"height": 1.69,
+"eye": [
+-0.0303,
+1.5719,
+-0.1256
+],
+"pieces": [
+"skin",
+"eye0",
+"eye1",
+"teeth0",
+"teeth1",
+"hair",
+"bun",
+"boots",
+"skirt",
+"manteau",
+"band",
+"shawl"
+],
+"sex": "f"
+},
+"soldat": {
+"tris": 5033,
+"far": 1349,
+"verts": 4305,
+"scale": 1.05521,
+"lift": -0.00409,
+"height": 1.84,
+"eye": [
+-0.0311,
+1.7291,
+-0.1363
+],
+"pieces": [
+"skin",
+"eye0",
+"eye1",
+"teeth0",
+"teeth1",
+"hair",
+"trousers",
+"boots",
+"shirt",
+"gilet",
+"band",
+"poche",
+"pauld",
+"genou",
+"casque"
+],
+"sex": "m"
+},
+"vael": {
+"tris": 5688,
+"far": 1350,
+"verts": 4043,
+"scale": 1.06142,
+"lift": 0.00703,
+"height": 1.86,
+"eye": [
+-0.0316,
+1.7413,
+-0.1342
+],
+"pieces": [
+"skin",
+"eye0",
+"eye1",
+"teeth0",
+"teeth1",
+"hair",
+"trousers",
+"boots",
+"shirt",
+"manteau",
+"pans",
+"collar",
+"band"
+],
+"sex": "m"
+},
+"volta": {
+"tris": 5691,
+"far": 1348,
+"verts": 4393,
+"scale": 0.94432,
+"lift": 0.00637,
+"height": 1.73,
+"eye": [
+-0.0301,
+1.6189,
+-0.1167
+],
+"pieces": [
+"skin",
+"eye0",
+"eye1",
+"teeth0",
+"teeth1",
+"hair",
+"suit",
+"boots",
+"band",
+"pauld",
+"veste",
+"bobine"
+],
+"sex": "f"
+},
+"evade": {
+"tris": 4783,
+"far": 1350,
+"verts": 3435,
+"scale": 1.07618,
+"lift": -0.00422,
+"height": 1.88,
+"eye": [
+-0.0317,
+1.7636,
+-0.1393
+],
+"pieces": [
+"skin",
+"eye0",
+"eye1",
+"teeth0",
+"teeth1",
+"hair",
+"trousers",
+"boots",
+"shirt",
+"band"
+],
+"sex": "m"
+}
+}

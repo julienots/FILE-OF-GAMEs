@@ -1,0 +1,95 @@
+"""Toutes les répliques parlées : identifiant -> (voix, texte). Produit data/repliques.json et audio/voix/*.ogg."""
+R = {
+# Film
+"f01": ("narr", "On m'a souvent demandé à quel moment je suis devenu un monstre."),
+"f02": ("narr", "J'avais dix ans. Il neigeait sur Morne. Ma mère chantait, et ma sœur avait peur du noir."),
+"f03": ("lena", "Iskar, tu restes avec moi, hein ? Même quand je dors ?"),
+"f04": ("enfant", "Toujours, Lena. Toujours."),
+"f05": ("megaphone", "Par ordre de la Directive, les Éveillés et leurs familles doivent sortir. Vous avez une minute."),
+"f06": ("mere", "Prends ta sœur par la main. Ne la lâche jamais. Tu m'entends ? Jamais."),
+"f07": ("narr", "Ils appelaient ça un recensement. Le train a roulé trois jours."),
+"f08": ("narr", "Au bout des rails, il y avait le Puits neuf. On y creusait le fer, jusqu'à en mourir."),
+"f09": ("vael", "Les enfants dans les galeries étroites. Ils passent mieux."),
+"f10": ("mere", "Non ! Rendez-moi mes enfants !"),
+"f11": ("narr", "Et puis un matin, la montagne a bougé."),
+"f12": ("lena", "Iskar ! Iskar, j'ai peur !"),
+"f13": ("enfant", "Tenez bon ! Je vous en prie, tenez bon !"),
+"f14": ("narr", "Quarante tonnes d'acier. Je les ai tenues pendant une heure. J'ai sauvé onze inconnus."),
+"f15": ("narr", "Ma mère et Lena étaient de l'autre côté."),
+"f16": ("vael", "Gardez celui-là. Et gardez-le loin de tout ce qui est en métal."),
+"f17": ("narr", "Ils m'ont gardé quinze ans, dans une cellule en bois. Ils avaient oublié une seule chose."),
+"f18": ("narr", "Un clou."),
+# Évasion
+"e01": ("iskar", "Un clou. Un seul. Ça suffira."),
+"e02": ("radio", "Alerte ! Il est sorti de sa cellule ! Il est dehors !"),
+"e03": ("iskar", "Vos fusils. Vos ceintures. Tout est à moi."),
+"e04": ("iskar", "Ce camion. Je le sens. Chaque boulon."),
+"e05": ("iskar", "Leurs miradors. Je les ai comptés pendant quinze ans."),
+"e06": ("iskar", "Maman. Lena. Je vais leur montrer ce que pèse une montagne."),
+"e07": ("radio", "Mais tirez ! Tirez !"),
+"e08": ("iskar", "Quinze ans que je n'avais pas vu le ciel."),
+# Monde ouvert
+"r01": ("narr", "Le monde avait changé de drapeau, mais pas de maître. La Directive tenait les villes, les ports et les usines."),
+"r02": ("iskar", "Cinq régions. Cinq relais. Je vais les prendre, un par un."),
+"r_port": ("iskar", "Le port est à moi. Que les navires le sachent."),
+"r_usine": ("iskar", "Cette usine forgeait des chaînes. Elle forgera ma couronne."),
+"r_desert": ("iskar", "Même le désert cache du fer."),
+"r_puits": ("iskar", "Ici, plus jamais personne ne creusera."),
+"r_ville": ("iskar", "Concorde. Leur capitale. Ma capitale."),
+"v01": ("haut", "Citoyens, restez chez vous. Un Éveillé dangereux est en liberté."),
+"v02": ("haut", "Tu te souviens de moi, petit ? Moi, je me souviens de ta sœur."),
+"v03": ("haut", "Les blindés ne suffisent plus. Réveillez le Zénith."),
+"v04": ("haut", "Trois héros à terre. Ce n'est plus un homme. C'est une catastrophe naturelle."),
+# Volta
+"vo1": ("volta", "C'est toi qui fais sauter mon réseau ? Moi, c'est Volta. Et toi, tu es fini."),
+"vo2": ("volta", "Tu conduis le courant, mon grand. Très mauvaise idée."),
+"vo3": ("volta", "Aster... Il est trop fort. Il apprend."),
+"vo4": ("iskar", "La foudre cherche toujours le métal. Merci de m'avoir trouvé."),
+# Cendre
+"ce1": ("cendre", "Mes lames sont en verre. Tu ne les sentiras pas venir."),
+"ce2": ("cendre", "Trop lent."),
+"ce3": ("cendre", "Je ne t'ai même pas touché."),
+"ce4": ("iskar", "Tu cours sur mon sol. Et mon sol est plein de fer."),
+# Bastion
+"ba1": ("bastion", "Pas un gramme de métal sur moi. On va faire ça à l'ancienne."),
+"ba2": ("bastion", "C'est tout ce que tu as ?"),
+"ba3": ("bastion", "Quinze ans dans un trou. On ne savait pas, petit. Je te le jure."),
+"ba4": ("iskar", "Sur toi, il n'y a pas de métal. Mais il y en a tout autour."),
+# Aster
+"as1": ("aster", "Je ne suis pas venue te tuer. Je suis venue t'arrêter."),
+"as2": ("aster", "Regarde cette ville ! Regarde ce que tu fais !"),
+"as3": ("aster", "Si tu deviens comme eux, elles seront mortes pour rien."),
+"as4": ("iskar", "Vous arrivez quinze ans trop tard."),
+# Final
+"z1": ("aster", "Zénith, tous ensemble ! Maintenant !"),
+"z2": ("iskar", "Tous les quatre. Enfin."),
+"z3": ("bastion", "Il est trop fort. Repliez-vous !"),
+"z4": ("aster", "Alors promets-moi une chose. Épargne ceux qui n'ont rien fait."),
+"z5": ("iskar", "Je ne suis pas eux."),
+"z6": ("vael", "Tu n'es qu'un outil que j'ai mal rangé."),
+"z7": ("iskar", "Regarde en l'air, Directeur."),
+"z8": ("vael", "Qu'est-ce que c'est ? Non. Non !"),
+"n1": ("narr", "Ce soir-là, le ciel de la Directive est tombé."),
+"n2": ("narr", "Ils m'avaient pris le monde. Je l'ai repris."),
+"n3": ("iskar", "Lena. Il ne fait plus noir."),
+"n4": ("narr", "Maintenant, c'est la Terre entière qui tourne autour de moi."),
+# Pouvoirs gagnés
+"p_vol": ("iskar", "Le sol ne me retient plus."),
+"p_onde": ("iskar", "Tout ce qui est en métal va reculer."),
+"p_broyer": ("iskar", "Leurs machines se plient comme du papier."),
+"p_tempete": ("iskar", "Écoutez. C'est le bruit du fer qui se lève."),
+"p_arrache": ("iskar", "Même les immeubles ont un squelette d'acier."),
+"p_meteore": ("iskar", "Là-haut, des tonnes de métal tournent autour de la Terre. Je les entends."),
+# Iskar au combat
+"i1": ("iskar", "À genoux."), "i2": ("iskar", "Pliez."), "i3": ("iskar", "Tout ce métal, rien que pour moi."), "i4": ("iskar", "Encore."), "i5": ("iskar", "C'est tout ?"),
+"i6": ("iskar", "Je vous entends rouiller."), "i7": ("iskar", "Vous appelez ça une armée ?"), "i8": ("iskar", "Debout. Pas encore."),
+# Soldats
+"s1": ("radio", "Cible en vue !"), "s2": ("radio", "Il arrête les balles !"), "s3": ("radio", "Mon arme ! Elle m'échappe !"), "s4": ("radio", "On se replie ! Vite !"), "s5": ("radio", "Envoyez les blindés !"),
+"s6": ("radio", "Hélicoptère en approche."), "s7": ("radio", "Ne restez pas près des véhicules !"), "s8": ("radio", "Ouvrez le feu !"),
+# Civils
+"c1": ("civh", "C'est lui ! Courez !"), "c2": ("civf", "Au secours !"), "c3": ("civf", "Mon Dieu, il vole !"), "c4": ("civh", "Ne restez pas là, fuyez !"), "c5": ("civf", "Laissez-nous tranquilles !"), "c6": ("civh", "Il est du côté de qui, lui ?"),
+}
+# voix -> (locuteur, vitesse, hauteur, traitement)
+V = {"narr": (9, .92, .95, "film"), "iskar": (9, .98, .97, "proche"), "enfant": (3, .98, 1.17, "film"), "lena": (1, .95, 1.17, "film"), "mere": (0, 1.02, 1., "film"), "vael": (5, .93, .93, "film"), "haut": (5, .93, .93, "place"),
+ "megaphone": (7, .98, .98, "mega"), "radio": (8, 1.15, .97, "radio"), "volta": (2, 1.08, 1.04, "proche"), "cendre": (7, .96, .96, "masque"), "bastion": (6, .98, .86, "casque"), "aster": (4, 1., 1.02, "proche"), "civh": (8, 1.12, 1.02, "loin"), "civf": (0, 1.12, 1.05, "loin")}
+QUI = {"narr": "Iskar", "iskar": "Iskar", "enfant": "Iskar, 10 ans", "lena": "Lena", "mere": "Mère", "vael": "Directeur Vael", "haut": "Directeur Vael", "megaphone": "La Directive", "radio": "Soldat", "volta": "Volta", "cendre": "Cendre", "bastion": "Bastion", "aster": "Aster", "civh": "Passant", "civf": "Passante"}

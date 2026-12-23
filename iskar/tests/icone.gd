@@ -1,0 +1,9 @@
+extends Node3D
+## Rend le portrait d'Iskar sur fond transparent pour l'icône. godot tests/icone.tscn -- sortie.png
+func _ready() -> void:
+	get_viewport().transparent_bg = true; get_viewport().msaa_3d = Viewport.MSAA_4X; var e := Environment.new(); e.background_mode = Environment.BG_CLEAR_COLOR; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.35, 0.38, 0.5); e.ambient_light_energy = 0.8; e.tonemap_mode = Environment.TONE_MAPPER_FILMIC; var w := WorldEnvironment.new(); w.environment = e; add_child(w)
+	for q in [[Vector3(-3, 3, -3), Color(1, 0.86, 0.72), 5.0], [Vector3(3, 1.6, 2.5), Color(1, 0.42, 0.12), 9.0], [Vector3(-3, 1.4, 2.4), Color(1, 0.5, 0.2), 6.0]]: var l := OmniLight3D.new(); l.position = q[0]; l.light_color = q[1]; l.light_energy = q[2]; l.omni_range = 9; add_child(l)
+	var p := Perso.creer("iskar", Color(1, 0.48, 0.16)); p.proche = 100; add_child(p); p.rotation.y = -0.22; p.mode = "sol"; var c := Camera3D.new(); c.fov = 19; add_child(c); c.make_current(); c.position = Vector3(-0.25, 1.45, -2.9); c.look_at(Vector3(0.05, 1.56, 0)); var r := RandomNumberGenerator.new(); r.seed = 3
+	for i in 9: var o := Objets.noeud("eclat", Color(0.5, 0.5, 0.5)); o.material_override = o.material_override.duplicate(); o.material_override.set_shader_parameter("emprise", 1.0); var a := TAU * i / 9 + 0.2; o.position = Vector3(cos(a) * 0.43, 1.56 + sin(a) * 0.43, r.randf_range(-0.2, 0.3)); o.rotation = Vector3(r.randf() * 6, r.randf() * 6, r.randf() * 6); o.scale = Vector3.ONE * r.randf_range(0.22, 0.4); add_child(o)
+	for i in 40: p._cl = 5.0; p.geste("r", Vector3(0.75, 0.02, -0.75), 1.0); await get_tree().process_frame
+	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(OS.get_cmdline_user_args()[0]); get_tree().quit()
