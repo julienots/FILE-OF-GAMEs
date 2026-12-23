@@ -1,4 +1,5 @@
 """Sol peint : 4096×2560 px pour 48×30 m, plus une petite carte de masques (R herbe, V distance à l'eau, B chemin)."""
+import os, tempfile
 import numpy as np, skia, heapq
 from scipy.ndimage import gaussian_filter as flou, zoom, distance_transform_edt as edt, map_coordinates
 from scipy.spatial import Delaunay
@@ -40,7 +41,7 @@ def chemins(i, mur, eau):
         while u in P: m[u] = 1; u = P[u]
     m = np.maximum(m, m[:, ::-1]); m = np.pad(m, 16); return flou(np.minimum(1, flou(m, 1.15)*3.2), .8)       # 2 px/m, marge 8 m
 def peindre(i):
-    b = B[i]; z = np.load(f"/tmp/claude-0/s/836938464114/scratchpad/{i}.npz"); rng = np.random.default_rng(3); q = 4; w, h = W_//q, H_//q; k = K/q
+    b = B[i]; z = np.load(os.path.join(tempfile.gettempdir(), f"seve_{i}.npz")); rng = np.random.default_rng(3); q = 4; w, h = W_//q, H_//q; k = K/q
     y, x = np.mgrid[0:h, 0:w]; mx = (x + .5)/k - L/2; mz = (y + .5)/k - H/2; pt = np.stack([mx, mz], -1)
     lit = lambda a, pas, ex, ez, f=9.0: np.where((np.abs(mx) < ex) & (np.abs(mz) < ez), map_coordinates(a, [(mz + ez)*pas - .5, (mx + ex)*pas - .5], order=1, mode="nearest"), f)
     mur, eau = lit(z["mur"], 8, 20, 11, -1.0), lit(z["eau"], 8, 20, 11); c0 = chemins(i, z["mur"], z["eau"]); chm = lit(c0, 2, 28, 19, 0)

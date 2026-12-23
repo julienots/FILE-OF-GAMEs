@@ -123,15 +123,15 @@ func _grand(but: Vector2, dir: Vector2) -> void:
 		var l := c.ennemis(1)
 		for k in mini(3, l.size()):
 			var p := l[k].pos + l[k].vit * 0.4
-			if c.visuel: c.fx.menace(p, 1.9, 1.05)
-			a.file.append([1.05, func():
+			if c.visuel: c.fx.menace(p, 1.9, 0.9)
+			a.file.append([0.9, func():
 				if c.visuel: c.fx.racines(p)
 				c.son("explosion", Vector3(p.x, 0, p.y), -5.0)
 				for b in c.ennemis(1):
 					if b.pos.distance_to(p) < 1.9 + b.rayon * 0.5 and b.ciblable():
 						c.blesse(b, 950.0 * f, a)
 						b.etourdi = maxf(b.etourdi, 0.6)])
-		if arb: a.file.append([1.1, func(): c.frappe_chene(900.0 * f)])
+		if arb: a.file.append([0.95, func(): c.frappe_chene(900.0 * f)])
 		if c.mode == "final" and c.acteurs.size() < 9:
 			for e in 3: a.file.append([1.2, func(): c._entre("sec_rampant")])
 		return

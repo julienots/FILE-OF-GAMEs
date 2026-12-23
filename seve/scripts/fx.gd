@@ -589,7 +589,7 @@ func zone(z: Combat.Zone) -> void:
 		d.mesh.radial_segments = 32
 		d.mesh.rings = 16
 		d.material_override = _mat_bulle(Color("ffe98a"))
-		(d.material_override as ShaderMaterial).set_shader_parameter("force", 0.8)
+		(d.material_override as ShaderMaterial).set_shader_parameter("force", 0.5)
 		d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(d)
 		x["d"] = d

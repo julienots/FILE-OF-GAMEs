@@ -24,12 +24,12 @@ const HEROS := {
 		"tir_txt": "Cinq épines à la file, loin et droit.", "super_txt": "Se met en boule et rebondit sur tout ce qui dépasse.",
 		"histoire": "Il voulait dormir jusqu'au printemps. Le printemps n'est pas venu. Il est très fatigué et très fâché."},
 	"mousse": {"nom": "Mousse", "titre": "L'ours qu'on prend pour une colline", "role": "Colosse", "couleur": "7fae4b",
-		"pv": 6300, "vitesse": 4.05, "genre": "onde", "n": 2, "ouverture": 0.7, "degats": 440, "portee": 3.5, "v": 15.0, "r": 0.5, "recharge": 1.05, "delai": 0.12, "cadence": 0.22,
+		"pv": 6300, "vitesse": 4.05, "genre": "onde", "n": 2, "ouverture": 0.7, "degats": 440, "portee": 3.5, "v": 15.0, "r": 0.5, "recharge": 1.05, "delai": 0.08, "cadence": 0.2,
 		"super": "grondement", "super_nom": "Grondement", "super_portee": 4.6, "super_degats": 500, "super_cout": 4200,
 		"tir_txt": "Deux coups de poing qui font trembler l'air devant lui.", "super_txt": "Un rugissement qui assomme autour et l'enveloppe d'écorce.",
 		"histoire": "Il est resté assis si longtemps que la forêt lui a poussé dessus. Il n'ose plus se laver, il y a des locataires."},
 	"glouk": {"nom": "Glouk", "titre": "Le crapaud au seau", "role": "Lanceur", "couleur": "4fc56a",
-		"pv": 3900, "vitesse": 4.2, "genre": "cloche", "n": 1, "ouverture": 0.0, "degats": 1245, "portee": 7.8, "v": 10.5, "r": 1.65, "recharge": 1.6, "delai": 0.12,
+		"pv": 3900, "vitesse": 4.2, "genre": "cloche", "n": 1, "ouverture": 0.0, "degats": 1245, "portee": 7.8, "v": 10.5, "r": 1.65, "recharge": 1.6, "delai": 0.06,
 		"super": "bond", "super_nom": "Grand saut", "super_portee": 8.2, "super_degats": 900, "super_cout": 4000,
 		"tir_txt": "Une grosse bulle par-dessus les murs. Elle éclate là où elle tombe.", "super_txt": "Saute, écrase et ralentit tout le monde.",
 		"histoire": "Sa mare a séché. Il a sauvé l'essentiel : un seau. L'eau, il l'a oubliée."},
@@ -49,17 +49,17 @@ const HEROS := {
 		"tir_txt": "Un éclat qui blesse les adversaires et soigne les amis qu'il traverse.", "super_txt": "Un dôme de lumière qui soigne pendant quatre secondes.",
 		"histoire": "Les autres lucioles sont parties chercher la lumière. Elle est restée, au cas où la lumière reviendrait."},
 	"aman": {"nom": "Aman", "titre": "Le sage qu'il ne faut pas lécher", "role": "Contrôle", "couleur": "ff5d6c",
-		"pv": 3900, "vitesse": 4.1, "genre": "nuage", "n": 1, "ouverture": 0.0, "degats": 405, "portee": 7.2, "v": 12.0, "r": 1.6, "recharge": 1.7, "delai": 0.12,
+		"pv": 3900, "vitesse": 4.1, "genre": "nuage", "n": 1, "ouverture": 0.0, "degats": 405, "portee": 7.2, "v": 12.0, "r": 1.6, "recharge": 1.7, "delai": 0.07,
 		"super": "rejeton", "super_nom": "Rejeton", "super_portee": 5.0, "super_degats": 420, "super_cout": 4300,
 		"tir_txt": "Un nuage de spores qui reste sur place et ronge.", "super_txt": "Plante un petit champignon très mal élevé qui tire tout seul.",
 		"histoire": "Il parle aux racines. Elles répondent, mais très lentement. Leur dernière conversation dure depuis onze ans."},
 }
 
 const SECS := {
-	"sec_rampant": {"nom": "Rampant", "pv": 1500, "vitesse": 3.3, "degats": 380, "portee": 1.5, "cadence": 1.0, "delai": 0.3, "rayon": 0.5, "gouttes": 1, "points": 1},
-	"sec_cracheur": {"nom": "Cracheur", "pv": 1700, "vitesse": 2.6, "degats": 420, "portee": 7.0, "cadence": 1.9, "delai": 0.35, "rayon": 0.5, "gouttes": 1, "points": 2},
-	"sec_colosse": {"nom": "Colosse", "pv": 6500, "vitesse": 2.0, "degats": 950, "portee": 2.3, "cadence": 1.9, "delai": 0.5, "rayon": 0.9, "gouttes": 3, "points": 5},
-	"grand_sec": {"nom": "Grand Sec", "pv": 30000, "vitesse": 1.8, "degats": 1300, "portee": 4.2, "cadence": 2.6, "delai": 0.7, "rayon": 1.6, "gouttes": 10, "points": 25},
+	"sec_rampant": {"nom": "Rampant", "pv": 1500, "vitesse": 3.3, "degats": 380, "portee": 1.5, "cadence": 1.0, "delai": 0.21, "rayon": 0.5, "gouttes": 1, "points": 1},
+	"sec_cracheur": {"nom": "Cracheur", "pv": 1700, "vitesse": 2.6, "degats": 420, "portee": 7.0, "cadence": 1.9, "delai": 0.16, "rayon": 0.5, "gouttes": 1, "points": 2},
+	"sec_colosse": {"nom": "Colosse", "pv": 6500, "vitesse": 2.0, "degats": 950, "portee": 2.3, "cadence": 1.9, "delai": 0.43, "rayon": 0.9, "gouttes": 3, "points": 5},
+	"grand_sec": {"nom": "Grand Sec", "pv": 30000, "vitesse": 1.8, "degats": 1300, "portee": 4.2, "cadence": 2.6, "delai": 0.43, "rayon": 1.6, "gouttes": 10, "points": 25},
 }
 
 const HABILLAGES := {

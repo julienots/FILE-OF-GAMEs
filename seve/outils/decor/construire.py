@@ -1,4 +1,5 @@
 """Construit une arène : pierres, haies, souches, rondins, bordure, arbres du fond, champ, sol peint."""
+import os, tempfile
 import sys, json
 from scipy.ndimage import label, find_objects, gaussian_filter as flou, distance_transform_edt as edt, binary_closing, binary_erosion
 from formes import *
@@ -164,7 +165,7 @@ def construire(i):
     n["herbe"] = tuile_herbe(b, rng); n["bouquet"] = bouquet(b, rng); n["sol"] = sol.maillage(ch.signe(eau))
     q = poisson(herbe, N, rng, .4); X, Z = monde(q); gr = [[round(x, 2), round(z, 2), round(rng.random()*6.28, 2), round(rng.uniform(.82, 1.18), 2)] for x, z in zip(X, Z)]
     j = json.load(open(f"{plans.RACINE}/data/arenes/{i}.json")); j["herbe"] = gr; j["fond"] = [[round(float(v), 2) for v in a] for a in arb]; json.dump(j, open(f"{plans.RACINE}/data/arenes/{i}.json", "w"))
-    glb(S + i + ".glb", n); np.savez_compressed(f"/tmp/claude-0/s/836938464114/scratchpad/{i}.npz", H=HG, mur=ch.signe(f), eau=ch.signe(eau), herbe=herbe)
+    glb(S + i + ".glb", n); np.savez_compressed(os.path.join(tempfile.gettempdir(), f"seve_{i}.npz"), H=HG, mur=ch.signe(f), eau=ch.signe(eau), herbe=herbe)
     print(i, "solide", len(solide.T), "feuille", len(feuil.T), "fond", [len(a.T) + len(c.T) for a, c in mods], len(arb), "herbe", len(gr), "x", len(n["herbe"].T), "sol", len(n["sol"].T))
 if __name__ == "__main__":
     for i in sys.argv[1:] or B: construire(i); sol.peindre(i)

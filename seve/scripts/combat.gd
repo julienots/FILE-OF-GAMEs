@@ -1063,7 +1063,9 @@ func termine(e: int) -> void:
 		elif e == 0 and mode != "floraison":
 			arene.fleurir(0)
 			son("arbre_fleur")
-		if e == 0 and mode == "final" and boss and boss.corps: boss.corps.refleurir()
+		if e == 0 and mode == "final" and boss and boss.corps:
+			boss.corps.refleurir()
+			boss.anim("victoire")
 	fini.emit(resultat())
 
 func resultat() -> Dictionary:

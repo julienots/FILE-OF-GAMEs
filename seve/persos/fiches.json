@@ -45,7 +45,7 @@
    "extra_1",
    "extra_2"
   ],
-  "tris": 13088,
+  "tris": 13004,
   "vitesse_course": 4.04
  },
  "glouk": {
@@ -87,7 +87,7 @@
   "ressorts": [
    "extra_1"
   ],
-  "tris": 29045,
+  "tris": 28569,
   "vitesse_course": 1.85
  },
  "hulotte": {
@@ -114,7 +114,7 @@
    "extra_1",
    "extra_2"
   ],
-  "tris": 13796,
+  "tris": 13454,
   "vitesse_course": 4.46
  },
  "luce": {
@@ -167,7 +167,7 @@
    "queue_3",
    "extra_1"
   ],
-  "tris": 13725,
+  "tris": 13237,
   "vitesse_course": 3.1
  },
  "mousse": {
@@ -190,7 +190,7 @@
    "oreille_d",
    "extra_1"
   ],
-  "tris": 13502,
+  "tris": 13312,
   "vitesse_course": 2.68
  },
  "pic": {
@@ -216,7 +216,7 @@
    "extra_1",
    "extra_2"
   ],
-  "tris": 14295,
+  "tris": 13957,
   "vitesse_course": 3.4
  },
  "sec_colosse": {
