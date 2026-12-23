@@ -20,6 +20,8 @@ static func mat(c := Color(0.5, 0.5, 0.5), n := "") -> ShaderMaterial:
 static func noeud(n: String, c := Color(0.5, 0.5, 0.5), loin := 0.0) -> MeshInstance3D:
 	var o := MeshInstance3D.new(); o.mesh = mesh(auto(c) if n == "voiture" else n); o.material_override = mat(c, n); o.name = n
 	if loin > 0: o.visibility_range_end = loin
+	if n == "voiture": # au-delà de 26 m, la version légère prend le relais
+		var l := MeshInstance3D.new(); l.mesh = mesh(auto(c) + "_l"); l.material_override = o.material_override; l.visibility_range_begin = 26.0; l.visibility_range_end = loin; o.visibility_range_end = 26.0; o.add_child(l)
 	return o
 static func foule(n: String, xf: Array, cols: Array = [], loin := 0.0, ombre := true) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true; mm.mesh = mesh(n) if n != "" else null; mm.instance_count = xf.size()

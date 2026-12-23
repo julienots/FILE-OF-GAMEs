@@ -14,9 +14,13 @@ func _physics_process(_dt: float) -> void:
 	if t0 == 0: return
 	var jo := j.joueur; f += 1; jo.pv = Etat.vie_max(); jo.flux = Etat.flux_max(); jo.main_cam = 0.0 if sc != "tirer" else 9.0; _acte(jo)
 func _acte(jo: Joueur) -> void:
+	if sc == "budget" and f == 20: _budget()
 	if f == 5 and sc.begins_with("duel_"): _duel(sc.trim_prefix("duel_"))
 	if f == 5 and sc.begins_with("fin_"): _duel(sc.trim_prefix("fin_"), false)
 	if f == 5 and sc == "lena": _lena()
+	if sc.begins_with("combat_"):
+		if f == 5: var h := Heros.creer(sc.trim_prefix("combat_"), j._place(16)); j.scene.add_child(h); h.position.y += 3.0; j.boss = [h]; h.actif = true; h.pv = h.pvm * 0.95
+		jo.main_cam = 9.0; jo.dep = Vector2(sin(f * 0.02), 0.2); jo.veut_bouclier = f % 160 > 120
 	if sc.begins_with("vitrine"): _vitrine(jo)
 	match sc:
 		"courir": jo.dep = Vector2(0, 1)
@@ -49,6 +53,20 @@ func _duel(g: String, pres := true) -> void:
 	j.libre = false; var h := Heros.creer(g, j._place(12)); j.scene.add_child(h); j.boss = [h]; if g in ["aster", "nox"]: h.position.y += 3.0
 	if pres: await j._presenter(h, Heros.D[g]["v"][0], {"volta": "vo0", "cendre": "ce0", "bastion": "ba0", "aster": "as0", "nox": "nx2"}[g]); h.actif = true; return
 	await get_tree().process_frame; h.tomber_(); await get_tree().create_timer(0.3).timeout; await j._achever(h, j._partie)
+## Où partent les triangles : on cache une famille à la fois.
+func _budget() -> void:
+	var v := get_viewport().get_viewport_rid(); var lire := func() -> Array: return [RenderingServer.viewport_get_render_info(v, 0, 1), RenderingServer.viewport_get_render_info(v, 1, 1), RenderingServer.viewport_get_render_info(v, 0, 2) + RenderingServer.viewport_get_render_info(v, 1, 2)]
+	await get_tree().process_frame; await get_tree().process_frame; var b: Array = lire.call(); print("BUDGET total vue %d ombre %d appels %d" % b); var fam := {}
+	for n in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		if not n.is_visible_in_tree(): continue
+		var me: Mesh = n.mesh if n is MeshInstance3D else (n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else null); var k: String = String(n.get_parent().name).rstrip("0123456789").left(18) + "/" + (me.resource_path.get_slice("::", 0).get_file() if me and me.resource_path != "" else String(n.name).left(18).rstrip("0123456789"))
+		if not fam.has(k): fam[k] = []
+		fam[k].append(n)
+	var r := []; for k in fam:
+		for n in fam[k]: n.layers = 0
+		await get_tree().process_frame; await get_tree().process_frame; var c: Array = lire.call(); r.append([b[0] - c[0], b[1] - c[1], b[2] - c[2], fam[k].size(), k]); for n in fam[k]: n.layers = 1
+	r.sort_custom(func(x, y): return x[0] + x[1] > y[0] + y[1]); for x in r.slice(0, 22): print("  vue %7d  ombre %7d  appels %4d  x%d %s" % x)
+	get_tree().quit()
 func _vitrine(jo: Joueur) -> void: # vitrine:objet[:couleur] : tour d'un objet, une vue tous les « pas »
 	var q := sc.split(":"); var c := Color(q[2]) if q.size() > 2 else Color(0.55, 0.08, 0.06); var o := jo.global_position + Vector3(0, 0, 6)
 	if f == 3: jo.visible = false; jo.suivi = false; var m := MeshInstance3D.new(); m.mesh = Objets.mesh(q[1]); m.material_override = Objets.mat(c, q[1]); m.name = "V"; j.scene.add_child(m); m.global_position = o; m.rotation.y = 0.5

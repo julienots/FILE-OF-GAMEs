@@ -48,8 +48,10 @@ func blesser(deg: float, dir: Vector3, src := "zone") -> void:
 	if etat != "sonne" and _imm <= 0 and ((src == "masse" and deg > pvm * 0.035 and genre != "bastion") or (src == "masse" and deg > pvm * 0.09) or (src == "onde" and genre == "cendre")): sonner(2.4)
 	if pv < pvm * 0.5 and _phase == 0: _phase = 1; if not Jeu.moi.final_en_cours or genre == "nox": Son.dire(D[genre]["v"][2]); if genre == "nox": sonner(3.2); Son.dire("nx4")
 	if pv <= 0: pv = 0; tomber_()
-func sonner(d: float) -> void: _imm = d + 6.0; etat = "sonne"; t = d; p.force_clip = "cower" if genre != "bastion" else "worry"; p.mode = "sol"; Son.la("coup", centre(), 5); FX.gerbe("lumiere", centre(), 1.2, _coul); FX.secouer(0.35, centre()); Jeu.moi.hud.bandeau_court("%s EST SONNÉ%s" % [nom_(), "" if genre == "bastion" else "E"])
+func sonner(d: float) -> void:
+	_lache_prise(); _imm = d + 6.0; etat = "sonne"; t = d; p.force_clip = "cower" if genre != "bastion" else "worry"; p.mode = "sol"; Son.la("coup", centre(), 5); FX.gerbe("lumiere", centre(), 1.2, _coul); FX.secouer(0.35, centre()); Jeu.moi.hud.bandeau_court("%s EST SONNÉ%s" % [nom_(), "" if genre == "bastion" else "E"])
 func tomber_() -> void:
+	_lache_prise()
 	vivant = false; hostile = false; actif = false; couche = true; etat = "vaincu"; p.mode = "sol"; p.force_clip = "cower"; FX.gerbe("lumiere", centre(), 2.6, _coul); FX.anneau(centre(), 16, _coul, 0.9); FX.secouer(0.7); Son.la("explosion", centre(), 2, 1.3); Etat.vibrer(200); Jeu.moi.cibles.erase(self); vaincu.emit(self)
 func partir() -> void:
 	couche = false; p.force_clip = ""; p.mode = "vol"; FX.gerbe("lumiere", centre(), 2, _coul); FX.trait_(centre(), centre() + Vector3(20, 90, 20), _coul, 0.6, 0.5); var tw := create_tween(); tw.tween_property(self, "position", position + Vector3(40, 130, 40), 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN); tw.tween_callback(queue_free)
@@ -244,6 +246,9 @@ func _nox(dt: float, j: Jeu, jo: Joueur, ec: Vector3, d: float, y: float) -> voi
 				for k in 9: var an := k * 2.39996; j.tirs.tirer("eclat", _but + Vector3(cos(an), 0, sin(an)) * sqrt(k) * 1.2 + Vector3.UP * 0.4, Vector3(randf_range(-0.1, 0.1), 1, randf_range(-0.1, 0.1)), _degats(5), 1, null, self)
 				if Vector2(jo.global_position.x - _but.x, jo.global_position.z - _but.z).length() < 5.5 and jo.global_position.y - _but.y < 7: jo.blesser(_degats(22), Vector3.UP, "choc"); jo.velocity.y += 12
 				_suivant("choix", 1.2)
+func _lache_prise() -> void:
+	if is_instance_valid(_prise) and _prise is Engin and _prise.tenu: _prise.lacher()
+	_prise = null
 func _jet(jo: Joueur) -> void:
 	var e = _prise; _prise = null; if not is_instance_valid(e): return
 	var c := jo.centre(); var o: Vector3 = e.global_position; var v := 40.0; var u := (c + jo.velocity * o.distance_to(c) / v * 0.7 - o).normalized(); e.lancer(u, v); e.lanceur = self; p._an = ""; p.action("abat", 1.8, true); p._at = 0.8; Son.la("lancer", o, 3, 0.7)

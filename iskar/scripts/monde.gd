@@ -69,7 +69,7 @@ func regler(dt: float, force := false) -> void:
 	if _maj > 0 and not force: return
 	_maj = 0.5; var y := d.y; var jr := smoothstep(0.12, 0.38, y); var so := smoothstep(-0.16, -0.02, y) * (1.0 - smoothstep(0.08, 0.24, y)); if d.x > 0: so *= 0.5
 	var vo := clampf(1.0 - jr - so, 0, 1) * smoothstep(-0.17, 0.02, y); var nu := 1.0 - minf(1.0, jr + so + vo); var cl := 1.0 - 0.72 * orage
-	var ho := (Color(0.66, 0.78, 0.87) * jr + Color(0.98, 0.60, 0.40) * so * 0.9 + Color(0.60, 0.62, 0.62) * vo + Color(0.030, 0.040, 0.070) * nu); ho = ho.lerp(Color(0.20, 0.22, 0.25) * (1.0 - nu * 0.8), orage * 0.9); ho.a = 1
+	var ho := (Color(0.66, 0.78, 0.87) * jr + Color(0.98, 0.60, 0.40) * so * 0.9 + Color(0.60, 0.62, 0.62) * vo + Color(0.058, 0.080, 0.140) * nu); ho = ho.lerp(Color(0.20, 0.22, 0.25) * (1.0 - nu * 0.8), orage * 0.9); ho.a = 1
 	RenderingServer.global_shader_parameter_set("ciel_mix", Vector4(jr, so, vo, orage)); RenderingServer.global_shader_parameter_set("ciel_ho", ho.linear_to_srgb())
 	var l := d if y > 0.03 else Vector3(-0.45, 0.62, -0.45).normalized(); soleil.look_at_from_position(l * 10, Vector3.ZERO, Vector3.UP)
 	soleil.light_color = Color(1.0, 0.955, 0.88).lerp(Color(1.0, 0.58, 0.30), 1.0 - smoothstep(0.05, 0.42, y)) if y > 0.03 else Color(0.62, 0.74, 1.0); soleil.light_energy = (2.05 * smoothstep(0.03, 0.34, y) + 0.30 if y > 0.03 else 0.42) * (1.0 - 0.72 * orage)

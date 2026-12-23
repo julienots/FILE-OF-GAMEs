@@ -235,7 +235,7 @@ func _orbite(dt: float) -> void:
 		an += de * 0.5; u += 1
 		if (Engine.get_physics_frames() + u * 3) % 11 == 0: FX.trait_(p.main_("r" if u % 2 else "l"), e.global_position, Color(1, 0.5, 0.2), 0.022, 0.09, 0.0, randf_range(0.3, 1.0))
 	flux -= dt * (3.0 + 16.0 * minf(_part, 1.6)) * 0.6
-	if flux <= 0.5 and _part > 0.25: var e = tenus.pop_back(); e.lacher(); message.emit("Il t'échappe : %s" % Engin.T[e.genre]["n"] if e is Engin else "Il t'échappe"); flux = 8; Son.la("lourd", e.global_position, 0); Etat.vibrer(120)
+	if flux <= 0.5 and _part > 0.25 and is_instance_valid(tenus.back()): var e = tenus.pop_back(); e.lacher(); message.emit("Il t'échappe : %s" % Engin.T[e.genre]["n"] if e is Engin else "Il t'échappe"); flux = 8; Son.la("lourd", e.global_position, 0); Etat.vibrer(120)
 ## Prend ce qui est visé et le garde en orbite. Plus c'est lourd, plus il faut forcer.
 func emprise() -> void:
 	if not actif or pv <= 0 or cd.get("emprise", 0.0) > 0: return
@@ -318,7 +318,7 @@ func sous(q: Vector2) -> Variant:
 	return b
 func tracer_monde(l: PackedVector3Array) -> void:
 	if l.is_empty(): return
-	var s = null; for e in tenus: if e is Engin and e.masse < 30 and (s == null or e.masse < s.masse): s = e
+	var s = null; for e in tenus: if is_instance_valid(e) and e is Engin and e.masse < 30 and (s == null or e.masse < s.masse): s = e
 	var de: Vector3 = s.global_position if s else centre() + Vector3.UP * 0.6 + avant(); if not s: FX.gerbe("debris", Jeu.moi.monde.sol(global_position), 0.6)
 	l.insert(0, de); Fil.partir(l, s); p._an = ""; p.action("lance_r", 1.4); FX.distord(de, 4.0, 0.35); FX.ralenti(0.9, 0.42); Etat.vibrer(60)
 func onde() -> void:

@@ -59,7 +59,8 @@ func _piece(n: String, p: Node3D) -> void:
 	if n == "tas":
 		for i in 5: var o := Objets.noeud("eclat", Color(0.5, 0.5, 0.5)); o.material_override = o.material_override.duplicate(); o.scale = Vector3(4.2, 5.0, 2.6); o.rotation = Vector3(randf() * 6, randf() * 6, randf() * 6); o.position = Vector3(randf_range(-0.3, 0.3), 0.35 + randf_range(-0.2, 0.2), randf_range(-0.35, 0.35)); p.add_child(o); _mats.append(o.material_override)
 		return
-	var o := Objets.noeud(n, couleur, 420.0 if genre != "helico" else 700.0); o.material_override = o.material_override.duplicate(); p.add_child(o); _mats.append(o.material_override)
+	var o := Objets.noeud(n, couleur, 420.0 if genre != "helico" else 700.0); o.material_override = o.material_override.duplicate(); for l in o.get_children(): l.material_override = o.material_override
+	p.add_child(o); _mats.append(o.material_override)
 func centre() -> Vector3: return global_position
 func nom_() -> String: return T[genre]["n"]
 func texte_masse() -> String: return texte_t(masse)

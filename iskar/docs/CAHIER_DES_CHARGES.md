@@ -38,3 +38,15 @@ La masse maximale soulevable, affichée en permanence, sert de mesure de progres
 - TRACER : ralenti, chemin au doigt, le métal suit et transperce.
 - Le monde n'utilise plus d'aplats : matière, relief et rugosité partout.
 - Le film raconte par le jeu des personnages : regards, mains, lumière de portrait.
+
+## Ajouts 1.2 : niveau cinéma
+- Iskar impose : armure forgée, cape simulée qui réagit au vent, posture calme et menaçante, champ magnétique visible (limaille, gravats qui se soulèvent).
+- Vol : décollage qui fend le sol, poing en avant, passage du mur du son, vrille, atterrissage en impact, piqué.
+- Grands pouvoirs (tempête, arrachement, météore) filmés par une caméra de plan, au ralenti, sans retirer la main au joueur.
+- Le Zénith est cruel et le montre : entrée en trois plans, réplique, réponse d'Iskar. Défaite : pris dans le métal, soulevé, écrasé.
+- Histoire : Aster a fait tomber la montagne ; Lena a survécu et Vael en a fait Nox, une arme qui a le même pouvoir. Le dernier duel se joue contre elle, la fin se joue avec elle.
+- Ville : 18 immeubles sculptés, toits, balcons, ornements, squares. Trois carrosseries détaillées, camion et bus repris.
+- Herbe brin par brin, courbée par le vent et par les pas.
+- Vie : oiseaux, feuilles, vapeur, passants qui lèvent la tête quand Iskar passe dans le ciel.
+- Image : étalonnage, grain, flou d'arrière-plan sur les gros plans, bandes de cinéma.
+- Tenir sur téléphone : version légère des voitures au-delà de 26 m, ornements et herbe réglés par la qualité.
