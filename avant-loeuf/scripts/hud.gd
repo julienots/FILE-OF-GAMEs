@@ -69,9 +69,13 @@ func tais() -> void: _dit_t = 0.0
 func voile(a: float, t: float, c := Color.BLACK) -> void:
 	var b := Color(c, a); if t <= 0: _voile.color = b; return
 	_voile.color = Color(c, _voile.color.a); var w := create_tween(); w.tween_property(_voile, "color", b, t); await w.finished
+var _twc: Tween
+func range_carton() -> void:
+	if _twc: _twc.kill()
+	_carton.modulate.a = 0.0
 func carton(a: String, b := "", t := 3.2) -> void:
 	_ct.text = a; _cs.text = b; Son.joue("chapitre", null, -4.0)
-	var w := create_tween(); w.tween_property(_carton, "modulate:a", 1.0, .9); w.tween_interval(t); w.tween_property(_carton, "modulate:a", 0.0, .9); await w.finished
+	range_carton(); var w := create_tween(); _twc = w; w.tween_property(_carton, "modulate:a", 1.0, .9); w.tween_interval(t); w.tween_property(_carton, "modulate:a", 0.0, .9); await w.finished
 func bouton(n: String, icone: String, t: String, vis := true) -> void:
 	var b: Dictionary = _boutons[n]; b.icone = icone; b.texte = t; b.vis = vis
 ## Deux réponses possibles ; rend 0 ou 1.

@@ -34,8 +34,14 @@ func existe() -> bool:
 	var p = _lit(FICHIER)
 	return p is Dictionary and int(p.get("version", 0)) == VERSION and int(p.get("chapitre", 0)) > 0
 
+## La sauvegarde telle qu’elle est sur le disque, sans la charger.
+func lu() -> Dictionary:
+	var p = _lit(FICHIER); if not (p is Dictionary) or int(p.get("version", 0)) != VERSION: return {}
+	p["atteint"] = maxi(int(p.get("atteint", 0)), int(p.get("etape", 0))); return p
+## Une vie neuve garde les chapitres déjà ouverts.
 func nouvelle() -> void:
-	partie = NEUVE.duplicate(true)
+	var a := lu(); partie = NEUVE.duplicate(true); partie["atteint"] = int(a.get("atteint", 0)); partie["fini"] = int(a.get("fini", 0))
+func rejoue(e: int) -> void: nouvelle(); partie["etape"] = e; partie["chapitre"] = 1; sauve()
 
 func charge() -> bool:
 	var p = _lit(FICHIER)

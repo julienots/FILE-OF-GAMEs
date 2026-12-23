@@ -30,7 +30,15 @@ func titre() -> void:
 	var v := _colonne(b, x, s.y * .12 + 190)
 	if Etat.existe(): _bouton(v, "Continuer", func(): choix.emit("continue"), true); _bouton(v, "Nouvelle vie", func(): _sur())
 	else: _bouton(v, "Naître", func(): choix.emit("nouvelle"), true)
+	if int(Etat.lu().get("atteint", 0)) >= 4: _bouton(v, "Chapitres", func(): chapitres())
 	_bouton(v, "Réglages", func(): reglages("titre")); _bouton(v, "Crédits", func(): credits())
+## Rejouer un chapitre déjà atteint.
+const CHAPITRES := [["L’œuf", 0], ["La basse-cour", 4], ["La graine noire", 10], ["Le renard", 13], ["Les grands champs", 16], ["Le fermier", 17], ["L’envol", 20], ["La ville", 22], ["La Terre", 26], ["La fin de tout", 28]]
+func chapitres() -> void:
+	var b := _ouvre("chapitres", .94, false); var s := get_viewport().get_visible_rect().size; var t := _texte(b, "Chapitres", titre_f, 50); t.position = Vector2(s.x * .5 - 420, 30); var at := int(Etat.lu().get("atteint", 0)); var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 24); g.add_theme_constant_override("v_separation", 14); g.position = Vector2(s.x * .5 - 420, 118); b.add_child(g)
+	for i in CHAPITRES.size():
+		var c: Array = CHAPITRES[i]; var ouvert: bool = at >= c[1]; var bt := _bouton(g, "%d.  %s" % [i + 1, c[0]] if ouvert else "%d.  . . ." % (i + 1), func(): choix.emit("chapitre:%d" % c[1]), false, 408); bt.disabled = not ouvert; bt.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var f := _bouton(b, "Retour", retour, true, 220); f.position = Vector2(s.x * .5 - 110, s.y - 92)
 func _sur() -> void:
 	var b := _ouvre("sur", .92, false); var s := get_viewport().get_visible_rect().size; var v := _colonne(b, s.x * .5 - 280, s.y * .28, 20); var l := _texte(v, "Recommencer depuis l’œuf ?", titre_f, 40); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.custom_minimum_size.x = 560; var m := _texte(v, "La vie en cours sera effacée.", texte_f, 25, Color(COQ, .8)); m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var h := HBoxContainer.new(); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_theme_constant_override("separation", 20); v.add_child(h); _bouton(h, "Garder", func(): titre(), false, 230); _bouton(h, "Renaître", func(): choix.emit("nouvelle"), true, 230)
@@ -64,6 +72,6 @@ func retour() -> void:
 			Etat.sauve_reglages()
 			if _de == "pause": pause()
 			else: titre()
-		"credits", "sur": titre()
+		"credits", "sur", "chapitres": titre()
 		"pause": choix.emit("reprend")
 		"titre": get_tree().quit()

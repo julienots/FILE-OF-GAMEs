@@ -23,6 +23,7 @@ func titre() -> void:
 	var c: Vector3 = jeu.pose(Vector3(.6, 0, 8.3)); jeu.vue.plan(c + Vector3(0, .40, 0), c + Vector3(.7, .62, .5), jeu.pose(Vector3(0, 0, 2.6)) + Vector3(-.4, .95, 0), 26.0, 52.0); menus.titre()
 
 func _choix(q: String) -> void:
+	if q.begins_with("chapitre:"): Etat.rejoue(int(q.get_slice(":", 1))); _part(); return
 	match q:
 		"nouvelle": Etat.nouvelle(); _part()
 		"continue": Etat.charge(); _part()

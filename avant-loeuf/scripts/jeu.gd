@@ -117,7 +117,7 @@ func range_tout() -> void:
 	cache(fermier); for r in renards: if is_instance_valid(r): r.queue_free()
 	renards.clear(); fx.vide(); contexte = {}; tenu = 0.0; _tient = false; for v in _vers: v[0].queue_free()
 	_vers.clear(); joueuse.ailes = 0.0; joueuse.pose_toi(); joueuse.lache(); joueuse.machoire = 0.0; joueuse.lente = 1.0; joueuse.bloquee = false; Engine.time_scale = 1.0; devore_en_cours = false; hud.but = null; hud.objectif(""); hud.avance = 0.0; hud.vu = 0.0; hud.chrono = ""; hud.geante = false; hud._choix = []; hud.charge = -1.0; chantier = null; if vue: vue.recul = 1.25
-	hud.tais(); hud.bandes = false; coule = false; monde.trou_ouvert(false); monde.ouvre("trappe", true); monde.ouvre("porte", false); monde.fenetres(false); for g in graines: g.n.queue_free()
+	hud.tais(); hud.range_carton(); hud.bandes = false; coule = false; monde.trou_ouvert(false); monde.ouvre("trappe", true); monde.ouvre("porte", false); monde.fenetres(false); for g in graines: g.n.queue_free()
 	graines.clear(); if ciel: ciel.rouge = 0.0
 func cache(a: Node3D) -> void: a.visible = false; a.libre = false; a.process_mode = Node.PROCESS_MODE_DISABLED; a.stop(); a.collision_layer = 0
 func montre(a: Node3D, p: Vector3, c := 0.0) -> void:
@@ -280,10 +280,14 @@ func _process(dt: float) -> void:
 func sauve() -> void: var p := joueuse.global_position; Etat.partie["pos"] = [p.x, p.y, p.z]; Etat.sauve()
 
 func commence() -> void:
-	if recit: recit.queue_free(); recit = null
+	_quitte()
 	if ici != "ferme": await va_au("ferme")
 	range_tout(); en_jeu = true; hud.visible = true; hud.actif = true; recit = preload("res://scripts/recit_suite.gd").new(); recit.jeu = self; add_child(recit); recit.lance()
+func _quitte() -> void:
+	if recit == null: return
+	for n in recit._n: if is_instance_valid(n) and n.get_parent(): n.get_parent().remove_child(n)
+	recit.queue_free(); recit = null
 func arrete() -> void:
-	en_jeu = false; if recit: recit.queue_free(); recit = null
+	en_jeu = false; _quitte()
 	hud.relache_tout(); hud.actif = false; hud.visible = false; if ici != "ferme": va_au("ferme")
 	range_tout(); Son.filtre(0.0); Son.etouffe(0.0)

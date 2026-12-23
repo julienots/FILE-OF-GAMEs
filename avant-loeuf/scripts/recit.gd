@@ -27,6 +27,10 @@ func lance() -> void:
 		if i + 1 >= ETAPES.size(): return
 		Etat.partie["etape"] = i + 1
 
+## Quitter en pleine étape : rien de l’étape ne doit rester dans le monde.
+func _exit_tree() -> void:
+	for n in _n: if is_instance_valid(n): n.queue_free()
+	_n.clear()
 func nettoie() -> void:
 	for n in _n: if is_instance_valid(n): n.queue_free()
 	_n.clear(); jeu.contexte = {}; hud.avance = 0.0; hud.but = null; hud.objectif(""); tache = {}
