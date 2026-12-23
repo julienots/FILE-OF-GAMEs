@@ -1,8 +1,8 @@
 {
 "aster": {
-"tris": 39545,
-"far": 2424,
-"verts": 24626,
+"tris": 33525,
+"far": 2425,
+"verts": 21135,
 "scale": 0.97897,
 "lift": 0.00597,
 "height": 1.8,
@@ -33,8 +33,8 @@
 "meches": true
 },
 "bastion": {
-"tris": 16689,
-"far": 2182,
+"tris": 16690,
+"far": 2181,
 "verts": 10670,
 "scale": 1.19314,
 "lift": -0.00036,
@@ -69,9 +69,9 @@
 "meches": false
 },
 "cendre": {
-"tris": 31746,
-"far": 1998,
-"verts": 18745,
+"tris": 26246,
+"far": 2013,
+"verts": 15837,
 "scale": 1.01306,
 "lift": -0.00449,
 "height": 1.8,
@@ -94,7 +94,8 @@
 "chaussures",
 "tige",
 "capuche",
-"masque"
+"masque",
+"verre"
 ],
 "sex": "m",
 "meches": true
@@ -228,16 +229,16 @@
 "meches": true
 },
 "iskar": {
-"tris": 39799,
-"far": 2617,
-"verts": 24516,
-"scale": 1.08719,
-"lift": -0.00272,
-"height": 1.9,
+"tris": 39400,
+"far": 3031,
+"verts": 23659,
+"scale": 1.10465,
+"lift": -0.00227,
+"height": 1.92,
 "eye": [
--0.032,
-1.782,
--0.1405
+-0.0325,
+1.8108,
+-0.1428
 ],
 "pieces": [
 "peau",
@@ -246,25 +247,26 @@
 "sourcils",
 "cils",
 "cheveux",
-"barbe",
-"barbe",
-"barbe",
 "combinaison",
-"plastron",
-"abdos",
+"buste",
 "dorsale",
 "col",
-"epaule0",
-"epaule1",
-"epaule2",
+"epaule_a0",
+"epaule_a1",
+"epaule_a2",
+"epaule_b0",
+"epaule_b1",
 "gantelet",
 "gantelet",
 "ceinture",
+"tassette",
 "cuissard",
 "genou",
 "jambiere",
 "chaussures",
-"tige"
+"tige",
+"soleret",
+"pointes"
 ],
 "sex": "m",
 "meches": true
@@ -320,9 +322,9 @@
 "meches": true
 },
 "soldat": {
-"tris": 9377,
-"far": 1300,
-"verts": 6010,
+"tris": 9378,
+"far": 1307,
+"verts": 6009,
 "scale": 1.05446,
 "lift": -0.00382,
 "height": 1.84,
@@ -374,9 +376,9 @@
 "meches": true
 },
 "volta": {
-"tris": 35113,
+"tris": 29093,
 "far": 2418,
-"verts": 20518,
+"verts": 17022,
 "scale": 0.94453,
 "lift": 0.00607,
 "height": 1.73,
@@ -428,6 +430,83 @@
 "chaussures"
 ],
 "sex": "m",
+"meches": true
+},
+"nox": {
+"tris": 36622,
+"far": 2633,
+"verts": 22949,
+"scale": 0.95924,
+"lift": 0.00512,
+"height": 1.76,
+"eye": [
+-0.0316,
+1.6403,
+-0.1251
+],
+"pieces": [
+"peau",
+"yeux",
+"dents",
+"sourcils",
+"cils",
+"cheveux",
+"combinaison",
+"buste",
+"dorsale",
+"col",
+"epaule0",
+"epaule1",
+"epaule2",
+"gantelet",
+"griffes",
+"ceinture",
+"tassette",
+"jambiere",
+"chaussures",
+"tige",
+"masque",
+"pointes"
+],
+"sex": "f",
+"meches": true
+},
+"nox_nue": {
+"tris": 35523,
+"far": 2634,
+"verts": 22307,
+"scale": 0.95924,
+"lift": 0.00512,
+"height": 1.76,
+"eye": [
+-0.0316,
+1.6403,
+-0.1251
+],
+"pieces": [
+"peau",
+"yeux",
+"dents",
+"sourcils",
+"cils",
+"cheveux",
+"combinaison",
+"buste",
+"dorsale",
+"col",
+"epaule0",
+"epaule1",
+"epaule2",
+"gantelet",
+"griffes",
+"ceinture",
+"tassette",
+"jambiere",
+"chaussures",
+"tige",
+"pointes"
+],
+"sex": "f",
 "meches": true
 }
 }

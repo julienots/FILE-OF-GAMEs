@@ -6,18 +6,21 @@ def LR(s): return ", ".join("%s-%s %s" % (p, x.split()[0], x.split()[1]) for x i
 def m(**k): d = dict(gender=1., age=.6, muscle=.7, weight=.45); d.update(k); return d
 def f(**k): d = dict(gender=0., age=.56, muscle=.55, weight=.42, cupsize=.42); d.update(k); return d
 ISK = T("head-rectangular .45, nose-greek-incr .3, nose-hump-incr .2, nose-scale-vert-incr .2, chin-prominent-incr .4, chin-width-incr .3, chin-bones-incr .4, " + LR("cheek-bones-incr .7, cheek-inner-decr .5"))
+ISK2 = dict(ISK, **T("forehead-scale-vert-decr .45, eyebrows-trans-down .5, eyebrows-angle-down .45, neck-scale-horiz-incr .35, torso-vshape-incr .35, " + LR("eye-height2-decr .35, cheek-bones-incr .9")))
 CAST = {
- "iskar": dict(sex="m", h=1.90, macro=m(muscle=.92, weight=.44, age=.60), face=ISK, peau=("young_caucasian_male", .86, "ffe9d6"), cheveux=("short04", "17130f"), yeux="brownlight", sourcil=("005", "15110e"), barbe=(1., 1.), S=2048, Sh=1024, loin=2200),
+ "iskar": dict(sex="m", h=1.92, macro=m(muscle=.95, weight=.42, age=.60), face=ISK2, peau=("young_caucasian_male", .80, "ffe6d4"), cheveux=("culturalibre_hair_05", "241c17"), boucles=True, yeux="ice", sourcil=("009", "120e0c"), barbe=(.92, .9), fer=1., volume=False, orm=1, S=2048, Sh=1024, loin=2600),
  "evade": dict(sex="m", h=1.88, macro=m(muscle=.74, weight=.36, age=.57), face=ISK, peau=("young_caucasian_male", .84, "ffe4d2"), cheveux=("short02", "191512"), yeux="brownlight", sourcil=("005", "15110e"), barbe=(.55, .3)),
  "enfant": dict(sex="m", h=1.40, macro=m(age=.19, muscle=.5, weight=.42), face=T("head-rectangular .2, nose-scale-vert-decr .2, " + LR("eye-scale-incr .2")), peau=("young_caucasian_male_bare", .92, "ffeadb"), cheveux=("short02", "1f1916"), yeux="brownlight", sourcil=("001", "241c17")),
  "lena": dict(sex="f", h=1.20, macro=f(age=.14, muscle=.45, weight=.45), face=T("head-round .3, " + LR("eye-scale-incr .25")), peau=("young_caucasian_female_bare", .95, "ffece0"), cheveux=("bob02", "4c3322"), yeux="green", sourcil=("001", "4a3526")),
  "mere": dict(sex="f", h=1.69, macro=f(age=.64, weight=.42), face=T("head-oval .4, nose-greek-incr .2, head-age-incr .2, " + LR("cheek-bones-incr .4, eye-bag-incr .3")), peau=("middleage_caucasian_female_bare", .93, "ffeadc"), cheveux=("ponytail01", "2c1f19"), yeux="brown", sourcil=("003", "2a1e18")),
- "soldat": dict(sex="m", h=1.84, macro=m(muscle=.75), face=T("head-square .4"), peau=("young_caucasian_male", .8, "ffe6d6"), yeux="grey", S=1024, loin=1300),
+ "soldat": dict(sex="m", h=1.84, macro=m(muscle=.75), face=T("eyebrows-angle-down .4, eyebrows-trans-down .3, head-square .4"), peau=("young_caucasian_male", .8, "ffe6d6"), yeux="grey", S=1024, loin=1300),
  "vael": dict(sex="m", h=1.86, macro=m(age=.84, muscle=.42, weight=.40), face=T("head-age-incr .4, nose-hump-incr .4, nose-scale-vert-incr .3, head-rectangular .5, " + LR("cheek-inner-decr .6, cheek-bones-incr .6, eye-bag-incr .5")), peau=("old_caucasian_male", .95, "ffeee4"), cheveux=("short01", "b9b9ba"), yeux="ice", sourcil=("008", "8e8c8a"), S=2048),
- "aster": dict(sex="f", h=1.80, macro=f(muscle=.78, age=.56), face=T("head-oval .4, nose-greek-incr .25, chin-triangle .2, " + LR("cheek-bones-incr .6, eye-scale-incr .12")), peau=("young_caucasian_female", .93, "fff0e2"), cheveux=("braid01", "c99a4e"), yeux="brownlight", sourcil=("004", "8a6434"), S=2048, Sh=1024, loin=2000),
- "bastion": dict(sex="m", h=2.08, macro=m(muscle=1., weight=.72, age=.66), face=T("head-square .7, neck-scale-horiz-incr .6"), peau=("middleage_african_male", 1., "ffffff"), yeux="darkbrown", S=2048, loin=2200),
- "volta": dict(sex="f", h=1.73, macro=f(muscle=.74, age=.54, race=dict(asian=.0, caucasian=.15, african=.85)), face=T("head-diamond .3, " + LR("cheek-bones-incr .6, eye-scale-incr .12")), peau=("young_african_female", 1.1, "ffffff"), cheveux=("short03", "dfe9ef"), yeux="ice", sourcil=("004", "2a2220"), S=2048, Sh=1024, loin=2000),
- "cendre": dict(sex="m", h=1.80, macro=m(muscle=.72, weight=.32, age=.57, race=dict(asian=.85, caucasian=.15, african=0.)), face=T("head-triangular .25"), peau=("young_asian_male", .95, "ffffff"), cheveux=("short02", "6d6d70"), yeux="grey", sourcil=("005", "1c1a1a"), S=2048, loin=2000),
+ "aster": dict(sex="f", h=1.80, macro=f(muscle=.78, age=.56), face=T("eyebrows-angle-down .4, eyebrows-trans-down .3, head-oval .4, nose-greek-incr .25, chin-triangle .2, " + LR("cheek-bones-incr .6, eye-scale-incr .12")), peau=("young_caucasian_female", .93, "fff0e2"), cheveux=("braid01", "c99a4e"), yeux="brownlight", sourcil=("004", "8a6434"), S=2048, Sh=1024, loin=2000),
+ "bastion": dict(sex="m", h=2.08, macro=m(muscle=1., weight=.72, age=.66), face=T("eyebrows-angle-down .4, eyebrows-trans-down .3, head-square .7, neck-scale-horiz-incr .6"), peau=("middleage_african_male", 1., "ffffff"), yeux="darkbrown", S=2048, loin=2200),
+ "volta": dict(sex="f", h=1.73, macro=f(muscle=.74, age=.54, race=dict(asian=.0, caucasian=.15, african=.85)), face=T("eyebrows-angle-down .4, eyebrows-trans-down .3, head-diamond .3, " + LR("cheek-bones-incr .6, eye-scale-incr .12")), peau=("young_african_female", 1.1, "ffffff"), cheveux=("short03", "dfe9ef"), yeux="ice", sourcil=("004", "2a2220"), S=2048, Sh=1024, loin=2000),
+ "cendre": dict(sex="m", h=1.80, macro=m(muscle=.72, weight=.32, age=.57, race=dict(asian=.85, caucasian=.15, african=0.)), face=T("eyebrows-angle-down .4, eyebrows-trans-down .3, head-triangular .25"), peau=("young_asian_male", .95, "ffffff"), cheveux=("short02", "6d6d70"), yeux="grey", sourcil=("005", "1c1a1a"), S=2048, loin=2000),
+ "nox": dict(fn="nox", sex="f", h=1.76, macro=f(muscle=.80, age=.54, weight=.36), face=T("head-round .15, head-oval .3, eyebrows-angle-down .3, " + LR("cheek-bones-incr .8, eye-scale-incr .12, cheek-inner-decr .4")), peau=("young_caucasian_female", .92, "f2e8ea"), cheveux=("long01", "8a8d95"), yeux="ice", sourcil=("004", "4a4a50"), fer=1., S=2048, Sh=1024, loin=2200, orm=1),
+ "nox_nue": dict(fn="nox", masque=False, sex="f", h=1.76, macro=f(muscle=.80, age=.54, weight=.36), face=T("head-round .15, head-oval .3, eyebrows-angle-down .3, " + LR("cheek-bones-incr .8, eye-scale-incr .12, cheek-inner-decr .4")), peau=("young_caucasian_female", .92, "f2e8ea"), cheveux=("long01", "8a8d95"), yeux="ice", sourcil=("004", "4a4a50"), fer=1., S=2048, Sh=1024, loin=2200, orm=1),
  "civil_a": dict(sex="m", h=1.77, macro=m(muscle=.5, weight=.5, age=.6), face=T("head-oval .4, nose-volume-incr .3"), peau=("middleage_caucasian_male", .95, "ffffff"), cheveux=("short04", "4a3426"), yeux="blue", sourcil=("002", "3a2a20"), barbe=(.8, .8)),
  "civil_b": dict(sex="m", h=1.79, macro=m(muscle=.45, weight=.6, age=.72, race=dict(asian=.0, caucasian=.2, african=.8)), face=T("head-square .3"), peau=("middleage_african_male", 1.05, "ffffff"), cheveux=("afro01", "17120f"), yeux="brown", sourcil=("002", "14100e")),
  "civil_c": dict(sex="f", h=1.67, macro=f(weight=.45), face=T("head-oval .3, nose-point-up .2"), peau=("young_caucasian_female2", .95, "ffffff"), cheveux=("long01", "7a4428"), yeux="green", sourcil=("003", "5a3a26")),
@@ -40,6 +43,7 @@ class Mesures:
     def bras(s, P):
         t, D, ph = s._axe(P, s.A); d = s.A[1] - s.A[0]; d = d / np.linalg.norm(d); Q = np.abs(P[..., 0]); hors = (Q - s.xe) * d[0] + (P[..., 2] - s.ep) * d[2]; return np.where((hors > -.12 * s.k) & (Q > s.xe * .62) & (D < .15 * s.k), t, -9), ph
     def jambe(s, P): t, D, ph = s._axe(P, s.J); return np.where(P[..., 2] < s.fourche + .16 * s.k, t, -9), ph
+    def main(s, P): a, d = s.A[2], s.A[3] - s.A[2]; Q = np.array(P, np.float64, copy=True); Q[..., 0] = np.abs(Q[..., 0]); u = np.clip(((Q - a) @ d) / (d @ d), -.6, 1.6); return np.linalg.norm(Q - a - u[..., None] * d, axis=-1)
     def avant(s, P): return P[..., 1] - s.yc(P[..., 2])
 def dmax(*a): o = a[0]; [o := np.maximum(o, x) for x in a[1:]]; return o
 def dmin(*a): o = a[0]; [o := np.minimum(o, x) for x in a[1:]]; return o
@@ -73,6 +77,30 @@ def valeurs(b, a, P, C):
     d, i = cKDTree(b.V).query(P[C], 3); w = 1 / (d + 1e-4) ** 2; o = np.zeros(C.shape, np.float32); o[C] = (a[i] * w).sum(1) / w.sum(1); return o
 def masque_barbe(b, hd, c):
     mk = np.zeros(len(b.V)); mk[hd.idx] = np.clip(hd.beard_mask(1., c["barbe"][1], 1.), 0, 1); mo = b.mouth; V = b.V; mk[(np.abs(V[:, 0]) < .036) & (V[:, 1] > mo[1] + .010) & (V[:, 2] > mo[2] - .024) & (V[:, 1] < mo[1] + .09)] = 0; return mk
+def braise(a):
+    """Yeux d'acier : iris gris pâle cerclé de noir, qui rougeoie quand il force. Renvoie (couleur, lueur)."""
+    R = a.shape[0]; y, x = np.meshgrid(np.arange(R) / R, np.arange(R) / R, indexing="ij"); r = np.minimum(np.hypot(x - .7057, y - .7029), np.hypot(x - .2914, y - .2986)) / .1128; w = sm(1.08, .98, r)[..., None]; g = a.mean(-1, keepdims=True); a = a * (1 - w) + g * np.array([.78, .92, 1.12]) * 1.05 * w; a = a * (1 - .75 * np.exp(-((r - 1.) / .10) ** 2))[..., None] * (1 - .25 * sm(1.1, 2.2, r))[..., None]; return a.astype(np.float32), (sm(1.0, .85, r) * sm(.26, .55, r) * .9).astype(np.float32)
+def boucles(b, i, coul, gris=.10, g=0):
+    """Coiffure en mèches : chaque ruban du modèle reçoit une mèche peinte cheveu par cheveu, pointe effilée."""
+    from PIL import ImageDraw; from scipy.spatial import cKDTree
+    q = ajuste(b, ref("hair", i)["file"], "cheveux", alpha=True); n = 4; R = 2048; ks = np.round(q.UV.reshape(-1, 2) * 8192).astype(int); _, inv = np.unique(ks, axis=0, return_inverse=True); I = inv.ravel().reshape(-1, 3); f_ = np.arange(I.max() + 1)
+    def r_(i):
+        while f_[i] != i: f_[i] = f_[f_[i]]; i = f_[i]
+        return i
+    for a, b_, c in I: f_[r_(b_)] = r_(a); f_[r_(c)] = r_(a)
+    gr = np.array([r_(a) for a in I[:, 0]]); tr = cKDTree(b.V); rg = np.random.default_rng(g); U = q.UV.copy(); garde = np.ones(len(q.T), bool)
+    for w in np.unique(gr):
+        t = np.nonzero(gr == w)[0]; u = q.UV[t].reshape(-1, 2); m_ = u.mean(0); _, _, vt = np.linalg.svd(u - m_, full_matrices=False); x, y = ((u - m_) @ vt.T).T; X = (x - x.min()) / max(np.ptp(x), 1e-6)
+        if np.ptp(x) > .55: garde[t] = False; continue # triangles aberrants du modèle
+        bn = np.linspace(0, 1, 9); lo = np.array([y[np.abs(X - a) < .16].min() if (np.abs(X - a) < .16).any() else y.min() for a in bn]); hi = np.array([y[np.abs(X - a) < .16].max() if (np.abs(X - a) < .16).any() else y.max() for a in bn]); Y = np.clip((y - np.interp(X, bn, lo)) / np.maximum(np.interp(X, bn, hi) - np.interp(X, bn, lo), 1e-5), 0, 1); P = q.V[q.T[t]].reshape(-1, 3); d = tr.query(P)[0]
+        if d[X < .2].mean() > d[X > .8].mean(): X = 1 - X
+        k = int(rg.integers(n)); U[t] = np.stack([.01 + .98 * X, (k + .06 + .88 * Y) / n], 1).reshape(-1, 3, 2)
+    q.UV = U[garde]; q.T = q.T[garde]; te = Image.new("L", (R, R // 2), 0); al = Image.new("L", (R, R // 2), 0); dt, da = ImageDraw.Draw(te), ImageDraw.Draw(al); Hs = R // 2 // n; gm = np.zeros((R // 2, R), np.float32)
+    for k in range(n):
+        y0 = Hs * k; da.polygon([(0, y0 + Hs * .10), (R * .66, y0 + Hs * .16), (R * .86, y0 + Hs * .5), (R * .66, y0 + Hs * .84), (0, y0 + Hs * .90)], 255); dt.rectangle((0, y0, R, y0 + Hs), 34)
+        for h in range(520):
+            s0 = rg.random(); fin = rg.uniform(.72, 1.); ph = rg.uniform(0, 6.28); am = rg.uniform(.0, .035); xs = np.linspace(0, fin, 26); c_ = .5 + (s0 - .5) * .92 * (1 - .55 * xs ** 2.2) + am * np.sin(xs * 9 + ph) + .03 * np.sin(xs * 5 + k); v = int(255 * (.95 if rg.random() < gris else rg.uniform(.12, .62))); pts = [(x * R, y0 + Hs * (.03 + .94 * y)) for x, y in zip(xs, c_)]; dt.line(pts, v, int(rg.integers(1, 4))); da.line(pts, 255, 2)
+    v = np.asarray(te, np.float32)[::-1] / 255; a_ = np.asarray(al, np.float32)[::-1] / 255; co = rgb(coul) * (.35 + 2.3 * v)[..., None] + sm(.80, .92, v)[..., None] * .16; nx = np.zeros(v.shape + (3,), np.float32); nx[..., 1] = np.clip(-(np.roll(v, -1, 0) - np.roll(v, 1, 0)) * .9, -.8, .8); nx[..., 2] = 1; q.UV[..., 1] = 1 - q.UV[..., 1]; q.mat = uni(np.concatenate([co, a_[..., None]], -1), norm(nx) * .5 + .5, .5); return q
 def tete(b, c, M, garde, barbe_volume=True):
     """Peau visible, yeux, dents, sourcils, cils, cheveux, barbe."""
     n, val, tint = c["peau"]; src = image(MH + "textures/skin_%s.jpg" % n); L = []; hd = Head(b)
@@ -82,17 +110,24 @@ def tete(b, c, M, garde, barbe_volume=True):
         gras = np.exp(-((X / .028) ** 2 + ((P[..., 2] - e[2] + .005) / .055) ** 2)) * (P[..., 1] < e[1] + .03); lev = np.exp(-((X / .028) ** 2 + ((P[..., 2] - b.mouth[2]) / .011) ** 2)) * (P[..., 1] < e[1] + .03); t.ru = (.60 + .10 * (fbm(P, 60., 3, 2) - .5) - .14 * gras - .16 * lev).astype(np.float32)
         if c.get("barbe"):
             B = sm(.05, .75, valeurs(b, masque_barbe(b, hd, c), P, C)); t.B = B; bc = rgb(c["cheveux"][1]); t.al = t.al * (1 - (.45 * c["barbe"][0] * B)[..., None]) + bc * (.45 * c["barbe"][0] * B)[..., None]; w = poils(P, C, B * c["barbe"][0], 26000, .006, 5); t.al = t.al * (1 - w[..., None]) + bc * w[..., None]; t.h += w * .0004; t.ru = t.ru + .15 * w
+        cv = c.get("creux", 0.)
+        if cv or c.get("fer"): # orbites creusées, joues marquées
+            o_ = np.exp(-(((X - abs(e[0])) / .024) ** 2 + ((P[..., 2] - e[2] - .004) / .016) ** 2)) * (P[..., 1] < e[1] + .03); t.al = t.al * (1 - .42 * max(cv, .8) * o_)[..., None] * np.where(o_[..., None] > .05, np.array([1.03, .97, .97]), 1)
+        if c.get("fer"): # le fer remonte sous la peau : veines sombres, lueur quand il force ; cicatrice au sourcil
+            q = P + .030 * np.stack([fbm(P, 24., 3, 21 + i) - .5 for i in range(3)], -1); r1 = np.abs(fbm(q, 17., 3, 31) - .5); r2 = np.abs(fbm(q, 34., 2, 37) - .5); zf = np.clip(np.maximum(sm(M.menton - .015, M.menton - .06, P[..., 2]) * (P[..., 1] < e[1] + .16), (M.bras(P)[0] > 1.5) * 1.), 0, 1)
+            v = np.maximum(sm(.018, .006, r1), .7 * sm(.013, .004, r2)) * zf; t.pose(v * .55, "3a2c30", .4, .3); t.h += v * .0005
+            xs = (P[..., 0] + abs(e[0])) + .35 * (P[..., 2] - e[2]) + .0016 * np.sin(P[..., 2] * 700); ci = np.exp(-(xs / .0013) ** 2) * sm(-.042, -.034, P[..., 2] - e[2]) * sm(.036, .030, P[..., 2] - e[2]) * (np.abs(P[..., 2] - e[2]) > .008) * (P[..., 1] < e[1] + .03); t.pose(ci * .6, "c98f82", .4); t.h -= ci * .0006; t.pose(lev * .35, "7a4038")
         return t.finir()
     p = corps(b, garde, "peau", peau=1., texel=1.25); p.mat = peau; L.append(p)
-    ey = ref("eyes", c["yeux"]); q = ajuste(b, "proxies/eyes_low-poly.pack", "yeux", texel=1.7); q.mat = uni(image(MH + "textures/" + ey["material"]["diffuse"], "RGB", 512), None, .06); L.append(q)
-    te = ref("teeth", "teeth_base"); q = ajuste(b, te["file"], "dents", texel=.5); q.mat = uni(image(MH + "textures/" + te["material"]["diffuse"], "RGB", 512) * .8, None, .3); L.append(q); return_ = L
+    ey = ref("eyes", c["yeux"]); q = ajuste(b, "proxies/eyes_low-poly.pack", "yeux", texel=1.7); a_ = image(MH + "textures/" + ey["material"]["diffuse"], "RGB", 512); a_, e_ = braise(a_) if c.get("fer") else (a_, 0.); q.mat = uni(a_, None, .06, 0., e_); L.append(q)
+    te = ref("teeth", "teeth_base"); q = ajuste(b, te["file"], "dents", texel=.5, tris=1100); q.mat = uni(image(MH + "textures/" + te["material"]["diffuse"], "RGB", 512) * .8, None, .3); L.append(q); return_ = L
     def carte(i, sorte, nom, coul, k=1., cont=1., R=1024, texel=1.):
         r = ref(sorte, i); a = image(MH + "textures/" + r["material"]["diffuse"], "RGBA", R).copy(); g = a[..., :3].mean(-1); al = a[..., 3]; o = al > .3; g = (g / max(1e-3, g[o].mean() if o.any() else 1)) ** cont; a[..., :3] = np.clip(rgb(coul) * np.clip(g, .15, 3.2)[..., None] * k, 0, 1); q = ajuste(b, r["file"], nom, alpha=True, texel=texel); h = etale(np.where(o, g, 0).astype(np.float32), o, 3); nx = np.zeros(g.shape + (3,), np.float32); nx[..., 0] = np.clip(-(np.roll(h, -1, 1) - np.roll(h, 1, 1)) * .8, -1, 1); nx[..., 1] = np.clip(-(np.roll(h, -1, 0) - np.roll(h, 1, 0)) * .8, -1, 1); nx[..., 2] = 1; q.mat = uni(a, norm(nx) * .5 + .5, .5); return q
     if c.get("sourcil"): L.append(carte("eyebrow" + c["sourcil"][0], "eyebrows", "sourcils", c["sourcil"][1], 1., .6, 512, 1.6))
     L.append(carte("eyelashes0" + ("1" if c["sex"] == "m" else "3"), "eyelashes", "cils", "0a0807", 1., .3, 512, 1.6))
     if c.get("cheveux"):
-        q = carte(c["cheveux"][0], "hair", "cheveux", c["cheveux"][1], 1., .9, 2048); ce = np.array([0, M.oeil[1] + .09, M.oeil[2] + .02]); r = norm(q.V - ce); n = normales_soudees(q.V, q.T); n = np.where((n * r).sum(1, keepdims=True) < 0, -n, n); q.N = norm(n * .35 + r * .65); L.append(q)
-    if c.get("barbe") and c["barbe"][0] > .7 and barbe_volume: L += toison(b, hd, M, c)
+        q = boucles(b, c["cheveux"][0], c["cheveux"][1], c.get("gris", .05)) if c.get("boucles") else carte(c["cheveux"][0], "hair", "cheveux", c["cheveux"][1], 1., .9, 2048); ce = np.array([0, M.oeil[1] + .09, M.oeil[2] + .02]); r = norm(q.V - ce); n = normales_soudees(q.V, q.T); n = np.where((n * r).sum(1, keepdims=True) < 0, -n, n); q.N = norm(n * .35 + r * .65); L.append(q)
+    if c.get("barbe") and c["barbe"][0] > .7 and barbe_volume and c.get("volume", True): L += toison(b, hd, M, c)
     return L
 def poils(P, C, dens, n, lon, g=1, larg=1):
     """Poils tracés un à un vers le bas, dans l'espace uv."""

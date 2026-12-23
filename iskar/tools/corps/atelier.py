@@ -129,7 +129,28 @@ def etale(a, c, n=10):
         for d in ((0, 1), (0, -1), (1, 0), (-1, 0)): r = np.roll(c, d, (0, 1)); s += np.roll(a, d, (0, 1)) * r[..., None]; k += r
         n_ = (~c) & (k > 0); a[n_] = s[n_] / k[n_][:, None]; c |= n_
     return a[..., 0] if sq else a
+_C = """
+#include <stdint.h>
+#include <math.h>
+void bruit(const float*P,long n,double f,uint32_t g,float*o){
+#pragma omp parallel for schedule(static)
+for(long a=0;a<n;a++){float t[3];uint32_t i[3];for(int k=0;k<3;k++){float q=P[a*3+k]*(float)f;float b=floorf(q);i[k]=(uint32_t)(int64_t)b;float z=q-b;t[k]=z*z*(3-2*z);}
+float s=0;for(int c=0;c<8;c++){int d0=c&1,d1=c>>1&1,d2=c>>2;uint32_t h=(i[0]+d0)*374761393u+(i[1]+d1)*668265263u+(i[2]+d2)*2147483647u+g*1274126177u;h=(h^(h>>13))*1274126177u;h=(h^(h>>16))&0xffff;s+=h/65535.f*(d0?t[0]:1-t[0])*(d1?t[1]:1-t[1])*(d2?t[2]:1-t[2]);}
+o[a]=s;}}
+"""
+def _lib():
+    """Bruit compilé à la volée (gcc) ; repli numpy sinon."""
+    import subprocess, ctypes, tempfile, hashlib
+    f = os.path.join(tempfile.gettempdir(), "iskar_bruit_%s.so" % hashlib.md5(_C.encode()).hexdigest()[:8])
+    try:
+        if not os.path.exists(f): t = f + str(os.getpid()); subprocess.run(["gcc", "-O3", "-march=native", "-fopenmp", "-shared", "-fPIC", "-x", "c", "-", "-o", t, "-lm"], input=_C.encode(), check=True); os.replace(t, f)
+        L = ctypes.CDLL(f); L.bruit.argtypes = [ctypes.c_void_p, ctypes.c_long, ctypes.c_double, ctypes.c_uint32, ctypes.c_void_p]; return L
+    except Exception as e: print("bruit C indisponible", e); return None
+_L = _lib()
 def bruit(P, f, g=0):
+    if _L is None: return bruit_np(P, f, g)
+    q = np.ascontiguousarray(P, np.float32); o = np.empty(q.shape[:-1], np.float32); _L.bruit(q.ctypes.data, o.size, float(f), g & 0xffffffff, o.ctypes.data); return o
+def bruit_np(P, f, g=0):
     """Bruit de valeur 3D lissé."""
     q = P * f; i = np.floor(q).astype(np.int64); t = q - i; t = t * t * (3 - 2 * t); o = 0
     for c in range(8):
@@ -242,7 +263,7 @@ def ecrit(O, path, alpha=False, q=90, orm=2):
     im = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)[::-1]); c = O["c"]; a = etale(O["a"], c, 6); a[~etale(c.astype(np.float32), c, 6).astype(bool)] = a[c].mean(0)
     if alpha:
         al = O["al"]; k = al > .25; a2 = etale(np.where(k[..., None], O["a"], 0), k, 14); a2[(a2.sum(-1) == 0)] = O["a"][k].mean(0) if k.any() else 0; im(np.concatenate([srgb(a2), al[..., None]], -1)).save(path + "_h.webp", quality=90, method=6, exact=True); return
-    im(srgb(a)).save(path + "_a.webp", quality=q, method=6); im(etale(O["n"], c, 6)).save(path + "_n.jpg", quality=93, subsampling=0); o = im(np.stack([etale(O[k], c, 6) for k in ("ao", "ru", "em", "me")], -1)); Image.merge("RGBA", [x.resize((o.width // orm,) * 2, Image.LANCZOS) for x in o.split()]).save(path + "_o.webp", quality=90, method=6, exact=True)
+    im(srgb(a)).save(path + "_a.webp", quality=q, method=6); im(etale(O["n"], c, 6)).save(path + "_n.jpg", quality=93, subsampling=0); o = im(np.stack([etale(O[k], c, 6) for k in ("ao", "ru", "em", "me")], -1)); Image.merge("RGBA", [x.resize((o.width // orm,) * 2, Image.LANCZOS) for x in o.split()]).save(path + "_o.webp", lossless=True, quality=60, method=4, exact=True)
 
 # --- Occlusion, export -------------------------------------------------------------------------------------------------------
 def occlusion(L, n=40, dist=.35):
@@ -293,13 +314,13 @@ def glb(path, meshes, head, rest):
     s = json.dumps(js, separators=(",", ":")).encode(); s += b" " * (-len(s) % 4)
     while len(buf) % 4: buf.append(0)
     with open(path, "wb") as f: f.write(struct.pack("<III", 0x46546C67, 2, 28 + len(s) + len(buf)) + struct.pack("<II", len(s), 0x4E4F534A) + s + struct.pack("<II", len(buf), 0x004E4942) + buf)
-def livre(b, L, out, nom, sexe, S=1024, Sh=512, loin=1500):
+def livre(b, L, out, nom, sexe, S=1024, Sh=512, loin=1500, orm=2):
     """Assemble, range, écrit : planches, maillage proche, maillage lointain, fiche."""
     t0 = time.time(); L = [allege(compacte(p), p.tris) if p.tris else compacte(p) for p in L]
     for p in L:
         if callable(p.mat): p.mat = p.mat(p)
     print("  ", ", ".join("%s %d" % (p.nom, len(p.T)) for p in L))
-    occlusion(L); op = [p for p in L if not p.alpha]; al = [p for p in L if p.alpha]; os.makedirs(out, exist_ok=True); ecrit(atlas(op, S), out + "/" + nom)
+    occlusion(L); op = [p for p in L if not p.alpha]; al = [p for p in L if p.alpha]; os.makedirs(out, exist_ok=True); ecrit(atlas(op, S), out + "/" + nom, orm=orm)
     if al: ecrit(atlas(al, Sh), out + "/" + nom, True)
     t1 = time.time(); near = [(0, reunis(op))] + ([(1, reunis(al))] if al else []); far = []
     for i, g in ((0, op), (1, al)):

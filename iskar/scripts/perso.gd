@@ -53,6 +53,10 @@ var _acc := 0.0
 var _vp := 0.0
 var _pd := 0.0
 var _rg := Vector2.ZERO
+var puiss := 0.0                # effort magnétique 0 à 1 : les joints rougeoient, les yeux brûlent
+var _pu := 0.0
+var turbo := 0.0
+var tonneau := 0.0             # vrille en cours, en radians
 static var _pistes := []
 const ALLURES := ["walk", "run", "sprint", "walk_rifle", "run_rifle"]
 const HAUT := ["spine_01", "spine_02", "spine_03", "neck_01", "head", "jaw", "clavicle_l", "clavicle_r", "upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r"]
@@ -85,8 +89,9 @@ func _ready() -> void:
 	if _lib == null: _lib = load(DIR + "anims.res")
 	anim = AnimationPlayer.new(); anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; racine.add_child(anim); anim.root_node = NodePath(".."); anim.add_animation_library("", _lib); _t = randf() * 20
 	if fusil: arme = Objets.noeud("fusil"); sk.add_child(arme)
-	if nom == "iskar": cape = Cape.poser(self, Color(0.20, 0.035, 0.025), Color(0.045, 0.047, 0.055))
-	elif nom == "aster": cape = Cape.poser(self, Color(0.66, 0.62, 0.55), Color(0.035, 0.06, 0.16), 1.0, 0.36, Color(0.75, 0.52, 0.2)); cape.material_override.set_shader_parameter("dechire", 0.15)
+	if nom == "iskar": cape = Cape.poser(self, Color(0.030, 0.031, 0.036), Color(0.34, 0.016, 0.012))
+	elif nom == "aster": cape = Cape.poser(self, Color(0.36, 0.03, 0.025), Color(0.035, 0.036, 0.045), 1.22, 0.38, Color(0.70, 0.50, 0.2)); cape._mt.set_shader_parameter("dechire", 0.12); cape._mt.set_shader_parameter("lames", 0.0)
+	elif nom == "cendre": cape = Cape.poser(self, Color(0.11, 0.11, 0.115), Color(0.20, 0.02, 0.015), 1.05, 0.40); cape._mt.set_shader_parameter("lames", 0.0); cape._mt.set_shader_parameter("dechire", 1.5)
 	_ry = global_rotation.y; _du = 1.0; _process(0.001)
 
 func jouer(n: String, fondu := 0.18, v := 1.0) -> void:
@@ -124,10 +129,10 @@ func _process(dt: float) -> void:
 		return
 	var ec := scale.y * sk.motion_scale; var arr := absf(_cap) > 1.75
 	if force_clip != "": jouer(force_clip, 0.3)
-	elif mode == "vol": jouer("file" if pench > 0.42 else ("chute" if chute else "plane"), 0.45, 1.0)
+	elif mode == "vol": jouer(("fonce" if turbo > 0.55 else "file") if pench > 0.42 else ("chute" if chute else "plane"), 0.35, 1.0)
 	elif vit > 0.15:
 		var f := "" if not fusil else "_rifle"; var n := "walk" + f if vit < 2.7 else (("run" + f) if vit < 5.8 or fusil else "sprint"); jouer(n, 0.22, clampf(vit / (_lib.get_animation(n).get_meta("vitesse", 3.0) * ec), 0.55, 1.7) * (-1.0 if arr else 1.0))
-	else: jouer(("aim" if bras["r"][1] > 0 else "carry_rifle") if fusil else ("garde" if combat else "idle"), 0.28)
+	else: jouer(("aim" if bras["r"][1] > 0 else "carry_rifle") if fusil else (("regne" if nom == "iskar" else "garde") if combat else "idle"), 0.28)
 	anim.advance(dt); _jambes(dt); _geste_corps(dt); _dessus(dt); if ds < 16 and mode == "sol" and vit < 3.2 and force_clip == "" and Jeu.moi and Jeu.moi.en_jeu: _pieds(dt)
 	if cape: cape.visible = ds < 70; if ds < 45: cape.simuler(dt)
 ## Les jambes suivent la direction réelle de la marche, le buste reste tourné vers la cible.
@@ -171,7 +176,7 @@ func _dessus(dt: float) -> void:
 	var inv := sk.global_transform.basis.orthonormalized().inverse(); var ry := global_rotation.y; var om := angle_difference(_ry, ry) / maxf(dt, 0.004); _ry = ry; _om = lerpf(_om, clampf(om, -7, 7), 1 - exp(-7 * dt)); _acc = lerpf(_acc, clampf((vit - _vp) / maxf(dt, 0.004), -30, 30), 1 - exp(-8 * dt)); _vp = vit
 	_vol = move_toward(_vol, 1.0 if mode == "vol" else 0.0, dt * 3.5); _px = lerpf(_px, pench, 1 - exp(-6 * dt)); _rx = lerpf(_rx, roulis, 1 - exp(-5 * dt)); var sv := 1.0 - _vol
 	# Au sol : on se couche dans le virage, on se jette vers l'avant au départ, on freine en arrière. En vol : l'assiette suit la vitesse.
-	racine.rotation = Vector3(-_px * 0.30 * _vol - clampf(_acc * 0.012, -0.22, 0.20) * sv, 0, _rx * _vol + clampf(_om * vit * 0.012, -0.30, 0.30) * sv); racine.position.y = lerpf(racine.position.y, _info[nom]["lift"], 1 - exp(-10 * dt))
+	racine.rotation = Vector3(-_px * 0.30 * _vol - clampf(_acc * 0.012, -0.22, 0.20) * sv, 0, (_rx + tonneau) * _vol + clampf(_om * vit * 0.012, -0.30, 0.30) * sv); racine.position.y = lerpf(racine.position.y, _info[nom]["lift"] + (0.07 * sin(_t * 1.25) * _vol * (1.0 - clampf(_px, 0, 1))), 1 - exp(-10 * dt))
 	if clip == "idle_b": _vise("spine_01", "neck_01", Vector3(0, 1, -0.05), 0.85); _vise("neck_01", "head", Vector3(0, 1, -0.22), 0.8)
 	for c in ["l", "r"]:
 		bras[c][1] = maxf(0, bras[c][1] - dt); var actif: bool = bras[c][1] > 0; _w[c] = move_toward(_w[c], 1.0 if actif else 0.0, dt * (9.0 if actif else 4.0))
@@ -184,6 +189,8 @@ func _dessus(dt: float) -> void:
 		if v.length() > 0.05: arme.transform = Transform3D(Basis.looking_at(v, Vector3.UP if absf(v.normalized().y) < 0.95 else Vector3.RIGHT), o)
 	if regard != Vector3.INF and mode != "mort":
 		var r2 := inv * (regard - global_position - Vector3.UP * 1.6 * scale.y); var y := clampf(atan2(-r2.x, -r2.z), -1.0, 1.0); _rg = _rg.lerp(Vector2(y, clampf(atan2(r2.y, Vector2(r2.x, r2.z).length()), -0.5, 0.5)), 1 - exp(-6 * dt)); _tour("head", Quaternion(Vector3.UP, _rg.x * 0.55) * Quaternion(Vector3.RIGHT, _rg.y * 0.6)); _tour("neck_01", Quaternion(Vector3.UP, _rg.x * 0.35))
+	if nom == "iskar":
+		_pu = lerpf(_pu, puiss, 1 - exp(-(9.0 if puiss > _pu else 1.6) * dt)); var fo := 0.55 + 4.2 * _pu * (0.88 + 0.12 * sin(_t * 17.0)); mat.set_shader_parameter("force", fo); if cape: cape._mt.set_shader_parameter("force", fo)
 	if _choc > 0.01: _choc = maxf(0, _choc - dt * 4.0); if fusil: _tour("spine_02", Quaternion(Vector3.RIGHT, 0.5 * _choc)); _tour("head", Quaternion(Vector3.RIGHT, 0.4 * _choc))
 	mat.set_shader_parameter("touche", _choc); if mat_h: mat_h.set_shader_parameter("touche", _choc)
 ## Pieds posés sur la pente : le bassin descend, chaque jambe se replie de ce qu'il faut.

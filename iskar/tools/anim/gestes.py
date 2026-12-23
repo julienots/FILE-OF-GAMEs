@@ -116,7 +116,7 @@ def cles(K, boucle=False, sol=True, vie=0., retard=.045, dur=None):
 FIER = pose(dos=-3, cou=2, bfl=-4, bfr=0, bal=15, bar=16, bcl=20, bcr=24, bvl=16, bvr=16, bdl=.35, bdr=.42, epl=-1, epr=-1, jal=7, jar=7, jtl=14, jtr=16, jhl=4, jkl=6, jcl=2, jhr=-3, jkr=3, jcr=6, lac=-6, couy=4, dosy=3)
 GARDE = pose(tan=6, dos=8, cou=-10, bfl=34, bfr=22, bal=26, bar=30, bcl=52, bcr=60, bvl=14, bvr=10, bpl=35, bpr=30, bdl=.42, bdr=.5, bwl=-12, bwr=-12, jhl=34, jkl=36, jcl=2, jal=9, jtl=8, jhr=2, jkr=30, jcr=28, jar=11, jtr=26, lac=-14, dosy=8, couy=8)
 def g(base, **k): d = dict(base); d.update(k); return d
-PLANE = pose(dos=-5, cou=3, bfl=8, bfr=14, bal=42, bar=38, bcl=24, bcr=30, bvl=26, bvr=22, bpl=-10, bpr=-10, bwl=20, bwr=24, bdl=.18, bdr=.22, jhl=24, jkl=46, jcl=-26, jal=5, jtl=6, jhr=-2, jkr=14, jcr=-34, jar=4, jtr=8, jol=-8, jor=-8)
+PLANE = pose(dos=-9, cou=-5, bfl=-4, bfr=6, bal=40, bar=36, bcl=24, bcr=30, bvl=26, bvr=22, bpl=-10, bpr=-10, bwl=20, bwr=24, bdl=.18, bdr=.22, jhl=24, jkl=46, jcl=-26, jal=5, jtl=6, jhr=-2, jkr=14, jcr=-34, jar=4, jtr=8, jol=-8, jor=-8)
 FILE = pose(tan=66, dos=-10, cou=-48, bfl=-18, bfr=-14, bal=20, bar=22, bcl=12, bcr=16, bvl=10, bvr=10, bpl=40, bpr=40, bwl=-10, bwr=-10, bdl=.3, bdr=.35, jhl=6, jkl=20, jcl=-36, jal=3, jhr=-6, jkr=10, jcr=-38, jar=3)
 def variantes(p, L, D, vie=.6, sol=True):
     """Boucle vivante : petites dérives entre des variantes proches de la même pose."""
@@ -128,6 +128,10 @@ C["idle"] = variantes(FIER, [{}, dict(lac=-3, rou=1.6, x=.016, jhl=2, jkl=3, cou
 C["garde"] = variantes(GARDE, [{}, dict(tan=8, x=.02, jkl=41, jkr=26, bcl=58, couy=4), dict(tan=5, x=-.02, jkl=32, jkr=35, bcr=66, bfl=38)], 4.8, .7)
 C["plane"] = variantes(PLANE, [{}, dict(jhl=32, jkl=58, jhr=4, jkr=20, bal=47, bfl=4, rou=2.5, y=.03, dos=-7), dict(jhl=17, jkl=36, jhr=-6, jkr=26, bar=45, bfr=18, rou=-2.5, y=-.02, bcr=22)], 5.4, .8, False)
 C["file"] = variantes(FILE, [{}, dict(jhl=-4, jkl=10, jhr=5, jkr=20, bal=24, bfr=-18, rou=2), dict(jhl=8, jkl=24, jkr=6, bar=26, bfl=-22, rou=-2)], 2.4, .4, False)
+REGNE = pose(dos=-7, cou=9, bfl=-10, bal=24, bcl=22, bvl=20, bdl=.30, bwl=14, bfr=16, bar=20, bcr=78, bvr=10, bpr=125, bwr=-14, bdr=.46, epl=-2, epr=2, jal=9, jar=9, jtl=16, jtr=20, jhl=8, jkl=9, jcl=2, jhr=-5, jkr=4, jcr=8, lac=-12, dosy=8, couy=6)
+C["regne"] = variantes(REGNE, [{}, dict(bcr=86, bdr=.62, bwr=-8, x=.012, rou=1.2, couy=0), dict(bcr=70, bdr=.34, bfr=20, x=-.012, rou=-1.0, couy=10, bdl=.42)], 6.4, 1.)
+FONCE = pose(tan=78, dos=-9, cou=-56, bfr=170, bar=3, bcr=5, bdr=1., bpr=30, epr=12, epfr=6, bfl=-16, bal=13, bcl=14, bdl=.95, bpl=40, jhl=1, jkl=6, jcl=-42, jal=2, jhr=22, jkr=52, jcr=-34, jar=2, dosr=5)
+C["fonce"] = variantes(FONCE, [{}, dict(jhr=16, jkr=42, rou=3, bfr=173), dict(jhr=26, jkr=58, rou=-3, bal=16)], 1.6, .3, False)
 C["chute"] = variantes(pose(tan=8, dos=10, cou=-14, bfl=50, bfr=38, bal=58, bar=64, bcl=38, bcr=44, bdl=.1, bdr=.1, bwl=18, bwr=18, jhl=40, jkl=62, jcl=-18, jhr=14, jkr=44, jcr=-22, jal=9, jar=9), [{}, dict(jhl=32, jkl=50, jhr=24, jkr=58, bfl=38, bfr=52), dict(jhl=46, jkl=70, bal=66)], 1.4, .3, False)
 SAUT0 = pose(tan=14, dos=18, cou=-14, bfl=-42, bfr=-42, bal=16, bar=16, bcl=26, bcr=26, jhl=58, jkl=82, jcl=26, jhr=58, jkr=82, jcr=26, bdl=.6, bdr=.6)
 SAUT1 = pose(tan=2, dos=-8, cou=10, bfl=128, bfr=120, bal=22, bar=24, bcl=26, bcr=30, jhl=-6, jkl=6, jcl=-36, jhr=-10, jkr=10, jcr=-38, jol=20, jor=20, bdl=.15, bdr=.15)

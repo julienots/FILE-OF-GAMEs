@@ -10,6 +10,8 @@ var _li := 0
 var _tr := []            # {a, b, c, w, t, d, z}
 var _im := ImmediateMesh.new()
 var _bulles := []
+var _failles := []
+var _fi := 0
 
 func _ready() -> void:
 	moi = self
@@ -27,6 +29,8 @@ func _ready() -> void:
 	for i in 8:
 		var a := MeshInstance3D.new(); a.mesh = am; var m := ShaderMaterial.new(); m.shader = load("res://shaders/anneau.gdshader"); a.material_override = m; a.visible = false; a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(a); _anneaux.append([a, 9.0, 1.0, 1.0])
 	for i in 2: var s := SphereMesh.new(); s.radius = 1.0; s.height = 2.0; s.radial_segments = 40; s.rings = 20; var b := MeshInstance3D.new(); b.mesh = s; var bm := ShaderMaterial.new(); bm.shader = load("res://shaders/distord.gdshader"); bm.render_priority = 10; b.material_override = bm; b.visible = false; b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(b); _bulles.append([b, 9.0, 1.0, 1.0])
+	for i in 5:
+		var q := MeshInstance3D.new(); q.mesh = am; var m := ShaderMaterial.new(); m.shader = load("res://shaders/fissure.gdshader"); m.render_priority = -1; q.material_override = m; q.visible = false; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(q); _failles.append([q, 9.0, 1.0])
 	for i in 3: var l := OmniLight3D.new(); l.light_energy = 0; l.visible = false; add_child(l); _lum.append(l)
 	var t := MeshInstance3D.new(); t.mesh = _im; var tm := ShaderMaterial.new(); tm.shader = load("res://shaders/trait.gdshader"); t.material_override = tm; t.custom_aabb = AABB(Vector3.ONE * -4000, Vector3.ONE * 8000); t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(t)
 
@@ -63,6 +67,16 @@ static func anneau(pos: Vector3, r: float, col := Color(1, 0.6, 0.3), d := 0.6, 
 	if moi == null: return
 	var b: Array = moi._anneaux[0]; for q in moi._anneaux: if q[1] >= q[2]: b = q; break
 	b[1] = 0.0; b[2] = d; b[3] = r; var a: MeshInstance3D = b[0]; a.global_position = pos; a.basis = Basis(Quaternion(Vector3.UP, axe.normalized())) if axe.dot(Vector3.UP) > -0.99 else Basis(); a.material_override.set_shader_parameter("col", col); a.visible = true
+## Le sol se fend. r : rayon en mètres.
+static func fissure(pos: Vector3, r: float, chaud := 1.0, d := 9.0) -> void:
+	if moi == null or Jeu.moi == null: return
+	var m := Jeu.moi.monde; var h0 := m.h(pos.x, pos.z); if h0 < 0.3: return
+	var b: Array = moi._failles[moi._fi]; moi._fi = (moi._fi + 1) % 5; var q: MeshInstance3D = b[0]; var y := maxf(h0, pos.y - 0.3) + 0.07; var N := Vector3.UP; if pos.y - h0 < 0.8: var e := r * 0.5; N = Vector3(m.h(pos.x - e, pos.z) - m.h(pos.x + e, pos.z), 2 * e, m.h(pos.x, pos.z - e) - m.h(pos.x, pos.z + e)).normalized()
+	b[1] = 0.0; b[2] = d; q.global_position = Vector3(pos.x, y, pos.z) + N * 0.02 * r; q.basis = Basis(Quaternion(Vector3.UP, N)) * Basis.from_scale(Vector3.ONE * r); q.material_override.set_shader_parameter("graine", randf() * 40.0); q.material_override.set_shader_parameter("chaud", chaud); q.material_override.set_shader_parameter("t", 0.0); q.visible = true
+## Mur du son : cônes de vapeur le long de la course.
+static func bang(pos: Vector3, dir: Vector3) -> void:
+	var u := dir.normalized(); for i in 3: anneau(pos - u * (1.0 + i * 1.6), 7.0 - i * 1.5, Color(0.95, 0.97, 1.0), 0.45 + 0.12 * i, u)
+	distord(pos, 11.0, 0.5); gerbe("neige", pos - u * 2.0, 1.4); secouer(0.7); Son.joue("explosion", -5, 1.7); Son.joue("tonnerre", -3, 1.3); Etat.vibrer(180)
 ## Onde de choc qui déforme l'image.
 static func distord(pos: Vector3, r: float, d := 0.5) -> void:
 	if moi == null or Etat.opt["qualite"] == 0: return
@@ -95,6 +109,8 @@ func _process(dt: float) -> void:
 		if b[1] < b[2]: b[1] += dt; var t: float = clampf(b[1] / b[2], 0, 1); b[0].scale = Vector3.ONE * maxf(0.05, b[3] * (1 - pow(1 - t, 2.4))); b[0].material_override.set_shader_parameter("t", t); b[0].visible = t < 1
 	for b in _bulles:
 		if b[1] < b[2]: b[1] += dt; var t: float = clampf(b[1] / b[2], 0, 1); b[0].scale = Vector3.ONE * maxf(0.1, b[3] * (1 - pow(1 - t, 2.2))); b[0].material_override.set_shader_parameter("t", t); b[0].visible = t < 1
+	for b in _failles:
+		if b[1] < b[2]: b[1] += dt; b[0].material_override.set_shader_parameter("t", b[1] / b[2]); b[0].visible = b[1] < b[2]
 	for l in _lum: if l.visible: l.light_energy = lerpf(l.light_energy, 0, 1 - exp(-7 * dt)); l.visible = l.light_energy > 0.05
 	_im.clear_surfaces(); if _tr.is_empty(): return
 	var cam := get_viewport().get_camera_3d(); if cam == null: return

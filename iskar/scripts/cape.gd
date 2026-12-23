@@ -1,5 +1,5 @@
 class_name Cape extends MeshInstance3D
-## Étoffe simulée (Verlet) accrochée aux épaules : elle suit le corps, traîne au vent de la course, claque en vol.
+## Étoffe simulée (Verlet) accrochée aux épaules : elle suit le corps, traîne au vent de la course, claque en vol. Le shader la lisse et la plisse.
 const C := 9
 const R := 11
 var p: Perso
@@ -7,27 +7,31 @@ var long := 1.18
 var large := 0.40
 var _x := PackedVector3Array()
 var _o := PackedVector3Array()
-var _uv := PackedVector2Array()
-var _ix := PackedInt32Array()
 var _t := 0.0
-var _am := ArrayMesh.new()
+var _mt: ShaderMaterial
+static var _grille: ArrayMesh
 var _lx := PackedFloat32Array()
 var _ly := 0.1
 var _pret := false
-static func poser(q: Perso, col: Color, dos: Color, lg := 1.18, la := 0.40, ourlet := Color(0.45, 0.26, 0.14)) -> Cape:
-	var c := Cape.new(); c.p = q; c.long = lg; c.large = la; c.top_level = true; var m := ShaderMaterial.new(); m.shader = load("res://shaders/cape.gdshader"); m.set_shader_parameter("dehors", col); m.set_shader_parameter("dedans", dos); m.set_shader_parameter("ourlet", ourlet); c.material_override = m; q.add_child(c); return c
+var _ouv := 0.75
+static func poser(q: Perso, col: Color, dos: Color, lg := 1.40, la := 0.46, ourlet := Color(0.28, 0.29, 0.31)) -> Cape:
+	var c := Cape.new(); c.p = q; c.long = lg; c.large = la; c.top_level = true; var m := ShaderMaterial.new(); m.shader = load("res://shaders/cape.gdshader"); m.set_shader_parameter("dehors", col); m.set_shader_parameter("dedans", dos); m.set_shader_parameter("ourlet", ourlet); c.material_override = m; c._mt = m; q.add_child(c); return c
 func _ready() -> void:
-	mesh = _am; custom_aabb = AABB(Vector3.ONE * -4, Vector3.ONE * 8); _ly = long / (R - 1); _x.resize(C * R); _o.resize(C * R)
-	for j in R: for i in C: _uv.append(Vector2(float(i) / (C - 1), float(j) / (R - 1)))
+	if _grille == null: _grille = _fab()
+	mesh = _grille; custom_aabb = AABB(Vector3.ONE * -4, Vector3.ONE * 8); _ly = long / (R - 1); _x.resize(C * R); _o.resize(C * R)
 	for j in R: _lx.append(large * (1.0 + 1.15 * pow(float(j) / (R - 1), 0.8)) / (C - 1))
-	for j in R - 1: for i in C - 1: var a := j * C + i; _ix.append_array([a, a + 1, a + C, a + 1, a + C + 1, a + C])
+static func _fab() -> ArrayMesh:
+	var nx := 40; var ny := 30; var v := PackedVector3Array(); var u := PackedVector2Array(); var n := PackedVector3Array(); var ix := PackedInt32Array()
+	for j in ny + 1: for i in nx + 1: v.append(Vector3(float(i) / nx, -float(j) / ny, 0)); u.append(Vector2(float(i) / nx, float(j) / ny)); n.append(Vector3.BACK)
+	for j in ny: for i in nx: var a := j * (nx + 1) + i; ix.append_array([a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1])
+	var r := []; r.resize(Mesh.ARRAY_MAX); r[Mesh.ARRAY_VERTEX] = v; r[Mesh.ARRAY_NORMAL] = n; r[Mesh.ARRAY_TEX_UV] = u; r[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r); return m
 func replacer() -> void: _pret = false
 func _attache(i: int) -> Vector3:
 	# Arc d'une épaule à l'autre, passant derrière la nuque.
 	var u := float(i) / (C - 1) * 2.0 - 1.0; var l := p.sk.get_bone_global_pose(p._b["upperarm_l"]).origin; var r := p.sk.get_bone_global_pose(p._b["upperarm_r"]).origin; var n := p.sk.get_bone_global_pose(p._b["neck_01"]); var s3 := p.sk.get_bone_global_pose(p._b["spine_03"]).basis; var m := l.lerp(r, u * 0.36 * large / 0.40 + 0.5); return p.sk.global_transform * (m + s3 * Vector3(0, 0.055 + 0.035 * (1.0 - u * u), 0.085 + 0.045 * (1.0 - u * u)))
 func simuler(dt: float) -> void:
 	if not visible: return
-	_t += dt; var h := clampf(dt, 0.004, 0.033); var att := PackedVector3Array(); for i in C: att.append(_attache(i))
+	_t += dt; _ouv = lerpf(_ouv, 0.95 if p.mode == "vol" else 0.75, 1 - exp(-3 * dt)); var h := clampf(dt, 0.004, 0.033); var att := PackedVector3Array(); for i in C: att.append(_attache(i))
 	if not _pret or att[4].distance_to(_x[4]) > 4.0:
 		var ar := p.global_basis.z.normalized(); for j in R: for i in C: var q := att[i] + Vector3.DOWN * _ly * j + ar * (0.02 + 0.015 * j) + (att[i] - att[4]) * (0.09 * j); _x[j * C + i] = q; _o[j * C + i] = q
 		_pret = true
@@ -45,6 +49,8 @@ func simuler(dt: float) -> void:
 		for j in range(1, R):
 			var lx := _lx[j]
 			for i in C - 1: var a := j * C + i; var d := _x[a + 1] - _x[a]; var l := d.length() + 1e-5; var e := d * ((l - lx) / l * 0.42); _x[a] += e; _x[a + 1] -= e
+		for j in range(2, R):
+			for q in [[0, 8, 0.80], [0, 4, 0.86], [4, 8, 0.86], [2, 6, 0.86]]: var a: int = j * C + q[0]; var b: int = j * C + q[1]; var d := _x[b] - _x[a]; var l := d.length() + 1e-5; var mi: float = _lx[j] * (q[1] - q[0]) * q[2] * _ouv; if l < mi: var e := (d if l > 0.05 else p.global_basis.x) * ((mi - l) / l * 0.32); _x[a] -= e; _x[b] += e
 		for a in range(C, C * R):
 			var x := _x[a]
 			for k in K: var s: Vector3 = k[0]; var u: Vector3 = k[1] - s; var t := clampf((x - s).dot(u) / maxf(u.length_squared(), 1e-5), 0, 1); var d := x - s - u * t; var l := d.length(); if l < k[2]: x = s + u * t + (d / l if l > 0.001 else p.global_basis.z) * k[2]
@@ -52,6 +58,5 @@ func simuler(dt: float) -> void:
 			_x[a] = x
 	_dessiner()
 func _dessiner() -> void:
-	var o := p.global_position; global_transform = Transform3D(Basis(), o); var V := PackedVector3Array(); var N := PackedVector3Array(); V.resize(C * R); N.resize(C * R)
-	for j in R: for i in C: var a := j * C + i; V[a] = _x[a] - o; var dx := _x[a + (1 if i < C - 1 else 0)] - _x[a - (1 if i > 0 else 0)]; var dy := _x[a + (C if j < R - 1 else 0)] - _x[a - (C if j > 0 else 0)]; N[a] = dx.cross(dy).normalized() * -1.0
-	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_TEX_UV] = _uv; arr[Mesh.ARRAY_INDEX] = _ix; _am.clear_surfaces(); _am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var o := p.global_position; global_transform = Transform3D(Basis(), o); var V := PackedVector3Array(); V.resize(C * R); for a in C * R: V[a] = _x[a] - o
+	_mt.set_shader_parameter("pts", V)

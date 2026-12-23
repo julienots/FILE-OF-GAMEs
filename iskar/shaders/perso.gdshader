@@ -18,15 +18,17 @@ void fragment(){
 	if (dissout > 0.001) { float d = h(floor(op * 42.0)) * 0.6 + h(floor(op * 15.0)) * 0.4; if (d < dissout) discard; EMISSION += lueur.rgb * smoothstep(0.1, 0.0, d - dissout) * 3.0; }
 	vec4 a = texture(albedo_tex, UV); vec4 o = texture(orm_tex, UV); float occ = o.r * COLOR.b;
 	ALBEDO = a.rgb * teinte.rgb * mix(1.0, 0.45, sale * smoothstep(0.35, 0.7, h(floor(op * 90.0)) * 0.3 + 0.7 * fract(sin(op.y * 9.0 + op.x * 13.0) * 0.5 + 0.5)));
-	NORMAL_MAP = texture(normal_tex, UV).xyz; NORMAL_MAP_DEPTH = 1.15;
+	// Repère tangent tiré des dérivées : les maillages n'ont pas de tangentes.
+	vec3 px = dFdx(VERTEX), py = dFdy(VERTEX); vec2 ua = dFdx(UV), ub = dFdy(UV); float de = ua.x * ub.y - ua.y * ub.x; vec3 T = (px * ub.y - py * ua.y) * sign(de), B = (px * ub.x - py * ua.x) * sign(de);
+	float ec = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); vec3 nm = texture(normal_tex, UV).xyz * 2.0 - 1.0; nm.z = sqrt(max(0.05, 1.0 - dot(nm.xy, nm.xy))); nm.xy *= 1.15; NORMAL = normalize(NORMAL * nm.z + (T * nm.x + B * nm.y) * ec);
 	AO = occ; AO_LIGHT_AFFECT = 0.35; ROUGHNESS = clamp(o.g, 0.07, 1.0); METALLIC = o.a * 0.92; SPECULAR = 0.5;
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION += lueur.rgb * o.b * force + vec3(1.0, 0.25, 0.1) * touche * (0.03 + 0.55 * f) + vec3(1.0, 0.42, 0.12) * emprise * (0.05 + 0.9 * f);
+	EMISSION += lueur.rgb * max(0.0, o.b - 0.14) * 1.16 * force + vec3(1.0, 0.25, 0.1) * touche * (0.03 + 0.55 * f) + vec3(1.0, 0.42, 0.12) * emprise * (0.05 + 0.9 * f);
 }
 void light(){
 	float nl = dot(NORMAL, LIGHT); vec3 l = LIGHT_COLOR * ATTENUATION / PI; float c = max(nl, 0.0);
 	// Peau : la lumière déborde dans l'ombre, rouge d'abord.
-	vec3 w = vec3(0.30, 0.15, 0.11); vec3 sss = clamp((vec3(nl) + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0);
+	vec3 w = vec3(0.20, 0.13, 0.11); vec3 sss = clamp((vec3(nl) + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0);
 	DIFFUSE_LIGHT += l * mix(vec3(c), sss, peau) * (1.0 - METALLIC);
 	vec3 H = normalize(LIGHT + VIEW); float nh = max(dot(NORMAL, H), 0.0); float lh = max(dot(LIGHT, H), 0.0); float al = ROUGHNESS * ROUGHNESS; float a2 = al * al; float d = nh * nh * (a2 - 1.0) + 1.0;
 	float g = 0.25 / (max(lh * lh, 0.1) * (al + 0.5)); vec3 f0 = mix(vec3(0.04), ALBEDO, METALLIC);
