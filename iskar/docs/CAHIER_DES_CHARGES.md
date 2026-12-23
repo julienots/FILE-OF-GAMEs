@@ -31,3 +31,10 @@ La masse maximale soulevable, affichée en permanence, sert de mesure de progres
 - Musique et sons originaux, réglages, sauvegarde, pause, retour Android.
 - Un robot termine le jeu entier avant livraison. Captures relues.
 - Fluidité : qualité adaptative, budget 300 000 triangles visibles.
+
+## Ajouts 1.1
+- Tout ce qui est en métal se prend, de la poubelle au cargo. Plus c'est lourd, plus c'est long et coûteux ; la poigne monte en jouant et avec l'amélioration.
+- On porte plusieurs objets à la fois, ils tournent autour d'Iskar, on les lance un par un ou tous ensemble.
+- TRACER : ralenti, chemin au doigt, le métal suit et transperce.
+- Le monde n'utilise plus d'aplats : matière, relief et rugosité partout.
+- Le film raconte par le jeu des personnages : regards, mains, lumière de portrait.

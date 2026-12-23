@@ -225,8 +225,9 @@ func _forcer(dt: float) -> void:
 	var am := 0.03 + 0.05 * k; if e is Engin: e.global_transform = Transform3D(Basis(Vector3(sin(_tt * 31), 0, cos(_tt * 27)).normalized(), 0.012 * k * sin(_tt * 43)) * f["b"], f["o"] + Vector3(randf_range(-am, am), pow(k, 2.2) * minf(2.0, 0.4 + e.rayon * 0.12), randf_range(-am, am)))
 	if Engine.get_physics_frames() % 4 == 0: FX.trait_(p.main_("l" if randf() < 0.5 else "r"), e.global_position + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * e.rayon * 0.5, Color(1, 0.5, 0.2), 0.03 + 0.05 * k, 0.12, 0, 1.4)
 	if Engine.get_physics_frames() % 14 == 0: var a := randf() * TAU; var q := Jeu.moi.monde.sol(f["o"] + Vector3(cos(a), 0, sin(a)) * e.rayon); q.y = maxf(q.y, 0.2); FX.gerbe("poussiere", q, 0.8 + minf(3, e.rayon * 0.25)); if randf() < 0.4: FX.gerbe("debris", q, 0.8); Son.la("lourd", q, -6, randf_range(0.6, 1.0))
-	if flux <= 0.5 or (f["trop"] and k >= 1): effort = {}; message.emit("%s : %s. Ta limite : %s" % [e.nom_().capitalize(), e.texte_masse(), Etat.texte_masse()] if f["trop"] else "À bout de force : il retombe"); Etat.exercer(0.5); Son.la("lourd", e.global_position, 2, 0.7); Etat.vibrer(140); p.action("touche_b"); if e is Engin: e.freeze = false; e.lacher(); return
+	if flux <= 0.5 or (f["trop"] and k >= 1): effort = {}; message.emit("%s : %s. Ta limite : %s" % [e.nom_().capitalize(), e.texte_masse(), Etat.texte_masse()] if f["trop"] else "À bout de force : il retombe"); Etat.exercer(0.5); Son.la("lourd", e.global_position, 2, 0.7); Etat.vibrer(140); p.action("touche_b"); _retombe(e); return
 	if k >= 1: effort = {}; _saisi(e, f["r"]); message.emit("%s : %s" % [e.nom_().capitalize(), e.texte_masse()])
+func _retombe(e) -> void: if e is Engin: e.freeze = false; e.lacher()
 func _viser_force() -> void:
 	var o = prise; if o == null or not is_instance_valid(o) or o.tenu: prise = null
 func _but_lancer() -> Vector3:

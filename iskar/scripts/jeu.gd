@@ -217,7 +217,8 @@ func _final(id: int) -> void:
 	_cacher_monument(false); Etat.atteindre(12); Etat.etape = 4; Etat.sauver(); final_en_cours = false; orage_force = false; _monde_ouvert(id, false)
 func meteore(c: Vector3) -> void:
 	var tv := Vector3(Monde.TOUR.x, 0, Monde.TOUR.y)
-	var vt := Vector2(tv.x - joueur.global_position.x, tv.z - joueur.global_position.z).normalized(); if _tour and (Vector2(c.x - tv.x, c.z - tv.z).length() < 75 or vt.dot(Vector2(-sin(joueur.lacet), -cos(joueur.lacet))) > 0.85): _tour = false; return
+	var vt := Vector2(tv.x - joueur.global_position.x, tv.z - joueur.global_position.z).normalized(); if _tour and (Vector2(c.x - tv.x, c.z - tv.z).length() < 75 or vt.dot(Vector2(-sin(joueur.lacet), -cos(joueur.lacet))) > 0.7): _tour = false; return
+	if _tour: joueur.cd["meteore"] = 3.0; joueur.flux = Etat.flux_max(); hud.bandeau_court("TOURNE-TOI VERS LA TOUR") # raté : on recommence tout de suite
 	var o := c + Vector3(110, 330, 70); var s := Objets.noeud("satellite", Color(0.7, 0.7, 0.7)); scene.add_child(s); s.global_position = o; s.scale = Vector3.ONE * 0.8; FX.trainee(s, 12.0); FX.anneau(c + Vector3.UP * 0.5, 34, Color(1, 0.4, 0.15), 2.4); Son.joue("meteore", 3); var t := 0.0; var id := _partie
 	while t < 2.3 and id == _partie and is_instance_valid(s):
 		var dt := get_physics_process_delta_time(); t += dt; var k := pow(t / 2.3, 1.7); s.global_position = o.lerp(c, k); s.rotation += Vector3(1.5, 0.8, 2.1) * dt; var v := (c - o).normalized(); FX.trait_(s.global_position - v * 60, s.global_position, Color(1, 0.45, 0.12), 5.5, 0.09); FX.trait_(s.global_position - v * 90, s.global_position, Color(1, 0.7, 0.3), 2.2, 0.12)

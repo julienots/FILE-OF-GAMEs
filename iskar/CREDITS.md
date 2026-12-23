@@ -6,3 +6,4 @@
 - Polices : Cinzel, Inter (SIL OFL, licences dans `fonts/`).
 - Moteur : Godot 4.5.1 (MIT), physique Jolt (MIT).
 - Personnages, noms, histoire, décors, véhicules : créés pour ce jeu.
+- Matières et ciels photographiques : ambientCG et Poly Haven (CC0), dont les ciels abandoned_tank_farm_02, the_sky_is_on_fire et winter_lake_01, assemblés par `tools/textures_monde.py` et `tools/ciels.py`.
