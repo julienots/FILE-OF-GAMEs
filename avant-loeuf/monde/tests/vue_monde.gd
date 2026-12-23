@@ -39,6 +39,7 @@ func _ready() -> void:
 	var m := preload("res://monde/monde.gd").new(); add_child(m)
 	while not m.pret: await get_tree().process_frame
 	print("construit en %d ms" % (Time.get_ticks_msec() - t0))
+	get_viewport().msaa_3d = Viewport.MSAA_2X
 	var cam := Camera3D.new(); cam.near = 0.05; cam.far = 3000; add_child(cam); cam.make_current()
 	for x in a:
 		if x.begins_with("couv="): ciel.couverture = x.substr(5).to_float()
@@ -58,6 +59,6 @@ func _ready() -> void:
 		for i in 7: await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [dos, n], 0.93)
-		print("%s : semis %d ; %d triangles toutes passes, %d appels" % [n, m.semis.triangles(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		print("%s : semis %d, arbres %d ; %d triangles toutes passes, %d appels" % [n, m.semis.triangles(), m.arbres.tris, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		if "detail" in a: print("# ", m.semis.detail())
 	get_tree().quit()

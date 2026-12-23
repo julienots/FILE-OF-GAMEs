@@ -39,7 +39,7 @@ var heure: float:
 func construit() -> void:
 	fx = preload("res://scripts/fx.gd").new(); add_child(fx)
 	ciel = load("res://monde/ciel.gd").new(); add_child(ciel); ciel.heure = 6.2
-	monde = load("res://monde/monde.gd").new(); add_child(monde)
+	monde = load("res://monde/monde.gd").new(); monde.process_priority = 100; add_child(monde)      # après la caméra : le sol se découpe sur son regard
 	while not monde.pret: progres = .78 * monde.progres; await get_tree().process_frame
 	vue = preload("res://scripts/vue.gd").new(); vue.jeu = self; add_child(vue); vue.current = true
 	joueuse = preload("res://scripts/joueuse.gd").new(); joueuse.jeu = self; add_child(joueuse); joueuse.gratte.connect(_apres_gratte); joueuse.picore.connect(_apres_pic)
@@ -115,6 +115,17 @@ func aspect() -> void:
 # --- Gestes
 func action_tient(icone: String, texte: String, duree: float, fait: Callable, ou = null, r := 1.0) -> void: contexte = {"icone": icone, "texte": texte, "tenir": duree, "fait": fait, "ou": ou, "r": r}; tenu = 0.0
 func a_portee() -> bool: return not contexte.is_empty() and (contexte.ou == null or Vector2(contexte.ou.x - joueuse.global_position.x, contexte.ou.z - joueuse.global_position.z).length() < contexte.r)
+## Par où passer pour aller en p : la brèche ou le portail quand la clôture est entre les deux.
+const ENCLOS := Rect2(-13, -10, 26, 20)
+func passage(p: Vector3) -> Vector3:
+	var o: Vector3 = joueuse.global_position; var dedans := ENCLOS.has_point(Vector2(o.x, o.z))
+	if dedans == ENCLOS.has_point(Vector2(p.x, p.z)): return p
+	var mieux := p; var long := 1e9
+	for n in ["trou", "portail"]:
+		if not monde.ouvert.get(n, false): continue
+		var q: Vector3 = lieu(n); var dehors: Vector3 = Vector3(0, 0, -1) if n == "trou" else Vector3(1, 0, 0); var l := o.distance_to(q) + q.distance_to(p)
+		if l < long: long = l; mieux = au_sol(q + dehors * (.9 if dedans else -.9)) if absf((o - q).dot(dehors)) < 1.3 and (o - q - dehors * (o - q).dot(dehors)).length() < .5 else au_sol(q - dehors * (.9 if dedans else -.9))
+	return mieux
 ## Rien de solide entre deux points (mur, clôture).
 func libre(a: Vector3, b: Vector3) -> bool: return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1)).is_empty()
 func proie_proche(d := 2.4) -> Node3D:

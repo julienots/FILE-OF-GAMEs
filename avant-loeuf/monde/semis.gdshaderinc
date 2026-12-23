@@ -60,5 +60,6 @@ bool seme(inout vec3 v, inout vec3 n, vec4 tirage, float flex, vec3 oeil, int id
 	v = pied + loc;
 	ti = vec3(tirage.z, smoothstep(0.52, 0.85, br.r * 0.6 + bm.g * 0.4), rel);
 	br_ = 0.74 + 0.34 * br.a + 0.22 * bm.r;
+	br_ *= 1.0 - 0.5 * mo.r;           // sous les arbres
 	return true;
 }

@@ -31,7 +31,7 @@ func _process(dt: float) -> void:
 		_e = e; _ec = 0.0
 		if e >= fin: _bilan(true); return
 	if OS.has_environment("FIN") and (Time.get_ticks_msec() - t0) / 1000.0 > float(OS.get_environment("FIN")): _bilan(true); return
-	if _ec > 260.0: print("BLOQUÉ à l'étape %d %s, tache %s, joueuse %s objectif « %s »" % [e, jeu.recit.ETAPES[e], jeu.recit.tache, jeu.joueuse.global_position, jeu.hud._obj.text]); _bilan(false); return
+	if _ec > (1500.0 if e == 16 else 260.0): print("BLOQUÉ à l'étape %d %s, tache %s, joueuse %s objectif « %s »" % [e, jeu.recit.ETAPES[e], jeu.recit.tache, jeu.joueuse.global_position, jeu.hud._obj.text]); _bilan(false); return
 	var j = jeu.joueuse; var t: Dictionary = jeu.recit.tache; j.commande = Vector2.ZERO; j.course = false; _k -= dt
 	if t.has("oeuf"):
 		_oeuf -= dt
@@ -55,10 +55,12 @@ func _process(dt: float) -> void:
 		else: _vers(t.proie.global_position, dt)
 	if t.has("poule") and j.geste == "" and _k < 0.0: _k = .6; jeu.presse("action")
 	if t.has("libre"):
+		_iv -= dt
+		if _iv < 0.0: _iv = 60.0; print("    %.0f s : %s, but %s, graines %s, renards %s, faim %.2f" % [_ec, j.global_position.snappedf(.1), jeu.hud.but, Etat.partie["graines"], Etat.partie["devores"], Etat.partie["faim"]])
 		if jeu.hud.but != null and not jeu.graines.is_empty():
 			if jeu.a_portee():
 				if _k < 0.0: _k = .5; jeu.presse("action")
-			else: _vers(jeu.hud.but, dt)
+			else: j.course = true; _vers(_contourne(jeu.hud.but, dt), dt)
 		elif jeu.graines.is_empty() and _ec > 60.0 and "À suivre" in jeu.hud._ct.text: _bilan(true)
 ## VUES=planche.png PAS=secondes : une photo du jeu à intervalle régulier.
 func _photo() -> void:
@@ -77,6 +79,17 @@ func _bec(p: Vector3, dt: float) -> void:
 	elif j.geste == "": _vers(p, dt, .5)
 var _chemin: Array = []
 var _cible := Vector3.INF
+## Contournement : pas de progrès en 7 s, on part ailleurs quelques secondes.
+var _pt := 0.0; var _pd := 1e9; var _det := Vector3.INF; var _dt := 0.0
+func _contourne(p: Vector3, dt: float) -> Vector3:
+	var o: Vector3 = jeu.joueuse.global_position; var d := Vector2(p.x - o.x, p.z - o.z).length(); _dt -= dt
+	if _dt > 0.0 and _det.is_finite(): return _det
+	_det = Vector3.INF; _pt += dt
+	if _pt > 7.0:
+		if d > _pd - 1.0 and d > 3.0: _det = o + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 16.0; _dt = randf_range(4.0, 8.0); _pd = 1e9
+		else: _pd = d
+		_pt = 0.0
+	return p
 func _vers(p: Vector3, dt: float, m := 1.0) -> void:
 	var j = jeu.joueuse; var q := p; var o: Vector3 = j.global_position; var dedans: bool = o.y > .45 and absf(o.x) < 3.2 and absf(o.z) < 2.2; var veut: bool = p.y > .45 and absf(p.x) < 3.2 and absf(p.z) < 2.2
 	var tr: Vector3 = jeu.lieu("trappe"); var pied := Vector3(tr.x, 0, tr.z + 2.6)

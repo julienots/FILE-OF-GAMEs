@@ -47,10 +47,10 @@ void sky() {
 			g = mix(g, 1.0, couverture * 0.8);
 			vec3 n = mix(vec3(0.010, 0.019, 0.040), vec3(0.026, 0.042, 0.070), pow(1.0 - h, 3.0));
 			// Étoiles
-			vec2 a = vec2(atan(q.x, -q.z) * 90.0 * max(sqrt(1.0 - h * h), 0.15), asin(h) * 90.0); vec2 ce = floor(a), f = fract(a) - 0.5;
+			vec2 a = vec2(atan(q.x, -q.z) * 140.0 * max(sqrt(1.0 - h * h), 0.15), asin(h) * 140.0); vec2 ce = floor(a), f = fract(a) - 0.5;
 			float t = al(ce); vec2 o = vec2(al(ce + 7.1), al(ce + 3.7)) * 0.6 - 0.3;
-			float e = step(0.955, t) * smoothstep(0.17 + 0.12 * fract(t * 91.0), 0.0, length(f - o)) * (0.25 + 1.6 * pow(fract(t * 517.0), 5.0));
-			n += e * mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.86, 0.68), fract(t * 53.0)) * (1.0 - g) * smoothstep(0.02, 0.25, h);
+			float e = step(0.945, t) * smoothstep(0.15 + 0.13 * fract(t * 91.0), 0.0, length(f - o)) * (0.07 + 0.22 * fract(t * 231.0) + 1.5 * pow(fract(t * 517.0), 14.0));
+			n += e * mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.86, 0.68), fract(t * 53.0)) * (1.0 - g) * smoothstep(0.06, 0.60, h);
 			// Lune : disque aux mers sombres, halo dans les nuages
 			vec3 lx = normalize(cross(lune, vec3(0.0, 1.0, 0.0))), ly = cross(lx, lune); vec2 m = vec2(dot(q, lx), dot(q, ly)) * step(0.0, dot(q, lune)) / 0.034 + step(dot(q, lune), 0.0) * 9.0; float d = length(m);
 			float mers = 1.0 - 0.42 * smoothstep(0.42, 0.68, bv(m * 1.7 + 4.0)) - 0.16 * bv(m * 5.0);

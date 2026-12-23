@@ -23,20 +23,30 @@ var progres := 0.0
 var terrain: Node3D
 var bati: Node3D
 var semis: Node3D
+var arbres: Node3D
+var decor: Node3D
 var ciel: Node3D
 var ouvert := {"trappe": true, "porte": false, "portail": false, "trou": false}
+var _verts: Array[ShaderMaterial] = []     # matières éclairées au sommet (lumiere.gdshaderinc)
 var _tour := -1
 var _abri := 0.0
+var _dedans := false
 var _pas := Vector3.ZERO
 var _lueur: OmniLight3D
 
 func _ready() -> void:
+	process_priority = 100     # après la caméra du jeu
 	terrain = preload("res://monde/sol.gd").new(); terrain.charge(); add_child(terrain); progres = .2; await get_tree().process_frame
 	terrain.batit(); progres = .3; await get_tree().process_frame
 	terrain.collision(); progres = .5; await get_tree().process_frame
 	bati = preload("res://monde/bati.gd").new(); add_child(bati); bati.charge(terrain); progres = .8; await get_tree().process_frame
 	semis = preload("res://monde/semis.gd").new(); add_child(semis); semis.batit(terrain)
-	for k in semis.couches: k["mat"].set_shader_parameter("l_boite", OMBRES); k["mat"].set_shader_parameter("l_boite_y", OMBRES_Y)
+	progres = .9; await get_tree().process_frame
+	arbres = preload("res://monde/arbres.gd").new(); add_child(arbres); arbres.batit(terrain)
+	decor = preload("res://monde/decor.gd").new(); add_child(decor); decor.batit(terrain, bati, arbres.mats[0])
+	for k in semis.couches: _verts.append(k["mat"])
+	_verts.append_array(arbres.mats)
+	for k in _verts: k.set_shader_parameter("l_boite", OMBRES); k.set_shader_parameter("l_boite_y", OMBRES_Y)
 	_lueur = OmniLight3D.new(); _lueur.position = Vector3(28.4, 1.9, -8); _lueur.light_color = Color(1, .62, .30); _lueur.light_energy = 1.1; _lueur.omni_range = 11.0; _lueur.omni_attenuation = 1.4; _lueur.visible = false; add_child(_lueur)
 	qualite(2)
 	ouvre("trappe", true, 0.0)
@@ -47,14 +57,20 @@ func _process(dt: float) -> void:
 	var c := get_viewport().get_camera_3d()
 	if c == null: return
 	terrain.suit(c); semis.suit(c, terrain); semis.respire(dt)
+	if arbres.suit(c):
+		for k in semis.couches: k["mat"].set_shader_parameter("l_boule", arbres.boules)
 	if ciel == null: ciel = get_tree().get_first_node_in_group("ciel")
 	if ciel == null: return
 	# La caméra sous un toit : l'oeil s'habitue à la pénombre.
 	var a := _couvert(c.global_position); _abri = a if absf(a - _abri) < .01 or dt > .25 else lerpf(_abri, a, 1.0 - exp(-3.5 * dt))
+	if (a > .8) != _dedans: _dedans = a > .8; bati.dedans(_dedans); _tour = -1
 	if absf(ciel.abri - _abri) > .004: ciel.abri = _abri
 	if ciel.tour != _tour:
-		_tour = ciel.tour; var l: Dictionary = ciel.lampe_ciel; semis.eclairage(l)
-		bati.mat.set_shader_parameter("rebond", ((l["haut"] + l["cote"]) * .30 + l["direct"] * .16) * Vector3(1.12, .98, .78) + Vector3(.004, .006, .010))
+		_tour = ciel.tour; var l: Dictionary = ciel.lampe_ciel; 
+		for k in _verts: k.set_shader_parameter("l_dir", l["dir"]); k.set_shader_parameter("l_dir_c", l["direct"]); k.set_shader_parameter("l_haut", l["haut"]); k.set_shader_parameter("l_cote", l["cote"]); k.set_shader_parameter("l_bas", l["bas"])
+		decor.lumiere(l, _dedans)
+		terrain.mat.set_shader_parameter("rebond", (l["haut"] + l["cote"]) * .16 * Vector3(1.10, .98, .80) + l["direct"] * .10 + Vector3(.018, .024, .036))
+		bati.mat.set_shader_parameter("rebond", ((l["haut"] + l["cote"]) * .46 + l["direct"] * .24) * Vector3(1.12, .98, .78) + Vector3(.045, .060, .088))
 
 static func _couvert(p: Vector3) -> float:
 	if absf(p.x) < 3.05 and absf(p.z) < 2.05: return 1.0 if p.y > .55 and p.y < 3.2 else (.85 if p.y <= .55 else 0.0)
@@ -108,5 +124,5 @@ func marcheur(p: Vector3) -> void:
 
 func qualite(n: int) -> void:
 	n = clampi(n, 0, 3)
-	semis.qualite(n); terrain.finesse = [2.4, 3.0, 3.6, 5.0][n]; terrain.mat.set_shader_parameter("fin", 0.0 if n == 0 else 1.0); terrain._oeil = Vector3(1e9, 0, 0)
+	semis.qualite(n); arbres.qualite(n); terrain.finesse = [2.4, 3.0, 3.6, 5.0][n]; terrain.mat.set_shader_parameter("fin", 0.0 if n == 0 else 1.0); terrain._oeil = Vector3(1e9, 0, 0)
 	bati.qualite(n)

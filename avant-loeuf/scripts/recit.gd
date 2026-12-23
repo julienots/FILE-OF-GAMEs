@@ -128,7 +128,9 @@ func grandir() -> void:
 	tache = {}; hud.but = null
 func rang() -> void:
 	if not jeu.poules[2].visible or j.age != "poule": _adulte(Vector3(-2.0, 0, 6.5), 0.0, 10.5); noir(0.0, .6)
-	var g = jeu.poules[2]; g.dirigee = true; var c: Vector3 = jeu.pose(jeu.lieu("mangeoire") + Vector3(0, 0, .9)); g.va(c, 1.4); await rejoins(c, 1.7, "Va manger à la mangeoire"); cinema(true); j.lache(); g.stop(); g.vers(j.global_position); j.cap = atan2(-(g.global_position.x - j.global_position.x), -(g.global_position.z - j.global_position.z)); g.corps.etat = "alerte"; g.corps.regard = j.tete(); var m: Vector3 = (g.global_position + j.global_position) * .5; var cote: Vector3 = (g.global_position - j.global_position).normalized().rotated(Vector3.UP, PI / 2); vue.plan(m + cote * 1.7 + Vector3.UP * .35, m + cote * 1.35 + Vector3.UP * .30, m + Vector3.UP * .27, 4.0, 46.0); Son.joue("alerte_sol", g.global_position); await dit("Griffue", "La mangeoire, c’est par ordre. Et toi, tu es la dernière."); await pense("Frappe quand l’anneau est presque plein.")
+	var g = jeu.poules[2]; g.dirigee = true; var c: Vector3 = jeu.pose(jeu.lieu("mangeoire") + Vector3(0, 0, .9)); g.va(c, 1.4); await rejoins(c, 1.7, "Va manger à la mangeoire"); cinema(true); j.lache(); g.stop(); g.vers(j.global_position); j.cap = atan2(-(g.global_position.x - j.global_position.x), -(g.global_position.z - j.global_position.z)); g.corps.etat = "alerte"; g.corps.regard = j.tete(); var m: Vector3 = (g.global_position + j.global_position) * .5; var face: Vector3 = g.global_position - j.global_position; face.y = 0.0; face = face.normalized(); var cote: Vector3 = face.rotated(Vector3.UP, PI / 2)
+	if (m - jeu.lieu("mangeoire")).dot(cote) < 0.0: cote = -cote
+	g.place(jeu.pose(m + face * .36), atan2(face.x, face.z)); j.place(jeu.pose(m - face * .36) + Vector3.UP * .01, atan2(-face.x, -face.z)); g.dirigee = true; g.corps.etat = "alerte"; m = jeu.pose(m); vue.plan(m + cote * 1.75 + Vector3.UP * .38, m + cote * 1.35 + Vector3.UP * .30, m + Vector3.UP * .27, 4.0, 46.0); Son.joue("alerte_sol", g.global_position); await dit("Griffue", "La mangeoire, c’est par ordre. Et toi, tu es la dernière."); await pense("Frappe quand l’anneau est presque plein.")
 	hud.bandes = false; boutons(false); hud.bouton("action", "bec", "Frapper"); var a := 0; var b := 0
 	while a < 3 and b < 3:
 		var d := randf_range(.75, 1.15); var t := 0.0; var ok := [0]; var pc := [0.0]; hud.objectif("Duel  %d à %d" % [a, b]); await attends(randf_range(.35, .9)); g.corps.etat = "alerte"; j.bloquee = false; jeu.action_tient("bec", "Frapper", 0.0, func(): ok[0] = 1 if pc[0] > .70 else -1); tache = {"duel": true}
@@ -205,7 +207,7 @@ func rien_n_a_de_gout() -> void:
 func nuit_du_renard() -> void:
 	if j.age != "poule" or not jeu.poules[1].visible: await noir(1.0, 0.0); _adulte(Vector3(0, 0, 6.5), 0.0, 21.4); noir(0.0, 1.0)
 	jeu.cache(jeu.fermier); jeu.heure = 22.2; jeu.gloutonne = true; jeu.aspect(); Son.ambiance({"a_nuit": 1.0, "m_nuit": .7}); hud.dit("", "Il a oublié de fermer. Les autres dorment dehors, serrées."); var gens: Array = jeu.poules.filter(func(p): return p.visible); for i in gens.size(): gens[i].place(jeu.pose(Vector3(3.6 + .38 * i, 0, 5.0 + .22 * (i % 2))), .4 * i); gens[i].dirigee = true; gens[i].fait("couve")
-	await attends(4.0); var trou: Vector3 = jeu.pose(jeu.lieu("trou")); Son.joue("bois_brise", trou, 2.0); Son.joue("renard_souffle", trou, 4.0); jeu.monde.trou_ouvert(true); var dehors: Vector3 = jeu.au_sol(trou + Vector3(-1.6, 0, -2.2)); var r = jeu.renard(dehors, 0.0); r.vers(trou); r.rotation.y = r.cap; r.corps.etat = "guet"; cinema(true); var n := Vector3(-trou.x, 0, -trou.z).normalized(); vue.plan(trou + n * 3.2 + Vector3.UP * .5, trou + n * 2.6 + Vector3.UP * .4, r, 4.0, 40.0, Vector3.UP * .3); r.va(jeu.pose(trou + n * 1.2), .7, .3); await dit("Duchesse", "Ne bougez plus."); r.corps.etat = "guet"; await attends(.8); cinema(false)
+	await attends(4.0); var trou: Vector3 = jeu.pose(jeu.lieu("trou")); Son.joue("bois_brise", trou, 2.0); Son.joue("renard_souffle", trou, 4.0); jeu.monde.trou_ouvert(true); var dehors: Vector3 = jeu.au_sol(trou + Vector3(-1.6, 0, -2.2)); var r = jeu.renard(dehors, 0.0); r.vers(trou); r.rotation.y = r.cap; r.corps.etat = "guet"; cinema(true); var n := Vector3(-trou.x, 0, -trou.z).normalized(); vue.plan(trou + n * 2.4 + n.rotated(Vector3.UP, PI / 2) * .35 + Vector3.UP * .42, trou + n * 1.9 + n.rotated(Vector3.UP, PI / 2) * .2 + Vector3.UP * .34, r, 4.0, 38.0, Vector3.UP * .3); r.va(jeu.pose(trou + n * 1.2), .7, .3); await dit("Duchesse", "Ne bougez plus."); r.corps.etat = "guet"; await attends(.8); cinema(false)
 	Son.ambiance({"a_nuit": .6, "m_renard": 1.0}); var victimes: Array = gens.filter(func(p): return p.nom != "Bulle"); var suivant := 0; hud.objectif("Le renard ! Rattrape-le"); tache = {"proie": r}
 	while true:
 		var v = victimes[suivant % victimes.size()]; r.corps.etat = "auto"; r.va(v.global_position, 2.4, .55); hud.but = r.global_position
@@ -263,7 +265,7 @@ func libre_ferme() -> void:
 	await noir(1.0, 0.0); var p: Array = Etat.partie["pos"]; var ici := Vector3(p[0], p[1], p[2]); var reprend: bool = Etat.partie["vu"].has("dehors")
 	if not reprend: await hud.carton("Les grands champs", "Le portail est ouvert. La faim aussi.", 2.4); _adulte(Vector3(0, 0, 7.5), PI, 7.0)
 	else: var h: float = jeu.heure; _adulte(Vector3(0, 0, 7.5), PI, h); if ici.length() > .5: j.place(jeu.pose(ici, 2.0) + Vector3.UP * .05, 0.0); vue.rend()
-	Etat.partie["vu"]["dehors"] = 1; jeu.aspect(); jeu.gloutonne = true; jeu.monde.ouvre("portail", true); jeu.monde.trou_ouvert(true); jeu.coule = true; libre = true; noir(0.0, 1.2)
+	Etat.partie["graines"] = maxf(1.0, float(Etat.partie["graines"])); Etat.partie["vu"]["dehors"] = 1; jeu.aspect(); jeu.gloutonne = true; jeu.monde.ouvre("portail", true); jeu.monde.trou_ouvert(true); jeu.coule = true; libre = true; noir(0.0, 1.2)
 	for c in CACHES: if not Etat.partie["vu"].has("graine_" + c): _cache_graine(c)
 	for i in TERRIERS.size(): jeu.renard(jeu.au_sol(TERRIERS[i])).dirige = false
 	_garde_fermier(); if not reprend: await pense("Il en est tombé d’autres. Tu les sens.")
@@ -275,6 +277,7 @@ func libre_ferme() -> void:
 		hud.objectif("Graines noires  %d / 6     Renards  %d" % [n, int(Etat.partie["devores"])] if not fin else "Tu as mangé la campagne. Continue si tu veux.")
 		if t > .5:
 			t = 0.0; var m := 1e9; hud.but = null; for g in jeu.graines: var d: float = g.p.distance_to(j.global_position); if d < m: m = d; hud.but = g.p; if d < .95 * maxf(1.0, j.ech) and jeu.contexte.is_empty(): jeu.action_tient("graine", "Avaler", 0.0, _avale.bind(g), g.p, 1.0 * maxf(1.0, j.ech))
+			if hud.but != null: hud.but = jeu.passage(hud.but)
 			if m > 1.6 and not jeu.contexte.is_empty(): jeu.contexte = {}
 		if jeu.renards.size() < 3: await attends(1.0); jeu.renard(jeu.au_sol(TERRIERS.filter(func(q): return q.distance_to(j.global_position) > 40.0).pick_random())).dirige = false
 		if n >= 6 and not fin and not jeu.devore_en_cours: fin = true; await _suspendu()

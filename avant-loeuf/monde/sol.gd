@@ -22,6 +22,7 @@ var finesse := 4.0
 var _mm := MultiMesh.new()
 var _oeil := Vector3(1e9, 0, 0)
 var _vise := Vector3.ZERO
+var _champ := 0.0
 var _tampon := PackedFloat32Array()
 var _n := 0
 var _plans: Array[Plane] = []
@@ -113,8 +114,8 @@ func collision() -> void:
 
 func suit(cam: Camera3D) -> void:
 	var o := cam.global_position; var d := -cam.global_basis.z
-	if o.distance_to(_oeil) < 0.12 and d.distance_to(_vise) < 0.015: return
-	_oeil = o; _vise = d; _n = 0
+	if o.distance_to(_oeil) < 0.12 and d.distance_to(_vise) < 0.015 and cam.fov == _champ: return
+	_oeil = o; _vise = d; _champ = cam.fov; _n = 0
 	_plans = cam.get_frustum()
 	mat.set_shader_parameter("oeil", o)
 	var c := DALLE * pow(2, NIVEAUX - 1)
@@ -126,7 +127,7 @@ func suit(cam: Camera3D) -> void:
 func _visite(x: float, z: float, c: float, l: int) -> void:
 	# Hors du champ (côtés gauche, droit, haut et bas) : rien.
 	var m := Vector3(x + c * 0.5, 0, z + c * 0.5)
-	m.y = hauteur(m.x, m.z); var r := c * 0.75 + (2.0 if c < 100 else 40.0)
+	m.y = hauteur(m.x, m.z); var r := c * 0.82 + (3.5 if c < 100 else 45.0)
 	for i in range(2, 6):
 		if _plans[i].distance_to(m) > r: return
 	if l > 0:

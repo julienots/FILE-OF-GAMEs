@@ -45,7 +45,7 @@ func _range() -> void:
 	var s := get_viewport().get_visible_rect().size; var m := marge()
 	_boutons.action.pos = Vector2(s.x - m.x - 78, s.y - m.y - 96); _boutons.gratte.pos = Vector2(s.x - m.x - 208, s.y - m.y - 62); _boutons.saut.pos = Vector2(s.x - m.x - 176, s.y - m.y - 182); _boutons.cri.pos = Vector2(s.x - m.x - 54, s.y - m.y - 238); _boutons.pause.pos = Vector2(s.x - m.x - 26, m.y + 28)
 	_objc.position = Vector2(m.x + 10, m.y + 4); _obj.position = Vector2(34, 0); _obj.size = Vector2(minf(s.x * .5, 640), 40); _obj.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_boite.position = Vector2(s.x * .5 - 380, s.y - 176); _nom.size = Vector2(760, 30); _dit.position = Vector2(0, 32); _dit.size = Vector2(760, 90); _dit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_boite.position = Vector2(s.x * .5 - 330, s.y - 176); _nom.size = Vector2(660, 30); _dit.position = Vector2(0, 32); _dit.size = Vector2(660, 90); _dit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ct.position = Vector2(0, s.y * .5 - 78); _ct.size = Vector2(s.x, 90); _cs.position = Vector2(s.x * .5 - 440, s.y * .5 + 22); _cs.size = Vector2(880, 80); _cs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 # --- Textes
@@ -142,7 +142,7 @@ func _dessine() -> void:
 		var c := Vector2(s.x - marge().x - 108, marge().y + 28)
 		for k in 2:
 			var v: float = [faim, forme][k]; var col: Color = [PAILLE, Color("9DB36A")][k]; if v < .25: col = CRETE.lightened(.2 + .2 * sin(Time.get_ticks_msec() * .008))
-			var o := c - Vector2(k * 66, 0); pad.draw_arc(o, 24, 0, TAU, 40, Color(PLUME, .55 * vis), 8.0, true); pad.draw_arc(o, 24, -PI / 2, -PI / 2 + TAU * v, 40, Color(col, vis), 6.0, true); pad.draw_texture_rect(_ic[["bec", "dodo"][k]], Rect2(o - Vector2(13, 13), Vector2(26, 26)), false, Color(1, 1, 1, .9 * vis))
+			var o := c - Vector2(k * 66, 0); pad.draw_circle(o, 28.5, Color(PLUME, .62 * vis), true, -1, true); pad.draw_arc(o, 24, 0, TAU, 40, Color(PLUME, .5 * vis), 7.0, true); pad.draw_arc(o, 24, -PI / 2, -PI / 2 + TAU * v, 40, Color(col, vis), 6.0, true); pad.draw_texture_rect(_ic[["bec", "dodo"][k]], Rect2(o - Vector2(13, 13), Vector2(26, 26)), false, Color(1, 1, 1, .9 * vis))
 	# Repère du but
 	if but != null and vis > 0.0 and not bandes:
 		var cam := get_viewport().get_camera_3d(); if cam == null: return

@@ -104,10 +104,28 @@ func _physics_process(dt: float) -> void:
 		_coince = 0.0; var f := -Basis(Vector3.UP, cap).z; var e := get_world_3d().direct_space_state; var o := global_position + f * .26 * ech + Vector3.UP * .40 * maxf(ech, .5)
 		var r := e.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + Vector3.DOWN * .5, 1))
 		if r and r.position.y - global_position.y > .015 and r.position.y - global_position.y < .30 * maxf(ech, .6) and not e.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * .40 * maxf(ech, .5), o, 1)): velocity.y = 2.5 * sqrt(maxf(ech, .45)); Son.joue("aile", global_position, -8.0)
+	_degage(dt, sol)
 	if global_position.y < -30.0 and jeu: place(jeu.lieu("mangeoire") + Vector3.UP * .3)
 	if jeu and Engine.get_physics_frames() % 12 == 0: _surface = jeu.sol_nom(global_position)
 	corps.rotation.y = cap
 
+## Sécurité : bloquée de tous côtés (coincée entre deux bottes de foin), elle bat des ailes et ressort au dernier endroit libre.
+var _surs: Array[Vector3] = []
+var _piege := 0.0; var _ici := Vector3.ZERO
+func _degage(dt: float, sol: bool) -> void:
+	if sol and _piege == 0.0 and (_surs.is_empty() or _surs[-1].distance_to(global_position) > 1.2 * ech):
+		_surs.append(global_position)
+		if _surs.size() > 8: _surs.pop_front()
+	if bloquee or geste != "" or commande.length() < .3 or Vector2(global_position.x - _ici.x, global_position.z - _ici.z).length() > .10 * ech: _piege = 0.0; _ici = global_position; return
+	_piege += dt
+	if _piege < 1.3: return
+	_piege = .0001; var murs := 0
+	for i in 8: if test_move(global_transform.translated(Vector3.UP * .03), Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8) * .20 * ech): murs += 1
+	if murs < 6: return
+	while not _surs.is_empty():
+		var p: Vector3 = _surs.pop_back()
+		if p.distance_to(global_position) > .7 * ech: place(p + Vector3.UP * .05, cap); _ici = p; _piege = 0.0; saute(.8); if jeu: jeu.fx.plumes(p + Vector3.UP * .3, jeu.couleur("rousse"), .5)
+		if _piege == 0.0: return
 func saute(force := 1.0) -> void:
 	velocity.y = (2.5 if age != "poussin" else 1.5) * force; _batt = .9; Son.joue("aile", global_position, -3.0 if age != "poussin" else -16.0)
 

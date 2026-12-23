@@ -7,6 +7,7 @@ uniform sampler2DArray col : source_color, filter_linear_mipmap_anisotropic, rep
 uniform sampler2DArray rel : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D m_loin : filter_linear_mipmap, repeat_disable;
 uniform highp vec3 oeil;
+uniform vec3 rebond = vec3(0.0);         // sous le poulailler
 uniform float fin = 1.0;                 // 0 : téléphone lent, pas d'anti-répétition
 global uniform float wet;
 varying highp vec3 wp;
@@ -14,7 +15,7 @@ varying float loin;
 const float PAS_M[8] = float[](1.7, 1.5, 1.5, 1.05, 1.9, 1.35, 1.9, 1.9);
 const float RUDE[8] = float[](.95, .95, .62, .8, .92, .85, .95, .95);
 // Teintes d'ensemble : la photo est ramenée à la palette de la ferme.
-const vec3 TEINTE[8] = vec3[](vec3(.53, .555, .345), vec3(.98, .97, .98), vec3(.86, .74, .66), vec3(.94, .92, .90), vec3(.80, .75, .70), vec3(.42, .44, .42), vec3(1.05, 1.1, 1.1), vec3(.58, .58, .38));
+const vec3 TEINTE[8] = vec3[](vec3(.64, .665, .41), vec3(.98, .97, .98), vec3(.86, .74, .66), vec3(.94, .92, .90), vec3(.80, .75, .70), vec3(.42, .44, .42), vec3(1.05, 1.1, 1.1), vec3(.64, .63, .41));
 void vertex() {
 	float c = INSTANCE_CUSTOM.x;         // côté d'une maille
 	float r = INSTANCE_CUSTOM.y;         // portée du niveau
@@ -81,6 +82,7 @@ void fragment() {
 		c1 = mix(c1, c2, t); n1 = mix(n1, n2, t); ru = mix(ru, RUDE[i2], t);
 	}
 	vec3 a = c1;
+	a *= 1.0 - 0.45 * m.r;             // ombre de la forêt
 	// Grandes variations, humidité, creux sombres.
 	a *= 0.74 + 0.34 * bl.a + 0.22 * bm.r;
 	a = mix(a, a * vec3(1.08, 1.0, 0.82), bl.g * 0.6 * (1.0 - m.r));
@@ -88,7 +90,7 @@ void fragment() {
 	a *= 1.0 - 0.38 * cr * cr;
 	float eau = clamp(hum * 1.25 + wet * 0.5 * (w[1] + w[2] + w[4]), 0.0, 1.0);
 	a *= 1.0 - 0.45 * eau;
-	float flaque = smoothstep(0.62, 0.86, hum + 0.42 * cr + (bm.b - 0.5) * 0.1) * smoothstep(0.985, 0.998, NORMAL.y * 0.0 + 1.0);
+	float flaque = smoothstep(0.66, 1.02, hum + 0.42 * cr + (bm.b - 0.5) * 0.1) * smoothstep(0.985, 0.998, NORMAL.y * 0.0 + 1.0);
 	a = mix(a, vec3(0.022, 0.017, 0.011), flaque * 0.75);
 	float prof = 1.0 - smoothstep(18.0, 60.0, loin);
 	vec3 nm = vec3(mix(n1.xy, vec2(0.5), flaque), 1.0);
@@ -102,7 +104,8 @@ void fragment() {
 		a = mix(a, lc, t);
 	}
 	ALBEDO = a;
-	ROUGHNESS = mix(mix(ru, 0.5, eau * 0.6), 0.05, flaque);
-	SPECULAR = mix(mix(0.22, 0.45, eau), 0.5, flaque);
+	EMISSION = a * rebond * smoothstep(3.3, 2.7, abs(p.x)) * smoothstep(2.4, 1.8, abs(p.y));
+	ROUGHNESS = mix(mix(ru, 0.5, eau * 0.6), 0.10, flaque);
+	SPECULAR = mix(mix(0.22, 0.45, eau), 0.30, flaque);
 	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = 1.35 * mix(0.35, 1.0, prof);
 }

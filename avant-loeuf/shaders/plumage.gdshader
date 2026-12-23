@@ -33,8 +33,8 @@ vec3 robe(){
 	c = mix(c, aile, smoothstep(.62, .7, reg)); return mix(c, queue, smoothstep(.8, .95, reg));
 }
 void fragment(){
-	vec4 m = texture(planche, UV, -.5);
 	vec2 q = fwidth(UV) * 1024.; float loin = max(0., log2(max(max(q.x, q.y), 1.)));
+	vec4 m = texture(planche, UV, mix(-.5, .6, clamp(loin * .5, 0., 1.)));      // net de près, sans grain de loin
 	if (m.a * (1. + .22 * loin) < .42) discard;
 	if (efface > 0. && fract(52.98 * fract(dot(FRAGCOORD.xy, vec2(.0671, .00584)))) < efface) discard;
 	vec3 c = robe() * (.80 + .42 * has);
@@ -49,7 +49,7 @@ void fragment(){
 	float noir = 1. - smoothstep(.02, .16, dot(c, vec3(.333)));
 	c += irise * noir * mix(vec3(.0, .05, .025), vec3(.03, .0, .05), f) * (.4 + m.r) * ombre;
 	ALBEDO = c; NORMAL = n;
-	NORMAL_MAP = mix(vec3(.5, .5, 1.), texture(relief, UV).rgb, .9); NORMAL_MAP_DEPTH = .8;
+	NORMAL_MAP = mix(vec3(.5, .5, 1.), texture(relief, UV).rgb, .9); NORMAL_MAP_DEPTH = .8 / (1. + loin * .7);
 	ROUGHNESS = mix(.62, .5, noir); SPECULAR = .28 + .25 * noir * irise;
 	BACKLIGHT = c * .55 * (.3 + .7 * COLOR.a);
 	RIM = .22; RIM_TINT = .6;

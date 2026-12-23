@@ -6,22 +6,23 @@ const D := [0.6, 0.8, 1.0, 1.2]         # portée
 
 ## nom, maille, côté du carreau, graines/m², portée [apparition 0, 1, disparition 0, 1], masques, matière
 const COUCHES := [
-	{"n": "herbe_a", "m": "touffe_a", "c": 1.5, "d": 24.0, "p": [.3, .8, 3.0, 5.0], "pb": [.25, 1.35, 0, 0], "t": [.06, .85, .38, .5], "o": .48},
-	{"n": "herbe_b", "m": "touffe_b", "c": 2.5, "d": 9.0, "p": [3.0, 5.0, 9.0, 13.0], "pb": [.25, 1.35, 0, 0], "t": [.065, .87, .38, .45], "o": .48},
-	{"n": "herbe_c", "m": "touffe_c", "c": 5.0, "d": 2.1, "p": [9.0, 13.0, 26.0, 36.0], "pb": [.25, 1.35, 0, 0], "t": [.065, .90, .38, .35], "o": .48},
-	{"n": "herbe_d", "m": "touffe_d", "c": 13.0, "d": .36, "p": [26.0, 36.0, 75.0, 100.0], "pb": [.25, 1.35, 0, 0], "t": [.06, .95, .4, .35], "o": .48},
-	{"n": "graminee", "m": "graminee", "c": 5.0, "d": 1.0, "p": [.3, .8, 12.0, 17.0], "pb": [1.7, .3, 0, 0], "p0": -.75, "t": [.12, 1.0, .25, .6]},
-	{"n": "pissenlit", "m": "pissenlit", "c": 4.0, "d": 1.1, "p": [.3, .8, 8.0, 11.0], "pb": [-1.0, .55, 0, .7], "p0": -.05, "t": [1, 0, .3, 0], "v": 0.0, "o": .25},
+	{"n": "herbe_a", "m": "touffe_a", "c": 1.25, "d": 26.0, "p": [.3, .8, 2.3, 4.0], "pb": [.25, 1.35, 0, 0], "t": [.06, .85, .38, .5], "o": .48},
+	{"n": "herbe_b", "m": "touffe_b", "c": 2.0, "d": 8.5, "p": [2.3, 4.0, 8.0, 11.5], "pb": [.25, 1.35, 0, 0], "t": [.065, .87, .38, .45], "o": .48},
+	{"n": "herbe_c", "m": "touffe_c", "c": 4.5, "d": 2.1, "p": [8.0, 11.5, 24.0, 33.0], "pb": [.25, 1.35, 0, 0], "t": [.065, .90, .38, .35], "o": .48},
+	{"n": "herbe_d", "m": "touffe_d", "c": 11.0, "d": .31, "p": [24.0, 33.0, 66.0, 86.0], "pb": [.25, 1.35, 0, 0], "t": [.06, .95, .4, .35], "o": .48},
+	{"n": "graminee", "m": "graminee", "c": 5.0, "d": 1.0, "p": [1.2, 1.9, 12.0, 17.0], "pb": [1.7, .3, 0, 0], "p0": -.75, "t": [.12, 1.0, .25, .6]},
+	{"n": "pissenlit", "m": "pissenlit", "c": 3.0, "d": 1.1, "p": [.3, .8, 5.5, 7.5], "pb": [-1.0, .55, 0, .7], "p0": -.05, "t": [1, 0, .3, 0], "v": 0.0, "o": .25},
 	{"n": "aigrette", "m": "aigrette", "c": 5.0, "d": .3, "p": [.3, .8, 8.0, 11.0], "pb": [-1.2, .7, 0, .5], "p0": -.1, "t": [1.05, 0, .25, 0], "v": 0.0, "o": .25},
-	{"n": "paquerette", "m": "paquerette", "c": 3.0, "d": 1.6, "p": [.3, .8, 6.0, 8.5], "pb": [-2.2, .6, 0, 1.0], "p0": -.05, "t": [1, 0, .3, 0], "v": 0.0, "o": .25},
-	{"n": "trefle", "m": "trefle", "c": 2.0, "d": 2.0, "p": [.3, .8, 3.8, 5.5], "pb": [-1.4, .8, 0, -.4], "p0": .05, "t": [1.05, 0, .3, 0], "v": .3, "i": 1.0, "o": .25},
-	{"n": "bouton_or", "m": "bouton_or", "c": 5.0, "d": .7, "p": [.3, .8, 11.0, 15.0], "pb": [.8, .2, 0, .9], "p0": -.55, "t": [.9, .5, .25, 0], "v": .2, "o": .25},
-	{"n": "coquelicot", "m": "coquelicot", "c": 6.0, "d": .22, "p": [.3, .8, 20.0, 27.0], "pb": [.9, 0, 0, .4], "pm": [-2, .22, 0, 0], "p0": -.62, "t": [1.05, .2, .2, 0], "v": 0.0, "o": .25},
-	{"n": "bleuet", "m": "bleuet", "c": 6.0, "d": .2, "p": [.3, .8, 13.0, 18.0], "pb": [.8, 0, 0, .2], "pm": [-2, .20, 0, 0], "p0": -.62, "t": [1.05, .2, .2, 0], "v": 0.0, "o": .25},
-	{"n": "ble_a", "m": "ble_a", "c": 1.5, "d": 15.0, "p": [.3, .8, 2.2, 3.6], "pm": [0, 1.3, 0, 0], "p0": -.1, "t": [.98, 0, .11, 0], "v": 0.0, "b": 1},
-	{"n": "ble_b", "m": "ble_b", "c": 3.0, "d": 11.0, "p": [2.2, 3.6, 7.0, 10.0], "pm": [0, 1.3, 0, 0], "p0": -.1, "t": [.98, 0, .11, 0], "v": 0.0, "b": 1},
-	{"n": "ble_c", "m": "ble_c", "c": 5.0, "d": 4.5, "p": [7.0, 10.0, 22.0, 30.0], "pm": [0, 1.3, 0, 0], "p0": -.1, "t": [.98, 0, .11, 0], "v": 0.0, "b": 1},
-	{"n": "ble_d", "m": "ble_d", "c": 14.0, "d": .55, "p": [22.0, 30.0, 85.0, 110.0], "pm": [0, 1.3, 0, 0], "p0": -.1, "t": [.96, 0, .13, 0], "v": 0.0, "b": 1},
+	{"n": "paquerette", "m": "paquerette", "c": 2.5, "d": 1.3, "p": [.3, .8, 4.2, 6.0], "pb": [-2.2, .6, 0, 1.0], "p0": -.05, "t": [1, 0, .3, 0], "v": 0.0, "o": .25},
+	{"n": "trefle", "m": "trefle", "c": 1.6, "d": 2.0, "p": [.3, .8, 2.8, 4.0], "pb": [-1.4, .8, 0, -.4], "p0": .05, "t": [1.05, 0, .3, 0], "v": .3, "i": 1.0, "o": .25},
+	{"n": "bouton_or", "m": "bouton_or", "c": 4.0, "d": .55, "p": [.3, .8, 8.0, 11.0], "pb": [.8, .2, 0, .9], "p0": -.55, "t": [.9, .5, .25, 0], "v": .2, "o": .25},
+	{"n": "ortie", "m": "ortie", "c": 4.0, "d": 1.7, "p": [.6, 1.2, 14.0, 19.0], "pb": [2.6, .1, 0, 0], "p0": -1.45, "t": [.95, 0, .3, 0], "v": .15, "o": .5},
+	{"n": "coquelicot", "m": "coquelicot", "c": 5.0, "d": .22, "p": [.3, .8, 15.0, 20.0], "pb": [.9, 0, 0, .4], "pm": [-2, .22, 0, 0], "p0": -.62, "t": [1.05, .2, .2, 0], "v": 0.0, "o": .25},
+	{"n": "bleuet", "m": "bleuet", "c": 5.0, "d": .2, "p": [.3, .8, 10.0, 14.0], "pb": [.8, 0, 0, .2], "pm": [-2, .20, 0, 0], "p0": -.62, "t": [1.05, .2, .2, 0], "v": 0.0, "o": .25},
+	{"n": "ble_a", "m": "ble_a", "c": 1.2, "d": 14.0, "p": [.3, .8, 2.2, 3.6], "pm": [0, 1.3, 0, 0], "p0": -.1, "t": [.98, 0, .11, 0], "v": 0.0, "b": 1},
+	{"n": "ble_b", "m": "ble_b", "c": 2.2, "d": 9.5, "p": [2.2, 3.6, 6.5, 9.0], "pm": [0, 1.3, 0, 0], "p0": -.1, "t": [.98, 0, .11, 0], "v": 0.0, "b": 1},
+	{"n": "ble_c", "m": "ble_c", "c": 4.0, "d": 3.6, "p": [6.5, 9.0, 20.0, 27.0], "pm": [0, 1.3, 0, 0], "p0": -.1, "t": [.98, 0, .11, 0], "v": 0.0, "b": 1},
+	{"n": "ble_d", "m": "ble_d", "c": 11.0, "d": .45, "p": [20.0, 27.0, 80.0, 104.0], "pm": [0, 1.3, 0, 0], "p0": -.1, "t": [.96, 0, .13, 0], "v": 0.0, "b": 1},
 	{"n": "paille", "m": "paille", "c": 2.5, "d": 5.0, "p": [.3, .8, 5.5, 8.0], "pa": [.05, 0, 1.1, 0], "pb": [0, -.1, 0, 0], "t": [1, 0, .3, 0], "v": 0.0, "i": 1.0, "s": 0.0, "o": 0.0, "pm": [0, .35, 0, 0]},
 	{"n": "cailloux", "m": "cailloux", "c": 2.5, "d": 1.6, "p": [.3, .8, 5.0, 7.5], "pa": [.22, .05, -.6, .8], "t": [1, 0, .5, 0], "v": 0.0, "i": 1.0, "s": 0.0, "o": 0.0},
 	{"n": "plume", "m": "plume", "c": 8.0, "d": .55, "p": [.3, .8, 7.0, 9.0], "pa": [.35, 0, .55, -.6], "p0": -.05, "t": [1.1, 0, .35, 0], "v": 0.0, "i": 1.0, "s": 0.0, "o": 0.0},
@@ -30,6 +31,7 @@ const COUCHES := [
 var couches: Array[Dictionary] = []
 var _oeil := Vector3(1e9, 0, 0)
 var _vise := Vector3.ZERO
+var _champ := 0.0
 var _marche: Array[Vector4] = []
 var _dernier := Vector3(1e9, 0, 0)
 
@@ -113,8 +115,8 @@ func qualite(n: int) -> void:
 
 func suit(cam: Camera3D, sol: Node3D) -> void:
 	var o := cam.global_position; var d := -cam.global_basis.z
-	if o.distance_to(_oeil) < 0.3 and d.distance_to(_vise) < 0.03: return
-	_oeil = o; _vise = d
+	if o.distance_to(_oeil) < 0.3 and d.distance_to(_vise) < 0.03 and absf(cam.fov - _champ) < .5: return
+	_oeil = o; _vise = d; _champ = cam.fov
 	var pl := cam.get_frustum()
 	for c in couches:
 		var cote: float = c["c"]; var loin: float = float(c["p"][3]) * float(c["r"]); var pres: float = float(c["p"][0]) * float(c["r"]); var l := []
@@ -128,19 +130,13 @@ func suit(cam: Camera3D, sol: Node3D) -> void:
 				var m := Vector3(x + cote * .5, 0, z + cote * .5); m.y = sol.hauteur(m.x, m.z) + .3
 				var dedans := true
 				for k in range(2, 6):
-					if pl[k].distance_to(m) > cote * .71 + .35: dedans = false; break
+					if pl[k].distance_to(m) > cote * .74 + .7: dedans = false; break
 				if dedans and _peuple(c, i, j, sol): l.append([e, Vector4(x, z, fposmod(sin(i * 12.9898 + j * 78.233) * 43758.5453, 1.0), 0)])
 		if l.size() > c["nb"]: l.sort_custom(func(a, b): return a[0] < b[0]); l.resize(c["nb"])
 		var t := PackedVector4Array()
 		for k in l: t.append(k[1])
 		t.resize(64); c["mat"].set_shader_parameter("carreaux", t)
 		c["mm"].visible_instance_count = l.size() * int(c["par"]); c["mi"].visible = l.size() > 0
-
-func eclairage(c: Dictionary) -> void:
-	for k in couches: lumiere(k["mat"], c)
-
-static func lumiere(m: ShaderMaterial, c: Dictionary) -> void:
-	m.set_shader_parameter("l_dir", c["dir"]); m.set_shader_parameter("l_dir_c", c["direct"]); m.set_shader_parameter("l_haut", c["haut"]); m.set_shader_parameter("l_cote", c["cote"]); m.set_shader_parameter("l_bas", c["bas"])
 
 func marcheur(p: Vector3, rayon := 0.34) -> void:
 	## Les tiges s'écartent ici ; la trace se referme en quelques secondes.
