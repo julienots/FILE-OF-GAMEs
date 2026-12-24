@@ -23,7 +23,7 @@ func _guet(f: Node3D, lampes: Array) -> bool:
 	for l in lampes: if l.ok: clair = maxf(clair, 1.0 - smoothstep(2.6, 6.2, Vector2(p.x - l.p.x, p.z - l.p.z).length()))
 	var devant: float = (-f.global_basis.z).dot(Vector3(p.x - f.global_position.x, 0, p.z - f.global_position.z).normalized())
 	if f.voit(p, 9.0 * fac): m = 1.5 - .9 * d / 9.0
-	elif clair > .15 and d < 17.0 * fac and devant > .25 and jeu.libre(f.global_position + Vector3.UP * 1.5, p): m = clair * (.75 - .02 * d)
+	elif clair > .15 and d < 17.0 * fac and devant > .25 and jeu.libre(f.global_position + Vector3.UP * 1.5, p): m = clair * (.45 - .012 * d)
 	elif d < 3.0 * fac and j._v() > 1.5: m = .8
 	_vu = clampf(_vu + (m * fac * dt if m > 0.0 else -.30 * dt), 0, 1); hud.vu = _vu; return _vu >= 1.0
 func _tire(f: Node3D, retour: Vector3, c: float) -> void:
@@ -51,8 +51,8 @@ func il_compte() -> void:
 			if reste > 0: hud.dit("Le fermier", ["Les plombs. C’est les plombs.", "Qui est là ?"][reste - 1])
 			continue
 		hud.objectif("Coupe le fil des lampes  %d / 3" % (3 - reste)); hud.but = jeu.passage(but.p); tache = {"va": hud.but, "r": .9} if m > 1.3 else {"tient": true}
-		if m < 1.4 and jeu.contexte.is_empty(): jeu.action_tient("bec", "Couper", .9, func(): _eteint(but), but.p, 1.5)
-		elif m > 1.7 and not jeu.contexte.is_empty(): jeu.contexte = {}
+		if m < 2.1 and jeu.contexte.is_empty(): jeu.action_tient("bec", "Couper", 0.0, func(): if but.ok: j.fait("picore", .45); _eteint(but), but.p, 2.2); hud.pulse("action")      # une tape suffit
+		elif m > 2.3 and not jeu.contexte.is_empty(): jeu.contexte = {}
 		if _guet(f, lampes): await _tire(f, Vector3(-9.0, 0, 3.4) if reste == 3 else (Vector3(6.0, 0, -6.5) if reste == 2 else Vector3(15.5, 0, -8.0)), 0.0); f.place(_loin(j.global_position), 0.0); trouble = null; t = 1.0; noir(0.0, .8); continue
 		if _vu > .30 and f.but != null and t < 0.0 and trouble == null: f.stop(); f.vers(j.global_position); t = 1.6; Son.joue("homme_marmonne", f.global_position, -2.0); hud.dit("Le fermier", ["C’est toi ?", "Y a quelqu’un ?", "Petit, petit, petit."].pick_random())
 		elif f.but == null and t < 0.0:

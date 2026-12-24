@@ -190,7 +190,10 @@ func presse(n: String) -> void:
 	elif n == "gratte":
 		if joueuse.geste == "" and joueuse.is_on_floor(): joueuse.fait("gratte", 1.05)
 	elif n == "cri": crie()
-func relache(n: String) -> void: if n == "action" and _tient: _tient = false; tenu = maxf(0.0, tenu); if contexte.has("pose"): joueuse.lache()
+func relache(n: String) -> void:
+	if n != "action" or not _tient: return
+	_tient = false; if tenu < .6 and contexte.get("tenir", 0.0) > .6: hud.dit("", "Reste appuyé.")
+	if contexte.has("pose"): joueuse.lache()
 func crie() -> void:
 	if joueuse.age == "poussin": Son.joue("pepie", joueuse.global_position, -2.0); joueuse.corps.crie(.25); return
 	joueuse.corps.crie(.5)
