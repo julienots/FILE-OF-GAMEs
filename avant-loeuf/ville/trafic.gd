@@ -41,6 +41,7 @@ var _nuit := 0.0
 var _klax := 0.0
 var _retour := 3.0
 var _corps: Array[StaticBody3D] = []
+var _formes: Array[BoxShape3D] = []               # une par modèle, partagées : rien n'est redimensionné en jeu
 
 func batit() -> void:
 	name = "Trafic"
@@ -54,7 +55,8 @@ func batit() -> void:
 	_ombres = preload("res://ville/taches.gd").cree(ville, 140); var q := PlaneMesh.new(); q.size = Vector2(9, 13); var mp := MultiMesh.new(); mp.transform_format = MultiMesh.TRANSFORM_3D; mp.mesh = q; mp.instance_count = 60; mp.visible_instance_count = 0; _bph.resize(720)
 	_phares = MultiMeshInstance3D.new(); _phares.multimesh = mp; _phares.material_override = ville.matiere("faisceau"); (_phares.material_override as ShaderMaterial).render_priority = -3; _phares.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _phares.custom_aabb = AABB(Vector3(-700, -20, -700), Vector3(1400, 200, 1400)); add_child(_phares)
 	var m: int = NB[3]; pos.resize(m); cap.resize(m); genre.resize(m); etat.resize(m); _de.resize(m); _vers.resize(m); _but.resize(m); _vite.resize(m); _voulu.resize(m); _roue.resize(m); _braque.resize(m); _froisse.resize(m); _teinte.resize(m); _min.resize(m); _penche.resize(m)
-	for k in 8: var s := StaticBody3D.new(); s.collision_layer = 1; s.collision_mask = 0; var c := CollisionShape3D.new(); var f := BoxShape3D.new(); f.size = Vector3(1.6, 1.4, 4.0); c.shape = f; c.position.y = .7; s.add_child(c); s.position = Vector3(0, -90, k * 8); add_child(s); _corps.append(s)
+	for g in 13: var bo := BoxShape3D.new(); bo.size = Vector3(LARGE[g] * .9, HAUT[g] * 1.9, LONG[g] * .95); _formes.append(bo)
+	for k in 8: var s := StaticBody3D.new(); s.collision_layer = 1; s.collision_mask = 0; var c := CollisionShape3D.new(); c.shape = _formes[0]; c.position.y = .7; s.add_child(c); s.position = Vector3(0, -90, k * 8); add_child(s); _corps.append(s)
 	n = NB[ville.niveau_q]; var f: Node3D = ville.foule
 	for i in n:
 		var a: int = randi() % f.noeuds.size(); var z: int = i % 10
@@ -89,16 +91,14 @@ func _voie(a: int, b: int, c: int, i: int) -> Vector3:
 
 func _process(dt: float) -> void:
 	if not ville.pret: return
-	var cam := get_viewport().get_camera_3d()
-	if cam == null: return
-	_im += 1; _klax -= dt; _retour -= dt; var oeil := cam.global_position; var dir := -cam.global_basis.z; var h: Vector3 = ville.cible.global_position if is_instance_valid(ville.cible) else Vector3(1e6, 0, 0); _ombres.vide(); var np := 0; var v2: float = [18.0, 28.0, 38.0, 60.0][ville.niveau_q] / clampf(cam.fov / 60.0, .5, 1.5); v2 *= v2; var li: float = [220.0, 320.0, 460.0, 600.0][ville.niveau_q]; li *= li
+	_im += 1; _klax -= dt; _retour -= dt; var oeil: Vector3 = ville.vue_o; var dir: Vector3 = ville.vue_d; var ta: float = ville.vue_t; var h: Vector3 = ville.cible.global_position if is_instance_valid(ville.cible) else Vector3(1e6, 0, 0); _ombres.vide(); var np := 0; var v2: float = [18.0, 28.0, 38.0, 60.0][ville.niveau_q] / ville.vue_z; v2 *= v2; var li: float = [220.0, 320.0, 460.0, 600.0][ville.niveau_q]; li *= li
 	for c in _nb: c[0] = 0; c[1] = 0
 	for i in n:
 		var e := etat[i]
 		if e == VIDE: continue
-		var v := pos[i] - oeil; var d := v.length_squared(); var vu := d < li and v.dot(dir) > -6.0 and (d < 100.0 or cam.is_position_in_frustum(pos[i]) or cam.is_position_in_frustum(pos[i] + Vector3.UP * 2.0))
+		var v := pos[i] - oeil; var d := v.length_squared(); var k0 := v.dot(dir); var ou := maxf(k0, 0.0) * ta + 6.0; var vu := d < li and k0 > -6.0 and (d < 100.0 or d - k0 * k0 < ou * ou); var rang := (i + _im) & 3 if d > 3600.0 else 0
 		if e == VOL: _vole(i, dt); continue
-		if e == ROULE and (d < 22500.0 or (i + _im) % 4 == 0): _roule(i, dt if d < 22500.0 else dt * 4.0, h)
+		if e == ROULE and rang == 0: _roule(i, dt if d <= 3600.0 else dt * 4.0, h)
 		if e == GARE:
 			_min[i] -= dt
 			if _min[i] < 0.0:
@@ -108,10 +108,10 @@ func _process(dt: float) -> void:
 			if vu: var a: Array = _airs[i]; _pose(genre[i], 0 if d < v2 else 1, Transform3D(Basis(a[1], a[2]) * Basis(Vector3.UP, cap[i]), pos[i]), _teinte[i], _roue[i], 0.0, _froisse[i], 0.0)
 			_en_air(i, dt); continue
 		if not vu: continue
-		var c := cos(cap[i]); var s := sin(cap[i]); var x := Transform3D(Basis(Vector3(c, 0, -s), Vector3.UP, Vector3(s, 0, c)), pos[i])
+		var c := cos(cap[i]); var s := sin(cap[i]); var x := Transform3D(Basis(Vector3(c, 0, -s), Vector3.UP, Vector3(s, 0, c)), pos[i] if rang == 0 or e != ROULE else pos[i] - Vector3(s, 0, c) * _vite[i] * dt * rang)       # entre deux décisions, un lointain continue tout droit
 		if absf(_penche[i]) > .004: x.basis = x.basis * Basis(Vector3.RIGHT, _penche[i])
 		_pose(genre[i], 0 if d < v2 else 1, x, _teinte[i], _roue[i], _braque[i], _froisse[i], _nuit if e == ROULE else _nuit * .15)
-		if d < 40000.0: _ombres.ajoute(pos[i], c, s, LARGE[genre[i]] * .5, LONG[genre[i]] * .5, HAUT[genre[i]] * (1.0 - .6 * _froisse[i]), 1.0)
+		if d < 40000.0: _ombres.ajoute(x.origin, c, s, LARGE[genre[i]] * .5, LONG[genre[i]] * .5, HAUT[genre[i]] * (1.0 - .6 * _froisse[i]), 1.0)
 		if _nuit > .05 and e == ROULE and np < 60 and d < 40000.0: var o := np * 12; np += 1; var q: Vector3 = pos[i] - x.basis.z * (LONG[genre[i]] * .5 + 6.3); _bph[o] = c; _bph[o + 2] = s; _bph[o + 3] = q.x; _bph[o + 5] = 1.0; _bph[o + 7] = q.y; _bph[o + 8] = -s; _bph[o + 10] = c; _bph[o + 11] = q.z
 	if ville.armee: ville.armee.materiel(self, oeil, dir, v2)
 	for g in 13:
@@ -127,7 +127,7 @@ func _pose(g: int, e: int, x: Transform3D, te: Color, a: float, b: float, c: flo
 	if k >= PLACES_MM[e] and e == 0: e = 1; k = _nb[g][1]
 	if k >= PLACES_MM[e]: return
 	_nb[g][e] = k + 1; var o := k * 20; var t: PackedFloat32Array = _buf[g][e]; var q := x.basis; var p := x.origin
-	t[o] = q.x.x; t[o + 1] = q.y.x; t[o + 2] = q.z.x; t[o + 3] = p.x; t[o + 4] = q.x.y; t[o + 5] = q.y.y; t[o + 6] = q.z.y; t[o + 7] = p.y; t[o + 8] = q.x.z; t[o + 9] = q.y.z; t[o + 10] = q.z.z; t[o + 11] = p.z; t[o + 12] = te.r; t[o + 13] = te.g; t[o + 14] = te.b; t[o + 15] = 1.0; t[o + 16] = a; t[o + 17] = b; t[o + 18] = c; t[o + 19] = d; _buf[g][e] = t
+	t[o] = q.x.x; t[o + 1] = q.y.x; t[o + 2] = q.z.x; t[o + 3] = p.x; t[o + 4] = q.x.y; t[o + 5] = q.y.y; t[o + 6] = q.z.y; t[o + 7] = p.y; t[o + 8] = q.x.z; t[o + 9] = q.y.z; t[o + 10] = q.z.z; t[o + 11] = p.z; t[o + 12] = te.r; t[o + 13] = te.g; t[o + 14] = te.b; t[o + 15] = 1.0; t[o + 16] = a; t[o + 17] = b; t[o + 18] = c; t[o + 19] = d; 
 ## Quand elle est encore petite, les voitures proches lui barrent la route.
 func _solides(h: Vector3) -> void:
 	var k := 0
@@ -135,8 +135,10 @@ func _solides(h: Vector3) -> void:
 		for i in n:
 			if k >= _corps.size(): break
 			if etat[i] in [GARE, ROULE, EPAVE] and pos[i].distance_squared_to(h) < 250.0:
-				var c := _corps[k]; k += 1; c.transform = Transform3D(Basis(Vector3.UP, cap[i]), pos[i]); ((c.get_child(0) as CollisionShape3D).shape as BoxShape3D).size = Vector3(LARGE[genre[i]] * .9, HAUT[genre[i]] * 1.9, LONG[genre[i]] * .95)
-	for j in range(k, _corps.size()): _corps[j].position.y = -90.0
+				var c := _corps[k]; k += 1; var f: CollisionShape3D = c.get_child(0)
+				if c.position.distance_squared_to(pos[i]) > .002: c.transform = Transform3D(Basis(Vector3.UP, cap[i]), pos[i])
+				if f.shape != _formes[genre[i]]: f.shape = _formes[genre[i]]
+	for j in range(k, _corps.size()): if _corps[j].position.y > -80.0: _corps[j].position = Vector3(0, -90, j * 8)
 func _renforts(h: Vector3) -> void:
 	if reserve <= 0: return
 	for i in n:

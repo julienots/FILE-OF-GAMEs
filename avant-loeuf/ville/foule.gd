@@ -41,6 +41,14 @@ var _chap: MultiMesh
 var _nchap := 0
 var _chaps: Array = []
 var _im := 0
+var _dts := [.016, .016, .016, .016]
+var _pres_l := [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+var _viv := [0, 0, 0, 0]
+var _omb := PackedFloat32Array()
+var _omb_v := PackedFloat32Array()
+var _heure := 0.0
+var _mat: ShaderMaterial
+var _gn := {}                                      # noeuds du réseau par cases de 40 m
 var _relance := 0.0
 var _pi := PackedVector2Array()                   # avancée des animations : durée, boucle
 var vivants := 0
@@ -50,8 +58,13 @@ func batit() -> void:
 	for q in re["n"]: noeuds.append(Vector3(q[0], ville.hauteur(q[0], q[1]), q[1])); voisins.append(PackedInt32Array())
 	for l in re["l"]: var a := int(l[0]); var b := int(l[1]); voisins[a].append(b); voisins[b].append(a); liens[Vector2i(mini(a, b), maxi(a, b))] = [float(l[2]), float(l[3])]
 	var j: Dictionary = (load("res://matieres_ville/gens.json") as JSON).data; bornes = j["anims"]; _os = ImageTexture.create_from_image(load("res://matieres_ville/gens.res")); var pb := PackedVector4Array()
-	for b in bornes: pb.append(Vector4(b[0], b[1], 0, 0)); _pi.append(Vector2(b[2], b[3]))
+	for b in bornes: var k := pb.size(); var pas: bool = k == MARCHE or k == COURSE or k == PANIQUE; pb.append(Vector4(b[0], b[1], (1.0 if b[3] > .5 else -1.0) / (b[2] * (1.26 if k == MARCHE else (3.6 if pas else 1.0))), 1.0 if pas else 0.0)); _pi.append(Vector2(b[2], b[3]))
+	for i in noeuds.size():
+		var k := Vector2i(floori(noeuds[i].x / 40.0), floori(noeuds[i].z / 40.0))
+		if not _gn.has(k): _gn[k] = PackedInt32Array()
+		_gn[k].append(i)
 	var mat: ShaderMaterial = ville.matiere("gens", {"os": _os, "peaux": load("res://matieres_ville/gens.webp"), "bornes": pb, "total": int(j["total"]), "nos": int(j["os"])})
+	_mat = mat
 	for c in 13:
 		var l := []; var bu := []
 		for e in 3:
@@ -72,10 +85,14 @@ func _peuple() -> void:
 		elif i % 20 == 1: k = _pres(ville.lieu("place") + Vector3(randf_range(-26, 26), 0, randf_range(-26, 26)))
 		_nait(i, k, k, randf() < .62)
 func _pres(p: Vector3) -> int:
-	var m := 0; var d := 1e18
-	for i in noeuds.size():
-		var e := noeuds[i].distance_squared_to(p)
-		if e < d: d = e; m = i
+	var m := 0; var d := 1e18; var x := floori(p.x / 40.0); var z := floori(p.z / 40.0)
+	for r in [1, 3, 40]:
+		for j in range(z - r, z + r + 1):
+			for i in range(x - r, x + r + 1):
+				for k: int in _gn.get(Vector2i(i, j), PackedInt32Array()):
+					var e := noeuds[k].distance_squared_to(p)
+					if e < d: d = e; m = k
+		if d < 1e17: break
 	return m
 func _nait(i: int, a: int, _b: int, marche: bool) -> void:
 	_corps[i] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 1, 6, 10][randi() % 14]; _teinte[i] = (TEINTES[randi() % TEINTES.size()] as Color) * randf_range(.85, 1.15); _nerf[i] = randf(); _cote[i] = randf_range(.3, 1.0) * (1 if randf() < .5 else -1); _maison[i] = -1; _ph[i] = randf(); _min[i] = randf() * .6
@@ -90,46 +107,61 @@ func _point(a: int, b: int, i: int, c: int, s := 1.0) -> Vector3:
 	var t := Vector3(-d.z, 0, d.x).normalized() * k * s; return p + t
 func _anime(i: int, a: int) -> void: if _anim[i] != a: _anim[i] = a; _ph[i] = randf() if _pi[a].y > 0.5 and a != SURSAUT else 0.0
 
+## Chaque image : les proches (listes _pres_l) en entier, et un quart des autres. Les lointains sont dessinés d'un tampon renouvelé en quatre images ;
+## entre-temps le shader prolonge leur pas (vitesse et heure d'écriture dans INSTANCE_CUSTOM), le mouvement reste continu.
 func _process(dt: float) -> void:
 	if not ville.pret: return
-	_im += 1; var cam := get_viewport().get_camera_3d()
-	if cam == null: return
-	var oeil := cam.global_position; var dir := -cam.global_basis.z; var po: Vector3 = PORTEE[ville.niveau_q]; var h: Vector3 = ville.cible.global_position if is_instance_valid(ville.cible) else Vector3(1e6, 0, 0); var zoom := clampf(cam.fov / 60.0, .5, 1.5); po /= zoom
-	var p2 := Vector3(po.x * po.x, po.y * po.y, po.z * po.z); _ombres.vide(); vivants = 0
-	for c in _nb: c[0] = 0; c[1] = 0; c[2] = 0
-	for k in range(_alarmes.size() - 1, -1, -1): if _alarmes[k][2] < ville.temps: _alarmes.remove_at(k)
-	for i in n:
+	_im += 1; var oeil: Vector3 = ville.vue_o; var dir: Vector3 = ville.vue_d; var po: Vector3 = PORTEE[ville.niveau_q] / ville.vue_z; var h: Vector3 = ville.cible.global_position if is_instance_valid(ville.cible) else Vector3(1e6, 0, 0); var ta: float = ville.vue_t
+	var p2 := Vector3(po.x * po.x, po.y * po.y, po.z * po.z); var tour := _im & 3; _dts[tour] = dt; var d4: float = _dts[0] + _dts[1] + _dts[2] + _dts[3]; _heure = fmod(ville.temps, 1000.0); _mat.set_shader_parameter("horloge", _heure); _ombres.vide()
+	for c in _nb: c[0] = 0; c[1] = 0
+	if _im % 20 == 0: for k in range(_alarmes.size() - 1, -1, -1): if _alarmes[k][2] < ville.temps: _alarmes.remove_at(k)
+	var l := PackedInt32Array(); var viv := 0; var dp := (po.y + 3.0) * (po.y + 3.0)
+	for i in range(tour, n, 4):
 		var e := etat[i]
 		if e == LIBRE: continue
-		vivants += 1; var v := pos[i] - oeil; var d := v.length_squared()
-		if e == VOL: _vole(i, dt); continue
-		if e == AIR: _tombe_air(i, dt)
-		elif d < 900.0: _avance(i, dt, h, true)
-		elif d < 10000.0 and (i + _im) % 2 == 0: _avance(i, dt * 2.0, h, false)
-		elif d >= 10000.0 and (i + _im) % 6 == 0: _avance(i, dt * 6.0, h, false)
-		if d > p2.z or v.dot(dir) < -2.0 or not cam.is_position_in_frustum(pos[i] + Vector3.UP) and d > 16.0: continue
-		var c := cos(_cap[i]); var s := sin(_cap[i]); dessine(_corps[i], 0 if d < p2.x else (1 if d < p2.y else 2), pos[i], c, s, _teinte[i], _anim[i], _ph[i])
-		if d < 6400.0: _ombres.ajoute(pos[i], c, s, .24, .20 if _anim[i] != CHUTE else .7, 1.6 if _anim[i] != CHUTE else .2)
+		viv += 1
+		if e == VOL or e == AIR: continue
+		var v := pos[i] - oeil; var d := v.length_squared()
+		if d < dp: l.append(i); continue
+		_avance(i, d4, h, false)
+		if d > p2.z or etat[i] == LIBRE: continue
+		var k := v.dot(dir)
+		if k < 0.0 or d - k * k > (k * ta * 1.15 + 6.0) * (k * ta * 1.15 + 6.0): continue
+		var c := cos(_cap[i]); var s := sin(_cap[i]); var p := pos[i]; var a := _anim[i]; dessine(_corps[i], 2, p, c, s, _teinte[i], a, _ph[i], _vite[i] if a == MARCHE or a == COURSE or a == PANIQUE else 1.0)
+		if d < 22000.0: _omb.append_array([c, 0, s, p.x, 0, 1, 0, p.y, -s, 0, c, p.z, .24, .22, 1.6, 1.0])
+	_pres_l[tour] = l; _viv[tour] = viv; vivants = _viv[0] + _viv[1] + _viv[2] + _viv[3]
+	for q in 4:
+		for i in _pres_l[q]:
+			var e := etat[i]
+			if e == LIBRE or e >= VOL and e != TOMBE: continue
+			var v := pos[i] - oeil; var d := v.length_squared(); _avance(i, dt, h, d < 900.0); var k := v.dot(dir)
+			if k < -2.0 or d > 25.0 and d - k * k > (maxf(k, 0.0) * ta + 2.0) * (maxf(k, 0.0) * ta + 2.0): continue
+			var c := cos(_cap[i]); var s := sin(_cap[i]); dessine(_corps[i], 0 if d < p2.x else 1, pos[i], c, s, _teinte[i], _anim[i], _ph[i]); _ombres.ajoute(pos[i], c, s, .24, .20 if _anim[i] != CHUTE else .7, 1.6 if _anim[i] != CHUTE else .2)
+	for i: int in _vols.keys(): _vole(i, dt)
+	for i: int in _airs.keys():
+		if etat[i] == AIR: _tombe_air(i, dt); dessine(_corps[i], 1, pos[i], cos(_cap[i]), sin(_cap[i]), _teinte[i], _anim[i], _ph[i])
 	if ville.armee: ville.armee.troupe(self, oeil, dir, p2)
 	for c in 13:
-		for e in 3:
+		for e in (3 if tour == 3 else 2):
 			var k: int = _nb[c][e]; var mi: MultiMeshInstance3D = _mm[c][e]; mi.visible = k > 0
 			if k > 0: mi.multimesh.visible_instance_count = k; mi.multimesh.buffer = _buf[c][e]
-	_ombres.pose(); _suit_chapeaux(dt); _relance -= dt
+		if tour == 3: _nb[c][2] = 0
+	if tour == 3: _omb_v = _omb; _omb = PackedFloat32Array()
+	_ombres.colle(_omb_v); _ombres.pose(); _suit_chapeaux(dt); _relance -= dt
 	if _relance < 0.0: _relance = 1.4; _sorties(h)
 ## Ajoute une silhouette au tampon de l'image en cours. Sert aussi à l'armée.
-func dessine(corps: int, etage: int, p: Vector3, c: float, s: float, te: Color, an: int, ph: float) -> void:
+func dessine(corps: int, etage: int, p: Vector3, c: float, s: float, te: Color, an: int, ph: float, vite := 0.0) -> void:
 	var k: int = _nb[corps][etage]
-	if k >= PLACES_MM[etage] and etage < 2: etage += 1; k = _nb[corps][etage]
+	if k >= PLACES_MM[etage] and etage < 1: etage += 1; k = _nb[corps][etage]
 	if k >= PLACES_MM[etage]: return
 	_nb[corps][etage] = k + 1; var o := k * 20; var b: PackedFloat32Array = _buf[corps][etage]
-	b[o] = c; b[o + 1] = 0.0; b[o + 2] = s; b[o + 3] = p.x; b[o + 4] = 0.0; b[o + 5] = 1.0; b[o + 6] = 0.0; b[o + 7] = p.y; b[o + 8] = -s; b[o + 9] = 0.0; b[o + 10] = c; b[o + 11] = p.z; b[o + 12] = te.r; b[o + 13] = te.g; b[o + 14] = te.b; b[o + 15] = 1.0; b[o + 16] = an; b[o + 17] = ph; _buf[corps][etage] = b
+	b[o] = c; b[o + 1] = 0.0; b[o + 2] = s; b[o + 3] = p.x; b[o + 4] = 0.0; b[o + 5] = 1.0; b[o + 6] = 0.0; b[o + 7] = p.y; b[o + 8] = -s; b[o + 9] = 0.0; b[o + 10] = c; b[o + 11] = p.z; b[o + 12] = te.r; b[o + 13] = te.g; b[o + 14] = te.b; b[o + 15] = 1.0; b[o + 16] = an; b[o + 17] = ph; b[o + 18] = vite; b[o + 19] = _heure
 func _dessine_x(corps: int, x: Transform3D, te: Color, an: int, ph: float) -> void:
 	var k: int = _nb[corps][1]
 	if k >= PLACES_MM[1]: return
 	_nb[corps][1] = k + 1; var o := k * 20; var b: PackedFloat32Array = _buf[corps][1]
 	for r in 3: b[o + r * 4] = x.basis.x[r]; b[o + r * 4 + 1] = x.basis.y[r]; b[o + r * 4 + 2] = x.basis.z[r]; b[o + r * 4 + 3] = x.origin[r]
-	b[o + 12] = te.r; b[o + 13] = te.g; b[o + 14] = te.b; b[o + 15] = 1.0; b[o + 16] = an; b[o + 17] = ph; _buf[corps][1] = b
+	b[o + 12] = te.r; b[o + 13] = te.g; b[o + 14] = te.b; b[o + 15] = 1.0; b[o + 16] = an; b[o + 17] = ph; b[o + 18] = 0.0
 
 # --- Conduite
 func _avance(i: int, dt: float, h: Vector3, pres: bool) -> void:

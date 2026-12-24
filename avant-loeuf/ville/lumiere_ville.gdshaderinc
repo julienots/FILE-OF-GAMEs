@@ -27,11 +27,12 @@ float soleil_vu(vec3 p, vec3 n) {
 vec3 reverbere(vec3 p, vec3 n) {
 	if (nuit <= 0.01) return vec3(0.0);
 	vec2 u = sur_plan(p.xz + n.xz * 1.2); float l = texture(plan, u).b * (1.0 - texture(degats, u).g), h = p.y - 1.0;
-	return vec3(1.0, 0.60, 0.26) * l * 1.35 * nuit * exp(-max(h - 3.0, 0.0) * 0.17) * (0.55 + 0.45 * abs(n.y));
+	return vec3(1.0, 0.62, 0.29) * l * 1.9 * nuit * exp(-max(h - 2.5, 0.0) * 0.12) * (0.75 + 0.25 * abs(n.y));
 }
 vec3 lampes(vec3 p, vec3 n) {
 	vec3 r = vec3(0.0);
 	for (int i = 0; i < 4; i++) if (l_lampe[i].w > 0.0) { vec3 e = l_lampe[i].xyz - p; float d = length(e), k = max(1.0 - pow(d / l_lampe[i].w, 4.0), 0.0); r += l_lampe_c[i] * k * k * (0.25 + 0.75 * max(dot(n, e / max(d, 0.01)), 0.0)) / (1.0 + 12.0 * d * d / (l_lampe[i].w * l_lampe[i].w)); }
+	if (nuit > 0.0 && l_poule[0].w > 0.0) { vec3 e = l_poule[0].xyz - p; float d = length(e), q = l_poule[0].w * 7.0 + 3.0, k = max(1.0 - d / q, 0.0); r += vec3(0.60, 0.13, 0.05) * k * k * (0.35 + 0.65 * max(dot(n, e / max(d, 0.01)), 0.0)) * nuit; }       // braise de la poule sur ce qui l'entoure
 	return r;
 }
 vec3 ambiante(vec3 n) { return n.y > 0.0 ? mix(l_cote, l_haut * 0.65 + l_cote * 0.35, n.y) : mix(l_cote, l_bas, -n.y); }

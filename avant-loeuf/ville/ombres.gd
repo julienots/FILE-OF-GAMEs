@@ -39,22 +39,24 @@ func _process(dt: float) -> void:
 	if _bande >= 0:
 		_rect.position = Vector2(0, _bande * N / float(BANDES)); _rect.size = Vector2(N, N / float(BANDES)); _mat.set_shader_parameter("bande", Vector2(_bande, 1) / BANDES); _vue.render_target_update_mode = SubViewport.UPDATE_ONCE; _bande += 1
 		if _bande >= BANDES: _bande = -1
-	elif _sale_d: _sale_d = false; tex_degats.update(degats)
+	elif _sale_d and Engine.get_process_frames() % 6 == 0: _sale_d = false; tex_degats.update(degats)
 static func code(y: float) -> float: return sqrt(clampf((y + 12.0) / 230.0, 0, 1))
 ## Un bâtiment est tombé : sa hauteur devient celle d'un tas de gravats, le sol autour se couvre de poussière et les réverbères s'éteignent.
 func rase(p: PackedVector2Array, y: float) -> void:
+	# Ligne par ligne : étendue du contour (élargi de 1,6 m) dans la bande, puis remplissage d'un trait.
 	var r := Rect2(p[0], Vector2.ZERO)
 	for q in p: r = r.expand(q)
-	var f := N / 1200.0; var c := Color(code(y + 1.4), 0, 0)
-	for j in range(maxi(0, int((r.position.y + 600) * f) - 1), mini(N, int((r.end.y + 600) * f) + 2)):
-		for i in range(maxi(0, int((r.position.x + 600) * f) - 1), mini(N, int((r.end.x + 600) * f) + 2)):
-			var q := Vector2((i + .5) / f - 600, (j + .5) / f - 600)
-			if Geometry2D.is_point_in_polygon(q, p) or _bord(q, p) < 1.6: hauteurs.set_pixel(i, j, c)
+	var f := N / 1200.0; var c := Color(code(y + 1.4), 0, 0); var m := p.size()
+	for j in range(maxi(0, int((r.position.y + 598.4) * f)), mini(N, int((r.end.y + 601.6) * f) + 1)):
+		var z0 := (j + .5) / f - 601.6; var z1 := z0 + 3.2; var x0 := 1e9; var x1 := -1e9
+		for k in m:
+			var a := p[k]; var b := p[(k + 1) % m]
+			if maxf(a.y, b.y) < z0 or minf(a.y, b.y) > z1: continue
+			var d := b.y - a.y; var t0 := 0.0; var t1 := 1.0
+			if absf(d) > .01: t0 = clampf((z0 - a.y) / d, 0, 1); t1 = clampf((z1 - a.y) / d, 0, 1)
+			var u := lerpf(a.x, b.x, t0); var v := lerpf(a.x, b.x, t1); x0 = minf(x0, minf(u, v)); x1 = maxf(x1, maxf(u, v))
+		if x1 > x0: var i0 := clampi(int((x0 + 598.4) * f), 0, N - 1); hauteurs.fill_rect(Rect2i(i0, j, clampi(int((x1 + 601.6) * f) + 1, 1, N) - i0, 1), c)
 	_sale = true; _sale_h = true; tache(Vector3(r.get_center().x, 0, r.get_center().y), r.size.length() * .5 + 5.0, .9, .8)
-static func _bord(q: Vector2, p: PackedVector2Array) -> float:
-	var d := 1e9
-	for i in p.size(): d = minf(d, q.distance_to(Geometry2D.get_closest_point_to_segment(q, p[i], p[(i + 1) % p.size()])))
-	return d
 func tache(p: Vector3, r: float, gravats_: float, nuit_ := 0.0) -> void:
 	var f := 512 / 1200.0; var x := (p.x + 600) * f; var y := (p.z + 600) * f; var k := r * f + .5
 	for j in range(maxi(0, int(y - k)), mini(512, int(y + k) + 1)):

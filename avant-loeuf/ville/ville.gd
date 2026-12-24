@@ -46,7 +46,13 @@ var _h: PackedFloat32Array
 var _r: PackedByteArray
 var _tour := -1
 var _nuit := -1.0
-var _relis := 0.0
+var corps_fin: StaticBody3D
+var corps_gros: StaticBody3D
+var _gros := false
+var vue_o := Vector3.ZERO                          # oeil, axe et ouverture de l'image en cours : le tri des petites choses se fait dans un cône, sans interroger la caméra à chaque fois
+var vue_d := Vector3.FORWARD
+var vue_t := 1.0
+var vue_z := 1.0
 
 func _ready() -> void:
 	process_priority = 90
@@ -83,12 +89,32 @@ func _sol() -> void:
 			var m: ArrayMesh = load("res://matieres_ville/maillages/sol_%d%d.res" % [i, j]); var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat_sol; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 			var s := CollisionShape3D.new(); s.shape = m.create_trimesh_shape(); corps.add_child(s); n += 1
 			if n % 3 == 0: progres = .5 + .15 * n / 36.0; await _suite()
+	corps_gros = StaticBody3D.new(); corps_gros.name = "SolGros"; corps_gros.collision_layer = 0; corps_gros.collision_mask = 0; add_child(corps_gros); var sg := CollisionShape3D.new(); sg.shape = _grossier(); corps_gros.add_child(sg); corps_fin = corps
 	for p in PONTS:       # tabliers des ponts
 		for k in 6:
 			var a: Vector2 = p[0].lerp(p[1], k / 6.0); var b: Vector2 = p[0].lerp(p[1], (k + 1) / 6.0); var ha := hauteur(a.x, a.y); var hb := hauteur(b.x, b.y); var s := CollisionShape3D.new(); var f := BoxShape3D.new(); var l := a.distance_to(b); f.size = Vector3(p[2] * 2, 1.0, l + .1); s.shape = f
-			s.transform = Transform3D(Basis.looking_at(Vector3(b.x - a.x, hb - ha, b.y - a.y).normalized()), Vector3((a.x + b.x) / 2, (ha + hb) / 2 - .5, (a.y + b.y) / 2)); corps.add_child(s)
+			s.transform = Transform3D(Basis.looking_at(Vector3(b.x - a.x, hb - ha, b.y - a.y).normalized()), Vector3((a.x + b.x) / 2, (ha + hb) / 2 - .5, (a.y + b.y) / 2)); corps.add_child(s); corps_gros.add_child(s.duplicate())
 	var h := MeshInstance3D.new(); h.mesh = load("res://matieres_ville/maillages/horizon.res"); h.material_override = mat_sol; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(h)
 	mat_eau = matiere("eau_ville"); var e := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(5200, 260); q.subdivide_width = 40; e.mesh = q; e.position = Vector3(0, EAU, -5); e.material_override = mat_eau; e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(e)
+
+## Sol des géantes : mailles de 12 m (4 m au bord des quais). Une grosse capsule posée sur le sol fin toucherait des dizaines de triangles à chaque pas.
+func _grossier() -> ConcavePolygonShape3D:
+	var v := PackedVector3Array()
+	for j in 100:
+		for i in 100:
+			var x := -COTE + i * 12.0; var z := -COTE + j * 12.0; var eau := 0
+			for k in 16: if region(x + (k % 4) * 4.0, z + (k >> 2) * 4.0) == 9: eau += 1
+			var m := 3 if eau > 0 and eau < 16 else 1; var p := 12.0 / m
+			for b in m:
+				for a in m:
+					var q := [];
+					for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]: var u := x + (a + c.x) * p; var w := z + (b + c.y) * p; q.append(Vector3(u, LIT if region(u, w) == 9 else relief(u, w) + .08, w))
+					v.append_array([q[0], q[1], q[2], q[0], q[2], q[3]])
+	var f := ConcavePolygonShape3D.new(); f.backface_collision = true; f.set_faces(v); return f
+## Le sol fin sous 4 m, le grossier au-dessus ; l'écart (moins de 8 cm) ne se voit pas à cette taille.
+func _choisit_sol() -> void:
+	var g := taille > (3.8 if _gros else 4.1)
+	if g != _gros: _gros = g; corps_fin.collision_layer = 0 if g else 1; corps_gros.collision_layer = 1 if g else 0
 
 func relief(x: float, z: float) -> float:
 	var i := clampf((x + COTE) / 4.0, 0, 299.99); var j := clampf((z + COTE) / 4.0, 0, 299.99); var a := int(i); var b := int(j); var f := i - a; var g := j - b; var k := b * 301 + a
@@ -96,11 +122,12 @@ func relief(x: float, z: float) -> float:
 func region(x: float, z: float) -> int: return _r[clampi(int(z + COTE), 0, 1199) * 1200 + clampi(int(x + COTE), 0, 1199)]
 func sur_pont(x: float, z: float) -> float:
 	## Avancée 0..1 sur un pont, -1 ailleurs.
+	if z > 26.0 or z < -92.0: return -1.0
 	for p in PONTS: if absf(x - p[0].x) < p[2] and z < p[0].y and z > p[1].y: return (z - p[0].y) / (p[1].y - p[0].y)
 	return -1.0
 ## Hauteur du sol, tabliers des ponts et trottoirs compris ; dans la rivière, le fond.
 func hauteur(x: float, z: float) -> float:
-	var t := sur_pont(x, z)
+	var t := sur_pont(x, z) if z < 26.0 and z > -92.0 else -1.0
 	if t >= 0.0: return maxf(relief(x, z), 0.0) + 1.5 * sin(PI * t) * smoothstep(0.0, .12, minf(t, 1.0 - t)) + .02
 	var r := region(x, z); return LIT if r == 9 else relief(x, z) + NIVEAU[r]
 ## Matière sous les pieds : goudron, pave, trottoir, dalle, gravier, herbe, terre, ballast, pierre, eau, cour, gravats.
@@ -152,7 +179,9 @@ func _eclaire(force := false) -> void:
 	if ciel == null or (ciel.tour == _tour and not force): return
 	if ciel.tour != _tour: ciel.env.fog_density *= lerpf(.8, .42, smoothstep(2.0, 50.0, taille))       # de haut, la brume laisse voir les toits
 	_tour = ciel.tour; var l: Dictionary = ciel.lampe_ciel; var n: float = clampf(maxf((ciel.heure - 19.6) / 1.2, (6.1 - ciel.heure) / .8), 0.0, 1.0)
-	for m in mats: m.set_shader_parameter("l_dir", l["dir"]); m.set_shader_parameter("l_dir_c", l["direct"]); m.set_shader_parameter("l_haut", l["haut"]); m.set_shader_parameter("l_cote", l["cote"]); m.set_shader_parameter("l_bas", l["bas"]); m.set_shader_parameter("nuit", n)
+	# La nuit, la lune du jeu est très bleue : sur le zinc et la pierre on la veut grise et moins forte ; les murs à contre-jour gardent la lueur de la ville.
+	var di: Vector3 = l["direct"]; var g := di.dot(Vector3(.3, .5, .2)); di = di.lerp(Vector3(g * .80, g * .95, g * 1.18) * .58, n); var co: Vector3 = l["cote"]; co = co.lerp(Vector3(co.x * 1.25 + .040, co.y * 1.05 + .030, co.z * .82 + .022), n); var ba: Vector3 = l["bas"]; ba += Vector3(.050, .034, .018) * n; var ha: Vector3 = l["haut"]; var gh := ha.dot(Vector3(.3, .5, .2)); ha = ha.lerp(Vector3(gh * .78, gh * .95, gh * 1.25) * .75, n)
+	for m in mats: m.set_shader_parameter("l_dir", l["dir"]); m.set_shader_parameter("l_dir_c", di); m.set_shader_parameter("l_haut", ha); m.set_shader_parameter("l_cote", co); m.set_shader_parameter("l_bas", ba); m.set_shader_parameter("nuit", n)
 	ombres.soleil(l["dir"])
 	if absf(n - _nuit) > .001:
 		_nuit = n
@@ -160,7 +189,8 @@ func _eclaire(force := false) -> void:
 func _process(dt: float) -> void:
 	temps += dt
 	if not pret: return
-	_eclaire(); var cam := get_viewport().get_camera_3d(); var oeil := cam.global_position if cam else Vector3.ZERO
+	_eclaire(); var cam := get_viewport().get_camera_3d(); var oeil := cam.global_position if cam else Vector3.ZERO; _choisit_sol()
+	if cam: var ta := get_viewport().get_visible_rect().size; vue_o = oeil; vue_d = -cam.global_basis.z; vue_t = tan(deg_to_rad(cam.fov * .5)) * ta.x / maxf(ta.y, 1.0); vue_z = clampf(cam.fov / 60.0, .5, 1.5)
 	var bo: Array = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 	if is_instance_valid(cible): var c := cible.global_position; var f := -cible.global_basis.z.normalized(); var t := taille; bo = [_v4(c + Vector3.UP * t * .48, t * .30), _v4(c + Vector3.UP * t * .74 + f * t * .20, t * .15), _v4(c + Vector3.UP * t * .52 - f * t * .30, t * .20)]
 	var li := []; var i := lampes.size() - 1
