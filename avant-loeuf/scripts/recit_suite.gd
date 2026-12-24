@@ -159,7 +159,8 @@ func _etape_ville(d: Dictionary) -> void:
 			tombe[0] = false; tache = {}; cinema(true); Son.joue("chute_appareil", j.global_position, -4.0, .6); vue.secoue(1.0); await noir(1.0, .35); await attends(.9); await pense(["Ils ont applaudi. Pas longtemps.", "On ne tue pas ce qui a faim.", "Elle s’est relevée avant la poussière."].pick_random()); g.vie = 1.0; g.pts *= .92; var p: Vector3 = jeu.au_sol(jeu.lieu(d.ou)); j.place(p + Vector3.UP * (g._taille * .1 + .2), d.cap); vue.derriere(d.cap); vue.rend(); cinema(false); noir(0.0, .8); tache = {"ville": g}
 	jeu.chantier = null; hud.but = null; hud.objectif(""); tache = {}; hud.geante = false; j.taille(d.a / .45 / j.corps.ech); jeu.ville.taille = d.a
 func _rugit_plan(d := 3.4) -> void:
-	cinema(true); if j.en_vol: j.place(jeu.au_sol(j.global_position) + Vector3.UP * .1 * j.ech, j.cap)
+	cinema(true); if jeu.ville: jeu.ville.alerte(0)
+	if j.en_vol: j.place(jeu.au_sol(j.global_position) + Vector3.UP * .1 * j.ech, j.cap)
 	# Elle se tourne vers le côté le plus dégagé : aucun toit entre la caméra et sa tête.
 	var es := j.get_world_3d().direct_space_state; var mieux: float = j.cap; var n0 := -1
 	for i in 16:
@@ -293,8 +294,8 @@ func qui_etait_la() -> void:
 	if Etat.partie["bulle"] == "laissee": await dit("Bulle", "Je t’avais dit que je te garderais une place.")
 	create_tween().tween_method(v.oeil, 1.0, 0.0, 3.5).set_trans(Tween.TRANS_SINE); await attends(3.6); await pense("Il fait froid. Tu fais ce que font les poules.")
 	# Couver, pondre
-	a.pos = Vector3(0, 15.0, 0); a.b = Basis.IDENTITY; a.h = 34.0; a._pose(0.0); await noir(1.0, .8); a.mode = "couve"; a.set_process(false); j.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, -2.0, 0)); j.corps.etat = "couve"; j.corps.en_air = 0.0; j.corps.gueule = 0.0; var bat := [true]; (func(): while bat[0] and is_instance_valid(a) and a.is_inside_tree(): j.corps.anime(get_process_delta_time() * .6); await image()).call()
-	vue.plan(Vector3(48, 22, -62), Vector3(40, 18, -52), Vector3(0, 12, 0), 9.0, 46.0); Son.ambiance({"a_vide": .3, "coeur_lent": 1.0, "m_fin": .6}); noir(0.0, 1.6); await attends(1.0); cinema(false); vue.film = true; boutons(false); hud.bouton("action", "nid", "Couver"); var ok := [false]; hud.objectif("Couve"); jeu.action_tient("nid", "Couver", 5.0, func(): ok[0] = true); hud.pulse("action"); tache = {"tient": true}
+	a.pos = Vector3(0, 15.0, 0); a.b = Basis.IDENTITY; a.h = 34.0; a._pose(0.0); await noir(1.0, .8); a.mode = "couve"; a.set_process(false); j.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, 3.6, 0)); j.corps.etat = "couve"; j.corps.en_air = 0.0; j.corps.gueule = 0.0; var bat := [true]; (func(): while bat[0] and is_instance_valid(a) and a.is_inside_tree(): j.corps.anime(get_process_delta_time() * .6); await image()).call()
+	vue.plan(Vector3(46, 4, -58), Vector3(38, 5, -48), Vector3(0, 9, 0), 9.0, 46.0); Son.ambiance({"a_vide": .3, "coeur_lent": 1.0, "m_fin": .6}); noir(0.0, 1.6); await attends(1.0); cinema(false); vue.film = true; boutons(false); hud.bouton("action", "nid", "Couver"); var ok := [false]; hud.objectif("Couve"); jeu.action_tient("nid", "Couver", 5.0, func(): ok[0] = true); hud.pulse("action"); tache = {"tient": true}
 	while not ok[0]: await image(); var x: float = jeu.tenu / 5.0; v.naissance(x * .5); j.corps.mats[0].set_shader_parameter("braise", 1.0 - x)
 	tache = {}; jeu.contexte = {}; hud.objectif(""); boutons(false); cinema(true); vue.film = true; Son.joue("pond_univers", null, 4.0); vue.secoue(.6); create_tween().tween_method(v.naissance, .5, 1.0, 5.0); create_tween().tween_property(j, "global_position", Vector3(0, 34, 30), 4.0).set_trans(Tween.TRANS_SINE); vue.plan(Vector3(34, 14, -44), Vector3(9, 5, -20), v.oeuf, 8.0, 40.0); await attends(3.4); await pense("L’univers est encore tiède."); await pense("Quelqu’un devrait rester à côté."); bat[0] = false; await noir(1.0, 2.0)
 const GENERIQUE := [["Avant l’œuf", "Super Essence Studio"], ["Une idée du développeur", "Poule, mâchoire, renards, fermier, univers"], ["Et maintenant", "Il fait rouge. Il fait chaud."]]

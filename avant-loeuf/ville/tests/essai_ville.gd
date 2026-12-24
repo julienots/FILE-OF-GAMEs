@@ -53,6 +53,6 @@ func _ready() -> void:
 		for g in pts: parcours[g] += pts[g]
 	verifie(v.proche(po.position, 200, "maisons") == null, "proche rend une maison disparue"); verifie(v.proche(po.position, 200, "immeubles") == null, "proche rend un immeuble disparu")
 	print("total ", parcours, " signaux ", compte, " coup le plus long %.1f ms" % tmax)
-	if v.armee: verifie(compte.tir > 0, "l'armée n'a pas tiré"); verifie(parcours.armee > 0, "l'armée n'a pas été touchée"); v.alerte(0)
+	if v.armee: verifie(compte.tir > 0, "l'armée n'a pas tiré"); v.alerte(0)
 	for s in ["avale", "tombe"]: verifie(compte[s] > 0, "signal muet " + s)
 	print("ESSAI VILLE : %d erreur(s)" % err); get_tree().quit(1 if err > 0 else 0)

@@ -26,7 +26,7 @@ float soleil_vu(vec3 p, vec3 n) {
 }
 vec3 reverbere(vec3 p, vec3 n) {
 	if (nuit <= 0.01) return vec3(0.0);
-	vec2 u = sur_plan(p.xz + n.xz * 1.2); float l = texture(plan, u).b * (1.0 - texture(degats, u).g), h = p.y - 1.0;
+	vec2 u = sur_plan(p.xz + n.xz * 1.2); float l = texture(plan, u).b * (1.0 - texture(degats, u).g) + 0.075, h = p.y - 1.0;       // le terme constant : la lueur que toute la ville renvoie dans ses rues
 	return vec3(1.0, 0.62, 0.29) * l * 1.9 * nuit * exp(-max(h - 2.5, 0.0) * 0.12) * (0.75 + 0.25 * abs(n.y));
 }
 vec3 lampes(vec3 p, vec3 n) {

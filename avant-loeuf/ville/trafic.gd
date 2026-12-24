@@ -195,7 +195,7 @@ func mange(p: Vector3, r: float, force: float, bouche: Callable, c: Dictionary) 
 	c["voitures"] += q
 func _vole(i: int, dt: float) -> void:
 	var v: Array = _vols[i]; v[1] += dt / v[2]; var b: Vector3 = v[3].call() if (v[3] as Callable).is_valid() else v[0]
-	if v[1] >= 1.0: etat[i] = VIDE; _vols.erase(i); ville.avale.emit("voiture", b); return
+	if v[1] >= 1.0: etat[i] = VIDE; _vols.erase(i); ville.avale.emit("voitures", b); return
 	var x: Transform3D = ville.foule.courbe(v[0], b, v[1], 1.4, v[4], .7); x.basis = x.basis * Basis(Vector3.UP, cap[i]); _pose(genre[i], 0, x, _teinte[i], fposmod(v[1] * 4.0, 1.0), 0.0, _froisse[i], _nuit)
 func ecrase(p: Vector3, r: float, force: float, c: Dictionary) -> void:
 	for i in n:

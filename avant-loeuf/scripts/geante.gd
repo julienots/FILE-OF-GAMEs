@@ -54,7 +54,7 @@ func _gagne(d: Dictionary) -> float:
 func _foule(p: Vector3) -> void: _gagne(ville.ecrase(p, _taille * .30, force() * .9))
 func _bat() -> void: if j.en_vol or _taille > 3.0 and not j.is_on_floor(): ville.souffle(j.global_position, Vector3.DOWN, _taille * 1.6, force() * .5)
 func _touchee(f: float) -> void:
-	_calme = 0.0; vie -= f * .9; hud.touche_coup(.35 + f * 3.0); jeu.vue.secoue(clampf(.2 + f * 4.0, 0, 1)); jeu.fx.plumes(j.global_position + Vector3.UP * _taille * .5, Color(.12, .09, .09), _taille * .8); if Etat.reglages["vibre"]: Input.vibrate_handheld(40)
+	_calme = 0.0; vie -= f * 1.25; hud.touche_coup(.35 + f * 3.0); jeu.vue.secoue(clampf(.2 + f * 4.0, 0, 1)); jeu.fx.plumes(j.global_position + Vector3.UP * _taille * .5, Color(.12, .09, .09), _taille * .8); if Etat.reglages["vibre"]: Input.vibrate_handheld(40)
 	if vie <= 0.0 and not _fini: vie = .001; terrassee.emit()
 func _explose(p: Vector3, r: float) -> void: Son.joue("explosion", p, 2.0, clampf(1.3 - r * .02, .7, 1.2)); jeu.vue.secoue(clampf(r * 2.0 / maxf(4.0, p.distance_to(j.global_position)), 0, .9))
 func _tombe(p: Vector3, h: float) -> void: Son.joue("immeuble_tombe" if h > 12.0 else "mur_craque", p, clampf(-2.0 + h * .2, -2, 5)); jeu.vue.secoue(clampf(h * .8 / maxf(6.0, p.distance_to(j.global_position)), 0, .9)); if h > 7.0: Son.joue("gravats", p, 0.0)
@@ -65,7 +65,7 @@ func _avale(genre: String, p: Vector3) -> void:
 	match genre:
 		"gens": Son.joue(["cri_homme", "cri_femme"].pick_random(), p, -4.0, randf_range(.9, 1.15))
 		"voitures": Son.joue("voiture_froisse", p, 0.0); if randf() < .4: Son.joue("klaxon", p, -4.0)
-		"arbres": Son.joue("secoue", p, 0.0, .6)
+		"arbres", "objets": Son.joue("secoue", p, 0.0, .6)
 		_: Son.joue("mur_craque", p, 2.0)
 func _tir(d: Vector3, _v: Vector3, genre: String) -> void: Son.joue({"balle": "coup_feu", "rafale": "mitrailleuse", "obus": "char_tir", "missile": "missile_part"}.get(genre, "coup_feu"), d, -4.0)
 ## La proie montrée au joueur : la meilleure bouchée pour le chemin, pas la plus proche. Une géante ne court pas après les réverbères.

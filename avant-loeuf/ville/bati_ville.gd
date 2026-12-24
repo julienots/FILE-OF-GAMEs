@@ -128,7 +128,7 @@ func effondre(i: int, sens: float, c := {}) -> void:
 	corps[i] = null
 	if not c.is_empty(): c["immeubles" if immeuble[i] else "maisons"] += 1; c["volume"] += volume[i]
 	_ecrit(i, 0, Vector4(.001, sens, 1, 0)); _chutes.append({"i": i, "t": 0.0, "d": duree, "sens": sens, "p": 0})
-	ville.tombe.emit(centre[i], h); ville.avale.emit("immeuble" if immeuble[i] else "maison", centre[i] + Vector3.UP * h * .5)
+	ville.tombe.emit(centre[i], h); ville.avale.emit("immeubles" if immeuble[i] else "maisons", centre[i] + Vector3.UP * h * .5)
 	if ville.effets: ville.effets.effondrement(Vector3(centre[i].x, ville.hauteur(centre[i].x, centre[i].z), centre[i].z), contour[i], h, duree)
 	if ville.foule: ville.foule.evacue(i, centre[i], rayon[i])
 ## Quatre jambes à terre sur six : le haut part du côté où il n'est plus tenu.

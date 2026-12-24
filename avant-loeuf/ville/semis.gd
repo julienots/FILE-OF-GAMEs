@@ -140,7 +140,7 @@ func _anime(dt: float) -> void:
 		var b: Array = _bouge[i]; b[1] += dt / b[2]; var x: Transform3D; var g := genre[i]
 		if b[0] == VOLE:
 			var bo: Vector3 = b[4].call() if (b[4] as Callable).is_valid() else b[3].origin
-			if b[1] >= 1.0: _bouge.erase(i); etat[i] = PARTI; ville.avale.emit("arbre" if force_[g] > 1.45 else "objet", bo); continue
+			if b[1] >= 1.0: _bouge.erase(i); etat[i] = PARTI; ville.avale.emit("arbres" if force_[g] > 1.45 else "objets", bo); continue
 			x = ville.foule.courbe(b[3].origin, bo, b[1], _h[g] * .3, b[5], _h[g] * .15); x.basis = x.basis * b[3].basis
 			if _mm[g].size() == 3: x.basis = x.basis.scaled(Vector3.ONE * (1.0 - .6 * smoothstep(.3, 1.0, b[1])))
 		else:       # couché, puis avalé par la terre

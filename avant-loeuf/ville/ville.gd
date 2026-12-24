@@ -46,6 +46,7 @@ var _h: PackedFloat32Array
 var _r: PackedByteArray
 var _tour := -1
 var _nuit := -1.0
+var lueurs: Array[OmniLight3D] = []               # la nuit, la ville éclaire la poule : réverbères et vitrines par en dessous, feux et projecteurs. Le sol (calque 2) n'est pas concerné.
 var corps_fin: StaticBody3D
 var corps_gros: StaticBody3D
 var _gros := false
@@ -68,6 +69,7 @@ func _ready() -> void:
 		if ResourceLoader.exists("res://ville/%s.gd" % f[0]):
 			var n: Node3D = load("res://ville/%s.gd" % f[0]).new(); n.ville = self; set(f[0], n); add_child(n); await n.batit()
 		progres = f[1]; await _suite()
+	for k in 2: var o := OmniLight3D.new(); o.shadow_enabled = false; o.light_cull_mask = 1; o.light_specular = .8; o.visible = false; o.name = "Lueur%d" % k; add_child(o); lueurs.append(o)
 	qualite(niveau_q); ombres.tout(); _eclaire(true)
 	if effets: await effets.prechauffe()
 	progres = 1.0; pret = true; pret_a_jouer.emit()
@@ -86,7 +88,7 @@ func _sol() -> void:
 	mat_sol = matiere("sol_ville"); var corps := StaticBody3D.new(); corps.name = "Sol"; corps.collision_layer = 1; corps.collision_mask = 0; add_child(corps); var n := 0
 	for i in 6:
 		for j in 6:
-			var m: ArrayMesh = load("res://matieres_ville/maillages/sol_%d%d.res" % [i, j]); var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat_sol; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+			var m: ArrayMesh = load("res://matieres_ville/maillages/sol_%d%d.res" % [i, j]); var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat_sol; mi.layers = 2; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 			var s := CollisionShape3D.new(); s.shape = m.create_trimesh_shape(); corps.add_child(s); n += 1
 			if n % 3 == 0: progres = .5 + .15 * n / 36.0; await _suite()
 	corps_gros = StaticBody3D.new(); corps_gros.name = "SolGros"; corps_gros.collision_layer = 0; corps_gros.collision_mask = 0; add_child(corps_gros); var sg := CollisionShape3D.new(); sg.shape = _grossier(); corps_gros.add_child(sg); corps_fin = corps
@@ -94,10 +96,10 @@ func _sol() -> void:
 		for k in 6:
 			var a: Vector2 = p[0].lerp(p[1], k / 6.0); var b: Vector2 = p[0].lerp(p[1], (k + 1) / 6.0); var ha := hauteur(a.x, a.y); var hb := hauteur(b.x, b.y); var s := CollisionShape3D.new(); var f := BoxShape3D.new(); var l := a.distance_to(b); f.size = Vector3(p[2] * 2, 1.0, l + .1); s.shape = f
 			s.transform = Transform3D(Basis.looking_at(Vector3(b.x - a.x, hb - ha, b.y - a.y).normalized()), Vector3((a.x + b.x) / 2, (ha + hb) / 2 - .5, (a.y + b.y) / 2)); corps.add_child(s); corps_gros.add_child(s.duplicate())
-	var h := MeshInstance3D.new(); h.mesh = load("res://matieres_ville/maillages/horizon.res"); h.material_override = mat_sol; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(h)
+	var h := MeshInstance3D.new(); h.mesh = load("res://matieres_ville/maillages/horizon.res"); h.material_override = mat_sol; h.layers = 2; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(h)
 	var mo := matiere("objet")
 	for nom in ["ouvrages", "voies"]: var o := MeshInstance3D.new(); o.mesh = load("res://matieres_ville/maillages/obj_%s.res" % nom); o.material_override = mo; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o)
-	mat_eau = matiere("eau_ville"); var e := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(5200, 260); q.subdivide_width = 40; e.mesh = q; e.position = Vector3(0, EAU, -5); e.material_override = mat_eau; e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(e)
+	mat_eau = matiere("eau_ville"); var e := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(5200, 260); q.subdivide_width = 40; e.mesh = q; e.position = Vector3(0, EAU, -5); e.material_override = mat_eau; e.layers = 2; e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(e)
 
 ## Sol des géantes : mailles de 12 m (4 m au bord des quais). Une grosse capsule posée sur le sol fin toucherait des dizaines de triangles à chaque pas.
 func _grossier() -> ConcavePolygonShape3D:
@@ -182,7 +184,7 @@ func _eclaire(force := false) -> void:
 	if ciel.tour != _tour: ciel.env.fog_density *= lerpf(.8, .42, smoothstep(2.0, 50.0, taille))       # de haut, la brume laisse voir les toits
 	_tour = ciel.tour; var l: Dictionary = ciel.lampe_ciel; var n: float = clampf(maxf((ciel.heure - 19.6) / 1.2, (6.1 - ciel.heure) / .8), 0.0, 1.0)
 	# La nuit, la lune du jeu est très bleue : sur le zinc et la pierre on la veut grise et moins forte ; les murs à contre-jour gardent la lueur de la ville.
-	var di: Vector3 = l["direct"]; var g := di.dot(Vector3(.3, .5, .2)); di = di.lerp(Vector3(g * .80, g * .95, g * 1.18) * .58, n); var co: Vector3 = l["cote"]; co = co.lerp(Vector3(co.x * 1.25 + .040, co.y * 1.05 + .030, co.z * .82 + .022), n); var ba: Vector3 = l["bas"]; ba += Vector3(.050, .034, .018) * n; var ha: Vector3 = l["haut"]; var gh := ha.dot(Vector3(.3, .5, .2)); ha = ha.lerp(Vector3(gh * .78, gh * .95, gh * 1.25) * .75, n)
+	var di: Vector3 = l["direct"]; var g := di.dot(Vector3(.3, .5, .2)); di = di.lerp(Vector3(g * .80, g * .95, g * 1.18) * .58, n); var co: Vector3 = l["cote"]; co = co.lerp(Vector3(co.x * 1.25 + .075, co.y * 1.05 + .062, co.z * .82 + .052), n); var ba: Vector3 = l["bas"]; ba += Vector3(.050, .034, .018) * n; var ha: Vector3 = l["haut"]; var gh := ha.dot(Vector3(.3, .5, .2)); ha = ha.lerp(Vector3(gh * .78, gh * .95, gh * 1.25) * .75, n)
 	for m in mats: m.set_shader_parameter("l_dir", l["dir"]); m.set_shader_parameter("l_dir_c", di); m.set_shader_parameter("l_haut", ha); m.set_shader_parameter("l_cote", co); m.set_shader_parameter("l_bas", ba); m.set_shader_parameter("nuit", n)
 	ombres.soleil(l["dir"])
 	if absf(n - _nuit) > .001:
@@ -204,9 +206,22 @@ func _process(dt: float) -> void:
 	if effets: li.append_array(effets.feux(oeil))
 	if armee: li.append_array(armee.lueurs(oeil))
 	li.sort_custom(func(a, b): return a[0].distance_squared_to(oeil) - a[1] * a[1] * 4.0 < b[0].distance_squared_to(oeil) - b[1] * b[1] * 4.0)
+	_eclaire_poule(li, oeil)
 	var lp := []; var lc := []
 	for k in 4: lp.append(_v4(li[k][0], li[k][1]) if k < li.size() else Vector4.ZERO); lc.append(li[k][2] if k < li.size() else Vector3.ZERO)
 	for m in mats: m.set_shader_parameter("l_poule", bo); m.set_shader_parameter("l_lampe", lp); m.set_shader_parameter("l_lampe_c", lc)
+func _eclaire_poule(li: Array, oeil: Vector3) -> void:
+	var oui := _nuit > .05 and is_instance_valid(cible)
+	for o in lueurs: o.visible = oui
+	if not oui: return
+	var h := cible.global_position; var t := taille; var u := (oeil - h) * Vector3(1, 0, 1); u = u.normalized() if u.length() > .1 else Vector3.BACK; var c := Vector3(-u.z, 0, u.x)
+	lueurs[0].position = h + (u * .55 - c * .95) * t * 1.05 + Vector3.UP * t * .30; lueurs[0].omni_range = t * 3.0; lueurs[0].light_color = Color(1.0, .66, .36); lueurs[0].light_energy = 1.5 * _nuit
+	# L'autre côté : le feu, l'explosion ou le projecteur le plus fort, sinon la lune sur les toits
+	var co := Vector3(.34, .42, .55); var p := h + (c * 1.1 - u * .35) * t + Vector3.UP * t * 1.1; var m := .12
+	for q in li:
+		var k: float = (q[2] as Vector3).length() * maxf(0.0, 1.0 - h.distance_to(q[0]) / (q[1] + t * 1.5))
+		if k > m: m = k; co = q[2]; p = h + (q[0] - h).normalized() * t * 1.2 + Vector3.UP * t * .4
+	lueurs[1].position = lueurs[1].position.lerp(p, .35); lueurs[1].omni_range = t * 3.2; var f := maxf(co.x, maxf(co.y, co.z)); lueurs[1].light_color = Color(co.x / f, co.y / f, co.z / f); lueurs[1].light_energy = lerpf(lueurs[1].light_energy, clampf(f * 1.4, .3, 2.6) * _nuit, .4)
 static func _v4(p: Vector3, w: float) -> Vector4: return Vector4(p.x, p.y, p.z, w)
 
 func qualite(n: int) -> void:
