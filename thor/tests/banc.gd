@@ -33,7 +33,8 @@ func gestes() -> void:
 	e = j.creer("draugr", t.global_position + Vector3(0, 0, -1.4), "", false); await att(0.1); e.vie = 5.0; t.executer(e); await att(3.0); print("exécuté ", not is_instance_valid(e) or e.mort)
 func ennemis() -> void:
 	for g in Ennemi.T:
-		vider(); t.forme_net(1); t.vie = 9999; t.relever(Vector3(0, j.monde.h(0, 850), 850), PI); t.vie = 9999.0; var e := j.creer(g, t.global_position + Vector3(0, 0, -9), "", true); await att(9.0); var perdu := 9999.0 - t.vie; var et := e.etat if is_instance_valid(e) else -1; if is_instance_valid(e): e.degats(1e6, t.global_position, {})
+		vider(); t.forme_net(1); t.vie = 9999; t.relever(Vector3(0, j.monde.h(0, 850), 850), PI); t.vie = 9999.0; var e := j.creer(g, t.global_position + Vector3(0, 0, -9), "", true); var perdu := 0.0; for k in 36: t.vie = 9999.0; t.combat = maxf(t.combat, 1.0); await att(0.25); perdu += maxf(0.0, 9999.0 - t.vie)
+		var et := e.etat if is_instance_valid(e) else -1; if is_instance_valid(e): e.degats(1e6, t.global_position, {})
 		await att(2.0); print("%-12s a infligé %.0f en 9 s, état %d, mort=%s, reste %d" % [g, perdu, et, not is_instance_valid(e) or e.mort, j.ennemis.size()])
 func boss(g: String) -> void:
 	vider(); var id := ""; for q in j.pts: if j.pts[q].genre == "boss" and j.pts[q].boss == g: id = q

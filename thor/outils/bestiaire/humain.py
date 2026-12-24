@@ -128,7 +128,8 @@ def meche(P, r, plat=.45, k=3, vers=None):
     for i in range(n - 2):
         for j in range(k): a, b = i * k + j, i * k + (j + 1) % k; T += [(a, b, b + k), (a, b + k, a + k)]
     for j in range(k): T.append(((n - 2) * k + j, (n - 2) * k + (j + 1) % k, e))
-    return Mail(np.array(V), np.array(T))
+    V, T = np.array(V), np.array(T); x, y, z = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]; ax_ = P[np.clip(T.min(1) // k, 0, n - 1)] # peau tournée vers le dehors, quel que soit le sens de la courbe
+    return Mail(V, T if (np.cross(y - x, z - x) * (x - ax_)).sum() > 0 else T[:, ::-1].copy())
 def lisse_courbe(P, n):
     """Catmull-Rom centripète simplifié : n points le long d'une ligne de contrôle."""
     from scipy.interpolate import CubicSpline
@@ -212,3 +213,12 @@ def sculpter(c, V0, N, Wh, cote_=1., ventre=.040, muscle=1.):
     ang = np.arctan2(ax, z - .02); q = ((y - 1.10) + .085 * np.cos(ang) + .02) / .034; zr = sm(1.12, 1.18, y) * sm(1.47, 1.40, y) * sm(.012, .035, ax) * tronc * sm(3.0, 2.5, ang); rib = np.cos(q * 2 * np.pi); D += cote_ * zr * (.0062 * np.sign(rib) * np.abs(rib) ** .6 - .0035)
     D -= ventre * np.exp(-((y - 1.13) / .085) ** 2) * sm(.02, .09, z) * tronc * sm(.17, .05, ax); ver = np.exp(-(x / .012) ** 2) * (.5 + .5 * np.cos(y / .036 * 2 * np.pi)) * sm(0, -.04, z) * sm(1.0, 1.05, y) * sm(1.66, 1.6, y) * (tronc + w("cou")); D += .008 * cote_ * ver
     D += (fbm(V0, 26, 4, 2) - .5) * .010 + (fbm(V0, 90, 3, 5) - .5) * .003; tb, _ = abscisse(c, V0, BR); tj, _ = abscisse(c, V0, JA); D -= muscle * (.006 * (np.exp(-((tb - .5) / .22) ** 2) + np.exp(-((tb - 1.45) / .25) ** 2)) * w("bras_g", "bras_d", "avant_g", "avant_d") + .012 * (np.exp(-((tj - .5) / .28) ** 2) + np.exp(-((tj - 1.35) / .25) ** 2)) * w("cuisse_g", "cuisse_d", "tibia_g", "tibia_d")); D += np.sin(np.arctan2(z, ax) * 9 + y * 30) * .0016 * w("avant_g", "avant_d", "main_g", "main_d", "cou"); return D, zr * np.clip(rib, 0, 1), ver
+def moins(m, L):
+    """Soustrait les volumes fermés L du maillage fermé m."""
+    bpy = bpy_(); a = vers_bpy(m, "a"); bs = []
+    for i, x in enumerate(L): b = vers_bpy(x, "b%d" % i); bs.append(b); d = a.modifiers.new("b%d" % i, "BOOLEAN"); d.operation = "DIFFERENCE"; d.object = b; d.solver = "FLOAT" if "FLOAT" in [q.identifier for q in d.bl_rna.properties["solver"].enum_items] else "FAST"
+    o = de_bpy(a); [bpy.data.objects.remove(x, do_unlink=True) for x in [a] + bs]; return o
+def bille(c, R, n1=20, n2=28):
+    """Ellipsoïde fermé, centre c, demi-axes R."""
+    la, lo = np.meshgrid(np.linspace(0, 2 * np.pi, n2, endpoint=False), np.linspace(-np.pi / 2, np.pi / 2, n1)); d = np.stack([np.sin(la) * np.cos(lo), np.sin(lo), np.cos(la) * np.cos(lo)], -1).reshape(-1, 3)
+    T = [(j * n2 + i, j * n2 + (i + 1) % n2, (j + 1) * n2 + (i + 1) % n2) for j in range(n1 - 1) for i in range(n2)] + [(j * n2 + i, (j + 1) * n2 + (i + 1) % n2, (j + 1) * n2 + i) for j in range(n1 - 1) for i in range(n2)]; V, T = souder(d, np.array(T), 1e-6); T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]; return orienter(Mail(np.asarray(c, float) + V * np.asarray(R, float), T))

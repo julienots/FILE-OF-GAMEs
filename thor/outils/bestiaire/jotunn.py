@@ -61,6 +61,7 @@ oe = [pose((s * .046 * 1.02, .6185, .196), "tete") for s in (1, -1)]; glob = []
 for p in oe: a = np.linspace(0, 2 * np.pi, 7)[:-1]; r = .0085 * u; V = [p + [0, 0, r * .8]] + [p + [r * 1.25 * math.cos(q), r * .72 * math.sin(q), 0] for q in a]; glob.append(Mail(np.array(V), np.array([(0, 1 + i, 1 + (i + 1) % 6) for i in range(6)])))
 gl_ = []; Nh = hi.normales(); wm = lambda *n: W0[:, [ix[x] for x in n]].sum(1)
 def semer(sel, nb, L, r, d0, ec, k=5):
+    sel = sel & (np.linalg.norm(hi.V - (A["tete"] + Q["tete"]) / 2, axis=1) > .16 * u)
     c_ = np.nonzero(sel)[0]; pr = []
     for i in rng.permutation(c_):
         if len(pr) >= nb: break
@@ -68,8 +69,8 @@ def semer(sel, nb, L, r, d0, ec, k=5):
         if pr and np.min(np.linalg.norm(np.array(pr) - p, axis=1)) < ec * u: continue
         pr.append(p); lo = rng.uniform(*L) * u; gl_.append(((cristal if k == 6 else eclat)(p, norm(Nh[i] * .7 + np.array(d0) + rng.normal(size=3) * (.55 if k == 6 else .2)), lo, lo * rng.uniform(*r), k), W0[i]))
 o_ = P0m; semer((Nh[:, 1] < -.55) & (wm("avant_g", "avant_d", "bras_g", "bras_d") > .7), 16, (.05, .13), (.09, .13), (0, -1.6, 0), .035) # stalactites aux bras
-semer((Nh[:, 2] < -.2) & (Nh[:, 1] > -.1) & (wm("dos3", "dos2", "clav_g", "clav_d") > .6), 16 if not HR else 24, (.07, .17) if not HR else (.09, .30), (.16, .26), (0, .55, -.35), .06, 6) # échine hérissée
-if HR: semer((Nh[:, 1] > .35) & (wm("clav_g", "clav_d", "bras_g", "bras_d") > .5), 12, (.10, .26), (.18, .30), (0, .9, -.1), .07, 6)
+semer((Nh[:, 2] < -.2) & (Nh[:, 1] > -.1) & (wm("dos3", "dos2", "clav_g", "clav_d") > .6), 16 if not HR else 20, (.07, .17) if not HR else (.08, .22), (.14, .22), (0, .55, -.35), .06, 6) # échine hérissée
+if HR: semer((Nh[:, 1] > .35) & (wm("clav_g", "clav_d", "bras_g", "bras_d") > .5), 9, (.08, .20), (.14, .22), (0, .9, -.1), .07, 6)
 ajout = [("crocs", unir(crocs), None), ("barbe", unir(barbe), None), ("globes", unir(glob), None), ("eclats", unir([g for g, _ in gl_]), None)]
 arb = []
 if HR: # pins morts plantés sur les épaules et le crâne : ils disent l'échelle
