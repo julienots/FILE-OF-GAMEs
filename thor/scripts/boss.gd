@@ -211,4 +211,9 @@ func _bouger(dt: float) -> void:
 		return
 	if genre == "imitateur" and etat == ATTAQUE and act.get("m") == "tombe_" and global_position.y > mo.hp(global_position) + 15.0: velocity = Vector3.ZERO; return
 	super(dt); var d := global_position - arene; d.y = 0.0; if d.length() > ar - 3.0 and not mort: var q := arene + d.limit_length(ar - 3.0); global_position.x = q.x; global_position.z = q.z
-func _afficher(dt: float, l: float) -> void: super(dt, minf(l, 100.0)); if final_ and not mort: mod.param("fiss", 0.75 + 0.1 * sin(mo.temps * 9.0))
+var _rt := 0.0
+func _retenir(dt: float) -> void: # la gueule du serpent s'arrête sur Thor au lieu de le traverser et d'avaler la caméra
+	if genre != "serpent" or mort: return
+	var v := av(); var g: Transform3D = mod.sk.global_transform * mod.sk.get_bone_global_pose(mod.os("tete")); var z := g.basis.z; var bout := g.origin + z * 8.4 - mod.global_position; var th_ := th().global_position - global_position; var lat := absf(th_.dot(v.cross(Vector3.UP)))
+	var trop := maxf(0.0, bout.dot(v) - (th_.dot(v) - 1.2)) if lat < 14.0 and th_.dot(v) > 8.0 else 0.0; _rt = maxf(trop, lerpf(_rt, trop, 1.0 - exp(-dt * 5.0))) if trop < _rt else trop; mod.global_position = global_position - v * minf(_rt, 30.0)
+func _afficher(dt: float, l: float) -> void: super(dt, minf(l, 100.0)); _retenir(dt); if final_ and not mort: mod.param("fiss", 0.75 + 0.1 * sin(mo.temps * 9.0))

@@ -6,7 +6,7 @@ for s, sg in (("g", 1), ("d", -1)):
     dd = norm(o["main_" + s][2] - o["main_" + s][1]); pa = d["paumes"][s]; pa = norm(pa - dd * (pa @ dd)); cx = np.cross(dd, pa); mb.append(dict(type="bras", n="b" + s, os=[x + "_" + s for x in ("clav", "bras", "avant", "main", "doigtsa", "doigtsb", "pouce")], paume=pa, sol=.075, bout=2.0, doigts={"doigtsa_" + s: (cx, 60.), "doigtsb_" + s: (cx, 80.), "pouce_" + s: (norm(np.cross(pa, dd) * -.6 + cx * .4), 30.)}))
     a, t = A["pied_" + s], A["orteil_" + s]; mb.append(dict(type="ik", n="j" + s, os=[x + "_" + s for x in ("cuisse", "tibia", "pied", "orteil")], orteil=True, pole=(.75 * sg, 0, -.85), talon=(a[0], 0, a[2] - .05), pointe=(t[0], 0, t[2] + .03), vrille=False))
 P = dict(PARTAGE); P["nuq.x"] = {"cou0.x": .3, "cou1.x": .3, "cou2.x": .2, "tete.x": .2}; P["nuq.y"] = {"cou0.y": .3, "cou1.y": .3, "cou2.y": .2, "tete.y": .2}; P["nuq.z"] = {"cou0.z": .2, "cou1.z": .2, "cou2.z": .2, "tete.z": .4}; P["ouv"] = {"gueule_g.y": 1., "gueule_d.y": -1.}
-r = Rig(o, mb, P, [dict(os=["langue0", "langue1", "langue2"], raide=120, raide2=40, frein=6, gravite=3)], {"nuq": .03, "ouv": .02}, H); r.portant = False
+r = Rig(o, mb, P, [dict(os=["langue0", "langue1", "langue2"], raide=420, raide2=200, frein=16, gravite=1.2)], {"nuq": .03, "ouv": .02}, H); r.portant = False
 r.souffle = (("dos.x", 1.6, 2, 0.), ("nuq.y", 3., 1, .3), ("nuq.x", 2., 2, .15), ("ouv", 1.5, 3, .1), ("y", .010, 2, .4))
 def main(s, x, y, z, **k): n = "b" + s; sg = 1 if s == "g" else -1; return {n + ".ik": 1., n + ".x": x * sg, n + ".y": y, n + ".z": z, **{n + "." + a: b for a, b in k.items()}}
 Y0 = .70 - hy; FZ = A["pied_g"][2]

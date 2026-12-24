@@ -1,7 +1,7 @@
 {
  "taille": 30.0,
- "tris": 14597,
- "sommets": 16546,
+ "tris": 14450,
+ "sommets": 16384,
  "os": {
   "main_d": "main_d",
   "main_g": "main_g",

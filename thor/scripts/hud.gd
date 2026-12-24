@@ -110,10 +110,12 @@ func _editer(n: int, p: Vector2, bas: bool) -> void:
 			if p.x < taille().x * 0.5 - 110.0: Etat.r.pos = {}; placer()
 			elif p.x > taille().x * 0.5 + 110.0: edition = false; Etat.regler(); menu.revenir()
 			return
+		if _doigts.size() > 0: _doigts[n] = ""; return # second doigt, où qu'il soit : il règle la taille du bouton tenu
 		var b := _bouton(p); if b != "": _doigts[n] = b; _ed = b
-	else: _doigts.erase(n)
+	else:
+		var tenu: bool = _doigts.get(n, "") != ""; _doigts.erase(n); if tenu: _doigts.clear()
 func _editer_g(n: int, p: Vector2, r: Vector2) -> void:
-	if _doigts.size() >= 2 and _ed != "": var b: Array = (Etat.r.pos.get(_ed, B0[_ed]) as Array).duplicate(); b[2] = clampf(b[2] + (r.x - r.y) * 0.12, 26.0, 96.0); Etat.r.pos[_ed] = b; placer(); return
+	if _doigts.get(n, "?") == "" and _ed != "": var b: Array = (Etat.r.pos.get(_ed, B0[_ed]) as Array).duplicate(); b[2] = clampf(b[2] + (r.x - r.y) * 0.12, 26.0, 96.0); Etat.r.pos[_ed] = b; placer(); return
 	if not _doigts.has(n): return
 	var id: String = _doigts[n]; var s := taille(); var q: Vector3 = _pos[id]; var x := q.x + r.x; var y := q.y + r.y; var b := [0.0, 0.0, Etat.r.pos.get(id, B0[id])[2]]; b[0] = x - marge.x if x < s.x * 0.5 else minf(-1.0, x - s.x + marge.z - 14.0); b[1] = y - marge.y if y < s.y * 0.5 else minf(-1.0, y - s.y + marge.w - 10.0); Etat.r.pos[id] = b; placer(); var _p := p
 # --- messages ---
@@ -191,12 +193,12 @@ func _jeu(s: Vector2) -> void:
 	_jauge(Vector2(x, y), 330, 15, t.vie / Etat.vie_max(), _vr, Color(0.72, 0.13, 0.11)); _jauge(Vector2(x + 6, y + 25), 258, 9, t.foudre / Etat.foudre_max(), 0.0, fc.lerp(Color(0.3, 0.6, 1.0), 0.25)); _tx(texte_f, Vector2(x + 6, y + 58), "%s   ·   niveau %d" % [Etat.NOMS_F[t.forme], Etat.s.niv], 18, Color(fc.lerp(Color.WHITE, 0.62), 0.95))
 	if _od > 0.0 or j._combat < 0.0: var a := 1.0 if _od > 0.0 else 0.62; _tx(texte_f, Vector2(x + 6, y + 84), _obj, 19, Color(0.93, 0.92, 0.88, a))
 	if _cd > 0.0 and _con.size(): var cc := Color(0.65, 0.82, 1.0, clampf(_cd, 0, 1)); c.draw_multiline_string_outline(texte_f, Vector2(x + 6, y + 112), _con[1], HORIZONTAL_ALIGNMENT_LEFT, 430, 18, 2, 5, Color(0, 0, 0, cc.a * 0.6)); c.draw_multiline_string(texte_f, Vector2(x + 6, y + 112), _con[1], HORIZONTAL_ALIGNMENT_LEFT, 430, 18, 2, cc)
-	if not (_boss and is_instance_valid(_boss)): _boussole(s)
+	if not edition and not (_boss and is_instance_valid(_boss)): _boussole(s)
 	_ennemis(s)
 	if _boss and is_instance_valid(_boss): var w := minf(720.0, s.x * 0.5); var p := Vector2(s.x * 0.5 - w * 0.5, marge.y + 52); _tx(titre_f, Vector2(s.x * 0.5, p.y - 9), _boss.D.nom, 21, Color(0.94, 0.90, 0.84), HORIZONTAL_ALIGNMENT_CENTER); _jauge(p, w, 11, _boss.vie / _boss.vie_max, _bv, Color(0.78, 0.16, 0.12)); for k in range(1, int(_boss.D.ph)): var q := p.x + w * k / float(_boss.D.ph); c.draw_line(Vector2(q, p.y - 4), Vector2(q - 6, p.y + 15), Color(0, 0, 0, 0.8), 3.0)
 	for k in _toasts.size(): var q := _toasts[k]; var a := clampf(minf(q.v * 5.0, (3.6 - q.v) * 2.0), 0.0, 1.0); _tx(texte_f, Vector2(s.x * 0.5, s.y * 0.235 + k * 30), q.t, 21, Color(0.95, 0.93, 0.86, a), HORIZONTAL_ALIGNMENT_CENTER)
 	if not _msg.is_empty() and _chd <= 0.0: var a := clampf(minf(_msg.v * 2.5, (5.0 - _msg.v) * 1.6), 0.0, 1.0); _tx(titre_f, Vector2(s.x * 0.5, s.y * 0.355), _msg.a, 40, Color(1.0, 0.95, 0.85, a), HORIZONTAL_ALIGNMENT_CENTER); _filet(Vector2(s.x * 0.5, s.y * 0.38), 240, Color(fc, a)); _multi(texte_f, Vector2(s.x * 0.5, s.y * 0.425), _msg.b, 760, 21, Color(0.86, 0.87, 0.88, a))
-	if _ld > 0.0 and _chd <= 0.0 and _msg.is_empty(): _tx(titre_f, Vector2(s.x * 0.5, s.y * 0.21), _lieu, 30, Color(0.9, 0.9, 0.88, clampf(minf(_ld, (4.5 - _ld) * 1.5), 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
+	if _ld > 0.0 and not edition and _chd <= 0.0 and _msg.is_empty(): _tx(titre_f, Vector2(s.x * 0.5, s.y * 0.21), _lieu, 30, Color(0.9, 0.9, 0.88, clampf(minf(_ld, (4.5 - _ld) * 1.5), 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
 	if _sv > 0.0: _rune(Vector2(s.x - marge.z - 110, marge.y + 42), 13, 6, Color(0.7, 0.85, 1.0, minf(_sv, 1.0) * (0.6 + 0.4 * sin(_t * 6.0))), 2.0)
 	if Etat.r.fpsv: _tx(texte_f, Vector2(s.x * 0.5, s.y - 12), "%d i/s   %d dessins   %dk tri" % [roundi(fps_), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000], 15, Color(0.7, 0.9, 0.7, 0.8), HORIZONTAL_ALIGNMENT_CENTER)
 	_manette(s); if roue != "": _dessin_roue(s)
@@ -279,7 +281,7 @@ func _ennemis(s: Vector2) -> void:
 		if e.etat == Ennemi.ATTAQUE and (not vu or not Rect2(Vector2.ZERO, s).has_point(p)): var d := e.global_position - j.thor.global_position; var an := cam.lac - atan2(d.x, d.z) - PI * 0.5; c.draw_arc(s * 0.5, 190, an - 0.16, an + 0.16, 12, Color(1.0, 0.3, 0.2, 0.75), 5.0, true) # coup qui vient hors de l'image
 	if cam.cible and is_instance_valid(cam.cible) and not cam.is_position_behind(cam.cible.centre()): var p := cam.unproject_position(cam.cible.centre()); for k in 3: var a := _t * 0.8 + k * TAU / 3.0; c.draw_arc(p, 26, a, a + 1.1, 12, Color(j.thor.couleur(), 0.85), 2.5, true)
 func _dessin_edition(s: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.45)); for id in _pos: _btn(id, _pos[id], 1.0); _tx(texte_f, Vector2(_pos[id].x, _pos[id].y + _pos[id].z + 18), NOMB[id], 15, Color(0.85, 0.88, 0.92), HORIZONTAL_ALIGNMENT_CENTER)
+	c.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.45)); for id in _pos: _btn(id, _pos[id], 1.0); _tx(texte_f, Vector2(_pos[id].x, _pos[id].y + _pos[id].z + 18), NOMB[id] if id != "action" else "", 15, Color(0.85, 0.88, 0.92), HORIZONTAL_ALIGNMENT_CENTER)
 	_tx(texte_f, Vector2(s.x * 0.5, 96), "Glisse un bouton pour le déplacer. Garde un doigt dessus et glisse un second doigt pour l'agrandir.", 18, Color(0.85, 0.88, 0.92), HORIZONTAL_ALIGNMENT_CENTER); _tx(titre_f, Vector2(s.x * 0.5 - 220, 46), "Rétablir", 24, Color(0.9, 0.8, 0.65), HORIZONTAL_ALIGNMENT_CENTER); _tx(titre_f, Vector2(s.x * 0.5 + 220, 46), "Terminer", 24, Color(0.65, 0.85, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
 const GEN := ["THOR", "LE DERNIER TONNERRE", "", "Une histoire de", "Julien", "", "Conçu, écrit, modelé et programmé avec", "Claude", "", "Moteur", "Godot Engine", "", "Corps et peaux", "MakeHuman, domaine public", "Gestes captés", "Université Carnegie Mellon", "Voix de synthèse", "Supertonic 2", "Polices", "Cinzel, Inter", "", "", "Il a regardé.", "Merci d'avoir joué."]
 func _generique(s: Vector2) -> void: for k in GEN.size(): var y := s.y + 60.0 + k * 46.0 - _gen * 68.0; if y > -40.0 and y < s.y + 40.0: _tx(titre_f, Vector2(s.x * 0.5, y), GEN[k], 40 if k < 2 else 25, Color(0.92, 0.9, 0.85, clampf(minf(y, s.y - y) / 120.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER)

@@ -31,7 +31,7 @@ for i in rng.permutation(cand):
     if len(L) >= 74: break
     p = cp.V[i]
     if pris and np.min(np.linalg.norm(np.array(pris) - p, axis=1)) < .021: continue
-    pris.append(p); n = Nb[i]; lo = rng.uniform(.030, .055) * (1.25 if p[1] < .33 and p[2] > 0 else 1); d = norm(n * .22 + [0, -.30 if p[1] < .33 else -.02, -.9] + rng.normal(size=3) * .22); r = rng.uniform(.0070, .0115); L.append(meche([p - n * .004 - d * .010, p + d * lo * .5 + n * .0015, p + norm(d + [0, -.12, 0]) * lo - n * .003], [r * .8, r, 0], .38, 3, n))
+    pris.append(p); n = Nb[i]; lo = rng.uniform(.042, .078) * (1.25 if p[1] < .33 and p[2] > 0 else 1); d = norm(n * .22 + [0, -.30 if p[1] < .33 else -.02, -.9] + rng.normal(size=3) * .22); r = rng.uniform(.0042, .0072); L.append(meche([p - n * .004 - d * .010, p + d * lo * .5 + n * .0015, p + norm(d + [0, -.12, 0]) * lo - n * .003], [r * .8, r, 0], .38, 3, n))
 mech = unir(L)
 for m_ in (bas, hs, mech): m_.V = m_.V * K
 P = [("corps", bas, None), ("meches", mech, None)]; print({n: len(b) for n, b, _ in P}, sum(len(b) for _, b, _ in P))
@@ -40,7 +40,7 @@ t = assembler(P, S, gros, .02, .5); C_ = cuire(Mail(bas.V, bas.T, t.m.U[:len(bas
 pp = t.P; p = pp / K; n = t.N; c1 = t.est("corps"); me = t.est("meches"); x, y, z = p.T; lum = src @ np.array([.3, .59, .11], np.float32); sat = (src.max(1) - src.min(1)) / np.maximum(src.max(1), 1e-3); b1, b2, b3 = fbm(p, 7, 4, 1), fbm(p, 26, 4, 2), fbm(p, 110, 3, 3)
 # pelage : gris de cendre sale, trempé, presque noir sur l'échine
 bou = c1 * sm(.37, .40, z) * (y < .37) * sm(.30, .55, sat) * (src[:, 0] > src[:, 2] * 1.35); base = np.clip(lum / .30, .05, 1.9)
-t.pose(np.ones_like(x), "4b4641", .78); t.al *= (.25 + .85 * base * c1 + .45 * me)[:, None]; t.pose(sm(.40, .47, y + (b1 - .5) * .10) * sm(.40, .30, z) * .75, "121112", .6); t.pose(sm(.5, .7, b1) * .55, "28221d", .5); t.pose(sm(.24, .05, y) * .5, "191512", .55); t.pose(me * .55, "242220", .6); ff = fbm(p * [1, 1, .18], 190, 3, 8); t.al *= (.65 + .7 * ff)[:, None]; t.h += (ff - .5) * .004
+t.pose(np.ones_like(x), "4b4641", .78); t.al *= (.25 + .85 * base * c1 + .45 * me)[:, None]; t.pose(sm(.40, .47, y + (b1 - .5) * .10) * sm(.40, .30, z) * .75, "121112", .6); t.pose(sm(.5, .7, b1) * .55, "28221d", .5); t.pose(sm(.24, .05, y) * .5, "191512", .55); t.pose(me * .55, "2e2b27", .85); ff = fbm(p * [1, 1, .18], 190, 3, 8); t.al *= (.65 + .7 * ff)[:, None]; t.h += (ff - .5) * .004
 # gale : peau nue, rosâtre et grise, croûtes
 ga = c1 * gale(p) * sm(.455, .435, z + .05 * (y > .41)) * (1 - bou); ga = np.maximum(ga, c1 * sm(.41, .45, z) * sm(.35, .37, y) * .5); t.pose(ga * .92, "4d413d", .45); t.pose(ga * sm(.4, .65, b2) * .7, "2f2a29", .5); t.pose(ga * sm(.60, .70, fbm(p, 60, 4, 12)) * .9, "2a0e0b", .3, h=.0015); t.pose(ga * craquelures(p, 40, .08, 13, .6) * .6, "1d0f0e", .4, h=-.0012); t.h += ga * (fbm(p, 75, 4, 14) - .5) * .004; t.pose(ga * (cellules(p, 95, 5)[0] < .16) * .7, "8a6a55", .35, h=.0014)
 # flanc ouvert : côtes à nu
@@ -52,7 +52,7 @@ bv = c1 * sm(.40, .44, z) * sm(.34, .29, y) * sm(.45, .65, fbm(p * [1, .3, 1], 6
 Xa = np.stack([np.abs(x), y, z], 1); jau = c1 * sm(.35, .6, sat) * (src[:, 0] > src[:, 2] * 3.) * (np.linalg.norm(Xa - [.031, .425, .437], axis=1) < .03); oc = np.average(Xa, axis=0, weights=jau + 1e-9); print("oeil", oc.round(4), jau.sum()); do = np.linalg.norm(Xa - oc, axis=1)
 t.pose(c1 * sm(.021, .010, do) * .9, "0a0607", .3); ey = c1 * np.maximum(jau, sm(.0085, .0065, do)) * sm(.012, .009, do); t.pose(ey, "b9c2bd", .06); t.pose(ey * sm(.0022, .0012, do) * .6, "5f6a68", .06); t.yeux = ey * (.85 - .4 * sm(.003, .001, do)); t.pose(c1 * sm(.012, .009, do) * (1 - ey) * .8, "2c0a0a", .2)
 gr = c1 * sm(.022, .012, y) * sm(.45, .25, lum) * ((z > .245) | ((z < -.215) & (z > -.26))); t.pose(gr * .9, "0b0a09", .3)
-t.pose(sm(.65, .25, t.ao) * .8, "060505", .7); t.pose(sm(.10, .0, y) * .55, "100d0a", .4); cv = np.clip(t.courbure(2), -1, 1); t.pose(sm(.2, .7, cv) * .20 * (1 - pl), "6b625a"); t.pose(sm(.2, .7, -cv) * .4, "070606"); t.ru = np.clip(t.ru - .16 * sm(.5, .7, fbm(p, 6, 3, 25)), .06, .95)
+t.pose(sm(.65, .25, t.ao) * .8, "060505", .7); t.pose(sm(.10, .0, y) * .55, "100d0a", .4); cv = np.clip(t.courbure(2), -1, 1); t.pose(sm(.2, .7, cv) * .20 * (1 - pl), "6b625a"); t.pose(sm(.2, .7, -cv) * .4, "070606"); t.ru = np.clip(np.maximum(t.ru, me * .74) - .16 * (1 - me) * sm(.5, .7, fbm(p, 6, 3, 25)), .06, .95)
 t.fiss = np.clip(c1 * craquelures(p, 14, .05, 31, .5) * sm(.45, .6, b1) + pl * .6, 0, 1); t.runes = np.zeros_like(x); t.al *= .95; t.ecrire("varg", None, None, 1024, 512)
 # --- squelette
 o = Os(); J = lambda *q: np.array(q, float) * K; V = bas.V

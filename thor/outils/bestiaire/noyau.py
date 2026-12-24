@@ -6,7 +6,7 @@ from scipy import ndimage, sparse
 from scipy.spatial import cKDTree
 Image.MAX_IMAGE_PIXELS = None
 nb.set_num_threads(2)
-ICI = os.path.dirname(os.path.abspath(__file__)); THOR = os.path.dirname(os.path.dirname(ICI))
+ICI = os.path.dirname(os.path.abspath(__file__)); THOR = os.path.dirname(os.path.dirname(ICI)); SORTIE = os.environ.get("BETE_SORTIE", THOR) # atelier temporaire : le jeu ne voit jamais un état à moitié écrit
 TMP = os.environ.get("BETE_TMP", "/tmp/claude-0/s/447737256512/scratchpad/bete"); PBR = os.environ.get("ISKAR_NPM", "/opt/npm") + "/aframe-enviropacks/package/asset/"
 os.environ.setdefault("ISKAR_NPM", "/opt/npm")
 
@@ -264,7 +264,7 @@ class Toile:
         if s.nor is None: return g.astype(np.float32)
         b = norm(s.nor + 1e-6); o = np.stack([b[:, 0] + g[:, 0], b[:, 1] + g[:, 1], np.maximum(b[:, 2], .05) * g[:, 2]], -1); return norm(o).astype(np.float32)
     def ecrire(s, nom, Sc=None, Sn=None, So=None, Sm=None, dos=None):
-        d = dos or THOR + "/modeles/persos/"; os.makedirs(d, exist_ok=True); S = s.S
+        d = dos or SORTIE + "/modeles/persos/"; os.makedirs(d, exist_ok=True); S = s.S
         def im(a, T, f, **k):
             a = np.asarray(a, np.float32); z = np.zeros((S, S, 3), np.float32); z[s.C] = a; z = dilater(z, s.C); i = Image.fromarray((np.clip(z, 0, 1)[::-1] * 255 + .5).astype(np.uint8)); T = T or S
             if T != S: i = i.resize((T, T), Image.LANCZOS)

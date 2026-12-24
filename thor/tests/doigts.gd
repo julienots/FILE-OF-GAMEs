@@ -3,7 +3,7 @@ extends Node
 var m: Node; var j: Jeu; var ok := 0; var ko := 0
 func att(x: float) -> void: await get_tree().create_timer(x, true, false, true).timeout
 func T(n: int, p: Vector2, on: bool) -> void: var e := InputEventScreenTouch.new(); e.index = n; e.position = _ec(p); e.pressed = on; Input.parse_input_event(e)
-func G(n: int, p: Vector2, r: Vector2) -> void: var e := InputEventScreenDrag.new(); e.index = n; e.position = _ec(p); e.relative = r; Input.parse_input_event(e)
+func G(n: int, p: Vector2, r: Vector2) -> void: var e := InputEventScreenDrag.new(); e.index = n; e.position = _ec(p); e.relative = get_viewport().get_screen_transform().basis_xform(r); Input.parse_input_event(e)
 func _ec(p: Vector2) -> Vector2: return get_viewport().get_screen_transform() * p
 func v(n: String, c: bool, d = "") -> void:
 	if c: ok += 1
@@ -37,6 +37,10 @@ func _ready() -> void:
 	v("titre", j.titre and m.menu.page == "titre", m.menu.page); v("partie visible", not Etat.voir(2).is_empty()); m.continuer(2); await att(1.0)
 	while not j.pret or m._occ: await get_tree().process_frame
 	await att(0.5); v("reprise au même endroit", j.thor.global_position.distance_to(pos) < 40.0, [pos.round(), j.thor.global_position.round()]); v("forme et mode gardés", Etat.s.libre and int(Etat.s.formes) == 6, f)
+	h.placer(); h.edition = true; await att(0.1); var q0: Vector3 = h._pos["saut"]; T(0, b("saut"), true); await att(0.05); G(0, b("saut") + Vector2(-60, -40), Vector2(-60, -40)); await att(0.1); var q1: Vector3 = h._pos["saut"]; v("bouton déplacé au doigt", absf(q1.x - q0.x + 60.0) < 8.0 and absf(q1.y - q0.y + 40.0) < 8.0, [q0, q1])
+	T(1, s * 0.4, true); await att(0.05); for k in 5: G(1, s * 0.4 + Vector2(20 * k, 0), Vector2(20, 0)); await get_tree().process_frame
+	await att(0.1); var q2: Vector3 = h._pos["saut"]; v("bouton agrandi au second doigt", q2.z > q1.z + 6.0 and Vector2(q2.x, q2.y).distance_to(Vector2(q1.x, q1.y)) < 6.0, [q1, q2]); T(1, s * 0.4, false); T(0, b("saut"), false); await att(0.1)
+	Etat.regler(); T(0, Vector2(s.x * 0.5 - 220, 40), true); T(0, Vector2(s.x * 0.5 - 220, 40), false); await att(0.1); v("rétablir les places", Vector2(h._pos["saut"].x, h._pos["saut"].y).distance_to(Vector2(q0.x, q0.y)) < 2.0, h._pos["saut"]); T(0, Vector2(s.x * 0.5 + 220, 40), true); T(0, Vector2(s.x * 0.5 + 220, 40), false); await att(0.2); v("terminer l'édition", not h.edition, m.menu.page); m.menu.fermer(); await att(0.2)
 	m.menu.pause(); await att(0.3); v("pause", get_tree().paused or j.pause, m.menu.page)
 	for p in ["comp", "tenue", "forge", "combos", "aide", "reglages", "carte", "voyage", "pause"]: m.menu.ouvrir(p); await att(0.35); v("page " + p, m.menu.page == p, m.menu._z.size() if "_z" in m.menu else "")
 	m.menu.fermer(); await att(0.4); v("retour au jeu", not get_tree().paused, m.menu.page); print("RÉSULTAT ", ok, " réussis, ", ko, " ratés"); get_tree().quit()

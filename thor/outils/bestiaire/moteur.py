@@ -222,7 +222,7 @@ def boucles_bpy(m):
     bpy = bpy_(); ob = vers_bpy(m, "t", m.U); me = ob.data; me.calc_tangents(uvmap="uv"); n = len(me.loops); N = np.empty(n * 3, np.float32); T = np.empty(n * 3, np.float32); S = np.empty(n, np.float32); me.loops.foreach_get("normal", N); me.loops.foreach_get("tangent", T); me.loops.foreach_get("bitangent_sign", S); bpy.data.objects.remove(ob, do_unlink=True); return G(N.reshape(-1, 3)), G(T.reshape(-1, 3)), S
 def ecrire_glb(nom, m, W, rig, clips, fiche, mains, dos=None):
     """clips : nom -> dict(R images, boucle, impacts, pas, vitesse). m.U requis."""
-    d = dos or THOR; os.makedirs(d + "/modeles/persos", exist_ok=True); os.makedirs(d + "/data/persos", exist_ok=True); Nn, Tg, Sg = boucles_bpy(m); vi = m.T.ravel(); uv = m.U.reshape(-1, 2); k = np.concatenate([vi[:, None].astype(float), np.round(uv, 6), np.round(Nn, 2), np.round(Tg, 1), Sg[:, None]], 1); _, ix, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); I = inv.ravel(); j, w = quatre(W[vi[ix]]); buf = bytearray(); vw, ac = [], []
+    d = dos or SORTIE; os.makedirs(d + "/modeles/persos", exist_ok=True); os.makedirs(d + "/data/persos", exist_ok=True); Nn, Tg, Sg = boucles_bpy(m); vi = m.T.ravel(); uv = m.U.reshape(-1, 2); k = np.concatenate([vi[:, None].astype(float), np.round(uv, 6), np.round(Nn, 2), np.round(Tg, 1), Sg[:, None]], 1); _, ix, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); I = inv.ravel(); j, w = quatre(W[vi[ix]]); buf = bytearray(); vw, ac = [], []
     # ordre des sommets selon leur premier usage : meilleur cache
     o = np.full(len(ix), -1); seq = np.unique(I, return_index=True)[1].argsort(); o[seq] = np.arange(len(ix)); I = o[I]; ix = ix[seq]; j, w = j[seq], w[seq]
     def add(a, ct, ty, tg=None, mm=False):

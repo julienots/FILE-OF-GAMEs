@@ -9,7 +9,7 @@ func dt_() -> Vector3: return Vector3(-cos(lac), 0, sin(lac))
 func regard() -> Vector3: return Vector3(sin(lac) * cos(tan_), sin(tan_), cos(lac) * cos(tan_))
 func placer() -> void: _p = th.global_position + Vector3.UP * 1.75; _d = dist; suivre(0.001)
 func suivre(dt: float) -> void:
-	_t += dt; if film or th == null: _secouer(); return
+	_t += dt; if film or th == null: _montre(true); _secouer(); return
 	var v := th.velocity.length(); var vol: bool = th.etat == Thor.VOL; var but := th.global_position + Vector3.UP * (1.75 if not vol else 1.1)
 	if cible and (not is_instance_valid(cible) or cible.mort or cible.global_position.distance_to(th.global_position) > 90.0): cible = null
 	if cible:
@@ -18,7 +18,11 @@ func suivre(dt: float) -> void:
 	var gr: bool = Jeu.i.boss != null and Jeu.i.boss.grand and Jeu.i.boss.proche(but) < 26.0; _gb = lerpf(_gb, 2.4 if gr else 0.0, 1.0 - exp(-dt * 2.0)) # face à un grand, on recule
 	var vd := dist + recul + _gb + clampf(v - 9.0, 0.0, 60.0) * 0.035 + (cible.hauteur * 0.32 if cible else 0.0) + (1.0 if vol else 0.0); var r := regard(); var ep := dt_() * ((0.62 if not vol else 0.25) + _gb * 0.35); var o := _p + ep * smoothstep(0.8, 3.0, _d) + Vector3.UP * (0.12 + _gb * 0.22); var L := libre(o, -r, vd)
 	_d = lerpf(_d, L, 1.0 - exp(-dt * (22.0 if L < _d else 4.0))); global_position = o - r * _d; look_at(o + r * 20.0, Vector3.UP)
-	var f := 62.0 + clampf(v - 10.0, 0.0, 90.0) * 0.24 + pousse; _f = lerpf(_f, minf(f, 88.0), 1.0 - exp(-dt * 4.0)); fov = _f; pousse = lerpf(pousse, 0.0, 1.0 - exp(-dt * 5.0)); th.corps.visible = _d > 0.9; _secouer()
+	var f := 62.0 + clampf(v - 10.0, 0.0, 90.0) * 0.24 + pousse; _f = lerpf(_f, minf(f, 88.0), 1.0 - exp(-dt * 4.0)); fov = _f; pousse = lerpf(pousse, 0.0, 1.0 - exp(-dt * 5.0)); _montre(_d > 0.9); _secouer()
+func _montre(x: bool) -> void: # collée à son dos, la caméra ne garde ni cape ni marteau flottants
+	if th == null or th.corps == null: return
+	th.corps.visible = x; if th.cape: th.cape.visible = x
+	if th.mj: th.mj.visible = x or not th.mj.en_main()
 func libre(o: Vector3, d: Vector3, L: float) -> float:
 	var q := PhysicsRayQueryParameters3D.create(o, o + d * (L + 0.3), 2); q.hit_from_inside = false; var h := get_world_3d().direct_space_state.intersect_ray(q); if not h.is_empty(): L = minf(L, maxf(0.35, o.distance_to(h.position) - 0.3))
 	var m := Monde.i; var x := m.rayon(o + Vector3.UP * 0.05, d, L + 0.35, 0.45); return maxf(0.35, minf(L, x - 0.35))
