@@ -581,6 +581,8 @@ func _parle(dt: float) -> void:
 		var q: String = _dire[i][1]
 		_dire.remove_at(i)
 		if t_social > 0.0 or a.cache: continue
+		# on ne parle pas tous en même temps
+		if c.acteurs.reduce(func(n, x): return n + (0 if x.bulle.is_empty() else 1), 0) >= 2: continue
 		t_social = c.rng.randf_range(5.0, 11.0)
 		_dit(q)
 	if a.pv < a.pv_max * 0.28 and proches >= 2 and t_social <= 0.0 and ose(0.01):

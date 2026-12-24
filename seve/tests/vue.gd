@@ -9,6 +9,8 @@ func _ready() -> void:
 	seed(int(a[6]) if a.size() > 6 else 5)
 	var id := a[3]
 	Sauve.p.choix = id
+	Sauve.p.entraine = true
+	if OS.has_environment("LEGER"): Sauve.p.reglages.qualite = 0
 	var r := Menus.regle_rapide(id, a[1], a[2])
 	if a[1] == "final":
 		r = {"mode": "final", "arene": "chene", "objectif": 40, "duree": 300.0, "difficulte": 0.5, "equipes": [r.equipes[0]]}

@@ -37,6 +37,7 @@ func _ready() -> void:
 	Sauve.ecrit_courrier("", "La forêt s'est réveillée. Tes héros, tes graines et tes pétales sont là. On t'a laissé quatre cosses et un peu d'ambre.")
 	var m: Main = load("res://main.tscn").instantiate()
 	add_child(m)
+	m.menus.lance.disconnect(m.lancer)
 	while m.vitrine == null or m.voile.k > 0.0: await get_tree().process_frame
 	for s in a[1].split(","):
 		var q := s.split(":")

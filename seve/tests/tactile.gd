@@ -120,7 +120,7 @@ func _ready() -> void:
 	v("leçon finie, accueil", await attends(func(): return m.partie == null and m.menus.visible and m.menus.ecran == "accueil" and not m._occupe, 14))
 	await attends(func(): return m.voile.k <= 0.0)
 	await att(0.5)
-	for t in [["Héros", "fiche"], ["Aventure", "aventure"], ["Quêtes", "quetes"], ["Floraison", "modes"]]:
+	for t in [["Héros", "fiche"], ["Aventure", "aventure"], ["Quêtes", "quetes"], ["Floraison", "modes"], ["Boutique", "boutique"], ["Cosses", "cosses"], ["Habitués", "profil"]]:
 		var b := await appuie(t[0])
 		await att(0.45)
 		v("menu %s" % t[0], b and (m.menus.ecran == t[1] or m.menus.ecran == "heros"))
