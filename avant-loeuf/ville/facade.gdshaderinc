@@ -11,11 +11,11 @@ vec3 facade(vec2 uv, vec2 ta, vec3 o, float dist, vec2 dx, vec2 dy) {
 	// Patine : grandes nappes, coulures, pied sali par la rue
 	float sale = clamp(c0.w * (0.45 + 1.1 * g.g) + 0.10 * smoothstep(3.0, 0.0, rep.y - pied.y), 0.0, 1.0); a *= 0.84 + 0.24 * gg.b + 0.10 * (g.r - 0.5); a = mix(a, a * vec3(0.46, 0.42, 0.37), sale * 0.62);
 	vec3 lum = vec3(0.0);
-	if (!trav && abs(N.y) < 0.3 && c0.y < 6.0 && dist < 260.0) {      // pignon aveugle : conduits de fumée, enduit tombé, vieille réclame, lierre
+	if (!trav && abs(N.y) < 0.3 && c0.y > 0.5 && c0.y < 4.5 && dist < 260.0) {      // pignon aveugle : conduits de fumée, enduit tombé, vieille réclame, lierre
 		float x = dot(rep - pied.xyz, T), y = rep.y - pied.y, s = h1(vec2(c0.x, floor(N.x * 3.0 + 9.0))); float grand = smoothstep(5.0, 7.0, pied.w);
 		float xs = x + 0.35 * sin(y * 0.33 + s * 9.0); float co = floor(xs / 2.7); float cx = abs(fract(xs / 2.7) - 0.5) * 2.7; float con = step(0.45, h1(vec2(co, c0.x + 3.0))) * grand * smoothstep(2.0 + 5.0 * h1(vec2(co, c0.x)), 9.0, y);
 		a *= 1.0 - con * (0.42 * smoothstep(0.24, 0.10, cx) + 0.22 * smoothstep(0.10, 0.02, abs(cx - 0.26))); a = mix(a, a * vec3(0.40, 0.36, 0.33), con * smoothstep(0.6, 0.0, cx) * smoothstep(0.45, 0.75, g.r) * 0.8);
-		float tr = smoothstep(0.66, 0.69, gg.g * 0.55 + texture(bruit, vec2(x, y) * 0.11 + s).r * 0.45); a = mix(a, texture(mur_col, vec3(vec2(x, -y) / 1.6, 4.0)).rgb * 0.85, tr * grand); a *= 1.0 - 0.3 * tr * (1.0 - tr) * 4.0;
+		float tr = smoothstep(0.66, 0.69, gg.g * 0.55 + texture(bruit, vec2(x, y) * 0.11 + s).r * 0.45); if (c0.y < 2.5) { a = mix(a, texture(mur_col, vec3(vec2(x, -y) / 1.6, 4.0)).rgb * 0.85, tr * grand); a *= 1.0 - 0.3 * tr * (1.0 - tr) * 4.0; }
 		if (s > 0.62 && pied.w > 11.0) { vec2 e = vec2(x / 8.0 + 0.5, (y - pied.w * 0.52) / 1.9 + 0.5), bd = abs(e - 0.5) * vec2(8.0, 1.9); float cadre = max(bd.x - 4.6, bd.y - 1.5); if (cadre < 0.0) { float us = 0.35 + 0.65 * smoothstep(0.30, 0.62, texture(bruit, vec2(x, y) * 0.14).g); vec3 fo = mix(vec3(0.70, 0.62, 0.42), vec3(0.24, 0.36, 0.42), step(0.5, fract(s * 31.0))); if (cadre > -0.12) fo *= 0.5; a = mix(a, fo, 0.62 * us); if (e.x > 0.0 && e.x < 1.0 && e.y > 0.0 && e.y < 1.0) { vec3 t = texture(enseignes, vec2(e.x, (floor(fract(s * 57.0) * 15.99) + 1.0 - e.y) / 16.0)).rgb; a = mix(a, t, 0.68 * us); } } }
 		float li = texture(bruit, vec2(x * 0.09 + s * 5.0, y * 0.05)).b * 1.1 + 0.25 * g.r - y / (7.0 + 9.0 * s) - 0.30 * step(s, 0.55); if (li > 0.30) { vec4 f1 = texture(bruit, vec2(x, y) * 0.9), f2 = texture(bruit, vec2(x, y) * 2.3 + 0.4); a = vec3(0.10, 0.155, 0.055) * (0.45 + 1.1 * f2.r) * (0.7 + 0.6 * f1.g); pn += (f2.gb - 0.5) * 1.6; oc *= 0.7 + 0.3 * f1.r; }
 	}

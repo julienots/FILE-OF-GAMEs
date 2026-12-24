@@ -95,6 +95,8 @@ func _sol() -> void:
 			var a: Vector2 = p[0].lerp(p[1], k / 6.0); var b: Vector2 = p[0].lerp(p[1], (k + 1) / 6.0); var ha := hauteur(a.x, a.y); var hb := hauteur(b.x, b.y); var s := CollisionShape3D.new(); var f := BoxShape3D.new(); var l := a.distance_to(b); f.size = Vector3(p[2] * 2, 1.0, l + .1); s.shape = f
 			s.transform = Transform3D(Basis.looking_at(Vector3(b.x - a.x, hb - ha, b.y - a.y).normalized()), Vector3((a.x + b.x) / 2, (ha + hb) / 2 - .5, (a.y + b.y) / 2)); corps.add_child(s); corps_gros.add_child(s.duplicate())
 	var h := MeshInstance3D.new(); h.mesh = load("res://matieres_ville/maillages/horizon.res"); h.material_override = mat_sol; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(h)
+	var mo := matiere("objet")
+	for nom in ["ouvrages", "voies"]: var o := MeshInstance3D.new(); o.mesh = load("res://matieres_ville/maillages/obj_%s.res" % nom); o.material_override = mo; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o)
 	mat_eau = matiere("eau_ville"); var e := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(5200, 260); q.subdivide_width = 40; e.mesh = q; e.position = Vector3(0, EAU, -5); e.material_override = mat_eau; e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(e)
 
 ## Sol des géantes : mailles de 12 m (4 m au bord des quais). Une grosse capsule posée sur le sol fin toucherait des dizaines de triangles à chaque pas.

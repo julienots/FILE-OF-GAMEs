@@ -12,7 +12,7 @@ uniform sampler2D etat : filter_nearest, repeat_disable;       // 6 x n : (chute
 uniform float finesse = 1.0;                                    // 0 : pas d'intérieurs derrière les vitres
 global uniform float wet;
 varying vec3 wp; varying vec3 wn; varying vec3 teinte; varying float ao; varying vec3 rep;       // rep : position au repos
-varying flat vec4 c0; varying flat vec4 et; varying flat vec4 pied;
+varying flat vec4 c0; varying flat vec4 et; varying flat vec4 pied; varying flat vec4 mode;       // mode : rayon, 1 = charpente qui bascule d'un bloc, hauteur de l'assise au-dessus du sol
 #ifdef ABIME
 varying flat vec4 t0; varying flat vec4 t1; varying flat vec4 t2;
 #endif
@@ -23,9 +23,17 @@ void vertex() {
 #ifdef ABIME
 	t0 = texelFetch(etat, ivec2(1, i), 0); t1 = texelFetch(etat, ivec2(2, i), 0); t2 = texelFetch(etat, ivec2(3, i), 0);
 #endif
-	rep = VERTEX; wn = NORMAL; teinte = COLOR.rgb * 2.0; ao = COLOR.a;
+	mode = texelFetch(etat, ivec2(5, i), 0); rep = VERTEX; wn = NORMAL; teinte = COLOR.rgb * 2.0; ao = COLOR.a;
 	float h = VERTEX.y - pied.y;
-	if (et.x > 1.5) VERTEX.y = pied.y + min(h, 4.4);            // ruine : il reste le bas des murs, rogné au fragment
+	if (mode.y > 0.5) {                                         // jambes et fût de la grande tour : ça plie au pied, ça se couche de tout son long et ça s'écrase
+		if (et.x > 0.0) {
+			float t = min(et.x, 1.0), an = 1.5708 * pow(t, 2.4); vec3 s = vec3(cos(et.y), 0.0, sin(et.y)), k = VERTEX - pied.xyz; float av = dot(k, s), z = floor(h / 9.0), g = h1(vec2(z, c0.x)) - 0.5, a = an * (1.0 - 0.22 * clamp(h / pied.w, 0.0, 1.0) * (1.0 - t)); vec3 lat = k - s * av - vec3(0.0, k.y, 0.0);
+			float c = cos(a), si = sin(a), sol = pied.y - mode.z, y = pied.y - mode.z * smoothstep(0.45, 1.0, t) + h * c - av * si, x = av * c + h * si; float ec = smoothstep(0.93, 1.0, t);
+			y = max(y, sol + (y - sol) * 0.12 + 0.25); y = mix(y, sol + (y - sol) * (0.55 + 0.35 * g), ec); lat += vec3(-s.z, 0.0, s.x) * g * 2.6 * ec; VERTEX = vec3(pied.x, 0.0, pied.z) + s * x + lat + vec3(0.0, y, 0.0);
+			float ns = dot(wn, s); wn += s * (ns * c + wn.y * si - ns) + vec3(0.0, wn.y * c - ns * si - wn.y, 0.0);
+		}
+	}
+	else if (et.x > 1.5) VERTEX.y = pied.y + min(h, 4.4);            // ruine : il reste le bas des murs, rogné au fragment
 	else if (et.x > 0.0) {                                      // effondrement : les étages s'écrasent par le bas, l'ensemble penche et se disloque
 		float t = et.x, H = pied.w, d = H * t * t * 1.12, a = h - d; vec2 s = vec2(cos(et.y), sin(et.y));
 		vec3 m = floor(rep / vec3(3.7, 3.3, 3.7)); float g = h1(m.xz + m.y * 3.1), g2 = h1(m.zy + m.x * 1.7);

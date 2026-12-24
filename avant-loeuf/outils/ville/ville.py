@@ -56,11 +56,12 @@ ordre = sorted(range(len(P.ILOTS)), key=lambda i: (P.ILOTS[i].centroid.x + 20) *
 for k in ordre:
 	g = P.ILOTS[k]
 	if 1500 < g.area < 12000 and not g.intersects(P.riviere.buffer(4)): ilot_bati(k, g)
-Mo.modernes()
+Mo.modernes(); os.makedirs(BRUT, exist_ok=True)
 print("bâtiments", len(BAT), {z: sum(b["zone"] == z for b in BAT) for z in ("village", "faubourgs", "capitale", "tour")}, "%.0f s" % (time.time() - t0))
 os.makedirs(BRUT, exist_ok=True); info = {}; tot = [0, 0, 0]
 for f in os.listdir(BRUT):
 	if f.startswith("pate_"): os.remove(BRUT + "/" + f)
+Mo.ouvrages(BRUT)
 for n, ms in PATES.items():
 	x = np.array(ms[0].p); info[n] = {"min": [round(float(v), 1) for v in x.min(0)], "max": [round(float(v), 1) for v in x.max(0)]}
 	for i, m in enumerate(ms): t = m.ecrit("%s/pate_%s_%d.bin" % (BRUT, n, i)); tot[i] += t; info[n]["t%d" % i] = t

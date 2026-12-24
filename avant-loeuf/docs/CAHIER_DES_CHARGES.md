@@ -18,7 +18,7 @@ Toute la demande du développeur et le lore sont dans `FICHE.md`.
 | 7 | L'envol | Vol, village, ville, foule, armée. | La ville est vide |
 | 8 | La fin de tout | Terre, Lune, Soleil, étoiles. Puis l'œuf. | Retour au plan 1 |
 
-Livraison 0.1 : chapitres 1 à 4, puis promenade libre autour de la ferme. Les suivants s'ajoutent sans refaire la base.
+Livraison 0.1 : chapitres 1 à 4, puis promenade libre. Livraison 1.0 : tous les chapitres, de l’œuf à l’œuf (détail des étapes 17 à 32 dans SUITE.md).
 
 ## 3. Repère commun
 - Mètres, Y vers le haut, +X est, -Z nord. Les personnages regardent vers **-Z**.

@@ -3,7 +3,7 @@ extends Node
 func _ready() -> void:
 	load("res://scripts/main.gd").rapide = true; var main = load("res://main.tscn").instantiate(); add_child(main)
 	while main.jeu == null or not main.jeu.pret or main.etat != "titre": await get_tree().process_frame
-	var jeu = main.jeu; jeu.robot = true; Etat.nouvelle(); Etat.partie["etape"] = int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 23; Etat.partie["chapitre"] = 8; main._choix("continue")
+	var jeu = main.jeu; jeu.robot = true; Etat.nouvelle(); Etat.partie["etape"] = int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 23; Etat.partie["chapitre"] = 8; Etat.sauve(); main._choix("continue")
 	while jeu.chantier == null: await get_tree().process_frame
 	await get_tree().create_timer(2.0).timeout; Engine.max_fps = 30
 	await mesure("tout"); var l: Array = []

@@ -4,7 +4,7 @@ var jeu: Node3D
 func _ready() -> void:
 	load("res://scripts/main.gd").rapide = true; var main = load("res://main.tscn").instantiate(); add_child(main)
 	while main.jeu == null or not main.jeu.pret or main.etat != "titre": await get_tree().process_frame
-	jeu = main.jeu; jeu.robot = true; Etat.nouvelle(); Etat.partie["etape"] = int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 23; Etat.partie["chapitre"] = 8; main._choix("continue")
+	jeu = main.jeu; jeu.robot = true; Etat.nouvelle(); Etat.partie["etape"] = int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 23; Etat.partie["chapitre"] = 8; Etat.sauve(); main._choix("continue")
 	while jeu.chantier == null: await get_tree().process_frame
 	await get_tree().create_timer(1.0).timeout; var j = jeu.joueuse; j.set_physics_process(false); var sol: Node = jeu.ville.get_node("Sol")
 	print("ech %.1f ; formes du sol %d ; triangles %d" % [j.ech, sol.get_child_count(), sol.get_children().reduce(func(a, c): return a + (c.shape.get_faces().size() / 3 if c.shape is ConcavePolygonShape3D else 0), 0)])

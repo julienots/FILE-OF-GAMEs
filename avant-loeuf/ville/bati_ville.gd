@@ -37,6 +37,9 @@ var _gravats: Array[MultiMesh] = []
 var _gx: Array = []                             # tas posés : [centre, transformée, teinte]
 var _oeil := Vector3(1e9, 0, 0)
 var _attente: Array = []
+var tour_pieds := {}                            # les six jambes de la grande tour : numéro -> direction vers le dehors
+var tour_corps := -1
+var _balaie: Array = []                         # le fût qui se couche écrase ce qui est dessous : [départ, sens, longueur, avancée]
 
 func batit(avance: Callable) -> void:
 	name = "Bati"; var l: Array = ville.plan["batiments"]; n = l.size(); _tx.resize(n * 24); centre.resize(n); haut.resize(n); pv.resize(n); etat.resize(n); zone_de.resize(n); immeuble.resize(n); volume.resize(n); rayon.resize(n); _trous.resize(n); _coup.resize(n); pate_de.resize(n)
@@ -46,7 +49,10 @@ func batit(avance: Callable) -> void:
 		for k in b["p"]: q.append(Vector2(k[0], k[1])); r = maxf(r, Vector2(k[0] - c.x, k[1] - c.z).length())
 		if Geometry2D.is_polygon_clockwise(q): q.reverse()
 		contour.append(q); rayon[i] = r; _tot[b["zone"]] = _tot.get(b["zone"], 0.0) + volume[i]; pate_de[i] = noms.find(b["pate"])
-		_ecrit(i, 0, Vector4(0, 0, 0, 1)); _ecrit(i, 4, Vector4(c.x, c.y, c.z, haut[i])); _ecrit(i, 5, Vector4(r, 0, 0, 0))
+		_ecrit(i, 0, Vector4(0, 0, 0, 1)); _ecrit(i, 4, Vector4(c.x, c.y, c.z, haut[i])); _ecrit(i, 5, Vector4(r, 1.0 if b.has("tour") else 0.0, float(b.get("assise", 0.0)), 0))
+		if b.has("tour"):
+			if b["tour"] == "pied": tour_pieds[i] = float(b["sens"])
+			else: tour_corps = i
 		for x in range(int(floor((c.x - r) / CASE)), int(floor((c.x + r) / CASE)) + 1):
 			for z in range(int(floor((c.z - r) / CASE)), int(floor((c.z + r) / CASE)) + 1):
 				var k := Vector2i(x, z)
@@ -114,20 +120,42 @@ func _casse_vitres(i: int, x: float) -> void:
 	if _tx[o] < x: _tx[o] = x; _sale = true
 func effondre(i: int, sens: float, c := {}) -> void:
 	if etat[i] != DEBOUT: return
-	etat[i] = TOMBE; pv[i] = 0.0; _abime(i); var h := haut[i]; var z: String = ville.ZONES[zone_de[i]]; _rest[z] -= volume[i]
+	etat[i] = TOMBE; pv[i] = 0.0; _abime(i); var h := haut[i]; var duree := clampf(.9 + sqrt(h) * .46, 1.5, 6.0)
+	if i == tour_corps: duree = 7.5; _balaie.append([Vector3(centre[i].x, ville.hauteur(centre[i].x, centre[i].z), centre[i].z), Vector3(cos(sens), 0, sin(sens)), h * .92, 0.0, ville.temps + duree * .90])
+	elif tour_pieds.has(i): sens = tour_pieds[i] + randf_range(-.5, .5); duree = 3.2; _jambe_cede()
+	var z: String = ville.ZONES[zone_de[i]]; _rest[z] -= volume[i]
 	if is_instance_valid(corps[i]): corps[i].queue_free()
 	corps[i] = null
 	if not c.is_empty(): c["immeubles" if immeuble[i] else "maisons"] += 1; c["volume"] += volume[i]
-	_ecrit(i, 0, Vector4(.001, sens, 1, 0)); _chutes.append({"i": i, "t": 0.0, "d": clampf(.9 + sqrt(h) * .46, 1.5, 6.0), "sens": sens, "p": 0})
+	_ecrit(i, 0, Vector4(.001, sens, 1, 0)); _chutes.append({"i": i, "t": 0.0, "d": duree, "sens": sens, "p": 0})
 	ville.tombe.emit(centre[i], h); ville.avale.emit("immeuble" if immeuble[i] else "maison", centre[i] + Vector3.UP * h * .5)
-	if ville.effets: ville.effets.effondrement(centre[i], contour[i], h, clampf(.9 + sqrt(h) * .46, 1.5, 6.0))
+	if ville.effets: ville.effets.effondrement(Vector3(centre[i].x, ville.hauteur(centre[i].x, centre[i].z), centre[i].z), contour[i], h, duree)
 	if ville.foule: ville.foule.evacue(i, centre[i], rayon[i])
+## Quatre jambes à terre sur six : le haut part du côté où il n'est plus tenu.
+func _jambe_cede() -> void:
+	var v := Vector2.ZERO; var k := 0
+	for j: int in tour_pieds: if etat[j] != DEBOUT: k += 1; v += Vector2.from_angle(tour_pieds[j])
+	if k >= 4 and tour_corps >= 0: (func(): effondre(tour_corps, v.angle() if v.length() > .1 else randf() * TAU)).call_deferred()
 func _process(dt: float) -> void:
 	if _gravats.size() < 2: return
+	for q in range(_balaie.size() - 1, -1, -1):
+		var b: Array = _balaie[q]
+		if ville.temps < b[4]: continue
+		for z in 2:
+			b[3] += 7.0; var p: Vector3 = b[0] + b[1] * b[3]; p.y = ville.hauteur(p.x, p.z) + 4.0
+			if ville.effets: ville.effets.poussiere(p, 11.0, 7)
+			frappe(p, 9.0, 60.0, 1.0, {})
+			if ville.semis: ville.semis.ecrase(p, 10.0, 1e3, {})
+			ville.tombe.emit(p, 40.0)
+		if b[3] > b[2]: _balaie.remove_at(q)
 	var k := _chutes.size() - 1
 	while k >= 0:
 		var q: Dictionary = _chutes[k]; q.t += dt; var i: int = q.i; var t: float = q.t / q.d
-		if q.p == 0 and t > .55: q.p = 1; _pose_gravats(i); _oeil.x = 1e9; if ville.semis: ville.semis.ecrase(centre[i], rayon[i] + 2.0, 1e3, {})
+		if q.p == 0 and t > .55:
+			q.p = 1
+			if i != tour_corps: _pose_gravats(i)
+			_oeil.x = 1e9
+			if ville.semis: ville.semis.ecrase(centre[i], rayon[i] + 2.0, 1e3, {})
 		if t >= 1.0: _ecrit(i, 0, Vector4(2, q.sens, 1, 0)); etat[i] = RASE; _attente.append(i); _chutes.remove_at(k)
 		else: _ecrit(i, 0, Vector4(t, q.sens, 1, 0))
 		k -= 1
