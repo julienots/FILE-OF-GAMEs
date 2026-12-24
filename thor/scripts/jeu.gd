@@ -183,6 +183,7 @@ func sauver_ici() -> void:
 	if boss or titre: return
 	var p := thor.global_position; Etat.s.pos = [p.x, p.y, p.z]; Etat.s.vie = thor.vie; Etat.s.carte = monde.nom; if Etat.sauver(): hud.sauve()
 func _vaincu() -> void:
+	_tombe_et = ""
 	if boss: _echecs[boss.genre] = int(_echecs.get(boss.genre, 0)) + 1
 	Etat.s.morts += 1; Son.musique("mus_mort"); ralenti(0.25, 1.6); hud.defaite(); await get_tree().create_timer(3.4, true, false, true).timeout; if not is_inside_tree() or thor == null: return
 	reprendre()
@@ -319,11 +320,12 @@ func _parler() -> void:
 	while _file.size() and is_inside_tree(): var id := _file[0]; var d := Son.voix(id); hud.sous_titre(id, d); await get_tree().create_timer(d + 0.35).timeout; if _file.size(): _file.pop_front()
 
 # --- boss ---
+var _tombe_et := "" # étape du boss qui vient de tomber : il ne se relève pas pendant l'attente de sa scène
 func _seuils() -> void:
 	_tp -= 0.016; if _tp > 0.0: return
 	_tp = 0.4; _entrer_boss()
 func _entrer_boss() -> void:
-	if boss or film.actif or Etat.s.libre or thor.etat == Thor.MORT: return
+	if boss or film.actif or Etat.s.libre or thor.etat == Thor.MORT or _tombe_et == Etat.s.etape: return
 	for id in pts: var c: Dictionary = pts[id]; if c.genre == "boss" and "boss_" + c.boss == Etat.s.etape and thor.global_position.distance_to(_p(c)) < float(c.r) * 0.72: lancer_boss(id); return
 func _physics_process(_dt: float) -> void: if pret and not titre and monde.nom != "monde": _seuils()
 func lancer_boss(id: String) -> void:
@@ -353,7 +355,7 @@ func phase_boss(b: Boss, n: int) -> void:
 		["regard", 2]: replique("r09", 0.0); replique("t11", 0.0)
 		["regard", 3]: film.forme6()
 func _boss_mort() -> void:
-	var b := boss; boss = null; hud.boss(null); arene(false); for e in ennemis.duplicate(): if e.camp == "boss": e.effacer()
+	var b := boss; boss = null; _tombe_et = "boss_" + b.genre; hud.boss(null); arene(false); for e in ennemis.duplicate(): if e.camp == "boss": e.effacer()
 	ralenti(0.22, 2.2); thor.soigner(200.0); Etat.s.uru += 6; for q in _proj: q.n.queue_free()
 	_proj.clear(); if Etat.s.libre: hud.message("Tombé", b.D.nom); return
 	if b.genre == "regard" and film.actif: return # la scène en cours enchaîne elle-même sur l'épilogue

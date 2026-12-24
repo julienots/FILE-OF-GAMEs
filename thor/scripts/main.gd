@@ -27,5 +27,5 @@ func _lancer(pt := "") -> void:
 	_occ = true; get_tree().paused = false; menu.page = ""; menu.pile.clear(); _attente(true); await get_tree().process_frame; await get_tree().process_frame; await jeu.charger(str(Etat.s.carte)); if pt != "" and jeu.pts.has(pt): jeu.thor.relever(Jeu._p(jeu.pts[pt]) + Vector3(1.8, 0, 1.8)); jeu.thor.global_position.y = jeu.monde.hp(jeu.thor.global_position); jeu.cam.placer()
 	await _finir(); if Etat.s.etape == "reveil": jeu.film.intro()
 	elif not Etat.fait("vu_" + jeu.monde.nom) and jeu.monde.nom != "monde": Etat.noter("vu_" + jeu.monde.nom); if Etat.s.chap > 0: hud.titre_chapitre(Etat.s.chap)
-	if Etat.s.libre: hud.conseil("libre", "Tout est ouvert. Les autels voyagent entre les mondes, les grands ennemis attendent sur la boussole.")
+	if Etat.s.libre: hud.conseil("libre", "Tout est ouvert. Les autels font voyager, la boussole montre les grands ennemis.")
 func _changer(_carte: String, pt: String) -> void: hud.noir(0.0, 0.0); _lancer(pt)

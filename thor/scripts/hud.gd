@@ -190,7 +190,7 @@ func _jeu(s: Vector2) -> void:
 	var t := j.thor; var fc := t.couleur(); var x := marge.x + 18; var y := marge.y + 18
 	_jauge(Vector2(x, y), 330, 15, t.vie / Etat.vie_max(), _vr, Color(0.72, 0.13, 0.11)); _jauge(Vector2(x + 6, y + 25), 258, 9, t.foudre / Etat.foudre_max(), 0.0, fc.lerp(Color(0.3, 0.6, 1.0), 0.25)); _tx(texte_f, Vector2(x + 6, y + 58), "%s   ·   niveau %d" % [Etat.NOMS_F[t.forme], Etat.s.niv], 18, Color(fc.lerp(Color.WHITE, 0.62), 0.95))
 	if _od > 0.0 or j._combat < 0.0: var a := 1.0 if _od > 0.0 else 0.62; _tx(texte_f, Vector2(x + 6, y + 84), _obj, 19, Color(0.93, 0.92, 0.88, a))
-	if _cd > 0.0 and _con.size(): _tx(texte_f, Vector2(x + 6, y + 112), _con[1], 18, Color(0.65, 0.82, 1.0, clampf(_cd, 0, 1)))
+	if _cd > 0.0 and _con.size(): var cc := Color(0.65, 0.82, 1.0, clampf(_cd, 0, 1)); c.draw_multiline_string_outline(texte_f, Vector2(x + 6, y + 112), _con[1], HORIZONTAL_ALIGNMENT_LEFT, 430, 18, 2, 5, Color(0, 0, 0, cc.a * 0.6)); c.draw_multiline_string(texte_f, Vector2(x + 6, y + 112), _con[1], HORIZONTAL_ALIGNMENT_LEFT, 430, 18, 2, cc)
 	if not (_boss and is_instance_valid(_boss)): _boussole(s)
 	_ennemis(s)
 	if _boss and is_instance_valid(_boss): var w := minf(720.0, s.x * 0.5); var p := Vector2(s.x * 0.5 - w * 0.5, marge.y + 52); _tx(titre_f, Vector2(s.x * 0.5, p.y - 9), _boss.D.nom, 21, Color(0.94, 0.90, 0.84), HORIZONTAL_ALIGNMENT_CENTER); _jauge(p, w, 11, _boss.vie / _boss.vie_max, _bv, Color(0.78, 0.16, 0.12)); for k in range(1, int(_boss.D.ph)): var q := p.x + w * k / float(_boss.D.ph); c.draw_line(Vector2(q, p.y - 4), Vector2(q - 6, p.y + 15), Color(0, 0, 0, 0.8), 3.0)
