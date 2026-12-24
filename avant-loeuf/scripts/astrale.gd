@@ -21,7 +21,8 @@ var vitesse := 0.0
 var u := Vector3.UP; var cap := Vector3.FORWARD; var f := Vector3.FORWARD
 var _lac := 0.0; var _hv := 0.0; var _pas := 0.0; var _pique := 0.0; var _calme := 9.0; var _fini := false
 # vol
-var b := Basis.IDENTITY; var pos := Vector3.ZERO; var _vb := Basis.IDENTITY; var _roul := 0.0; var _tang := 0.0
+var b := Basis.IDENTITY; var pos := Vector3.ZERO; var _vb := Basis.IDENTITY; var cote := 0.0      # la caméra passe sur le flanc
+var _roul := 0.0; var _tang := 0.0
 var _sol: Callable
 
 func _ready() -> void:
@@ -85,4 +86,4 @@ func _pose(dt: float) -> void:
 func _cadre(dt: float) -> void:
 	vue.tenu = true; vue._gros = maxf(1.0, _hv * .9); vue.near = clampf(_hv * .03, .1, 6.0); var z: float = 1.0 + .5 * j.machoire
 	if mode == "globe": var t: float = -vue.tangage; var o := u * (100.0 + _hv * (.85 + 2.4 * sin(t) * z)) - f * _hv * 2.7 * cos(t) * z; var c := u * (100.0 + _hv * .62) + f * _hv * .7; vue.tenue = Transform3D(Basis.looking_at(c - o, u), o); vue.fov = lerpf(vue.fov, 60.0, 1.0 - exp(-3.0 * dt))
-	else: _vb = _vb.slerp(b, 1.0 - exp(-3.2 * dt)).orthonormalized() if dt < 1.0 else b; var c := pos + b.y * _hv * .25; var o := c + _vb.z * _hv * 3.1 * z + _vb.y * _hv * .85; vue.tenue = Transform3D(Basis.looking_at(c - _vb.z * _hv * 2.0 - o, _vb.y), o); vue.fov = lerpf(vue.fov, 58.0 + 10.0 * clampf(vitesse / (h * 3.0), 0, 1), 1.0 - exp(-3.0 * dt))
+	else: _vb = _vb.slerp(b, 1.0 - exp(-3.2 * dt)).orthonormalized() if dt < 1.0 else b; var vb := _vb * Basis(Vector3.UP, cote); var c := pos + b.y * _hv * .25; var o := c + vb.z * _hv * 3.1 * z + vb.y * _hv * .85; vue.tenue = Transform3D(Basis.looking_at(c - vb.z * _hv * 2.0 * cos(cote) - o, vb.y), o); vue.fov = lerpf(vue.fov, 58.0 + 10.0 * clampf(vitesse / (h * 3.0), 0, 1), 1.0 - exp(-3.0 * dt))

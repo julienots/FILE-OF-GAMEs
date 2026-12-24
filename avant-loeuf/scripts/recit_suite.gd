@@ -199,11 +199,11 @@ func la_coquille() -> void:
 	tache = {}; a.but = null; hud.objectif(""); jeu.chantier = null; await attends(.8); cinema(true); await noir(1.0, 1.0)
 func le_jaune() -> void:
 	var a := await _astral("terre", "vol", 40.0); _monstre(1.0, Color(1.0, .55, .45), 6.0); var t = jeu.cosmos; a.pos = Vector3(0, 118, 128); a.b = Basis.looking_at(Vector3(0, -.62, -1).normalized(), Vector3.UP); _entre(a); a.fige = true; hud.taille = 9e6; hud.croit = 0.0; cinema(true); t.ouvre(0.0); Son.ambiance({"a_orbite": .6, "m_terre": 1.0})
-	vue.plan(Vector3(-150, 60, 330), Vector3(-90, 110, 290), Vector3(0, 10, 0), 8.0, 48.0); noir(0.0, 1.2); await attends(1.4); Son.joue("coquille_ouvre", null, 5.0); vue.secoue(1.0); create_tween().tween_method(t.ouvre, 0.0, 1.0, 5.0).set_trans(Tween.TRANS_SINE); await attends(5.2); await pense("Dedans, il y a un jaune."); cinema(false); a._cadre(1.0); boutons(false); hud.bouton("action", "machoire", "Boire")
+	vue.plan(Vector3(-250, 30, 330), Vector3(-215, 70, 315), Vector3(0, 46, 36), 8.0, 46.0); noir(0.0, 1.2); await attends(1.4); Son.joue("coquille_ouvre", null, 5.0); vue.secoue(1.0); create_tween().tween_method(t.ouvre, 0.0, 1.0, 5.0).set_trans(Tween.TRANS_SINE); await attends(5.2); await pense("Dedans, il y a un jaune."); cinema(false); a._cadre(1.0); boutons(false); hud.bouton("action", "machoire", "Boire")
 	hud.croit = 0.0; j.bloquee = false; var w := create_tween(); w.tween_property(j, "machoire", .9, .8); var ok := [false]; hud.objectif("Garde le doigt appuyé et bois"); jeu.action_tient("machoire", "Boire", 6.0, func(): ok[0] = true); hud.pulse("action"); tache = {"tient": true}; var bu := 0.0; var son := 0.0
 	while not ok[0]:
 		await image(); var x: float = jeu.tenu / 6.0; son -= get_process_delta_time(); if x > bu: bu = x; if son < 0.0: son = 1.1; Son.joue("jaune_boit", null, 0.0)
-		t.boit(bu); hud.croit = bu; if jeu._tient: vue.secoue(.25); a.pos = a.pos.lerp(Vector3(0, 78, 84), .01)
+		t.boit(bu); hud.croit = bu; if jeu._tient: vue.secoue(.25); a.pos = a.pos.lerp(Vector3(0, 78, 84), 1.0 - exp(-.5 * get_process_delta_time())); a.cote = lerpf(a.cote, 1.05, 1.0 - exp(-.8 * get_process_delta_time()))
 	t.boit(1.0); tache = {}; jeu.contexte = {}; hud.objectif(""); boutons(false); create_tween().tween_property(j, "machoire", 0.0, .4); Son.joue("engloutit", null, 3.0, .5); vue.secoue(1.0); cinema(true); await attends(1.4); await pense("Il était encore tiède."); Son.joue("gloussement_geant", null, 0.0); await noir(1.0, 1.4)
 
 # ================================================================ 8. La fin de tout

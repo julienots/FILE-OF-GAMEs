@@ -26,7 +26,7 @@ var geante := false                   # jauges de la géante : croissance et vie
 var taille := 0.0; var croit := 0.0; var vie := 1.0; var _flash := 0.0
 var _choix: Array = []; var _choisi := -1; var _choix_a := 0.0
 const LORE := ["Les villes ne savent pas qu’elles sont comestibles.", "On se demande depuis toujours qui était là d’abord.", "La faim laisse tomber des miettes.", "Un œuf ne sait pas qu’il est un œuf.", "Quelque chose, là-haut, attend que ce soit mûr."]
-var _lore := 0
+var _lore := randi() % 5
 
 func _ready() -> void:
 	process_priority = 50
