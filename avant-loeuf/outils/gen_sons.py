@@ -697,6 +697,611 @@ def interface():
     p = petite(4); [p.note('glock', n, i*.045, 2, .30+.02*i, pan=-.7+i*.17, salle=.6) for i, n in enumerate(('A5', 'C#6', 'E6', 'A6', 'B6', 'C#7', 'E7', 'A7'))]; [p.note('verres', n, .05, 1.8, .36, att=.3, rel=1.4, salle=.7, pan=q) for n, q in (('E5', -.5), ('A5', .5))]; ecrit('splash_reflet_1', p.o[:, :int(4*SR)]+reverb(p.e, 2.2, 1., 8000, 'ui', 0.)[:, :int(4*SR)], -20)
 def add(a, b, g=1., h=1.): o = np.zeros(max(len(a), len(b))); o[:len(a)] += a/np.abs(a).max()*h; o[:len(b)] += b/np.abs(b).max()*g; return o
 
+# ================================================================ DEUXIÈME LOT : du fermier à l'œuf de l'univers
+def ecrit3(nom, x, cible=-18., **o): ecrit(nom, x, cible, 3.5 if x.shape[-1] < 2.5*SR else 2, **o)  # les longs fracas se passent d'un débit élevé
+def serie3(nom, l, cible, **o): [ecrit3('%s_%d' % (nom, i+1), x, cible, **o) for i, x in enumerate(l)]
+def piste(d): return np.zeros(int(d*SR))
+def clair(x, mini=-6.5):
+    """Un téléphone ne rend rien sous 200 Hz : on retient le grave jusqu'à ce que le médium pèse au moins « mini » dB du total."""
+    b = filt(x, None, 190, 2); m = x-b; k = (filt(m, 250, 5000)**2).sum(); eb, em = (b**2).sum(), (m**2).sum(); c = db(mini)**2; g = np.sqrt(max(.02, k/c-em)/(eb+1e-12)); return b*min(1, g)+m
+def norme(x): return x/(np.abs(x).max()+1e-9)
+def sature(x, k): return sale(norme(x), k)  # toujours ramené à 1 d'abord : sinon tout s'aplatit et le choc disparaît
+def brut(k, a, b, bas=30, haut=None, ton=1., net=0., bords=(.004, .05)):
+    """Un passage tel quel, sans porte ni resserrage : pour les matières continues."""
+    x = lit(k, a, b); x = filt(x, bas, haut, 2)
+    if net: x = debruite(x, net, .06)
+    return norme(fondu(tord(x, ton) if ton != 1 else x, *bords))
+def choc(k, t0, d, tau, ton=1., bas=28, haut=None, reste=.12):
+    """Détonation ou choc calé sur son attaque exacte. Les vieilles bandes sont tassées : on leur rend une chute (tau, plus un reste qui roule)."""
+    x = filt(lit(k, max(0, t0-.3), t0+d+.5), bas, haut, 2); e = env(x, 3); i = np.nonzero(e > e.max()*.35)[0][0]; x = tord(x[max(0, i-int(.004*SR)):], ton); x = x[:int(d/ton*SR)]; t = np.arange(len(x))/SR
+    return norme(fondu(x*(np.exp(-t/tau)*(1-reste)+reste*np.exp(-t/(tau*5))), .0015, min(1., d*.3)))
+def forme(x, *p):
+    """Enveloppe par points (temps, gain)."""
+    return x*np.interp(np.arange(x.shape[-1])/SR, [a for a, _ in p], [b for _, b in p])
+def masse(d, f0, f1, tau, chute=.06, k=2.4, r=None):
+    """Le poids d'un choc : une fréquence qui tombe, assez salie pour s'entendre sur un petit haut-parleur."""
+    t = T(d); f = f1+(f0-f1)*np.exp(-t/chute); s = np.sin(PI2*np.cumsum(f)/SR)*np.exp(-t/tau)*(1-np.exp(-t/.002)); s = sale(s*1.3, k)
+    if r is not None: s = s+filt(r.standard_normal(len(t)), 90, 420)*np.exp(-t/(tau*.5))*.5
+    return fondu(s, .0005, d*.3)
+def deja(nom):
+    """Reprend un son déjà fabriqué : les échos du premier chapitre viennent des mêmes fichiers."""
+    x, sr = sf.read(os.path.join(ICI, '..', 'son', nom+'.ogg'), always_2d=True); return norme(x.mean(1))
+def rue(x, d=2.4, m=.24, haut=2600, g=1.):
+    """Entre des façades : trois renvois nets, puis la queue de la ville."""
+    y = np.concatenate([x, np.zeros(int(.9*SR))]); e = filt(x, 160, 2200)
+    for t, a in ((.083, .20), (.19, .15), (.37, .12), (.71, .07)): pose(y, e, t*g, a)
+    return reverb(y, d, m, haut, 'rue').mean(0)
+def corps(x, clair=.16, d=.8, m=.22, g=2.2):
+    """Entendu du dedans de la poule : l'air manque, la chair porte. Résonances du coffre, aigus réduits à un fil par l'os."""
+    y = filt(x, 26, 640, 2); z = .55*y
+    for f, a in ((58, .6), (112, .8), (196, .8), (318, .9), (505, .85), (790, .5)): z = z+a*filt(y, f*.88, f*1.13, 1)
+    z = sale(z/(np.abs(z).max()+1e-9)*1.1, g)+clair*filt(x, 850, 4200)/(np.abs(x).max()+1e-9)
+    return reverb(z, d, m, 950, 'corps', bas=45)
+def os_craquent(r, d, n, ton=.8, w=None):
+    o = piste(d+.8); s = [('os_celeri', 2.2, 2.7), ('os_celeri', 6.3, 6.9), ('os_celeri', 9.7, 10.1), ('os_batons', 2.0, 2.4), ('os_batons', 4.95, 5.4), ('bois_branche', 1.1, 1.4), ('bois_branche', 4.8, 5.1), ('os_crac', 7.9, 8.6), ('os_cou', 0, .3)]
+    for k in range(n): t = d*k/n+r.uniform(0, d/n); pose(o, extrait(*s[r.integers(len(s))], 110, None, 1., ton*r.uniform(.75, 1.25)), t, r.uniform(.3, 1)*(np.interp(t/d, *w) if w else 1))
+    return o
+def pluie(o, sons, r, t0, etal, n, g=(.05, .5), ton=(.8, 1.4), d=.12):
+    """Débris qui s'espacent : des éclats tirés au sort, de plus en plus rares et faibles."""
+    for k in range(n):
+        x = sons[r.integers(len(sons))]; a = r.integers(max(1, len(x)-int(d*SR))); y = tord(x[a:a+int(d*SR*r.uniform(.4, 1))], r.uniform(*ton)); u = r.exponential(etal); pose(o, fondu(norme(y), .0008, .04), t0+u, r.uniform(*g)*np.exp(-u/etal/2.2))
+    return o
+def st(S, x, t, pan=0., g=1.):
+    a = (pan+1)*np.pi/4; return pose(S, np.array([x*np.cos(a), x*np.sin(a)])*1.41 if x.ndim == 1 else x, t, g)
+
+# ---------------------------------------------------------------- le fermier
+@recette
+def fermier():
+    e = extrait; l = []
+    for i, (a, b) in enumerate(((5.1, 5.9), (6.9, 7.75), (8.7, 9.65))):  # le verre fin éclate, le filament claque, les éclats retombent
+        r = H(('lampe', i)); o = piste(1.7); pose(o, e('ampoule', a, b, 260, None, 1.1, 1.05-.05*i), .0, 1.); pose(o, e('globe_verre', (1.2, 3.2, 1.2)[i], (1.95, 4.0, 1.95)[i], 500, None, 1.1, .93+.07*i), .018, .45); pose(o, masse(.12, 260, 120, .02), 0, .35)
+        pluie(o, [e('verre_petit', t, t+.4, 1500, None, 0) for t in (3.3, 11.2, 34.6)], r, .16, .24, 16, (.04, .3), (1., 1.7), .1); l.append(dehors(o, .8, .1, 5000))
+    serie3('lampe_casse', l, -16.5)
+    l = []
+    for i, v in enumerate((((2.1, 2.95, 0), (2.9, 3.4, .95), (3.45, 3.95, 1.45), (4.85, 5.35, 2.1)), ((5.35, 5.95, 0), (6.0, 6.7, .62), (6.8, 7.35, 1.45), (7.5, 8.2, 2.05)))):
+        o = piste(3.2); [pose(o, fondu(e('homme_peur', a, b, 220, 6500, 1.5, .97, seuil=None), .05, .12), t, .8) for a, b, t in v]; pose(o, fondu(e('homme_respire', 1.7+i*3.4, 2.6+i*3.4, 300, 6000, 1.4, seuil=None), .1, .2), 2.35, .35); l.append(serre(o, -40, .01, .15))
+    serie3('homme_souffle', l, -20)
+    l = []
+    for i in range(2):  # trois syllabes brouillées dont la dernière monte : on entend la question, jamais les mots
+        r = H(('appel', i)); x = filt(lit('homme_lit', 60+i*70, 110+i*70), 80, None); v = env(x, 25); s = np.percentile(v, 60); b = np.nonzero(np.diff((v > s*.8).astype(int)))[0]
+        y = [x[max(0, a-500):c+500] for a, c in zip(b[:-1], b[1:]) if v[(a+c)//2] > s*.8 and .12 < (c-a)/SR < .34]; y = [y[k] for k in r.permutation(len(y))[:4]]; o = piste(2.6); t = .02
+        for k, z in enumerate(y): z = norme(z); z = glisse(z, .92, .9) if k < 3 else glisse(etire(z, 1.7), .92, 1.32); pose(o, fondu(z, .015, .06), t, (.7, .8, .75, 1.)[k]); t += len(z)/SR*.86+(.1 if k == 1 and i else 0)
+        f, u, Z = stft(o, SR, nperseg=1024, noverlap=768); M = gaussian_filter(np.abs(Z), (2.4, 2.4)); y = istft(M*np.exp(1j*np.angle(Z)), SR, nperseg=1024, noverlap=768)[1]
+        l.append(serre(dehors(cloche(filt(y, 140, 1500, 2), 480, 4), 1.5, .22, 1600), -42, .005, .2))
+    serie3('homme_appel', l, -18.5)
+    o = piste(.9); pose(o, e('arme_charge', 14.65, 14.95, 250, None, 1.), .0, .45); pose(o, e('arme_vide', 1.5, 1.85, 180, None, 1.), .24, 1.); pose(o, masse(.08, 300, 160, .012), .24, .25); ecrit3('fusil_clic_1', dehors(o, .7, .1, 4000), -20)
+    o = piste(1.9); x = e('corps_terre', 4.6, 5.6, 45, 1500, 1.2, .82); pose(o, x, .0, 1.); pose(o, e('corps_sac', 9.3, 10.1, 40, 900, 1., .62), .03, .8); pose(o, masse(.5, 88, 44, .11), .035, .8); pose(o, e('corps_terre', 10.9, 11.7, 90, 1300, 1.2, .9), .42, .3); pose(o, fondu(e('paille', 12, 13.2, 300, 2200, 1., .8, seuil=None), .05, .7), .06, .16)
+    ecrit3('chute_corps_1', dehors(filt(o, None, 1100, 1), .8, .14, 900), -17)
+    o = piste(2.4); r = H('lt'); pose(o, e('plateau_tole', 3.45, 5.1, 220, 7000, 1.1, .92), 0, .8); pose(o, e('seau_2', 3.1, 4.0, 150, None, 1.2, 1.2), .0, .5); pose(o, e('globe_verre', 3.2, 4.0, 400, None, 1.1), .03, .7); pose(o, masse(.15, 210, 110, .03), 0, .5)
+    for t, g in ((.52, .4), (.83, .26), (1.06, .16), (1.2, .1)): pose(o, e('lanterne_2', 1.9+t, 2.2+t, 500, None, 1., 1.5, seuil=None), t, g); pose(o, modes(.3, [1240, 2150, 3380, 5020], [.09, .07, .05, .03], [1, 1, .6, .4], r), t, g*.5)
+    pose(o, fondu(brut('lance_flammes', .7, 2.2, 200, 3000, 1.3), .05, .7), .35, .16); ecrit3('lanterne_tombe_1', dehors(o, .9, .1, 5000), -17)
+    o = piste(2.); r = H('carreau'); pose(o, e('vitre_1', 4.45, 6.0, 200, None, 1.1), 0, 1.); pose(o, masse(.12, 240, 120, .02), 0, .4); pluie(o, [e('verre_petit', t, t+.5, 1200, None, 0) for t in (3.3, 19.7, 34.6, 43.4)], r, .3, .3, 14, (.04, .25), (.9, 1.5)); ecrit3('carreau_1', dehors(o, .8, .1, 5000), -16.5)
+    l = []
+    for i in range(2):  # la gerbe tape dans la plume comme dans un édredon ; deux plombs seulement repartent en sifflant
+        r = H(('plomb', i)); o = piste(1.5); s = e('corps_sac', 6.4+4.2*i, 7.2+4.2*i, 60, 1600, 1., .95); pose(o, s, .0, .7); pl = [e('aile_5', a, a+.3, 300, 7000, 1., seuil=None) for a in (7.8, 8.5, 5.05)]; tk = [e('corps_terre', a, a+.12, 200, 3000, 0, 1.6) for a in (4.65, 8.05, 10.95)]
+        for k in range(17): t = abs(r.normal(0, .045)); pose(o, fondu(tord(tk[k % 3], r.uniform(.9, 1.5)), .0006, .03), t, r.uniform(.15, .6)); pose(o, fane(tord(pl[k % 3], r.uniform(.8, 1.3)), .05), t, r.uniform(.05, .22))
+        pose(o, e('ricochet_1', (5.2, 8.2)[i], (6.2, 8.85)[i], 700, 6500, 1.4, (1.18, 1.05)[i]), .035, .38); pose(o, e('ricochet_1', (9.6, 1.8)[i], (10.5, 2.8)[i], 900, 6500, 1.4, 1.35), .11, .16); pose(o, brut('aile_6', .3, 1.2, 900, 8000, .8, 1.), .08, .14); l.append(dehors(o, 1.2, .12, 4500))
+    serie3('plomb', l, -16)
+
+# ---------------------------------------------------------------- le vol
+def battue(r, i, ampleur=1., t2=.52):
+    """Un battement : l'aile prend l'air, le jette vers le bas, revient en bruissant."""
+    o = piste(1.7); a = (4.95, 3.75, 8.45, 4.5, 7.0)[i % 5]; v = brut('air_coups_1', 11.4+i*.9, 12.6+i*.9, 70, 1500, .62); v = forme(v, (0, .0), (.16, .35), (.27, 1.), (.36, .55), (.62, .12), (1.2, 0)); pose(o, v, 0, .95)
+    c = tord(extrait('toile_claque', (2.05, 6.95, 11.55, 14.65, 28.45)[i % 5], (2.6, 7.4, 11.95, 15.15, 28.9)[i % 5], 45, 5000, 0, seuil=None), .5); k = np.argmax(env(c, 8))/SR; pose(o, c, .27-k, .75)
+    pose(o, tord(extrait('aile_5', a, a+.5, 90, 6500, 1.1, seuil=None), .58), .2, .6); s = masse(.7, 66*ampleur**-.3, 33*ampleur**-.3, .15, .09, 2.8); pose(o, s, .245, .8*ampleur); p = brut('drapeau', 8.6+i*3, 9.2+i*3, 250, 5000, .7); pose(o, forme(p, (0, .1), (.2, 1), (.8, 0)), t2, .3); return o
+@recette
+def vol():
+    e = extrait; l = [clair(fondu(serre(dehors(battue(H(('ga', i)), i, 1.15), 1.1, .1, 2600), -40, .002, .1), .015, .15), -6) for i in range(5)]; serie3('grande_aile', l, -15.5, serrage=6)
+    r = H('dec'); o = piste(4.2); pose(o, e('terre_lutte', 9.6, 10.6, 120, 5000, 1., .8, seuil=None), .0, .4); pose(o, e('corps_sac', 9.3, 10.0, 40, 1200, 1., .7), .16, .7)
+    for k, t in enumerate((.12, .62, 1.05, 1.44, 1.80)): pose(o, battue(r, k, 1.1-.05*k, .4), t, (1., .95, .85, .7, .55)[k])
+    g = brut('vent_rafale', 20, 24.5, 160, 3500); pose(o, forme(g, (0, 0), (.4, .1), (1.6, .8), (2.4, 1), (4.4, 0)), .1, .55); pose(o, e('terre_tombe', 6, 7.2, 500, None, 1., seuil=None), .3, .14); ecrit3('decolle_1', clair(dehors(o, 1.3, .12, 3000), -6), -14.5, serrage=6)
+    o1 = piste(1.3); pose(o1, tord(e('aile_4', .45, 1.3, 110, 7500, 1.2, .82, seuil=None), 1.05), 0, .7); [pose(o1, e('pas_terre', a, a+.4, 55, 5000, 1.2, .95), t, g) for a, t, g in ((.75, .36, .8), (1.45, .47, .6))]; pose(o1, e('terre_pelle', .05, .22, 250, 7000, 1., .8), .5, .35); pose(o1, e('paille', 5, 5.6, 500, 7000, 1., seuil=None), .4, .16)
+    r = H('att2'); o2 = piste(3.); pose(o2, battue(r, 1, 1.1), 0, .7); pose(o2, battue(r, 3, 1.1, .4), .42, .6); pose(o2, e('corps_terre', 8.0, 9.1, 40, 3500, 1.1, .62), .78, 1.); pose(o2, masse(.7, 80, 36, .16), .79, .9); pose(o2, e('corps_terre', 10.9, 11.8, 40, 3500, 1.1, .7), .98, .7); pose(o2, tord(e('terre_pelle', 1.28, 1.48, 150, 6000, 1.), .45), 1.02, .5); pluie(o2, [e('terre_tombe', a, a+.6, 400, None, 1., seuil=None) for a in (6, 9, 14)], r, .95, .35, 26, (.05, .28))
+    r = H('att3'); o3 = piste(6.); pose(o3, forme(brut('vent_rafale', 40, 42, 120, 3000), (0, .0), (.9, 1), (1.1, .2), (2, 0)), 0, .5); pose(o3, battue(r, 0, 1.3), .15, .8)
+    for t, g, k in ((.95, 1., .5), (1.32, .8, .56)): pose(o3, choc('explose_9', 3.0, 3, .3, .75, 28, 3500), t, .7*g); pose(o3, masse(1.3, 62, 27, .32, .09), t, 1.*g); pose(o3, e('pierre_lourde', .2, 1.0, 40, None, 1., k), t, .7*g); pose(o3, fane(e('corps_sac', 9.3, 9.85, 30, 1500, 1., .4), .3), t+.01, .7*g)
+    pose(o3, forme(brut('eboulis_leger', 8, 12, 300, None, .8), (0, .2), (.2, 1), (1.4, .4), (4.5, 0)), 1.0, .4); pose(o3, forme(brut('briques', 4.3, 7.6, 120, None, .7), (0, 1), (2., .5), (4.4, 0)), 1.3, .35); ecrit3('atterrit_1', dehors(o1, .8, .1), -18); ecrit3('atterrit_2', clair(dehors(o2, 1.2, .12, 3000)), -14.5, serrage=6); ecrit3('atterrit_3', clair(rue(o3, 2.6, .2)), -12.5, serrage=7)
+    l = []
+    for i, v in enumerate(((('oies_1', 164.5, 171.5, .9), ('oies_3', 10.2, 16.8, .5)), (('o_1856170', 6.2, 13.4, .8), ('oies_1', 176, 183, .35)), (('oies_1', 184, 191, .55), ('o_859329', 26.5, 33.6, .5), ('o_1856170', 14.9, 21.8, .7)))):
+        o = piste(7.6)
+        for k, a, b, g in v: x = debruite(filt(lit(k, a, b), 480, 6500, 3), 1.5, .08); pose(o, norme(x), .1, g)
+        w = np.interp(np.arange(len(o))/SR, [0, 1.4, 4, 7.4], [.12, .8, 1, 0]); l.append(dehors(fondu(o*w, .4, 1.5), 2.4, .2, 3200, 5))
+    serie3('oies', l, -20)
+    l = []
+    for i in range(2): o = piste(1.8); g = brut('vent_rafale', 60+i*20, 62+i*20, 120, 4500); pose(o, forme(g, (0, 0), (.28, 1), (.6, .35), (1.7, 0)), 0, .7); pose(o, e('drapeau', (16.55, 12.7)[i], (17.1, 13.2)[i], 90, 6000, 1.1, .74, seuil=None), .2, 1.); pose(o, e('drapeau', (6.7, 9.9)[i], (7.1, 10.8)[i], 120, 6000, 1.1, .85, seuil=None), .52, .5); pose(o, masse(.3, 90, 50, .06), .27, .4); l.append(clair(dehors(o, 1., .08), -5))
+    serie3('claque_vent', l, -17)
+
+# ---------------------------------------------------------------- la ville
+@recette
+def ville_gens():
+    e = extrait; l = []
+    F = (((('foule_panique_1', 19.0, 22.0), 1., 0), (('foule_reagit', 27, 32), .5, 0)), ((('foule_panique_1', 32.3, 37), 1., 0), (('foule_femmes', 5.5, 10), .25, .3)), ((('foule_panique_1', 57.0, 62.), .9, 0), (('foule_horreur', 2., 6.5), .6, .1)), ((('foule_panique_2', 1.7, 6.2), .7, 0), (('foule_panique_1', 48.3, 53.), .8, .2)))
+    for i, v in enumerate(F):
+        o = piste(5.6)
+        for (k, a, b), g, t in v: x = brut(k, a, b, 260, 3600, 1., 0, (.12, .9)); pose(o, x, t, g)
+        o = forme(o, (0, .5), (.35, 1), (2.8, .85), (5.2, 0)); l.append(rue(cloche(o, 2600, -5, .8), 3., .42, 2200))
+    serie3('foule_cri', l, -18)
+    cri = lambda k, a, b, ton=1., pb=3300: cloche(e(k, a, b, 200, pb, 1.2, ton, seuil=-30), 1500, -3, 1.)
+    serie3('cri_homme', [rue(cri('cri_h_1', .05, 3.45, .96), 2.2, .26), rue(cri('cri_h_3', 0, 1.75), 2.2, .26), rue(fondu(cri('hommes_crient', 6.0, 7.2, 1.03), .01, .15), 2.2, .3)], -18.5)
+    serie3('cri_femme', [rue(cri('cri_f_2', 14.85, 16.1), 2.4, .28), rue(cri('cri_f_1', 35.9, 39.3, .92), 2.4, .3), rue(cri('cri_f_2', 6.45, 8.2, .97), 2.4, .3)], -19)
+    k = lambda n, a, b, t=1.: e(n, a, b, 180, 5500, 1.2, t, seuil=-30); o = piste(2.); pose(o, k('klaxon_2', 2.15, 3.25), 0, 1.); o3 = piste(4.2); pose(o3, k('klaxon_3', 15.95, 19.75), 0, 1.)
+    serie3('klaxon', [rue(k('klaxon_1', 2.45, 3.75), 1.8, .16), rue(o, 1.8, .16), rue(o3, 1.8, .18)], -17.5)
+    l = []
+    for i in range(3):  # la caisse plie, les vitres sautent, la tôle gémit encore un peu
+        r = H(('auto', i)); o = piste(3.6); x = (('tole_1', .3, 3.4), ('tole_2', .3, 2.45), ('tole_5', 7.2, 10.6))[i]; pose(o, fondu(e(*x, 60, None, 0, (.92, .9, .85)[i], seuil=None), .002, .8), .0, 1.); pose(o, masse(.5, 110, 48, .11), .01, .7); pose(o, e('tole_6', (0., 2.2, 4.4)[i]+.3, (2., 4.1, 6.3)[i], 90, None, 0, .8, seuil=None)*.8, .06, .5)
+        g = glisse(brut('tole_crie', (8.2, 20.5, 33.0)[i], (9.8, 22.1, 34.6)[i], 300, 5000), .75, .42); pose(o, forme(g, (0, 0), (.3, 1), (1.6, .5), (3, 0)), .35, .28); pose(o, e('vitre_5', (1.4, 3.6, 5.8)[i], (3., 5.2, 7.4)[i], 900, None, 1.), .05, .35); pluie(o, [e('tuyaux', a, a+.8, 300, None, 1.) for a in (1.5, 6., 14.5)], r, .7, .45, 7, (.05, .25), (.8, 1.4), .3); l.append(rue(sature(o, 1.4), 1.8, .15))
+    serie3('voiture_froisse', l, -14, serrage=6)
+    l = []; V = ((('vitre_3', 8.05, 9.7), ('vitre_1', .7, 2.4)), (('vitre_4', .6, 3.6), ('vitre_2', 9.4, 11.7)), (('vitre_4', 7.1, 10.4), ('vitre_1', 4.5, 6.)), (('verre_grand', 5.4, 7.9), ('vitre_3', 12.55, 13.8)))
+    for i, v in enumerate(V):  # une façade entière : le coup, la nappe qui descend, l'averse sur le trottoir
+        r = H(('vit', i)); o = piste(4.6); pose(o, e(*v[0], 220, None, 1.), 0, 1.); pose(o, e(*v[1], 200, None, 1., .9), .09, .6); pose(o, masse(.2, 170, 80, .04), 0, .4); ec = [e('verre_petit', t, t+.7, 1000, None, 0) for t in (3.3, 6.4, 11.2, 19.7, 34.6, 48.3)]; pluie(o, ec, r, .45, .55, 46, (.04, .38), (.7, 1.5), .16); l.append(rue(o, 2., .15, 5000))
+    serie3('vitres', l, -15.5)
+@recette
+def ville_pierre():
+    e = extrait; l = []
+    for i in range(3):  # le mur parle avant de céder : la fissure court, puis un filet de gravats
+        r = H(('mur', i)); o = piste(3.); t = 0
+        for k in range(6+i): x = e(*(('beton', 13.1, 13.5), ('pierre_lourde', .2, .6), ('beton', 28., 28.4), ('bois_long', 21.2, 21.7), ('pierre_lourde', 6.7, 7.1))[(k+i) % 5], 110, None, 1., r.uniform(.6, 1.)); pose(o, fondu(x[:int(.35*SR)], .0008, .12), t, 1. if k == 0 else r.uniform(.3, .8)); t += r.uniform(.05, .3)
+        g = brut('glace_2', 1.2+i*1.6, 2.4+i*1.6, 200, None, .45); pose(o, forme(g, (0, .2), (.5, 1), (2.4, 0)), .1, .4); pose(o, forme(brut('porte_geante', 23.5+i*4, 25.5+i*4, 60, 2500, .55), (0, 0), (.6, 1), (2.8, 0)), 0, .45); pose(o, masse(.5, 90, 42, .1), .0, .6); pose(o, forme(brut('briques', 13.2, 14.9, 200, None, .9), (0, 0), (.4, 1), (1.8, 0)), .9, .3); l.append(rue(o, 1.8, .15))
+    serie3('mur_craque', l, -16)
+    l = []
+    for i in range(3): r = H(('grav', i)); o = piste(3.6); pose(o, fondu(brut(*(('briques', 4.3, 7.5), ('beton', 23.9, 27.1), ('briques', 13.2, 16.3))[i], 80, None, .85, .8), .01, 1.4), 0, 1.); pose(o, forme(brut('eboulis_leger', 6+i*7, 9.2+i*7, 400, None, .9), (0, .4), (.3, 1), (3.3, 0)), .05, .5); pluie(o, [e('beton', a, a+.6, 200, None, 1.) for a in (4.2, 11.1, 15.8)], r, .6, .7, 9, (.1, .45), (.9, 1.5), .2); l.append(rue(o, 1.6, .13, 3500))
+    serie3('gravats', l, -17)
+    S = ((60.7, 71.5, 8.6), (85.2, 97., 10.4), (150.4, 160.6, 9.4), (175., 185.6, 11.6)); l = []
+    for i, (a, b, D) in enumerate(S):
+        r = H(('imm', i)); o = piste(D+2.5); c = 2.3+.35*i  # c : l'instant où tout part
+        # Il tient encore : un étage lâche, les poutres et la ferraille geignent.
+        pose(o, e('beton', (13.1, 27.6, 8.7, 15.8)[i], (14.3, 28.6, 10.1, 16.8)[i], 45, None, 1., .55), 0, .55); pose(o, masse(.9, 74, 36, .2, r=r), 0, .5); pose(o, forme(glisse(brut('tole_grince', 2.4, 5.6, 120, 4000), .5, .3), (0, 0), (.8, 1), (c, .8), (c+1.2, 0)), .2, .34); pose(o, forme(brut('porte_geante', 24+i*5, 27+i*5, 40, 3000, .5), (0, .2), (c-.3, 1), (c+1.5, 0)), .15, .55)
+        pose(o, forme(brut('bois_long', 31.9, 35., 150, None, .6), (0, 0), (1.2, .7), (c, 1), (c+.8, 0)), .5, .3)
+        # Les étages s'empilent, de plus en plus vite.
+        t = c-.55; pas = .52; pl = [('pierre_lourde', .2, 1.), ('pierre_lourde', 4.5, 5.2), ('beton', 4.2, 5.4), ('beton', 7.3, 8.2), ('pierre_lourde', 6.7, 7.6), ('beton', 11.1, 11.9)]
+        for k in range(9): x = e(*pl[(k+i) % 6], 40, None, 1., r.uniform(.42, .56)); pose(o, x, t, .42+.05*k); pose(o, masse(.7, r.uniform(70, 88), 34, .13), t, .4+.04*k); t += pas; pas = max(.13, pas*.76)
+        # La chute : prise réelle d'immeuble, séisme dessous, souffle de poussière devant.
+        x = brut(*(('immeuble_1', a, b)), 40, None, .86, 0, (.25, 2.5)); pose(o, forme(x, (0, .3), (.9, 1), (3.5, 1), (len(x)/SR, .0)), c, 1.); q = brut('explose_1', .35, 11, 26, 900, .8); pose(o, forme(q, (0, 1), (2.5, .9), (5, .5), (D-c+1, 0)), c+.45, 1.05); q = brut('volcan_1', (2.15, 9.6, 16.5, 2.15)[i], (6.4, 14., 21., 6.4)[i], 60, 5000, .82); pose(o, fondu(q, .12, 1.5), c+.8, .5)
+        pose(o, forme(brut('seisme_1', 1, 12, 26, 500, .9), (0, 0), (c+1, 1), (D-2, .5), (D+.8, 0)), 0, .5); pose(o, fondu(e('vitre_4' if i % 2 else 'verre_grand', (0, .7, 1.2, 7.1)[i], (4.6, 5.7, 7.6, 12.)[i], 1300, None, 0, (.9, .8, .72, .85)[i], seuil=None), .3, 2), c+.25+.3*i, .22); pose(o, fondu(e('tole_6', i*1.6, i*1.6+6, 80, None, 0, .7, seuil=None), .3, 2.), c+1.1, .3); pose(o, forme(brut('eboulis_leger', 6+i*4, 18+i*4, 1500, None, .9), (0, 0), (.5, .5), (2.2, 1), (5, .6), (9, 0)), c, .42)
+        # Il ne reste que des gravats, un dernier bloc, du verre.
+        pose(o, forme(brut('eboulis_leger', 5.5+i*3, 13.+i*3, 250, None, .85), (0, 0), (2.4, .8), (4.6, .7), (8.5, 0)), c+1.2, .42); pose(o, e('pierre_lourde', 8.3, 9.2, 40, None, 1., .62), D-2.1, .36); pose(o, masse(.5, 75, 40, .1), D-2.1, .3); pluie(o, [e('beton', u, u+.7, 180, None, 1.) for u in (4.2, 17.8, 23.9)]+[e('verre_petit', 34.6, 35.2, 900, None, 0)], r, D-2.6, .9, 14, (.05, .22), (.8, 1.3), .25)
+        l.append(clair(rue(fondu(sature(o, 1.7), .002, 1.6), 3.2, .2, 2400), -6))
+    serie3('immeuble_tombe', l, -12, serrage=8)
+    # La cloche : deux volées justes, le joug casse, elle tombe en tournant, se fend sur le parvis et ne sonne plus que fêlée.
+    r = H('cloche'); o = piste(9.5); b = e('grosse_cloche_1', 59.2, 65.4, 90, 6500, 1.1, .74, seuil=None); b2 = e('grosse_cloche_1', 12.75, 18.5, 90, 6500, 1.1, .70, seuil=None); pose(o, fondu(b, .001, 1.), 0, .75); pose(o, b2[:int(2.6*SR)]*np.linspace(1, .5, int(2.6*SR)), 1.25, .7); pose(o, e('bois_branche', 1.1, 1.4, 70, None, 1., .5), 2.05, .7); pose(o, brut('tole_grince', .3, 1.7, 100, None, .7), 1.9, .3)
+    for t, g, u in ((2.55, .8, .73), (2.86, .55, .76), (3.4, .85, .69)): y = e('grosse_cloche_1', 24., 27., 90, 6500, 1.1, u, seuil=None); n = np.arange(len(y)); y = np.interp(n+np.sin(PI2*2.3*n/SR)*90*np.minimum(1, n/SR), n, y); pose(o, fondu(y, .001, .8), t, g)
+    t = 4.55; f = e('grosse_cloche_1', 48., 51.2, 60, 5000, 1.1, .6, seuil=None); f = sale(f*(1+.6*np.sign(np.sin(PI2*47*np.arange(len(f))/SR))*np.exp(-np.arange(len(f))/SR/.9)), 2.5); pose(o, fondu(f, .0005, 1.5), t, 1.); pose(o, choc('explose_2', .1, 3.2, .4, .7, 28, 3500), t, .8); pose(o, masse(1.2, 80, 34, .26), t, .9); pose(o, e('pierre_lourde', .2, 1., 40, None, 1., .5), t, .7); pose(o, fondu(f, .001, .8)[:int(1.4*SR)], t+.72, .4); pose(o, fondu(f, .001, .6)[:int(1.*SR)], t+1.15, .2); pose(o, forme(brut('briques', 4.3, 7.6, 90, None, .8), (0, 1), (1.5, .6), (4, 0)), t+.05, .45)
+    ecrit3('cloche_folle_1', rue(o, 3.4, .22, 2600), -14.5, serrage=6)
+    o = piste(4.6); x = debruite(filt(lit('train_3', 10.4, 13.9), 350, 5500, 3), 1.6, .06); pose(o, fondu(norme(x), .02, .4), 0, 1.); pose(o, forme(brut('train_1', 22, 26, 250, 4000), (0, .2), (1, .5), (4, 0)), 0, .16); ecrit3('train_siffle_1', rue(o, 3.4, .4, 2400), -19)
+    l = []
+    for i in range(4):  # la patte : le sol encaisse, l'asphalte éclate, les griffes se plantent, tout ce qui est debout tinte
+        r = H(('pas', i)); o = piste(3.6); pose(o, masse(1.5, 74, (29, 31, 27, 30)[i], .34, .07, 2.8, r), .004, 1.); pose(o, choc(*(('explose_9', 3.0), ('explose_2', .1), ('explose_4', 28.6), ('explose_9', 24.5))[i], 2.6, .3, (.72, .8, .66, .76)[i], 28, 3200, .1), 0, .9); pose(o, fane(e('corps_sac', (9.3, 7.7, 10.6, 6.4)[i], (9.3, 7.7, 10.6, 6.4)[i]+.55, 28, 1800, 1., .38), .3), 0, .6); pose(o, e('beton', (13.1, 4.2, 15.8, 28.)[i], (14.3, 5.4, 16.8, 28.9)[i], 80, None, 1., .66), .012, .6)
+        for k in range(3): pose(o, tord(e('terre_pelle', (.05, 1.28, 2.87)[k], (.22, 1.48, 3.02)[k], 200, 6000, 1.), .42), .05+.03*k, .24)
+        pose(o, forme(brut('eboulis_leger', 7+i*5, 10+i*5, 350, None, .9), (0, .3), (.12, 1), (.8, .35), (3.2, 0)), .03, .36); v = e('verre_petit', (3.3, 6.4, 34.6, 11.2)[i], (4.2, 7.2, 35.4, 12.)[i], 1800, None, 0, 1.3); pluie(o, [v], r, .12, .35, 12, (.02, .12), (.9, 1.6), .1); l.append(clair(rue(sature(o, 1.6), 2.6, .18, 2000, 1.2), -6.5))
+    serie3('pas_geant', l, -13, serrage=8)
+def gorge(r, d, i):
+    """L'air aspiré par une gueule grande comme une rue : il monte, il siffle, il emporte."""
+    x = brut('vent_ouragan', 8+i*9, 8+i*9+d*1.2, 90, 5000); x = glisse(x, .55, 1.5, 1.5)[:int(d*SR)]; g = extrait('tigre', (25.9, 27.6)[i % 2], (29.4, 29.5)[i % 2], 60, 4000, 1.2, seuil=None)[::-1]; g = glisse(g, .5, .85); g = g[-int(d*SR):]; o = piste(d); u = np.linspace(0, 1, len(o)); pose(o, x, 0, .8); pose(o, norme(g), d-len(g)/SR, .7)
+    s = brut('avale_os', 5+i*.6, 6.6+i*.6, 200, 5000, .7); pose(o, s, max(0, d-len(s)/SR), .3); return o*u**1.7
+def fermeture(r, i, ton=.6):
+    """Le bec se referme, la chair colle, la bouchée descend."""
+    o = piste(1.9); pose(o, tord(deja('machoire_claque_%d' % (i % 3+1)), .72*ton/.6), 0, .8); pose(o, extrait('boue', (0., 1.6, 16.8, 21.4)[i], (.9, 2.5, 17.8, 21.9)[i], 70, 5000, 1., .62), .02, .6); pose(o, tord(extrait('sang', 2.05, 2.8, 80, 6000, 1.), .55), .06, .45); a = extrait('avale', .1, .5, 45, 4000, 1., seuil=None); pose(o, tord(a, .42*ton/.6), .42, 1.); pose(o, glisse(masse(.9, 95, 38, .3), 1., .8), .44, .6); pose(o, tord(a, .3), .75, .55); return o
+@recette
+def geante():
+    e = extrait; l = []
+    for i in range(4): r = H(('eng', i)); d = (1.1, 1.3, .9, 1.5)[i]; o = piste(d+2.2); pose(o, gorge(r, d, i), 0, .85); pose(o, fermeture(r, i, .6-.03*i), d-.02, 1.); pluie(o, [e('briques', a, a+.8, 150, None, 1.) for a in (4.3, 8.1, 13.2)], r, d*.4, .3, 8, (.05, .2), (.8, 1.4), .2); l.append(clair(rue(sature(o, 1.5), 1.6, .13, 2400), -5))
+    serie3('engloutit', l, -14, serrage=7)
+    # Rugissement de la géante : le caquet du poulailler ralenti quatre à huit fois, les fauves dans sa gorge, la ville qui renvoie.
+    app = [('g_1096233', .05, 1.42), ('g_1750637', 2.98, 3.82), ('p_peur', 58.95, 59.9)]; bete = [('demon', 37.2, 40.5), ('demon', .3, 4.6), ('ours', .3, 2.)]; cot = [('p_garage', 19.2, 19.62), ('p_glousse', 2.36, 2.7), ('g_1750637', 2.15, 2.72)]; l = []
+    for i in range(3):
+        r = H(('rg', i)); o = piste(9.5); c = tord(e(*cot[i], 260), .4); pose(o, c, 0, .8); pose(o, masse(.6, 100, 48, .14), .01, .4); d = len(c)/SR*.82; h = e(*app[i], 260, seuil=-30); g1 = glisse(h, .62, .17, .7); g2 = glisse(h, .42, .11, .6); pose(o, g1, d, .8); pose(o, g2, d+.03, .7)
+        b = e(*bete[i], 40, 6000, 1., seuil=-34); b = tord(b, (.56, .52, .4)[i]); n = max(len(b), len(g1)); f, u, Z = stft(np.pad(b, (0, n-len(b))), SR, nperseg=4096, noverlap=3072); G = np.zeros(n); G[:len(g1)] = g1; M = np.abs(stft(G, SR, nperseg=4096, noverlap=3072)[2]); M = gaussian_filter1d(M/(M.max(0)+1e-6), 3, axis=0); b2 = norme(istft(Z*(.4+1.9*M), SR, nperseg=4096, noverlap=3072)[1][:n]); a = np.minimum(1, np.arange(n)/SR/.6)**1.4; pose(o, b2*a, d+.15, 1.)
+        t = np.arange(n)/SR; w = gaussian_filter1d(np.abs(b2), 2200)*2.2; pose(o, sale(np.sin(PI2*np.cumsum(33+3.5*lent(n, 6, r))/SR)*1.4, 2.)*w*a, d+.15, .75); v = filt(r.standard_normal(n), 900, 4500)*w; pose(o, v*a, d+.2, .12); pose(o, forme(brut('elephant', 5., 8.6, 60, 4000, .55), (0, 0), (.8, .7), (3, 1), (6, 0)), d+.4, .28)
+        y = cloche(filt(sature(o, 2.4), 30), 900, 3, .7); y = serre(y, -38, .003, .4); l.append(clair(rue(y, 4.2, .3, 2200, 1.6), -4))
+    serie3('rugit_geant', l, -12, serrage=8)
+    # Gloussement : le même « cot, cot » que dans la cour, ralenti jusqu'à faire trembler les vitres. On doit le reconnaître, c'est tout l'effroi.
+    P = [('p_glousse', .26, .98), ('p_glousse', 2.36, 2.95), ('p_glousse', 6.42, 6.96), ('p_glousse', 16.03, 16.62), ('p_garage', 18.9, 19.72)]; mots = (((1, 0, .36, .8), (2, 1.55, .35, .85), (0, 3.0, .33, 1.)), ((3, 0, .33, .85), (1, 1.75, .36, .7), (1, 2.85, .38, .75), (2, 3.95, .30, 1.)), ((4, 0, .34, .95), (2, 2.7, .29, 1.))); l = []
+    for i, m in enumerate(mots):
+        r = H(('gg', i)); o = piste(9.); ev = piste(9.)
+        for k, t, ton, g in m: x = e(*P[k], 170, None, 1.7); y = tord(x, ton); pose(o, y, t, g); pose(o, tord(filt(x, 170, 2400), ton*.5)[:len(y)]*np.linspace(1, 0, min(len(y), int(len(x)/ton*2)))[:len(y)], t, g*.35); pose(ev, gaussian_filter1d(np.abs(y), 900), t, g); pose(o, masse(.7, 82, 36, .17), t+.005, .5*g)
+        ev = ev/ev.max(); al = tord(lit('alligator', 8.2, 14.), .7); al = norme(filt(al, 60, 3000)); al = np.tile(al, 3)[:len(o)]; so = filt(r.standard_normal(len(o)), 700, 5000); o = cloche(sature(o, 1.5), 210, 4, .9)+al*ev*.55+so*ev*.035; o = filt(o, 32); o = o+.25*filt(o, 1100, 3500)
+        o = serre(o, -44, .003, .4); y = np.concatenate([o, np.zeros(int(2.2*SR))]); w = filt(o, 180, 1300); [pose(y, w, t, g) for t, g in ((.44, .2), (.97, .13), (1.62, .07))]; l.append(clair(reverb(y, 3.6, .2, 1800, 'rue').mean(0), -4))
+    serie3('gloussement_geant', l, -14, serrage=7)
+    l = []
+    for i in range(2):
+        r = H(('gd', i)); o = piste(3.8); pose(o, os_craquent(r, 2.3, 17, .62, ([0, .5, .9, 1], [.35, .7, 1, .6])), .05, .9); p = brut('aile_2', 12.95, 15.6, 180, None, .8); pose(o, p*np.linspace(.15, 1, len(p)), .1, .28); [pose(o, hauteur(e('velcro', 2.35, 3.2, 90, None, 1.), .6), t, g) for t, g in ((.4, .3), (1.6, .45))]; pose(o, forme(e('alligator', 15.2+i*7.8, 17.8+i*7.8, 45, 2500, 1.2, .7, seuil=None), (0, 0), (2, 1), (3.6, 0)), .1, .6); u = T(2.6); pose(o, sale(np.sin(PI2*np.cumsum(34+22*u/2.6)/SR)*1.3, 2)*(u/2.6)**1.5*np.minimum(1, (2.6-u)/.12), .1, .55); pose(o, masse(.8, 80, 36, .2), 2.62, .8); pose(o, tord(deja('gloussement_%d' % (i*2+2)), .5-.08*i), 2.75, .6); l.append(clair(rue(sature(o, 1.4), 1.6, .13, 2400), -5))
+    serie3('grandit', l, -15.5, serrage=6)
+    l = []
+    for i in range(2):  # syllabes françaises battues comme des cartes puis criées dans un pavillon de tôle
+        r = H(('hp', i)); x = filt(lit('homme_lit', 40+i*95, 130+i*95), 120, None); v = env(x, 22); s = np.percentile(v, 60); b = np.nonzero(np.diff((v > s*.75).astype(int)))[0]; y = [x[max(0, a-400):c+500] for a, c in zip(b[:-1], b[1:]) if v[(a+c)//2] > s*.75 and .08 < (c-a)/SR < .42]; o = piste(6.); t = .35
+        for k in r.permutation(len(y))[:19]:
+            z = norme(y[k]); z = z[::-1] if r.random() < .4 else z; pose(o, fondu(tord(z, r.uniform(.93, 1.02)), .008, .03), t, r.uniform(.75, 1)); t += len(z)/SR*.9+(.32 if r.random() < .16 else 0)
+            if t > 4.6: break
+        o = filt(o, 420, 3000, 3); o = cloche(cloche(o, 900, 7, 2.), 1900, 6, 2.5); o = sale(norme(o)*1.2, 5.); o += filt(r.standard_normal(len(o)), 500, 3500)*.02*np.interp(np.arange(len(o))/SR, [0, .05, t+.2, t+.25], [0, 1, 1, 0]); pose(o, modes(.05, [900, 1900], [.01, .006], [1, .6], r), .02, .7); q = T(.5); pose(o, np.sin(PI2*(1420+30*q)*q)*np.sin(np.pi*q/.5)**2, .06 if i else t+.02, .13); o = o[:int((t+.7)*SR)]
+        y = np.concatenate([o, np.zeros(int(1.4*SR))]); w = filt(o, 500, 2200); [pose(y, w, a, g) for a, g in ((.21, .4), (.48, .26), (.83, .15))]; l.append(reverb(y, 3., .3, 2200, 'rue').mean(0))
+    serie3('haut_parleur', l, -19)
+
+# ---------------------------------------------------------------- l'armée
+@recette
+def armee():
+    e = extrait; l = []
+    for i, (k, t) in enumerate((('tir_1', 0.05), ('tir_2', 0.05), ('tir_1', 4.25), ('tir_3', 0.05))): o = piste(1.6); pose(o, choc(k, t, 1.1, .12, (1., .92, .9, .96)[i], 60, None, .1), 0, 1.); pose(o, masse(.2, 170, 75, .035), 0, .45); l.append(rue(o, 2.4, .2, 2800, 1.3))
+    serie3('coup_feu', l, -14.5, serrage=6)
+    l = []
+    for i, (k, a, b) in enumerate((('mitraille_1', .3, 3.32), ('mitraille_3', 2.1, 5.1))):  # le claquement et le grave de chaque coup, puis la rue qui le garde
+        x = filt(lit(k, a, b), 60, None); x = norme(x); v = env(x, 6); g = np.clip(v/(uniform_filter1d(v, int(.12*SR))+1e-6), .3, 2.2); y = norme(fondu(x*g, .002, .05)); o = piste(3.6); pose(o, y, 0, 1.); pose(o, sale(filt(y, 45, 150)*3, 2), 0, .4); l.append(rue(o, 2.2, .2, 2600, 1.2))
+    serie3('mitrailleuse', l, -15.5)
+    l = []
+    for i, (k, t) in enumerate((('canon_1', 24.6), ('canon_4', .2), ('canon_3', .1))):  # le départ d'un char : la gifle, le recul de l'acier, le tonnerre au fond de l'avenue
+        o = piste(5.); pose(o, choc(k, t, 4., .28, (.9, .95, .86)[i], 30, None, .2), 0, 1.); pose(o, choc('tir_2', .05, .8, .07, .5, 80), 0, .5); pose(o, masse(.8, 105, 38, .15), .0, .8); pose(o, e('corps_bois' if i == 2 else 'plateau_tole', (1.5, 3.4, 3.6)[i], (2.2, 4.4, 4.3)[i], 120, 3500, 1., .5), .09, .18); pose(o, forme(brut('tonnerre_3', 8.5, 12.5, 35, 900), (0, 0), (.4, 1), (3.8, 0)), .3, .35); l.append(clair(rue(sature(o, 1.4), 3.2, .22, 2200, 1.6), -6))
+    serie3('char_tir', l, -13, serrage=7)
+    l = []
+    for i, (k, a, b) in enumerate((('obus_1', .2, 2.15), ('obus_3', 13.55, 16.4))): x = debruite(filt(lit(k, a, b), 300, 6000, 3), 1.3, .08); x = norme(x)*np.linspace(.25, 1, len(x))**1.3; l.append(rue(fondu(glisse(x, 1.12, .8), .15, .12), 1.6, .12))
+    serie3('obus_siffle', l, -18)
+    l = []; X = (('explose_1', .3, 9, .7), ('explose_5', 1.8, 7, .5), ('explose_9', 9.7, 5, .45), ('explose_6', 7.6, 5, .5))
+    for i, (k, t, d, tau) in enumerate(X):
+        r = H(('exp', i)); o = piste(d+1.5); pose(o, choc(k, t, d, tau, (.92, .95, .85, .9)[i], 28, None, .3), 0, 1.); pose(o, choc('tir_2', .05, .9, .06, .42, 60), 0, .55); pose(o, masse(1.4, 92, 30, .3, .08), .004, .95); pose(o, forme(brut('eboulis_leger', 6+i*6, 11.+i*6, 500, None, .9), (0, 0), (.5, .3), (1.1, 1), (2.4, .4), (5, 0)), .2, .34)
+        pluie(o, [e('briques', a, a+.7, 150, None, 1.) for a in (4.3, 8.1, 13.2)]+[e('beton', a, a+.6, 200, None, 1.) for a in (4.2, 11.1)], r, .7, .8, 14, (.06, .3), (.8, 1.5), .22); l.append(clair(rue(sature(o, 1.7), 3.4, .22, 2200, 1.5), -6))
+    serie3('explosion', l, -12.5, serrage=8)
+    l = []
+    for k, a, b in (('avion_1', 12.6, 20.6), ('avion_3', 17.6, 25.6)):  # chasseur à hélice, puis premier réacteur
+        x = norme(filt(lit(k, a, b), 45, 7000)); v = gaussian_filter1d(np.abs(x), SR*.25); p = np.argmax(v)/SR; w = np.exp(-((np.arange(len(x))/SR-p)/1.5)**2)*.85+.15*np.exp(-((np.arange(len(x))/SR-p)/3.)**2); l.append(rue(fondu(x*w, .5, 1.2), 2.6, .16, 2000, 2.))
+    serie3('avion_passe', l, -16)
+    r = H('chute'); o = piste(9.5); x = brut('avion_plonge', 3.2, 8.4, 60, 6000, 1., 0, (.3, .05)); x = glisse(x, 1., 1.35, 1.6)*np.linspace(.35, 1, int(len(glisse(x, 1., 1.35, 1.6))))**1.4; d = len(x)/SR; pose(o, x, 0, .75); y = brut('avion_2', 2, 7, 70, 4000, .9); m = 1+.8*np.sign(lent(len(y), 9, r)); pose(o, forme(y*m, (0, .3), (3.5, .7), (4.4, 0)), 0, .4)
+    pose(o, choc('explose_1', .3, 6, .6, .85, 28, None, .3), d+.02, 1.); pose(o, masse(1.4, 86, 30, .3), d+.02, .9); pose(o, brut('tole_1', .3, 3.4, 60, None, .8, 0, (.002, 1.)), d+.05, .6); pose(o, forme(brut('eboulis_leger', 12, 17, 400, None, .9), (0, 0), (.6, 1), (5, 0)), d+.3, .3); pluie(o, [e('tuyaux', a, a+.8, 300, None, 1.) for a in (1.5, 6., 14.5)], r, d+.7, .7, 8, (.08, .3), (.7, 1.3), .4); ecrit3('chute_appareil_1', clair(rue(sature(o, 1.5), 3.2, .22, 2200, 1.4), -5), -13.5, serrage=7)
+
+# ---------------------------------------------------------------- la Terre et l'espace, entendus du dedans
+def craquelure2(r, d, n, ton, monte=1.):
+    """Fissure qui court : des éclats de coquille ralentis, si serrés au début qu'ils font un déchirement."""
+    o = piste(d+1.2); b = [('os_batons', 2.0, 2.4), ('bois_eclats', 1., 1.5), ('bois_brindille', .5, .9), ('os_celeri', 6.3, 6.9), ('glace_3', 1., 1.5)]
+    c = [deja('coquille_craque_%d' % k) for k in (1, 2, 3, 4)]; c = c+[extrait(*x, 90, None, 1., 1.) for x in b[:4]]
+    for k in range(n): u = (k+r.random())/n; pose(o, tord(c[r.integers(len(c))], ton*r.uniform(.6, 1.35)), d*u**monte, r.uniform(.25, 1)*(1-.5*u))
+    return o
+def dedans(x, clair_=.16, d=1.1, m=.26, cible=-4.5): return clair(corps(x, clair_, d, m), cible)
+@recette
+def planete():
+    e = extrait; l = []
+    for i in range(5):
+        # Exactement le coup de bec du tout premier chapitre, à l'échelle d'une planète : même geste, même oreille, dix fois plus bas.
+        r = H(('ct', i)); b = deja('bec_coquille_%d' % (i+1)); o = piste(5.); pose(o, filt(b, 500, 6000), 0, .3); pose(o, tord(b, .5), .0, .55); pose(o, tord(b, .24), .004, .9); pose(o, tord(b, .12), .008, .7); pose(o, masse(2., (92, 84, 98, 80, 88)[i], (33, 31, 35, 29, 32)[i], .42, .09, 2.6), .004, 1.)
+        # La planète est creuse : elle sonne, longtemps, comme une cloche de pierre.
+        pose(o, modes(4.6, np.array([49, 81.5, 118, 163, 205, 287, 402, 566, 731])*(1, .96, 1.04, .92, 1.)[i], [1.5, 1.4, 1.3, 1.2, 1.3, 1.15, 1., .7, .5], [.7, .6, .7, .6, .75, .7, .6, .36, .22], r, .008)*(1-np.exp(-T(4.6)/.006))*np.interp(T(4.6), [0, 2.6, 4.55], [1, 1, 0]), .008, .42)
+        pose(o, craquelure2(r, .5+.08*i, 9+2*i, .5, .8), .07+.03*i, .32); pose(o, forme(brut('eboulis_5', 11+i, 14.+i, 60, 2500, .5), (0, 0), (.3, 1), (1.6, .3), (4, 0)), .1, .3); q = filt(o[:int(1.1*SR)], 60, 900); [pose(o, fondu(q, .02, .5), t, g) for t, g in ((1.32+.05*i, .16), (2.55+.07*i, .075))]; l.append(dedans(o, .42, 2.6, .34, -3.5))
+    serie3('coquille_terre', l, -13.5, serrage=7)
+    l = []
+    for i in range(4):
+        r = H(('cr', i)); o = piste(4.6); pose(o, craquelure2(r, (1.6, 2.2, 1.1, 2.6)[i], (26, 34, 22, 40)[i], .42, (1.5, .7, 1.8, 1.)[i]), 0, .7); pose(o, forme(brut(*(('glace_1', 1., 5.), ('glace_2', 1., 5.), ('glace_3', 1., 4.5), ('navire_craque', 14, 18))[i], 50, None, .5), (0, .3), (.5, 1), (2.4, .7), (4.4, 0)), 0, .6)
+        pose(o, choc('arbre_tombe', 32.0, 2., .35, .4, 35), 0, .7); pose(o, masse(1.6, 72, 30, .35), .0, .7); pose(o, forme(brut('eboulis_1', 6+i*7, 10+i*7, 30, 1500, .7), (0, 0), (.8, 1), (4, 0)), .1, .6); l.append(dedans(o, .34, 1.8, .26))
+    serie3('croute_craque', l, -14.5, serrage=6)
+    # La coquille s'ouvre : silence, une fissure, elle fait le tour du monde, tout cède, puis l'air de la planète s'échappe et il reste une note.
+    r = H('ouvre'); D = 13.; o = piste(D); b = deja('bec_coquille_3'); pose(o, tord(b, .16), 0, .7); pose(o, masse(2., 84, 30, .4), .004, .8); [pose(o, tord(deja('coquille_craque_%d' % (k+1)), .4), t, g) for k, (t, g) in enumerate(((.9, .35), (1.35, .4), (1.7, .5), (1.95, .6)))]
+    pose(o, craquelure2(r, 2.7, 95, .45, .55), 1.9, .8); x = brut('glace_2', 1., 6., 45, None, .55); pose(o, forme(x, (0, 0), (2.6, 1), (4, .6), (7, 0)), 1.4, .7); x = brut('porte_geante', 24, 30, 35, 3000, .55); pose(o, forme(x, (0, .1), (3., 1), (4.6, .8), (9, 0)), 1.2, .75)
+    t0 = 4.75; o = forme(o, (0, 1.), (.6, .9), (2., .5), (t0-.4, .62), (t0-.13, .06), (t0-.01, .05), (t0, .4), (t0+2, .3), (D, .2)); pose(o, choc('explose_1', .3, 11, 1.3, .7, 26, None, .3), t0, 2.); pose(o, choc('explose_9', 9.7, 5, .5, .6, 26, None, .2), t0, 1.7); pose(o, choc('explose_8', 3.1, 9, .9, .55, 26, 2500, .4), t0+.03, 1.1); pose(o, masse(4.5, 78, 24, 1.1, .3, 2.6), t0, 1.8); pose(o, tord(deja('coquille_cede_1'), .33), t0-.02, 1.8); pose(o, tord(deja('coquille_cede_1'), .5), t0+.02, 1.4); pose(o, forme(brut('seisme_1', 1, 9, 26, 600, .8), (0, 0), (.5, 1), (4, .7), (8., 0)), t0, .7)
+    pose(o, craquelure2(r, 2.6, 80, .62, 1.9), t0, 1.4); pose(o, forme(brut('eboulis_leger', 8, 15, 900, None, .8), (0, .6), (.5, 1), (2.4, .6), (7, 0)), t0, .75); pose(o, fondu(e('verre_grand', 0, 5, 1000, 7000, 0, .45, seuil=None), .02, 3), t0+.05, .3)
+    v = glisse(brut('vent_ouragan', 20, 27, 120, 5000), 1.1, .45); pose(o, forme(v, (0, 0), (.5, 1), (2.5, .6), (7, 0)), t0+.3, .45); pose(o, forme(brut('eboulis_1', 10, 18, 40, 2500, .8), (0, 0), (.6, 1), (4, .5), (8, 0)), t0+.4, .6); [pose(o, tord(e('pierre_lourde', a, a+.8, 40, None, 1.), .3), t0+t, g) for a, t, g in ((.2, 1.5, .6), (4.5, 2.5, .45), (6.7, 3.9, .3), (2.6, 5.4, .16))]
+    y = dedans(sature(o, 1.2), .75, 3.4, .3, -4.5); n = y.shape[1]; q = Partition(60, 14, 'ouv'); [q.note('choeur', a, 5.2, 4.8, .5, pan=p, att=1.8, rel=3, salle=1., gonfle=(.1, .7, 1.1, .2)) for a, p in (('A2', -.4), ('E3', .4), ('B3', .1))]; q.note('basse', 'A1', 5., 5., .55, att=1.2, rel=3, salle=.6); w = q.o+reverb(q.e, 4., 1., 2600, 'ouv', 0.)[:, :q.o.shape[1]]
+    y[:, :min(n, w.shape[1])] += w[:, :n]/np.abs(w).max()*np.abs(y).max()*.34; ecrit3('coquille_ouvre_1', fondu(y, .001, 3.4), -12, serrage=8)
+    l = []
+    for i in range(2):  # le jaune : on aspire longuement une chose chaude et épaisse
+        r = H(('jaune', i)); o = piste(4.6); x = brut('lave_2', (28., 40.)[i], (31.4, 44.)[i], 50, 3000, .7); pose(o, forme(x, (0, .2), (1.2, 1), (3.2, .9), (4.4, 0)), 0, .7); s = brut('avale_os', (4.9, 13.6)[i], (7.8, 16.6)[i], 150, 3500, .62); pose(o, forme(s, (0, 0), (.4, 1), (2.8, .8), (3.6, 0)), .1, .45)
+        for k in range(9+3*i): pose(o, tord(e('sang', 2.05, 2.8, 70, 4000, 1.), r.uniform(.35, .6)), .2+k*.33/(1+.3*i)+r.uniform(0, .1), r.uniform(.2, .5)); pose(o, glisse(extrait('bulles', 3.0, 3.25, 100, 3000, 0., .5), .5, 1.), .3+k*.31, r.uniform(.15, .4))
+        a = e('avale', .1, .5, 45, 4000, 1., seuil=None); pose(o, tord(a, .3), 3.3, 1.); pose(o, masse(1., 86, 34, .25), 3.34, .7); l.append(dedans(o, .3, 1., .22))
+    serie3('jaune_boit', l, -16)
+    l = [dedans(forme(add(brut('fusee_3', (28.2, 57.9)[i], (34., 64.)[i], 35, 4000), choc('canon_2', 32.9, 3, .4, .8), .6), (0, .8), (.35, 1), (1.6, .8), (5.6, 0)), .3, 1.2, .2) for i in (0, 1)]; serie3('missile_part', l, -17)
+    l = []
+    for i in range(3): r = H(('mex', i)); o = piste(4.6); pose(o, choc(*(('explose_9', 24.6), ('explose_4', 8.7), ('explose_2', .1))[i], 3.6, .35, (.7, .62, .66)[i], 26, None, .25), 0, 1.); pose(o, masse(2., (76, 70, 82)[i], 27, .4), 0, 1.); pose(o, modes(2.4, [92, 141, 233, 376], [.7, .5, .3, .2], [.5, .5, .3, .2], r), .01, .3); pluie(o, [e('beton', a, a+.6, 200, None, 1.) for a in (4.2, 11.1)], r, .4, .6, 8, (.05, .2), (.4, .8), .3); l.append(dedans(o, .26, 1.6, .24))
+    serie3('missile_explose', l, -14.5, serrage=7)
+    l = []
+    for i in range(2): x = brut('volcan_1', (2.1, 9.55)[i], (7.4, 15.)[i], 30, 4500, .7, 0, (.01, 2.)); o = piste(8.); pose(o, x, 0, 1.); pose(o, choc('explose_8', 3.1, 6, .7, .6, 26), 0, .7); pose(o, masse(2.4, 66, 25, .6, .2), 0, .9); pose(o, forme(brut('lave_1', 3+i*8, 9+i*8, 80, 4000, .8), (0, 0), (1.2, 1), (6, 0)), .4, .4); l.append(dedans(sature(o, 1.4), .32, 1.8, .22))
+    serie3('eruption', l, -15, serrage=6)
+@recette
+def espace():
+    e = extrait; l = []
+    for i in range(4):  # un grain picoré : aspiration, bec qui claque, et le grain est une lune
+        r = H(('astre', i)); d = (1., 1.5, .7, 2.2)[i]; o = piste(d+3.4); pose(o, gorge(r, d, i), 0, .7); k = d-.02; b = deja('bec_coquille_%d' % (i+1)); pose(o, tord(b, .3), k, .9); pose(o, tord(deja('machoire_claque_%d' % (i % 3+1)), .5), k, .8); pose(o, masse(1.4, (84, 74, 96, 64)[i], (34, 30, 38, 27)[i], .3), k, .9); pose(o, craquelure2(r, .9, 14, .4), k+.12, .4)
+        [pose(o, tord(e('pierre_lourde', a, a+.8, 50, None, 1.), .36), k+t, g) for a, t, g in ((.2, .25, .5), (4.5, .6, .4))]; a = e('avale', .1, .5, 45, 4000, 1., seuil=None); pose(o, tord(a, .26), k+.95, 1.); pose(o, glisse(masse(1.4, 80, 32, .4), 1., .7), k+1., .7); l.append(dedans(o, .26, 1.4, .24))
+    serie3('astre_avale', l, -14.5, serrage=6)
+    # Le Soleil : il rugit, la gorge s'ouvre, tout monte d'un cran, le bec se ferme, et plus rien, sauf une braise et le cœur.
+    r = H('soleil'); D = 10.4; o = piste(D); f = brut('fusee_1', 12, 19.6, 30, 5000, .9, 0, (.3, .05)); q = forme(glisse(f, .75, 1.5, 1.8), (0, .25), (2.5, .5), (5.4, 1), (5.9, 1)); pose(o, q, 0, .9); pose(o, forme(brut('volcan_4', 60, 67, 26, 1500, 1.), (0, .6), (5.8, 1), (7, 1)), 0, .8); g = gorge(r, 4.2, 1); pose(o, g, 1.7, 1.1); pose(o, forme(brut('lance_flammes', 40, 46.5, 200, 6000, .9), (0, .1), (5.9, 1), (7.2, 1)), 0, .5)
+    n = int(5.9*SR); u = np.arange(n)/n; pose(o, sale(np.sin(PI2*np.cumsum(30+46*u**2)/SR)*1.2, 2.4)*(.2+.8*u**2), 0, .7); q = Partition(60, 12, 'sol'); [q.note('choeur', a, .3, 5.4, .7, pan=p, att=2.2, rel=.12, salle=.5, gonfle=(.1, .4, 1., 1.5)) for a, p in (('A2', -.4), ('E3', .4), ('Bb3', 0), ('E4', .2))]; pose(o, q.o.mean(0)/np.abs(q.o).max(), 0, .5)
+    c = int(5.9*SR); o[c:] *= np.exp(-np.arange(len(o)-c)/SR/.012); pose(o, fermeture(r, 1, .42), 5.9, 1.2); pose(o, masse(2., 88, 26, .4), 5.92, 1.2); y = corps(o, .55, 1., .16); y = clair(y, -3.8); y *= np.interp(np.arange(y.shape[1])/SR, [0, 7.2, 8.6, D+1], [1, 1, .25, 0])
+    z = piste(D+1.2); a = e('avale', .1, .5, 45, 4000, 1., seuil=None); pose(z, tord(a, .2), 7., .5); br = fondu(brut('feu_3', 4, 7.4, 1500, 7000), .2, 2.4); pose(z, br, 7.1, .06); z2 = Partition(60, 12, 'sol2'); z2.note('verres', 'E5', 7.4, 2., .4, att=.3, rel=1.4, salle=.8); z2.note('verres', 'A4', 7.4, 2., .3, att=.4, rel=1.4, salle=.8); w = z2.o+reverb(z2.e, 3., 1., 3000, 'sol', 0.)[:, :z2.o.shape[1]]; k = min(y.shape[1], w.shape[1]); h = np.abs(y).max(); y[:, :k] += w[:, :k]/np.abs(w).max()*h*.07; k = min(k, len(z)); y[:, :k] += filt(z[:k], 40, 5000)*h*.8; ecrit3('soleil_avale_1', fondu(y, .004, 1.6), -12.5, serrage=8)
+    l = []
+    for i, (a, b, c) in enumerate((('E6', 'C6', 'A3'), ('D6', 'B5', 'G#3'), ('C6', 'A5', 'E3'), ('B5', 'G#5', 'E3'))):
+        p = petite(6.); r = H(('et', i)); p.note('verres', a, 0, 1.1-.05*i, .62, att=.02, rel=1.2, salle=.8); p.note('verres', b, .55+.1*i, 1.8, .5, att=.12, rel=2.2, salle=1.); p.note('glock', a, 0, 1.6, .34, salle=.8); p.note('violon' if i < 2 else 'celli', c, .4, 2.6, .24, att=.7, rel=1.6, salle=1.)
+        y = p.o+reverb(p.e, 4.2, 1., 4200, 'ui', 0.)[:, :p.o.shape[1]]; y = y[:, :int(5.4*SR)]; n = y.shape[1]; k = np.arange(n); s = np.interp(k*1.-np.cumsum(np.interp(k/SR, [0, .5, 3, 5.4], [0, 0, .03+.012*i, .06+.02*i])), k, y[0]), np.interp(k*1.-np.cumsum(np.interp(k/SR, [0, .5, 3, 5.4], [0, 0, .03+.012*i, .06+.02*i])), k, y[1]); y = np.array(s); h = np.abs(y).max()
+        st(y, extrait('verre_petit', (3.3, 6.4, 11.2, 34.6)[i], (3.9, 7., 11.9, 35.2)[i], 1500, None, 0, .8), .0, .2, .07*h); y = y+.05*h*fondu(filt(r.standard_normal(n), 300, 2400), .5, 3.)*np.interp(k/SR, [0, .5, 1.2, 4], [0, 1, .4, 0])*.4; l.append(fondu(y, .001, 2.2))
+    serie3('etoile_eteint', l, -20.5)
+    l = []
+    for i in range(3):  # une galaxie : des milliers de poussières qui tournent vers la gorge, sifflements d'aurores, et la gorgée
+        r = H(('gal', i)); S = np.zeros((2, int(6.6*SR))); d = 3.1+.4*i; x = norme(filt(lit('sifflements', (1.8, 17.2, 25.5)[i], (6.4, 21.8, 30.1)[i]), 900, 5000, 3)); v = env(x, 6); x = norme(debruite(x*np.minimum(1, np.median(v)*1.6/(maximum_filter1d(v, 900)+1e-6)), 1.6, .08)); st(S, forme(glisse(x, .9, .6), (0, .3), (2.6, 1), (d, .8), (d+.2, 0)), 0, .4, .35); p = Partition(60, 9, ('gal', i)); g = 'A5 C6 E6 B5 D6 G#5 F6 E5'.split()
+        for k in range(34): u = k/34; p.note(('celesta', 'glock', 'harpe')[k % 3], g[r.integers(8)], u**.7*d*.95, .7, .3+.35*u, pan=np.sin(k*.9)*(1-u), salle=.8)
+        for k in range(12): p.note('verres', g[k % 8], k*d/13, .5, .3+.02*k, pan=np.cos(k*1.3)*(1-k/12), att=.1, rel=.3, salle=.9)
+        w = p.o+reverb(p.e, 2.6, 1., 5000, 'gal', 0.)[:, :p.o.shape[1]]; n = S.shape[1]; w = np.array([glisse(c[:int(d*1.08*SR)], 1.15, .62, 2.) for c in w]); w = norme(w); w *= np.interp(np.arange(w.shape[1])/SR, [0, .4, d, d+.5], [.3, .5, 1, 0]); pose(S, w, 0, .55); o = piste(6.6); pose(o, gorge(r, d, i+1), 0, .6); pose(o, fermeture(r, i, .4), d, .9); pose(o, masse(1.8, 78, 28, .4), d, .9); y = dedans(o, .28, 1.6, .24); y = norme(y)[:, :n]; S[:, :y.shape[1]] += y*.9; l.append(fondu(S, .02, 1.))
+    serie3('galaxie_avale', l, -16, serrage=6)
+    # L'œil : la paupière colle, se décolle, une lumière de chœur et de verre se lève, le motif du début passe une fois, tout petit.
+    r = H('oeil'); D = 9.5; S = np.zeros((2, int(D*SR))); [st(S, tord(e('velcro', 2.35, 3.2, 60, 3500, 1.), .33), t, p, g) for t, p, g in ((.35, -.5, .28), (1.0, .4, .36), (1.7, 0, .42))]; [st(S, tord(e('sang', 2.05, 2.8, 60, 5000, 1.), .4), t, p, g) for t, p, g in ((.1, .2, .35), (.8, -.3, .4), (1.5, .3, .5), (2.1, -.1, .5))]; st(S, tord(e('boue', 16.8, 17.8, 50, 3000, 1.), .4), .3, 0, .45); st(S, forme(brut('porte_geante', 45.5, 49, 35, 1600, .5), (0, 0), (1.6, 1), (3.4, .4), (6.6, 0)), .1, 0, .55)
+    st(S, masse(2.6, 70, 26, .6), 2.35, 0, .8); st(S, tord(deja('coeur_1'), .6), .0, 0, .5); st(S, tord(deja('coeur_1'), .55), 4.9, 0, .55); st(S, forme(brut('aurores', 20, 28, 700, 4000, .8), (0, 0), (3, 1), (9, 0)), 1.5, .3, .1)
+    p = Partition(60, 11, 'oeil'); [p.note('choeur', a, 1.7+.12*k, 5.6, .62, pan=q, att=2.4, rel=2.2, salle=1., gonfle=(.05, .6, 1.2, .3)) for k, (a, q) in enumerate((('A2', -.4), ('E3', .4), ('A3', -.2), ('E4', .3), ('B4', 0)))]; [p.note('voix', a, 2.6, 4.6, .42, pan=q, att=2., rel=2.2, salle=1., gonfle=(.05, .8, 1.1, .2)) for a, q in (('E5', -.3), ('B5', .3))]; [p.note('violons_trem', a, 2., 4.8, .3, pan=q, att=2., rel=2., salle=.9, gonfle=(.05, .7, 1.1, .2)) for a, q in (('A4', -.6), ('E5', .6))]
+    [p.note('verres', a, 2.5+k*.16, 3.4, .36, pan=-.6+.24*k, att=.3, rel=2., salle=1.) for k, a in enumerate(('A4', 'E5', 'A5', 'B5', 'E6'))]; p.note('basse', 'A1', 2.3, 5.4, .62, att=.5, rel=2.4, salle=.5); p.coup(CYMB % 'roll_f1', .5, .3, .2, .9); [p.note('boite', a, t, 2., .5, salle=.9) for a, t in (('E6', 5.6), ('E6', 5.95), ('C7', 6.3))]
+    w = p.o+reverb(p.e, 4.4, 1., 3600, 'oeil', 0.)[:, :p.o.shape[1]]; n = S.shape[1]; w = norme(w)[:, :n]; S = norme(S)*.5; S[:, :w.shape[1]] += w*.75; ecrit3('oeil_ouvre_1', fondu(filt(S, 28), .01, 2.8), -15, serrage=6)
+    # L'univers est pondu : un effort, un silence, puis le petit bruit d'un œuf ordinaire sur de la paille. Et la salle immense qui le redit.
+    r = H('pond'); S = np.zeros((2, int(8.5*SR))); f = add(tord(deja('gloussement_3'), .5), forme(e('alligator', 15.2, 17.8, 45, 2500, 1.2, .8, seuil=None), (0, 0), (2, 1), (3.2, 0)), .7); pose(S, norme(dedans(f, .3)), 0, .42)
+    t = 2.9; b = deja('pond_1'); b = fondu(b[int(.9*SR):], .02, .1); st(S, b, t, 0, .9); k = np.argmax(env(filt(b, None, 900), 10))/SR; st(S, masse(1.8, 90, 34, .4), t+k-.01, 0, .4); st(S, tord(b[:int(1.*SR)], .35), t+k+.7, -.4, .22); st(S, tord(b[:int(.8*SR)], .2), t+k+1.7, .5, .16)
+    p = Partition(60, 10, 'pond'); [p.note(a, n, t+.25+u, 3., v, pan=q, att=att, rel=2., salle=1.) for a, n, u, v, q, att in (('verres', 'A4', 0, .4, 0, .3), ('verres', 'E5', .1, .36, .3, .3), ('choeur', 'A3', 0, .36, -.3, .9), ('choeur', 'E4', 0, .34, .3, .9), ('choeur', 'C#5', .2, .3, 0, 1.))]; w = p.o+reverb(p.e, 4.4, 1., 3600, 'oeil', 0.)[:, :p.o.shape[1]]; w = norme(w)[:, :S.shape[1]]; S[:, :w.shape[1]] += w*.3; S = S+reverb(S, 4.6, .3, 2600, 'cosmos', 0., .03)[:, :S.shape[1]]; ecrit3('pond_univers_1', fondu(S, .004, 2.6), -16, serrage=6)
+    c = deja('coeur_1'); o = piste(2.6); pose(o, tord(c, .62), 0, 1.); pose(o, masse(.9, 62, 34, .2), .0, .5); pose(o, tord(c, .5), .55, .22); ecrit3('coeur_lent_1', clair(corps(o, .1, 1.6, .24, 2.6), -8).mean(0), -18.5)
+@recette
+def interface2():
+    # Nouvelle taille : le motif monte d'un octave dans trois registres à la fois, et la salle grandit derrière lui.
+    p = petite(5.5)
+    for k, (n, t) in enumerate((('A3', 0), ('A3', .17), ('E4', .34), ('A4', .56))):
+        p.note('marimba', n, t, 1.2, .5+.05*k, salle=.2+.15*k); p.note('harpe', n, t, 2.4, .5+.05*k, pan=-.3+.2*k, salle=.3+.15*k); p.note('basse_pizz', mid(n)-12, t, .8, .5, salle=.2)
+    [p.note('cor', n, .56, 1.7, .5, pan=q, att=.12, rel=1.2, salle=.7, gonfle=(.4, 1.1, .8, .2)) for n, q in (('A3', -.3), ('E4', .3))]; p.note('celesta', 'A5', .56, 2., .45, salle=.6); p.coup(GC % 'f', .56, .35, 0, .5); ecrit3('etape_taille_1', fondu((p.o+reverb(p.e, 2.8, 1., 4200, 'ui', 0.)[:, :p.o.shape[1]])[:, :int(4.6*SR)], .0005, 2.), -18)
+    b = fondu(extrait('bois_table', 7.68, 7.95, 200, 7000, 1.2, 1.5), .0005, .06); p = petite(3); p.note('harpe', 'E5', 0, 1.2, .55, salle=.35); p.note('harpe', 'B5', .075, 1.4, .5, salle=.4); p.note('marimba', 'E4', 0, .5, .5, salle=.15); x = p.o+reverb(p.e, 1.4, 1., 5000, 'ui', 0.)[:, :p.o.shape[1]]; pose(x, np.array([b, b]), 0, np.abs(x).max()*.7); ecrit3('choix_1', fondu(x[:, :int(1.8*SR)], .0005, .7), -21)
+
+# ---------------------------------------------------------------- les nappes du deuxième lot
+def large(k, t0, d, bas=30, haut=None, net=0., ton=1., pan=.35):
+    """Une prise longue ouverte en stéréo : la même matière prise à deux instants, jamais une fausse largeur."""
+    i = sf.info(os.path.join(CACHE, 'dl', k+'.wav')); n = int(d*SR); g = lambda a: tord(filt(lit(k, a, a+d*ton+.2), bas, haut, 2), ton)[:n]
+    a = g(t0); dec = 3.7 if t0+3.7+d*ton+.3 < i.duration else -min(3.7, max(0., t0-.1)); b = g(t0+dec); n = min(len(a), len(b)); a, b = a[:n], b[:n]
+    if net: a, b = debruite(a, net, .1), debruite(b, net, .1)
+    S = np.array([a+pan*b, pan*a+b]); return S/(np.sqrt((S**2).mean())*8+1e-9)
+def nappe2(nom, m, fond=3., cible=-30.): ecrit(nom, boucle(m, fond), cible, .6, sorte='long', plafond=-2)
+def tapis(k, t0, dispo, d, fond=2., **o):
+    """Allonge une prise trop courte : passages successifs croisés à puissance égale, départs différents."""
+    S = np.zeros((2, int(d*SR))); t = 0.; i = 0
+    while t < d: x = large(k, t0+(.37*i % 1)*max(0, dispo*.25), dispo*.72, **o); n = x.shape[1]; f = int(fond*SR); u = np.sin(np.linspace(0, np.pi/2, f)); x[:, :f] *= u; x[:, -f:] *= u[::-1]; pose(S, x, t-fond if t else -fond*.99); t += n/SR-fond-(0 if t else fond); i += 1
+    return S
+def place2(S, x, t, pan=0., g=1., loin=0.):
+    """Un événement posé dans l'espace ; il passe la couture de la boucle si besoin (le fondu s'en charge)."""
+    if loin: x = reverb(filt(x, 90, 5200*(1-loin)+500), 3., loin, 2200, 'loin').mean(0)
+    return st(S, norme(x), t, pan, g)
+@recette
+def nappes_ciel():
+    d = 32.; S = large('vent_haut', 8, d, 60, 6000)*1.; r = H('avol'); n = S.shape[1]; S += large('vent_rafale', 22, d, 140, 4500)[:, :n]*(.55+.4*lent(n, .12, r)).clip(.1, 1.3)
+    s = filt(large('vent_rafale', 60, d, 900, 5000), 1200, 3200)[:, :n]*(lent(n, .2, r).clip(0, 2)**1.5)*.35; S[:, :s.shape[1]] += s
+    for t, p, g in ((5.5, -.4, .055), (13.2, .5, .045), (14.1, .4, .05), (22.4, -.2, .055)): place2(S, extrait('drapeau', *((6.7, 7.1) if g > .05 else (12.7, 13.2)), 150, 5000, 1.1, .7, seuil=None), t, p, g)
+    nappe2('a_vol', S, 3.)
+    d = 36.; S = large('village_1', 136, d, 60, 9000)*1.; r = H('avil'); [place2(S, extrait('enfants_loin', a, a+3.4, 300, 4000, 1.4, seuil=None), t, p, .05, .75) for a, t, p in ((22, 4., .6), (31, 19.5, .5))]
+    place2(S, filt(lit('village_2', 14, 25), 300, 5000), 9.5, -.5, .045, .6)
+    place2(S, extrait('voix_francaises', 9, 14.5, 250, 3500, 1.3, seuil=None), 24., .3, .045, .7); place2(S, fondu(brut('vieille_auto', 6, 14, 60, 2500), 2.5, 3.), 14., -.7, .05, .6); nappe2('a_village', S, 3.)
+@recette
+def nappes_ville():
+    d = 42.; r = H('aville'); S = large('rue_1', 57, d, 45, 8000)*1.; n = S.shape[1]; q = tapis('pas_ville', 3, 32, d, bas=300, haut=7000)[:, :n]; S[:, :q.shape[1]] += q*.16
+    for k, a, b, t, p0, p1, g in (('tram_1', 4, 17.5, 2.5, -.9, .9, .3), ('tram_2', 60, 80, 20.5, .9, -.8, .3)):  # un tramway traverse, avec son timbre
+        x = fondu(norme(filt(lit(k, a, b), 60, 6500)), 2.2, 3.5); u = (np.linspace(p0, p1, len(x))+1)*np.pi/4; pose(S, np.array([x*np.cos(u), x*np.sin(u)]), t, g)
+    x = extrait('tram_1', 19.75, 22.6, 700, 6000, 1.8, seuil=None); place2(S, fondu(x, .005, 1.), 5.2, -.3, .1, .35); place2(S, extrait('klaxon_1', 1.55, 2.0, 200, 5000), 15.2, .6, .06, .7); place2(S, extrait('klaxon_4', 3.5, 4.2, 200, 5000), 33.5, -.5, .05, .8); place2(S, extrait('voix_francaises', 9, 18, 200, 4500, 1.2, seuil=None), 9., .4, .1, .3); place2(S, extrait('voix_francaises', 21.5, 30, 200, 4500, 1.2, seuil=None), 27., -.4, .1, .35); place2(S, filt(lit('glas', 0.3, 9), 100, 4000), 31., .7, .05, .8); nappe2('a_ville', S, 3.)
+    d = 38.; S = large('foule_panique_3', 5, d, 220, 3600)*.8; n = S.shape[1]; q = tapis('foule_reagit', 27, 16, d, bas=200, haut=2600)[:, :n]; S[:, :q.shape[1]] += q*.5; S = reverb(S, 3.2, .55, 1900, 'pan', .5)[:, :n]; S = S/(np.sqrt((S**2).mean())*8); q = large('rue_1', 100, d, 40, 900); S[:, :q.shape[1]] += q[:, :n]*.7; x = brut('sirene_1', 3, 33, 250, 3000); place2(S, fondu(x, 5, 6), 3., .4, .075, .8)
+    for t, k, a, b, p, g in ((4, 'klaxons_foule', 2, 9, -.6, .08), (20, 'klaxons_foule', 9, 17, .6, .08), (12.4, 'explose_7', 13.5, 17, .2, .2), (27.5, 'explose_4', 8.7, 11.8, -.5, .18), (17., 'vitre_4', 7.1, 11., .5, .06), (31., 'tole_2', .3, 2.4, -.3, .07), (8., 'immeuble_1', 27.5, 31.8, .7, .14)): place2(S, brut(k, a, b, 60, 4000, .95), t, p, g, .7)
+    nappe2('a_panique', S, 3.)
+    d = 38.; r = H('aruines'); L = lambda k: sf.info(os.path.join(CACHE, 'dl', k+'.wav')).duration; S = tapis('feu_1', 1, min(40, L('feu_1')-6), d, bas=60, haut=9000)*.8; n = S.shape[1]; q = tapis('feu_3', 1, min(40, L('feu_3')-6), d, bas=300, haut=9000)[:, :n]; S[:, :q.shape[1]] += q*.35; q = large('vent_gronde', 5, d, 40, 700)[:, :n]; S[:, :q.shape[1]] += q*.8
+    x = brut('sirene_3', 10, 26.2, 200, 3500); x = glisse(x, 1., .55, 2.); place2(S, fondu(x, 4, 5), 2.5, -.4, .13, .7)
+    for t, k, a, b, p, g in ((6., 'briques', 13.2, 16.4, .5, .14), (14.5, 'eboulis_leger', 9, 13, -.6, .1), (21.4, 'briques', 8.1, 10.4, -.2, .12), (24.5, 'tole_grince', 2.4, 7.6, .6, .09), (29.6, 'beton', 27.6, 30.2, .3, .13), (32., 'tole_crie', 21, 25, -.5, .05), (11., 'verre_petit', 34.5, 36, .2, .04)): place2(S, brut(k, a, b, 80, 6000, .85), t, p, g, .45)
+    nappe2('a_ruines', S, 3.)
+@recette
+def nappes_guerre():
+    x = lit('sirene_1', 2, 51); x = filt(x, 180, 6500, 3); S = reverb(x/np.abs(x).max(), 3.6, .38, 2400, 'sirene', .85)[:, :len(x)]; e = np.roll(filt(x, 250, 1800), int(.62*SR)); e[:int(.62*SR)] = 0; S += np.array([.10*e, .22*e]); nappe2('sirene', S[:, int(1.*SR):int(45*SR)], 4., -24)
+    S = large('helico_1', 9, 26, 32, 7000, pan=.5); nappe2('helico', S, 2.5, -24)
+    d = 30.; S = large('char_1', 4, d, 30, 6000)*1.; n = S.shape[1]; q = large('char_2', 14, d, 200, 6500)[:, :n]; S[:, :q.shape[1]] += q*.45; q = large('char_3', 60, d, 30, 2500, ton=.88)[:, :n]; S[:, :q.shape[1]] += q*.6; nappe2('chars', S, 2.5, -24)
+@recette
+def nappes_espace():
+    # En orbite : la poule entend d'abord son propre corps, puis, très loin, des hommes qui parlent dans le poste.
+    d = 44.; n = int(d*SR); r = H('orbite'); t = np.arange(n)/SR; S = tapis('cabine', 52, 34, d, fond=4., bas=26, haut=380, ton=.62)[:, :n]*1.1; q = tapis('trou_noir', .5, 29, d, fond=4., bas=40, haut=700, ton=.7)[:, :n]; S[:, :q.shape[1]] += q*.55
+    b = np.zeros(n); [pose(b, tord(battement(H(('orb', k)), .62), .8), 1.5+k*4.4, .9+.1*r.random()) for k in range(9)]; S += np.array([b, b])*.16/np.abs(b).max()*1.
+    x = filt(lit('radio_espace', 8, 8+d-.2), 420, 2600, 3); f, u, Z = stft(x, SR, nperseg=2048, noverlap=1536); x = istft(gaussian_filter(np.abs(Z), (3., 3.))*np.exp(1j*np.angle(Z)), SR, nperseg=2048, noverlap=1536)[1]; w = (.35+.65*lent(len(x), .11, r)).clip(0, 1.4); x = reverb(x*w, 2.6, .5, 2200, 'radio', .8)[:, :n]; S[:, :x.shape[1]] += x/np.abs(x).max()*np.array([[.09], [.13]]); place2(S, filt(lit('radio_morse', 17, 23.5), 1500, 2900), 17.5, .7, .012, .6); place2(S, fondu(filt(lit('sifflements', 25.6, 28.), 1100, 4000), .3, .8), 31., -.6, .02, .6); nappe2('a_orbite', S, 5.)
+    d = 36.; n = int(d*SR); r = H('asoleil'); S = tapis('fusee_1', 13, 27, d, fond=4., bas=26, haut=900, ton=.8)[:, :n]*1.; q = tapis('volcan_4', 160, 52, d, fond=4., bas=30, haut=1600)[:, :n]; S[:, :q.shape[1]] += q*.8; q = tapis('feu_4', 2, min(36, sf.info(os.path.join(CACHE, 'dl', 'feu_4.wav')).duration-6), d, fond=4., bas=250, haut=5000, ton=.45)[:, :n]; q = q*(.55+.3*lent(q.shape[1], .16, r)).clip(.15, 1.1); S[:, :q.shape[1]] += q*.7
+    t = np.arange(S.shape[1])/SR; g = sum(a*np.sin(PI2*f*t+k)*(1+.6*np.sin(PI2*round(d*v)/d*t+k*1.7)) for k, (f, a, v) in enumerate(((49., .5, .08), (73.5, .4, .11), (98.2, .3, .05), (147.3, .16, .14), (196.5, .1, .09)))); S += np.array([g, np.roll(g, 900)])*.045; [place2(S, brut('volcan_1', a, a+4.6, 40, 2500, .75, 0, (.8, 2.)), tt, p, .2, .3) for a, tt, p in ((9.6, 7., -.4), (2.1, 22., .5))]; nappe2('a_soleil', S, 5., -28)
+    # Le vide : presque rien. Une salle sans murs, un souffle de poule de loin en loin, une goutte de lumière.
+    d = 46.; n = int(d*SR); r = H('avide'); S = tapis('trou_noir', .5, 29, d, fond=5., bas=70, haut=520, ton=.62)[:, :n]*.6; q = tapis('aurores_graves', 11, 12, d, fond=3., bas=200, haut=1200, ton=.6)[:, :n]; q = np.array([c*np.minimum(1, np.median(env(c, 8))*1.8/(maximum_filter1d(env(c, 8), 1200)+1e-6)) for c in q]); S[:, :q.shape[1]] += q*.22
+    p = Partition(60, int(d), 'avide'); [p.note('verres', a, tt, 3.4, .3, pan=q, att=1., rel=2.4, salle=1.) for a, tt, q in (('E5', 6., -.5), ('B5', 15.5, .6), ('A5', 25., -.2), ('G#5', 34.2, .4))]; w = p.o+reverb(p.e, 5., 1., 2200, 'vide', 0.)[:, :p.o.shape[1]]; w = w[:, :n]; S[:, :w.shape[1]] += w[:, :S.shape[1]]/np.abs(w).max()*.10; [place2(S, tord(battement(H(('vd', k)), .5), .55), 3.+k*10.6, 0, .09) for k in range(4)]; nappe2('a_vide', S, 6., -33)
+
+# ---------------------------------------------------------------- les musiques du deuxième lot
+O = K+'Aerophones/Edge-blown Aerophones/Pipe Organ/'; INSTR.update({'orgue': O+'Loud', 'orgue_doux': O+'Quiet', 'orgue_pied': O+'Loud Pedal'})
+PEAU = 'vsco-2-ce/VSCO 1 Percussion/drums/other/ethnic/giant/mallet/*.wav'; MAIN = 'vcsl/Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hand_rr*_Sum.wav'; ROULE = 'vcsl/Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_%s.wav'
+CAISSE = 'vsco-2-ce/Percussion/Snare2-%s_rr*_Sum.wav'; ENCLUME = 'vsco-2-ce/Percussion/Anvil_Hit1_v%d_Sum.wav'; FREIN = 'vsco-2-ce/Percussion/BrakeDrum1_Hammer_v%d_Sum.wav'; BILLOT = 'vsco-2-ce/Percussion/LogDrumLo_MedM_v%d_rr*_Sum.wav'
+# Le même air, en majeur : la phrase du film, puis sa réponse, plus haute.
+MJ = 'E5:.5 E5:.5 C#6:2 B5:1 A5:2 E5:.5 E5:.5 D6:2 C#6:1 C#6:2 E5:.5 E5:.5 E6:2 D6:1 C#6:1 B5:1 F#5:1 B5:1 G#5:1 E5:1 A5:5'
+MJ2 = 'E5:.5 E5:.5 E6:2 C#6:1 D6:2 F#5:.5 F#5:.5 F#6:2 D6:1 E6:2 A5:.5 B5:.5 C#6:2 B5:1 A5:2 F#5:.5 G#5:.5 A5:2 B5:1 C#6:2 B5:.5 A5:.5 B5:5'
+HM = [('A2', 'C#4 E4 A4'), ('D2', 'D4 F#4 A4'), ('E2', 'D4 G#4 B4'), ('A2', 'C#4 E4 A4'), ('F#2', 'C#4 F#4 A4'), ('B2', 'D4 F#4 B4'), ('E2', 'D4 G#4 B4'), ('A2', 'C#4 E4 A4'), ('A2', 'C#4 E4 A4')]
+HM2 = [('A2', 'C#4 E4 A4'), ('B2', 'D4 F#4 B4'), ('D2', 'D4 F#4 A4'), ('C#3', 'E4 A4 C#5'), ('F#2', 'C#4 F#4 A4'), ('D2', 'D4 F#4 A4'), ('B2', 'D4 F#4 B4'), ('E2', 'C#4 E4 A4'), ('E2', 'B3 E4 G#4'), ('E2', 'D4 G#4 B4')]
+def assise(p, t, H, f, tr=0, m=3, harpe=.46, cor=0., choeur=0., timb=0., trem=0.):
+    """L'orchestre dessous : basses, celli, altos tenus, arpège de harpe ; cors, chœur, timbales et trémolo à la demande."""
+    for b, (ba, tri) in enumerate(H):
+        u = t+b*m; B = mid(ba)+tr; N = [mid(n)+tr for n in tri.split()]; p.note('basse', B-(12 if B > 40 else 0), u, m*1.02, f+.06, pan=.15, att=.12, rel=.5, salle=.4); p.note('celli', B, u, m*1.02, f+.02, pan=.22, att=.15, rel=.5, salle=.45); p.note('celli', B+7, u, m*1.02, f-.14, pan=.3, att=.2, rel=.5, salle=.45)
+        for n, q in zip(N, (-.3, .1, .35)):
+            p.note('altos', n, u, m*1.02, f-.05, pan=q, att=.2, rel=.5, salle=.5)
+            if cor: p.note('cor', n-12 if n > 64 else n, u, m, cor, pan=.4, att=.16, rel=.5, salle=.55, gonfle=(.7, 1.1, .9))
+            if choeur: p.note('choeur', n+(12 if n < 64 else 0), u, m*1.02, choeur, pan=-q*1.5, att=.3, rel=.8, salle=.9)
+            if trem: p.note('violons_trem', n+12, u, m, trem, pan=-.5, att=.2, rel=.4, salle=.5)
+        if harpe:
+            a = [B+12]+N+[N[0]+12, N[1]+12]; [p.note('harpe', n, u+i*m/6, 3, harpe-.03*(i % 2), pan=-.4, salle=.45) for i, n in enumerate(a)]
+        if timb: p.coup(TIMB % (1+b % 3, 3), u, timb, .15, .45); p.coup(GC % 'f', u, timb*1.1, 0, .4)
+@recette
+def m_fermier():
+    # La chasse à l'envers : le motif du renard, mais c'est la contrebasse qui marche derrière l'homme, et elle ne court pas.
+    p = Partition(72, 84, 'fermier'); r = p.r; ha = 'A A Bb A F E A A Bb A D Eb A Bb E E A A F Bb A E A A Bb D E E'.split(); fo = {'A': (33, (57, 60, 64)), 'F': (29, (57, 60, 65)), 'E': (28, (56, 59, 65)), 'Bb': (34, (58, 62, 65)), 'D': (38, (57, 62, 65)), 'Eb': (39, (58, 63, 67))}
+    so = [extrait('homme_peur', a, b, 250, 3000, 1.5, .8, seuil=None) for a, b in ((2.1, 2.95), (6., 6.7), (4.85, 5.4))]
+    for b, c in enumerate(ha):
+        t = b*3; f, tri = fo[c]; f1 = f if f > 27 else f+12; plein = b in range(8, 14) or b in range(18, 28)
+        for i, (u, m) in enumerate(((0, 0), (.75, 0), (1.5, 12 if b % 4 == 3 else 7), (2.25, 1 if b % 2 else 0))): p.note('basse_pizz', f1+m, t+u, .8, (.7, .5, .6, .46)[i], pan=.1, salle=.3)
+        p.note('basse', f1, t, 3.05, .42, pan=.2, att=.6, rel=.6, salle=.4, gonfle=(.4, 1, .7)); p.coup(MAIN, t, .34, -.25, .35, .8); p.coup(MAIN, t+.75, .14, -.25, .35, .85); p.coup(MAIN, t+2.25, .20, -.3, .35, .8)
+        p.coup(GC % 'muted_mp', t, .34, 0, .4); p.coup(GC % 'muted_mp', t+.42, .2, 0, .4)
+        if b % 2 == 1: x = so[(b//2) % 3]; w = np.array([x, x])*np.sin(np.pi*np.linspace(0, 1, len(x)))**.7; p.son(w, t+1.2, .20, (-.5, .5)[b//2 % 2], .5)
+        if plein:
+            for i in range(6): p.note('celli_spic', f1+12+(0, 0, 1, 0, 0, 7)[i], t+i*.5, .4, .40+.12*(i % 3 == 0), pan=-.35, salle=.25)
+            p.coup(BILLOT % 1, t+1, .16, .5, .4); p.coup(BILLOT % 1, t+2.5, .12, .5, .4)
+        if b >= 4 and b % 4 in (0, 1): p.note('violons_trem', (76, 77)[b % 2], t, 3.05, .30, pan=.45, att=.8, rel=.7, salle=.8)
+        if b in (7, 13, 21, 27): p.note('altos_trem', tri[2], t, 3, .5, pan=.4, att=1., rel=.1, salle=.4, gonfle=(.2, 1.3)); p.coup(CYMB % 'roll_f1', t+.5, .16, .4, .5, d=2.4*p.b)
+    I = 'A2:.5 A2:.5 F3:2 E3:1 Eb3:2 A2:.5 A2:.5 Bb2:2 A2:1 G#2:3'
+    for t, inst, tr, v, q in ((11, 'celli', 0, .62, -.2), (26, 'basson', 0, .60, -.2), (53, 'celli', 0, .72, -.2), (53, 'trombone', 0, .46, .1), (68, 'basson', 12, .56, .2)): p.chant(inst, I, t, v, tr, 1., pan=q, salle=.45, att=.06, rel=.3)
+    p.chant('clarinette', 'E4:.5 E4:.5 C5:2 B4:1 Bb4:3', 41, .46, 0, 1., pan=.35, salle=.6, att=.06, rel=.4); p.chant('boite', 'E6:.5 E6:.5 F6:3', 47, .34, 0, 2., pan=.4, salle=.9); p.fin('m_fermier', 2.2, 4000, q=1.5)
+@recette
+def m_envol():
+    # Première échappée : l'air du film quitte la chambre. Il part seul, il prend l'orchestre, puis il change de ciel.
+    p = Partition(84, 126, 'envol')
+    for b in range(6):
+        t = b*3; [p.note('violons_trem', n, t, 3.05, .26+.03*b, pan=q, att=.4, rel=.6, salle=.7) for n, q in (('E5', -.5), ('A5', -.2))]; p.note('basse', 'A1', t, 3.05, .44+.02*b, pan=.1, att=.4, rel=.6, salle=.4); [p.note('harpe', n, t+i*.5, 3, .40+.02*b, pan=-.4+.12*i, salle=.5) for i, n in enumerate(('A2 E3 A3 C#4 E4 A4' if b % 2 == 0 else 'A2 F#3 A3 D4 F#4 A4').split())]
+        if b >= 3: [p.note('altos', n, t, 3.05, .30+.04*(b-3), pan=.3, att=.4, rel=.5, salle=.5) for n in (('C#4', 'E4') if b % 2 == 0 else ('D4', 'F#4'))]
+    p.chant('flute', 'E5:.5 E5:.5 C#6:3 -:1 B5:1 A5:3', 5, .50, 0, 1.03, pan=.3, salle=.6, att=.06, rel=.4); p.coup(ROULE % 'cresc_med', 15.2, .5, 0, .4, d=2.); p.coup(CYMB % 'roll_f1', 16, .16, .3, .5, d=1.4)
+    # Le chant aux celli et au cor, dans le grave : une grosse bête qui apprend.
+    assise(p, 18, HM, .44, harpe=.46); p.chant('celli', MJ, 17, .82, -12, 1.05, pan=-.15, salle=.45, att=.06, rel=.35); p.chant('cor', MJ, 17, .60, -12, 1.02, pan=.3, salle=.55, att=.05, rel=.3); p.chant('clarinette', 'A4:3 F#4:3 G#4:3 A4:3 A4:3 B4:3 B4:3 C#5:3 E5:3', 18, .36, 0, 1., pan=.35, salle=.5, att=.2, rel=.4)
+    for i, n in enumerate('E4 F#4 G#4 A4 B4 C#5 D5 E5 F#5 G#5 A5 B5'.split()): p.note('violons', n, 42+i*.25, .34, .5+.025*i, pan=-.35, salle=.4, att=.02, rel=.12); p.note('flute', mid(n)+12 if i < 6 else n, 42+i*.25, .3, .4+.02*i, pan=.35, salle=.45, att=.02, rel=.1)
+    # L'orchestre entier : la réponse, plus haute.
+    assise(p, 45, HM2, .56, harpe=.5, cor=.44, choeur=.34, timb=.24); p.coup(CYMB % 'hit_f1', 45, .22, .3, .6)
+    p.chant('violons', MJ2, 44, .86, 0, 1.06, pan=-.3, salle=.45, att=.05, rel=.35); p.chant('violons', MJ2, 44, .62, -12, 1.06, pan=-.15, salle=.45, att=.05, rel=.35); p.chant('flute', MJ2, 44, .58, 0, 1., pan=.3, salle=.5, rel=.25); p.chant('hautbois', MJ2, 44, .44, 0, 1., pan=.2, salle=.5, rel=.2, att=.03)
+    p.chant('cor', 'A3:3 B3:3 A3:2 D4:1 C#4:3 A3:2 C#4:1 D4:3 F#4:2 E4:1 E4:3 G#4:3 B4:3', 45, .66, 0, 1., pan=.4, salle=.6, att=.08, rel=.3)
+    # Un ton de ciel plus haut (do majeur), les cuivres ouvrent, le chœur tient l'horizon.
+    p.coup(ROULE % 'cresc_med', 72.3, .7, 0, .4, d=2.); p.coup(CYMB % 'roll_f1', 72.5, .30, .3, .5, d=2.); assise(p, 75, HM[:8], .62, tr=3, harpe=.52, cor=.56, choeur=.46, timb=.34, trem=.34); p.coup(CYMB % 'hit_f1', 75, .34, .3, .6); p.coup(GONG, 75, .24, -.2, .6); p.coup(CYMB % 'hit_f1', 87, .22, .3, .6)
+    p.chant('violons', MJ, 74, .94, 3, 1.06, pan=-.3, salle=.5, att=.04, rel=.4); p.chant('violon', MJ, 74, .56, 3, 1.05, pan=-.1, salle=.5, att=.04, rel=.3); p.chant('trombone', MJ, 74, .60, 3-24, 1., pan=.1, salle=.5, att=.03, rel=.25); p.chant('flute', MJ, 74, .62, 3, 1., pan=.35, salle=.5, rel=.25); p.chant('cor', 'C4:3 F4:3 D4:2 G4:1 E4:3 C4:2 E4:1 F4:3 D4:2 G4:1 G4:3', 75, .76, 0, 1., pan=.45, salle=.6, att=.05, rel=.3); p.chant('glock', 'E6:3 C6:3 D6:3 C6:3 E6:3 F6:3 D6:3 E6:3', 75, .42, 0, 1., pan=.5, salle=.6)
+    for b, n in enumerate(('C2', 'F1', 'G1', 'C2', 'A1', 'D2', 'G1', 'C2')): p.note('tuba', mid(n)+(12 if mid(n) < 29 else 0), 75+b*3, 2.9, .60, pan=.05, att=.04, rel=.3, salle=.45)
+    # On plane : tout s'allège, l'air revient une dernière fois à la flûte et à la harpe, sans se poser.
+    assise(p, 99, [('F2', 'C4 F4 A4'), ('C3', 'C4 E4 G4'), ('F2', 'C4 F4 A4'), ('C3', 'C4 E4 G4'), ('D2', 'D4 F4 A4'), ('G2', 'D4 G4 B4')], .42, harpe=.44, choeur=.28); p.chant('flute', 'G5:.5 G5:.5 A5:3 C6:3 G5:2 G5:.5 G5:.5 F6:2 E6:1 E6:3 D6:2 C6:1 D6:3', 98, .52, 0, 1.03, pan=.25, salle=.6, att=.05, rel=.4); p.chant('violons', 'A5:6 G5:6 A5:6', 99, .36, 0, 1.04, pan=-.4, salle=.6, att=.6, rel=1.2)
+    [p.note(i, n, 117, 7.5, v, pan=q, att=a, rel=2.6, salle=.7) for i, n, v, q, a in (('basse', 'C2', .46, .1, .4), ('celli', 'G2', .42, .25, .5), ('altos', 'E4', .4, -.3, .5), ('altos', 'G4', .4, .3, .5), ('violons', 'D6', .34, -.4, .8), ('violons', 'G5', .34, -.2, .8), ('choeur', 'C5', .3, 0, .8), ('choeur', 'D5', .26, .3, 1.))]
+    p.chant('celesta', 'G5:.5 G5:.5 E6:3', 119, .44, 0, 2., pan=.3, salle=.8); [p.note('harpe', n, 117+i*.25, 4, .44, pan=-.4+.1*i, salle=.6) for i, n in enumerate('C3 G3 D4 E4 G4 D5 E5 G5'.split())]; p.fin('m_envol', 3.2, 5400, boucle_=False, q=1.5)
+@recette
+def m_ville():
+    # Cinq paliers d'un demi-ton. À chaque palier la bête a grandi. L'accordéon, lui, joue toujours la même java, de plus en plus faux.
+    p = Partition(96, 160, 'ville'); r = p.r; base = [38, 39, 40, 41, 43]; suite = [0, 0, 1, 0, 0, -4, 1, 7]  # degrés du palier
+    def java(t, tr, v, faux, n=8, q=.4):
+        """La valse du bal, trois temps sur quatre, lames désaccordées, qui boite."""
+        M = 'A4:.5 A4:.5 F5:2 E5:1 D5:2 A4:.5 A4:.5 G5:2 F5:1 E5:3 C#5:1 E5:1 G5:1 F5:3 -:1'.split(); u = 0
+        for k, z in enumerate(M):
+            a, d = z.split(':'); d = float(d); retard = .06*faux*np.sin(k*2.1)
+            if a != '-':
+                for c, g in ((0, 0), (.16+.10*faux, -.08), (-.13-.12*faux, -.10)): p.note('accordeon', mid(a)+tr+c+faux*.25*np.sin(k*1.3), t+u+max(0, retard), d*.96, v+g, pan=q+c*.3, salle=.35, att=.03, rel=.12, vib=6*faux)
+            u += d
+        for k in range(int(u//3)):
+            for i in (1, 2): [p.note('accordeon', n+tr+faux*.2*np.sin(k+i), t+1+k*3+i, .4, v-.16, pan=q-.1, salle=.3, rel=.08) for n in ((57, 62, 65) if k % 3 != 1 else (57, 61, 67))]
+        return t+u
+    for b in range(40):
+        t = b*4; s = b//8; k = b % 8; R = base[s]; f = R+suite[k]; tri = (f+12, f+15 if suite[k] in (0,) else f+16, f+19); calme = s == 3
+        for u, g in ((0, .72), (2, .5)): p.coup(GC % ('fff' if s in (2, 4) else 'ff'), t+u, g*(.75+.09*s if not calme else .45), 0, .45); p.coup(PEAU, t+u+.02, (.24+.07*s)*(.4 if calme else 1), -.2, .4, .8)
+        p.coup(TIMB % (2+b % 3, 3+(s > 1)), t+3.5, (.2+.05*s)*(.4 if calme else 1), .2, .45)
+        for i, m in enumerate((0, 0, 12, 0, 1, 0, 0, 12 if k % 2 else 7)): p.note('basse_spic' if s else 'basse_pizz', f-12 if f-12 > 27 else f, t+i*.5, .45, (.46+.05*s)*(1 if i % 4 == 0 else .82), pan=.2, salle=.25) if i % (1 if s in (2, 4) else 2) == 0 else None; (p.note('celli_spic', f+m, t+i*.5, .45, .44+.06*s+.1*(i % 3 == 0), pan=-.3, salle=.25) if s in (1, 2, 4) else None)
+        if s: p.note('tuba', f if f > 33 else f+12, t, 3.8, .52+.05*s if not calme else .4, pan=.05, att=.04, rel=.2, salle=.4, gonfle=(1, .75, .9))
+        else: p.note('basse', f-12 if f-12 > 27 else f, t, 4.05, .44, pan=.1, att=.3, rel=.5, salle=.4)
+        if s in (1, 2, 4):
+            for n, q in zip(tri, (-.4, 0, .4)):
+                p.note('trombone', n, t, 3.7, .48+.06*s, pan=q*.5, att=.05, rel=.2, salle=.4, gonfle=(.9, .6, 1.1))
+                if s > 1: p.note('choeur', n+12, t, 4.05, .42+.04*s, pan=q, att=.15, rel=.5, salle=.8); p.note('altos_trem', n+12, t, 4, .46+.03*s, pan=.4, att=.1, rel=.3, salle=.4)
+        if s in (2, 4):
+            for i in range(16): p.note('violons_spic', R+36+(0, 1, 0, -1, 0, 3, 1, 0)[i % 8]+(suite[k] if suite[k] > 0 else 0), t+i*.25, .24, .44+.1*(i % 4 == 0), pan=-.45, salle=.3) if s == 4 or i % 2 == 0 else None
+            p.coup(FREIN % 2, t+1, .12, .5, .5); p.coup(ENCLUME % 2, t+3, .10, .5, .5) if s == 4 else None
+        if k == 7: p.coup(ROULE % 'cresc_short', t+1.2, .5, 0, .4, d=1.7); p.coup(CYMB % 'roll_f1', t+1, .16+.05*s, .4, .5, d=1.8); [p.note('violons_trem', R+36+j, t, 4, .4+.07*s, pan=-.4, att=.6, rel=.1, salle=.4, gonfle=(.2, 1.3)) for j in (0, 1)]
+        if k == 0 and s: p.coup(CYMB % 'hit_f1', t, .14+.06*s, .3, .6); p.coup(GONG, t, .18+.05*s, -.1, .6)
+    motif = 'A3:.5 A3:.5 F4:3 E4:1 Eb4:3 A3:.5 A3:.5 G4:3 F4:1 D4:3 -:1 A3:.5 A3:.5 Bb4:3 A4:1 G4:2 F4:1 E4:1 C#4:4'
+    java(4, 0, .50, .25); java(20-1, 0, .44, .4, q=-.4)
+    for s, l in ((1, (('trombone', -12, .78, -.1), ('cor', 0, .66, .35))), (2, (('trombone', -12, .86, -.1), ('cor', 0, .84, .35), ('tuba', -12, .7, .1))), (4, (('trombone', -12, .94, -.1), ('cor', 0, .92, .35), ('violons', 12, .84, -.45), ('hautbois', 12, .5, .15)))):
+        for i, tr, v, q in l: p.chant(i, motif, s*32+1-(0), v, tr+base[s]-38, 1., pan=q, salle=.45, att=.02, rel=.16)
+    java(64+16, 2, .42, .7); java(96, 3, .62, 1.); java(96+19.5, 3, .56, 1.5, q=-.3); java(128+6, 5, .52, 1.3)
+    p.chant('basson_stac', 'D3:.5 D3:.5 A2:1 D3:1 -:1 '*4, 98, .56, 3, .9, pan=-.2, salle=.3); p.coup('vsco-2-ce/VSCO 1 Percussion/varWood/ratchet1.wav', 124, .10, .5, .4); p.fin('m_ville', 2.2, 4400, .85, cible=-18.5, q=1.5)
+@recette
+def m_armee():
+    # Une marche qui avance sans regarder où : caisses, cuivres graves, puis des trous dans les rangs.
+    p = Partition(108, 180, 'armee'); r = p.r; ha = 'D D Eb D Bb A D D Eb D G Eb D Bb A A D D F Eb D Bb Eb A G G D D Eb Eb A A D D Eb D Bb A D Eb D D Bb Eb A'.split()
+    fo = {'D': (38, (57, 62, 65)), 'Eb': (39, (58, 63, 67)), 'Bb': (34, (58, 62, 65)), 'A': (33, (57, 61, 64)), 'G': (31, (58, 62, 67)), 'F': (29, (57, 60, 65))}
+    for b, c in enumerate(ha):
+        t = b*4; f, tri = fo[c]; mid_ = 24 <= b < 30; F = b >= 16 and not mid_; g = .7 if b < 8 else (.55 if mid_ else 1.)
+        for u, v in ((0, 5), (.5, 1), (.75, 1), (1, 3), (1.5, 1), (2, 5), (2.5, 1), (2.75, 1), (3, 3), (3.25, 1), (3.5, 3), (3.75, 1)): p.coup(CAISSE % ('HitSN_v%d' % v), t+u, (.26 if v == 5 else .17 if v == 3 else .09)*g*r.uniform(.85, 1.1), .15, .35)
+        if b % 8 == 7: p.coup(CAISSE % 'rollSN_v3', t+2, .22, .15, .4, d=2*p.b)
+        for u in (0, 2): p.coup(GC % ('ff' if F else 'f'), t+u, (.6 if u == 0 else .42)*g, 0, .4)
+        p.coup(PEAU, t+1.5, .22*g, -.3, .4); p.coup(TIMB % (2+b % 3, 4 if F else 3), t+3, .28*g, .25, .4)
+        for i in range(8): p.note('celli_spic', f+(0 if f > 35 else 12)+(0, 0, 7, 0, 1, 0, 7, 0)[i], t+i*.5, .4, (.52 if i % 4 == 0 else .42)+.1*F, pan=-.35, salle=.25)
+        for i in (0, 2): p.note('tuba_stac' if i else 'tuba', f if f > 28 else f+12, t+i, .5 if i else 1.6, .7 if F else .58, pan=.05, att=None if i else .03, rel=.15, salle=.4); p.note('basse_spic', f if f < 40 else f-12, t+i, .5, .62, pan=.25, salle=.25); p.note('basse_spic', f if f < 40 else f-12, t+i+1.5, .5, .52, pan=.25, salle=.25)
+        if b >= 8 and not mid_:
+            for n, q in zip(tri, (-.4, 0, .4)): p.note('trombone_stac', n-12, t+1, .5, .62+.1*F, pan=q*.5-.1, salle=.4); p.note('trombone_stac', n-12, t+3.5, .5, .66+.1*F, pan=q*.5-.1, salle=.4)
+        if F:
+            for n, q in zip(tri, (-.5, 0, .5)): p.note('choeur', n+(12 if b >= 32 else 0), t, 4.05, .50, pan=q, att=.12, rel=.5, salle=.8); p.note('altos_trem', n, t, 4, .52, pan=.4, att=.08, rel=.3, salle=.4)
+        if mid_: [p.note('violons_trem', n, t, 4.05, .42, pan=q, att=.8, rel=.6, salle=.7) for n, q in ((mid('D5')+(b % 2), -.5), (mid('A5'), .4))]
+        if b in (8, 16, 30, 32, 40): p.coup(CYMB % 'hit_f1', t, .22, .3, .6); p.coup(GONG, t, .24, -.1, .6)
+        if b in (7, 15, 29, 39): p.coup(CYMB % 'roll_f1', t+1.5, .26, .3, .5, d=1.5); p.coup(ROULE % 'cresc_short', t+1.6, .5, 0, .4, d=1.4)
+    M = 'A3:.5 A3:.5 F4:3 E4:1 D4:3 A3:.5 A3:.5 G4:3 F4:1 F4:3 A3:.5 A3:.5 Bb4:3 A4:1 G4:2 F4:1 Eb4:1 D4:3 C#4:1 A3:3'
+    for t, l in ((31, (('cor', 0, .74, .35),)), (63, (('cor', 0, .84, .35), ('trombone', -12, .82, -.15))), (127, (('cor', 0, .9, .35), ('trombone', -12, .9, -.15), ('violons', 12, .84, -.4), ('hautbois', 12, .5, .1)))):
+        for i, tr, v, q in l: p.chant(i, M, t, v, tr, .98, pan=q, salle=.45, att=.015, rel=.14)
+    p.chant('trombone', 'D4:.5 D4:.5 Bb3:2 A3:1 Ab3:4 D4:.5 D4:.5 Eb4:3 D4:4', 99, .62, -12, 1., pan=-.1, salle=.6, att=.03, rel=.3); p.chant('clarinette', 'A4:.5 A4:.5 F5:3 E5:1 Eb5:4', 107, .5, 0, 1., pan=.3, salle=.6, rel=.3); p.chant('violons_spic', 'D6:.5 Eb6:.5 D6:.5 C#6:.5 D6:.5 A5:.5 Bb5:.5 C#6:.5 '*3, 164, .62, 0, .9, pan=-.45, salle=.3)
+    p.fin('m_armee', 1.8, 4400, .85, cible=-18.5, q=1.5)
+@recette
+def m_terre():
+    # L'air du premier jour, deux fois plus lent, à l'orgue : une berceuse chantée à une planète qu'on casse.
+    p = Partition(60, 90, 'terre'); H8 = [('A1', 'E3 A3 C4'), ('F1', 'F3 A3 C4'), ('D2', 'F3 A3 D4'), ('Bb1', 'F3 Bb3 D4'), ('E2', 'E3 G#3 D4'), ('A1', 'E3 A3 C4'), ('F1', 'F3 A3 E4'), ('D2', 'F3 A3 D4'), ('E2', 'E3 B3 D4'), ('A1', 'E3 A3 E4'), ('Bb1', 'F3 Bb3 D4'), ('C2', 'E3 G3 C4'), ('F1', 'F3 A3 C4'), ('D2', 'F3 A3 D4'), ('E2', 'E3 G#3 D4')]
+    for b, (ba, tri) in enumerate(H8):
+        t = b*6; f = min(1, b/9) if b < 13 else .55; B = mid(ba); N = [mid(n) for n in tri.split()]; p.note('orgue_pied', B if B > 30 else B+12, t, 6.05, .55, pan=0, att=.25, rel=.9, salle=.5, gonfle=(.8, 1, .9)); p.note('basse', B if B > 27 else B+12, t, 6.05, .5, pan=.1, att=.6, rel=1., salle=.4); p.note('celli_trem', B+12, t, 6., .34+.2*f, pan=.3, att=1., rel=.8, salle=.5, gonfle=(.5, 1.1, .7))
+        for n, q in zip(N, (-.5, .1, .5)): p.note('choeur', n, t, 6.1, .46+.12*f, pan=q, att=.9, rel=1.4, salle=1., gonfle=(.6, 1.1, .7)); p.note('orgue_doux', n, t, 6.05, .36+.1*f, pan=-q*.5, att=.4, rel=1., salle=.6)
+        if b >= 4: [p.note('choeur', n+12, t, 6.1, .30+.16*f, pan=-q, att=1.2, rel=1.4, salle=1., gonfle=(.5, 1.1, .7)) for n, q in zip(N[1:], (-.6, .6))]
+        if 6 <= b < 13: [p.note('trombone', n-12 if n > 57 else n, t, 5.8, .42+.18*f, pan=.2-.2*k, att=.5, rel=.6, salle=.6, gonfle=(.4, 1.1, .6)) for k, n in enumerate(N[:2])]
+        # Le bec : deux coups brefs, un long. Le même rythme que l'air.
+        for u, g in ((0, .62), (.75, .34), (1.5, .5)) if b % 2 else ((0, .62),): p.coup(GC % ('fff' if f > .6 else 'ff'), t+u, g*(.6+.5*f), 0, .6, .85); p.coup(PEAU, t+u+.01, g*.45*(.4+.6*f), -.2, .6, .7)
+        p.coup(TIMB % (2+b % 3, 3), t+4.5, .16+.12*f, .2, .6); p.coup(MAIN, t+3, .14, .4, .6, .7)
+        if b in (6, 9, 12): p.coup(GONG, t, .34, -.1, .7, .8)
+        if b in (5, 8, 11): p.coup(ROULE % 'cresc_med', t+3.2, .5, 0, .5, d=2.6); p.coup(CYMB % 'roll_f1', t+3.6, .2, .3, .6, d=2.2)
+    L = 'E4:1 E4:1 C5:4 B4:2 A4:4 E4:1 E4:1 D5:4 C5:2 B4:4 E4:1 E4:1 E5:4 D5:1 C5:1 B4:3 A4:3 G#4:4'
+    p.chant('orgue_doux', L, 4, .52, 0, 1.03, pan=.1, salle=.7, att=.08, rel=.4); L2 = 'E4:1 E4:1 C5:4 B4:2 A4:4 E4:1 E4:1 F5:4 E5:2 D5:4 C5:1 B4:1 C5:3 A4:3 B4:4 G#4:2 A4:4'
+    for i, tr, v, q in (('orgue', 0, .62, .05), ('cor', 0, .74, .4), ('violons', 12, .62, -.4), ('choeur', 12, .56, 0)): p.chant(i, L2, 40, v, tr, 1.03, pan=q, salle=.7, att=.06, rel=.4)
+    p.chant('boite', 'E5:1 E5:1 C6:3', 80, .40, 0, 2.4, pan=.2, salle=1.); p.fin('m_terre', 4.4, 3400, .95, q=1.5)
+@recette
+def m_espace():
+    # Entre les mondes : cloches de verre, chœur sans corps, et le cœur de la poule qui bat une fois toutes les six secondes.
+    p = Partition(60, 90, 'espace'); r = p.r; H6 = [('A1', 'E4 B4', 'A3 C4'), ('F1', 'E4 C5', 'A3 C4'), ('D2', 'E4 A4', 'F3 C4'), ('Bb1', 'F4 A4', 'Bb3 D4'), ('A1', 'E4 B4', 'A3 C4'), ('E1', 'F4 B4', 'G#3 D4'), ('F1', 'G4 C5', 'A3 E4'), ('G1', 'F4 D5', 'B3 D4'), ('A1', 'E4 C#5', 'A3 E4')]
+    for b, (ba, hi, lo) in enumerate(H6):
+        t = b*10; B = mid(ba); p.note('basse', B if B > 27 else B+12, t, 10.1, .50, pan=.05, att=2., rel=2.4, salle=.5, gonfle=(.6, 1, .7)); p.note('orgue_doux', B+12, t, 10.1, .28, pan=0, att=2.4, rel=2.4, salle=.7)
+        for n, q in zip(hi.split(), (-.6, .6)): p.note('voix', n, t+.5, 9.8, .44, pan=q, att=2.6, rel=2.6, salle=1., gonfle=(.3, 1.1, .4)); p.note('violons', mid(n)+12, t+2, 8, .22, pan=-q, att=2.8, rel=2.4, salle=.9, gonfle=(.3, 1, .4))
+        for n, q in zip(lo.split(), (.4, -.4)): p.note('choeur', n, t, 10.1, .40, pan=q, att=2.2, rel=2.4, salle=1., gonfle=(.5, 1, .5)); p.note('altos', n, t, 10.1, .26, pan=-q, att=2., rel=2., salle=.6)
+        for k, u in enumerate((0, 1.5, 3., 5., 7.)): n = (hi.split()+lo.split())[(k*3+b) % 4]; p.note(('verres', 'vibra_arc', 'verres')[k % 3], mid(n)+(12 if mid(n) < 72 else 0), t+u, 3.6, .42, pan=np.sin(b*1.7+k*2.3)*.8, att=.5, rel=2., salle=1.)
+        for u in (0, 5.): p.coup(GC % 'muted_mp', t+u, .34, 0, .6, .8); p.coup(GC % 'muted_mp', t+u+.62, .19, 0, .6, .8)
+        [p.note('harpe', n, t+.02+i*.33, 5, .38, pan=-.5+.2*i, salle=.8) for i, n in enumerate([B+24]+[mid(x) for x in lo.split()+hi.split()])]
+    p.chant('celesta', 'E5:.7 E5:.7 C6:4 B5:2 A5:4', 9, .46, 0, 2., pan=.25, salle=.9); p.chant('celesta', 'E5:.7 E5:.7 D6:4 C6:2 B5:5', 29, .44, 0, 2., pan=-.25, salle=.9); p.chant('violon', 'E5:.7 E5:.7 E6:4 D6:2 C6:2 B5:2 A5:3 G#5:5', 49, .44, 0, 1.04, pan=.15, salle=.9, att=.15, rel=.8); p.chant('cor', 'E4:1 E4:1 C5:4 B4:3 A4:4 C#5:6', 69, .50, 0, 1.03, pan=.4, salle=.9, att=.15, rel=.8); p.chant('boite', 'E6:.7 E6:.7 C#7:3', 83, .40, 0, 2., pan=-.2, salle=1.); p.fin('m_espace', 5., 3600, 1.05, q=1.5)
+@recette
+def m_soleil():
+    # Le Soleil : un seul long crescendo, l'orgue ouvert en grand, l'air en majeur, trop fort, trop beau. Puis on l'avale.
+    p = Partition(72, 90, 'soleil'); HS = [('A1', 'A3 E4 B4'), ('A1', 'A3 E4 C5'), ('F1', 'A3 E4 C5'), ('F1', 'A3 F4 C5'), ('D2', 'A3 F4 D5'), ('E2', 'G#3 E4 D5')]
+    for b, (ba, tri) in enumerate(HS):
+        t = b*6; f = b/6; B = mid(ba); N = [mid(n) for n in tri.split()]; p.note('orgue_pied', B if B > 30 else B+12, t, 6.05, .5+.1*f, att=.5, rel=.6, salle=.5); p.note('basse', B if B > 27 else B+12, t, 6.05, .5+.15*f, pan=.1, att=.5, rel=.6, salle=.4)
+        for n, q in zip(N, (-.5, 0, .5)): p.note('choeur', n, t, 6.05, .40+.22*f, pan=q, att=1., rel=.9, salle=1., gonfle=(.6, 1.1, .8)); p.note('violons_trem', n+12, t, 6.05, .34+.26*f, pan=-q, att=.8, rel=.5, salle=.6); p.note('orgue_doux', n, t, 6.05, .30+.2*f, pan=q*.5, att=.6, rel=.6, salle=.6)
+        for i in range(12): p.note('harpe', ([B+24]+N+[N[0]+12, N[1]+12])[(0, 2, 1, 3, 2, 4, 3, 5, 4, 3, 2, 1)[i]], t+i*.5, 2, .40+.12*f, pan=-.4, salle=.5)
+        for i in range(2 if b < 3 else 4): p.coup(GC % 'f', t+i*(3 if b < 3 else 1.5), (.3+.25*f)*(1 if i == 0 else .7), 0, .5); p.coup(TIMB % (2+b % 3, 3), t+i*(3 if b < 3 else 1.5)+.02, .16+.2*f, .2, .5)
+    p.chant('cor', 'E4:1 E4:1 C5:4 B4:2 A4:4 E4:1 E4:1 D5:4 C5:2 B4:4', 10, .66, 0, 1.03, pan=.35, salle=.6, att=.05, rel=.4); p.chant('violons', 'E5:12 F5:6 E5:6', 12, .5, 0, 1.03, pan=-.4, salle=.6, att=1., rel=.6); p.coup(ROULE % 'cresc_med', 33.2, .8, 0, .5, d=2.3); p.coup(CYMB % 'roll_f1', 33, .36, .3, .5, d=2.5)
+    # Plein jour.
+    assise(p, 36, HM, .66, harpe=.5, cor=.62, choeur=.54, timb=.36, trem=.40); [p.coup(CYMB % 'hit_f1', t, g, .3, .6) for t, g in ((36, .4), (48, .28), (57, .3))]; p.coup(GONG, 36, .36, -.1, .7)
+    for i, tr, v, q in (('violons', 0, .95, -.35), ('violons', 12, .5, -.2), ('orgue', 0, .66, .05), ('trombone', -24, .72, .1), ('cor', -12, .80, .4), ('choeur', 0, .58, 0)): p.chant(i, MJ, 35, v, tr, 1.05, pan=q, salle=.55, att=.04, rel=.35)
+    for b, (ba, tri) in enumerate(HM): B = mid(ba); p.note('orgue_pied', B-12 if B > 40 else B, 36+b*3, 3.05, .62, att=.05, rel=.4, salle=.5); [p.note('orgue', mid(n), 36+b*3, 3.05, .5, pan=q, att=.05, rel=.4, salle=.55) for n, q in zip(tri.split(), (-.3, 0, .3))]; p.note('tuba', B if B > 33 else B+12, 36+b*3, 2.9, .64, att=.04, rel=.2, salle=.45)
+    # La gorge : la lumière glisse vers le grave, accord par accord, se tord, et s'éteint d'un coup.
+    for b, (ba, tri) in enumerate((('A2', 'C#4 E4 A4'), ('G2', 'B3 E4 G4'), ('F2', 'A3 C4 F4'), ('Eb2', 'G3 Bb3 Eb4'), ('D2', 'F3 A3 D4'), ('Bb1', 'D3 F3 Bb3'))):
+        t = 63+b*2; B = mid(ba); f = .66+.05*b; p.note('orgue_pied', B if B > 30 else B+12, t, 2.05, f, att=.05, rel=.12, salle=.4); p.coup(GC % 'fff', t, .6, 0, .4); p.coup(TIMB % (2+b % 3, 4), t+1, .36, .2, .4)
+        for n, q in zip(tri.split(), (-.4, 0, .4)): p.note('choeur', mid(n)+12, t, 2.05, f-.06, pan=q, att=.05, rel=.12, salle=.6); p.note('trombone', n if mid(n) < 65 else mid(n)-12, t, 2., f, pan=q*.5, att=.04, rel=.1, salle=.4); p.note('orgue', n, t, 2.05, f-.1, pan=-q, att=.04, rel=.12, salle=.4); p.note('violons_trem', mid(n)+24 if mid(n) < 62 else mid(n)+12, t, 2.05, f, pan=-.4, att=.05, rel=.1, salle=.4)
+    p.coup(CYMB % 'roll_f1', 72, .4, .3, .3, d=2.4); p.coup(ROULE % 'cresc_med', 72.2, .9, 0, .3, d=2.3); p.coup(GC % 'fff', 75.1, .9, 0, .9, .7)
+    p.note('verres', 'E5', 77.5, 6, .40, pan=-.3, att=1., rel=3., salle=1.); p.chant('boite', 'E5:.8 E5:.8 C6:4', 80, .36, 0, 2.2, pan=.1, salle=1.); p.note('basse', 'A1', 79, 8, .30, att=2., rel=3., salle=.6); p.fin('m_soleil', 3.6, 4600, boucle_=False, cible=-18.5, q=1.5)
+@recette
+def m_vide():
+    # Presque rien : l'air du début, dont il ne reste que les trois premières notes, et la place des autres.
+    p = Partition(54, 54, 'vide'); p.chant('boite', 'E5:.6 E5:.6 C6:4', 3, .50, 0, 2.4, pan=.1, salle=1.); p.chant('boite', 'E5:.6 E5:.6 -:5 B5:3', 17, .44, 0, 2.4, pan=.1, salle=1.); p.chant('boite', 'E5:.6 E5:.6 F5:4', 32, .46, 0, 2.4, pan=.1, salle=1.); p.note('boite', 'E5', 46, 4, .40, pan=.1, salle=1.)
+    for t, n, d, q in ((0, 'A4', 11, -.4), (11, 'E5', 9, .5), (20, 'G#4', 9, -.5), (29, 'A4', 10, .4), (39, 'B4', 9, -.3), (47, 'E5', 7, .3)): p.note('verres', n, t, d*.6, .36, pan=q, att=2., rel=4., salle=1.)
+    for t, n, d in ((0, 'A1', 19), (19, 'E2', 10), (29, 'F1', 11), (40, 'E1', 14)): p.note('basse', n if mid(n) > 27 else mid(n)+12, t, d, .36, pan=0, att=3., rel=3.5, salle=.6, gonfle=(.5, 1, .5)); p.note('voix', mid(n)+(31 if n[0] != 'F' else 28), t+2, d-3, .28, pan=(-.5, .5)[t % 2], att=3., rel=4., salle=1., gonfle=(.3, 1, .3))
+    p.chant('violon', 'C6:5 B5:6', 23, .28, 0, 1.03, pan=.3, salle=1., att=.8, rel=1.5); p.note('piano', 'A2', 9, 6, .34, pan=-.2, salle=.9); p.note('piano', 'E2', 40.5, 6, .32, pan=-.2, salle=.9)
+    for t in (12, 25, 38, 51): p.coup(GC % 'muted_mp', t, .20, 0, .7, .8); p.coup(GC % 'muted_mp', t+.6, .11, 0, .7, .8)
+    p.fin('m_vide', 5., 3000, 1.1, cible=-23, q=1.5)
+@recette
+def m_fin():
+    # L'air entier, pour la dernière fois. D'abord un vieux piano, seul. Puis tout ce qu'il a traversé vient jouer avec lui.
+    p = Partition(66, 121, 'fin')
+    p.chant('piano', A1, 1, .56, 0, 1.6, pan=0, salle=.45)
+    for b, (ba, ac) in enumerate(HA1):
+        if b >= 2: p.note('piano', mid(ba), 2+b*3, 3, .40, pan=-.15, salle=.45); a = ac.split(); p.note('piano', a[1], 2+b*3+1, 2, .32, pan=-.1, salle=.45); p.note('piano', a[2], 2+b*3+2, 1.4, .30, pan=-.1, salle=.45)
+    p.note('verres', 'E5', 14, 9, .26, pan=.5, att=2., rel=2.5, salle=1.)
+    # Deuxième phrase : un violon, un violoncelle, la harpe du premier matin.
+    t0 = 25; p.chant('violon', A2, t0, .60, 0, 1.04, pan=.12, salle=.6, att=.08, rel=.35)
+    for b, (ba, ac) in enumerate([('A2', 'E3 A3 C4 E4'), ('F2', 'C3 F3 A3 E4'), ('D2', 'D3 A3 D4 F4'), ('F2', 'C3 A3 D4 F4'), ('A2', 'E3 A3 C4 E4'), ('E2', 'B2 E3 G#3 D4'), ('A2', 'E3 A3 C4 E4')]):
+        t = 26+b*3; a = ac.split(); [p.note('harpe', n, t+i*.5, 3.4, .44 if i == 0 else .36, pan=-.35, salle=.45) for i, n in enumerate([ba, a[0], a[1], a[2], a[3], a[2]])]; p.note('celli', ba, t, 3.05, .40+.01*b, pan=.25, att=.3, rel=.6, salle=.5)
+        if b >= 2: [p.note('altos', n, t, 3.05, .30+.02*b, pan=q, att=.4, rel=.6, salle=.5) for n, q in zip(a[1:3], (-.3, .3))]
+        if b >= 3: p.note('basse', mid(ba)-(12 if mid(ba) > 43 else 0), t, 3.05, .42, pan=.1, att=.3, rel=.6, salle=.4)
+    # Le jour se lève en majeur.
+    for n, q in (('E4', -.3), ('B4', .3), ('G#4', 0)): p.note('choeur', n, 47, 5.1, .42, pan=q, att=1.6, rel=.6, salle=.9, gonfle=(.2, 1.2))
+    p.note('basse', 'E2', 47, 5.1, .54, pan=.1, att=.6, rel=.4, salle=.4); p.note('orgue_doux', 'E3', 47, 5.1, .34, att=1.6, rel=.6, salle=.6); p.note('violons_trem', 'E5', 47, 5.1, .5, pan=-.4, att=1.4, rel=.3, salle=.5, gonfle=(.2, 1.3)); p.coup(ROULE % 'cresc_med', 48.9, .7, 0, .45, d=2.8); p.coup(CYMB % 'roll_f1', 49.2, .26, .3, .5, d=2.6)
+    assise(p, 52, HM, .56, harpe=.5, cor=.46, choeur=.40, timb=.22); p.coup(CYMB % 'hit_f1', 52, .26, .3, .6); p.coup(GONG, 52, .20, -.1, .6)
+    for i, tr, v, q in (('violons', 0, .86, -.3), ('violon', 0, .5, -.1), ('flute', 0, .56, .3), ('celli', -12, .62, .2)): p.chant(i, MJ, 51, v, tr, 1.06, pan=q, salle=.5, att=.05, rel=.35)
+    p.chant('cor', 'A3:3 A3:3 B3:3 C#4:3 C#4:3 D4:3 D4:3 C#4:2 E4:1', 52, .60, 0, 1., pan=.4, salle=.6, att=.08, rel=.3)
+    # La réponse, au sommet : l'orgue et le chœur, et la petite boîte à musique qui s'entend quand même.
+    p.coup(ROULE % 'cresc_short', 76.6, .6, 0, .45, d=1.4); p.coup(CYMB % 'roll_f1', 76, .32, .3, .5, d=1.8); assise(p, 79, HM2, .64, harpe=.52, cor=.58, choeur=.52, timb=.34, trem=.34); [p.coup(CYMB % 'hit_f1', t, g, .3, .6) for t, g in ((79, .36), (85, .22), (91, .24))]; p.coup(GONG, 79, .28, -.1, .6)
+    for i, tr, v, q in (('violons', 0, .94, -.3), ('violons', -12, .66, -.15), ('flute', 0, .60, .3), ('trombone', -24, .60, .1), ('orgue', 0, .50, .05), ('choeur', 0, .52, 0)): p.chant(i, MJ2, 78, v, tr, 1.06, pan=q, salle=.55, att=.05, rel=.4)
+    for b, (ba, _) in enumerate(HM2): B = mid(ba); p.note('orgue_pied', B-12 if B > 42 else B, 79+b*3, 3.05, .52, att=.06, rel=.5, salle=.5)
+    p.chant('boite', 'E6:.5 E6:.5 E7:3', 84, .50, 0, 2., pan=.3, salle=.8)
+    # Tout s'efface. Trois notes, comme au premier écran. Et la dernière s'ouvre au lieu de se fermer.
+    for i, n, v, q, a in (('basse', 'A1', .5, .1, .3), ('celli', 'E3', .42, .25, .3), ('altos', 'A3', .4, -.3, .3), ('altos', 'C#4', .4, .3, .3), ('choeur', 'E4', .36, -.4, .5), ('choeur', 'A4', .36, .4, .5), ('violons', 'E5', .34, -.4, .6), ('orgue_doux', 'A2', .30, 0, .5)): p.note(i, n, 109, 5.5, v, pan=q, att=a, rel=3., salle=.7, gonfle=(1, .8, .4))
+    [p.note('harpe', n, 109+i*.3, 4, .46-.01*i, pan=-.4+.1*i, salle=.6) for i, n in enumerate('A2 E3 A3 C#4 E4 A4 C#5 E5'.split())]; p.chant('boite', 'E5:.6 E5:.6 C#6:4', 112.5, .50, 0, 2.2, pan=.1, salle=.9); p.note('verres', 'B5', 114, 3, .30, pan=-.4, att=1., rel=3., salle=1.); p.note('verres', 'E5', 114, 3, .30, pan=.4, att=1., rel=3., salle=1.); p.fin('m_fin', 3.4, 5000, boucle_=False, q=1.5)
+
 def lance(n):
     import traceback
     try: RECETTES[n]()

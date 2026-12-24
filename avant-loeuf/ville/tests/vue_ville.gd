@@ -1,0 +1,31 @@
+extends Node3D
+## Planches de contrôle : godot -s tests/lance.gd -- ../ville/tests/vue_ville [vues séparées par des virgules | tout | mesure] [dossier] [q=0..3] [h=heure] [rouge=0..1] [rase=zone] [mange=1] [alerte=n] [t=secondes]
+## Vue : heure, oeil (y au-dessus du sol), cible (idem), champ.
+const VUES := {
+	"village_rue": [16.5, Vector3(16, 1.6, 385), Vector3(-6, 4, 425), 62], "place": [10.0, Vector3(0, 1.7, 497), Vector3(-42, 5, 450), 64], "place_soir": [19.4, Vector3(0, 1.7, 497), Vector3(-42, 5, 450), 64], "place_nuit": [22.5, Vector3(0, 1.7, 497), Vector3(-42, 5, 450), 64], "eglise": [9.0, Vector3(-22, 1.5, 468), Vector3(-39, 13, 415), 66], "mairie": [10.5, Vector3(-28, 1.6, 474), Vector3(-66, 5, 470), 60], "mur": [11.0, Vector3(-3, 1.3, 432), Vector3(5, 1.8, 420), 62], "ferme": [17.5, Vector3(110, 2.0, 446), Vector3(150, 3, 478), 62],
+	"faubourg": [16.0, Vector3(-3, 2.2, 262), Vector3(-26, 6, 190), 62], "pavillons": [10.0, Vector3(-222, 2.2, 206), Vector3(-262, 4, 232), 62], "gare": [15.0, Vector3(168, 2.4, 232), Vector3(214, 5, 204), 64], "ateliers": [18.8, Vector3(-206, 2.5, 113), Vector3(-240, 5, 70), 62], "faubourg_haut": [16.5, Vector3(40, 60, 380), Vector3(-30, 0, 180), 60], "silo": [17.0, Vector3(216, 3, 132), Vector3(272, 14, 180), 62],
+	"quai": [18.9, Vector3(20, 3, 24), Vector3(-40, 8, -80), 64], "pont": [17.0, Vector3(-48, 2.2, 30), Vector3(-64, 6, -90), 62], "boulevard": [15.5, Vector3(-60, 3, -112), Vector3(-44, 12, -200), 64], "facade": [11.0, Vector3(-46, 2.0, -140), Vector3(-34, 7, -165), 64], "facade_nuit": [22.5, Vector3(-46, 2.0, -140), Vector3(-34, 7, -165), 64], "etoile": [18.9, Vector3(20, 9, -262), Vector3(80, 10, -310), 66], "parvis": [17.5, Vector3(-168, 2.6, -236), Vector3(-90, 22, -238), 70], "abside": [10.0, Vector3(20, 14, -262), Vector3(-50, 14, -236), 64], "magasin": [16.0, Vector3(76, 3, -146), Vector3(48, 9, -178), 64],
+	"toits": [18.6, Vector3(-150, 34, -120), Vector3(40, 10, -300), 60], "haut": [16.5, Vector3(-20, 120, 40), Vector3(30, 0, -260), 60], "haut_soir": [19.5, Vector3(-200, 95, -60), Vector3(60, 0, -300), 60], "haut_nuit": [22.5, Vector3(-20, 120, 40), Vector3(30, 0, -260), 60], "tour": [17.5, Vector3(40, 4, -430), Vector3(48, 80, -520), 70], "tour_loin": [19.2, Vector3(200, 60, -200), Vector3(48, 70, -520), 60], "horizon": [18.9, Vector3(60, 3, 600), Vector3(0, 12, 300), 62], "tout": [12.5, Vector3(0, 420, 480), Vector3(0, 0, 0), 60]}
+var v: Node3D
+var cam: Camera3D
+var ciel: Node3D
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args(); var noms := (a[1].split(",") if a.size() > 1 and not a[1] in ["tout", "mesure"] else PackedStringArray(VUES.keys())); var dos := a[2] if a.size() > 2 else "user://"; var op := {}
+	for x in a: if "=" in x: op[x.split("=")[0]] = x.split("=")[1]
+	ciel = load("res://monde/ciel.gd").new(); add_child(ciel); ciel.heure = 12.0; cam = Camera3D.new(); cam.near = .15; cam.far = 4000; add_child(cam); cam.make_current(); cam.position = Vector3(0, 60, 560)
+	var t0 := Time.get_ticks_msec(); v = load("res://ville/ville.gd").new(); v.cible = null; add_child(v); while not v.pret: await get_tree().process_frame
+	print("construit en %d ms" % (Time.get_ticks_msec() - t0)); get_viewport().msaa_3d = Viewport.MSAA_2X
+	if op.has("q"): v.qualite(op.q.to_int()); ciel.qualite(op.q.to_int())
+	ciel.rouge = op.get("rouge", "0").to_float()
+	if op.has("rase"): for i in v.bati.n: if v.ZONES[v.bati.zone_de[i]] == op.rase and randf() < op.get("part", "1").to_float(): v.bati.effondre(i, randf() * TAU)
+	if op.has("alerte"): v.alerte(op.alerte.to_int())
+	for n in noms:
+		var q: Array = VUES[n]; ciel.heure = op.get("h", str(q[0])).to_float(); var p: Vector3 = q[1]; var c: Vector3 = q[2]; cam.position = Vector3(p.x, v.hauteur(p.x, p.z) + p.y, p.z); cam.look_at(Vector3(c.x, v.hauteur(c.x, c.z) + c.y, c.z)); cam.fov = q[3]
+		if op.has("mange"): v.mange(Vector3(c.x, v.hauteur(c.x, c.z) + c.y, c.z), op.get("r", "8").to_float(), op.mange.to_float(), func(): return cam.position + Vector3(0, 2, 0))
+		if a[1] == "mesure":
+			for i in 5: await get_tree().process_frame
+			await RenderingServer.frame_post_draw; print("%-14s %7d triangles %4d appels" % [n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)]); continue
+		var tt: float = op.get("t", "0").to_float(); var d := 0.0; var k := 0
+		while d < tt or k < 12: await get_tree().process_frame; d += get_process_delta_time(); k += 1
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [dos, n], .9); print(n, " ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+	print("vidéo : %.0f Mo" % (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0)); get_tree().quit()
