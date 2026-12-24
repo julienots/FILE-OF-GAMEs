@@ -18,6 +18,7 @@ var _r := FastNoiseLite.new()
 var champ := 60.0
 var _gros := 1.0                      # la secousse grandit avec elle
 var _vol := 0.0
+var _haut := 0.0; var _sonde := 0.0      # géante : elle prend de la hauteur quand un immeuble bouche la vue
 var tenu := false; var tenue := Transform3D.IDENTITY     # la conduite astrale impose le cadre
 var solide := 6.0                     # au-delà de cette échelle, seul le sol arrête la caméra
 
@@ -44,6 +45,15 @@ func rend(t := .0) -> void:
 	if _tw: _tw.kill()
 	film = false; tenu = false; _c = jeu.joueuse.global_position; _d = 0.0 if t > 0 else recul * jeu.joueuse.ech
 
+var _bouche := 0.0
+## De combien relever la caméra pour revoir la poule : le premier angle dégagé, tête et dos.
+func _bouchee(E: float) -> float:
+	var e := get_world_3d().direct_space_state
+	for k in 6:
+		var a := k * .19; var d := Basis(Vector3.UP, lacet) * Basis(Vector3.RIGHT, maxf(tangage - a, -1.25)) * Vector3(0, .06, 1).normalized(); var ok := true
+		for h: float in [.18, .42]: if e.intersect_ray(PhysicsRayQueryParameters3D.create(_c + Vector3.UP * (h - .36) * E + d * recul * E * 1.02, _c + Vector3.UP * (h - .36) * E + d * .16 * E, 1)): ok = false; break
+		if ok: return a
+	return .95
 func _process(dt: float) -> void:
 	_tr = maxf(0.0, _tr - dt * 1.6); var tm := Time.get_ticks_msec() * .001
 	h_offset = _r.get_noise_1d(tm * 14.0) * _tr * .06 * _gros; v_offset = _r.get_noise_1d(tm * 14.0 + 90.0) * _tr * .06 * _gros
@@ -63,7 +73,12 @@ func _process(dt: float) -> void:
 		var toit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(j.global_position + Vector3.UP * .12 * E, c + Vector3.UP * .14 * E, 1)); if toit: c.y = maxf(j.global_position.y + .10 * E, toit.position.y - .14 * E)
 	_c = Vector3(lerpf(_c.x, c.x, 1.0 - exp(-18.0 * dt)), lerpf(_c.y, c.y, 1.0 - exp(-8.0 * dt)), lerpf(_c.z, c.z, 1.0 - exp(-18.0 * dt)))
 	if _c.distance_to(c) > 2.0 * maxf(1.0, E): _c = c
-	var b := Basis(Vector3.UP, lacet) * Basis(Vector3.RIGHT, tangage); var dir := b * Vector3(0, .06, 1).normalized(); var veut: float = recul * E * (1.0 + .45 * j.machoire + .75 * _vol)
+	if E > solide:
+		_sonde -= dt
+		if _sonde < 0.0: _sonde = .12; _bouche = _bouchee(E)
+		_haut = lerpf(_haut, _bouche, 1.0 - exp(-(2.6 if _bouche > _haut else .8) * dt))
+	else: _haut = 0.0
+	var b := Basis(Vector3.UP, lacet) * Basis(Vector3.RIGHT, maxf(tangage - _haut, -1.25)); var dir := b * Vector3(0, .06, 1).normalized(); var veut: float = recul * E * (1.0 + .45 * j.machoire + .75 * _vol)
 	var e := get_world_3d().direct_space_state; var L: float = veut
 	if E > solide:      # géante : la caméra ne se cogne plus aux maisons, seulement au sol
 		var y: float = jeu.haut(_c.x + dir.x * veut, _c.z + dir.z * veut) + .10 * E; if _c.y + dir.y * veut < y: dir = (dir * veut + Vector3.UP * (y - _c.y - dir.y * veut)).normalized()

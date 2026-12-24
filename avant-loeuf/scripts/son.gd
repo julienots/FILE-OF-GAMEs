@@ -11,7 +11,7 @@ const COUPS := {
 	"coeur": 1, "bec_coquille": 5, "coquille_craque": 4, "coquille_cede": 1,
 	"graine_mange": 1, "mue": 1, "machoire_ouvre": 2, "machoire_claque": 3, "devore": 3, "rugit": 3,
 	# Deuxième partie : le fermier, le vol, la ville, l'armée, la Terre et l'espace.
-	"lampe_casse": 3, "homme_souffle": 2, "homme_appel": 2, "fusil_clic": 1, "chute_corps": 1, "lanterne_tombe": 1, "carreau": 1, "plomb": 2,
+	"lampe_casse": 3, "homme_souffle": 2, "homme_appel": 2, "fusil_clic": 1, "chute_corps": 1, "lanterne_tombe": 1, "carreau": 1, "plomb": 2, "paille": 2,
 	"grande_aile": 5, "decolle": 1, "atterrit": 3, "oies": 3, "claque_vent": 2,
 	"foule_cri": 4, "cri_homme": 3, "cri_femme": 3, "klaxon": 3, "voiture_froisse": 3, "vitres": 4, "mur_craque": 3, "immeuble_tombe": 4, "gravats": 3, "cloche_folle": 1, "train_siffle": 1,
 	"pas_geant": 4, "engloutit": 4, "rugit_geant": 3, "gloussement_geant": 3, "grandit": 2, "haut_parleur": 2,

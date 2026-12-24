@@ -114,7 +114,7 @@ func les_ailes() -> void:
 	j.atterrit.disconnect(c); hud.chrono = ""; hud.avance = 0.0; hud.objectif(""); j.ailes = 999.0; Son.ambiance({"a_vol": .7, "a_soir": .3, "m_envol": .9}); vue.secoue(.4); await pense("Le sol n’est plus obligatoire."); tache = {}; await noir(1.0, 1.2)
 
 func la_route() -> void:
-	await noir(1.0, 0.0); _adulte(Vector3(0, 0, 7.5), PI, 19.4); jeu.aspect(); jeu.gloutonne = false; j.taille(1.62); j.limites = Rect2(-900, -500, 1800, 3000); j.plafond = 120.0; j.ailes = 999.0
+	await noir(1.0, 0.0); _adulte(Vector3(0, 0, 7.5), PI, 19.4); _monstre(0.0); jeu.gloutonne = false; j.taille(1.62); j.limites = Rect2(-900, -500, 1800, 3000); j.plafond = 120.0; j.ailes = 999.0
 	var o := preload("res://scripts/oies.gd").new(); o.jeu = jeu; var ch := []; for k in 15: ch.append(Vector3(30.0 + 60.0 * sin(k * .55), 0, 55.0 + k * 52.0))
 	o.chemin = ch; jeu.add_child(o); _n.append(o); var d := Vector3(30, 0, 18); j.place(Vector3(d.x, jeu.haut(d.x, d.z) + 26.0, d.z), PI); j._decolle(); j.velocity = Vector3(0, 0, 8); vue.derriere(PI); vue.rend(); Son.ambiance({"a_vol": .9, "m_envol": 1.0}); boutons(true); hud.bouton("gratte", "gratte", "", false)
 	var lu := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(1500, 330); lu.mesh = q; var ms := ShaderMaterial.new(); ms.shader = load("res://shaders/lueur_ville.gdshader"); lu.material_override = ms; lu.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lu.extra_cull_margin = 2000; jeu.add_child(lu); _n.append(lu)
