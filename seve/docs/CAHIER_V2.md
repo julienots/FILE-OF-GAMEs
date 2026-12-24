@@ -8,10 +8,10 @@ Rien de la 1.0 ne se perd : une sauvegarde 1.0 s'ouvre en 2.0 avec tout son cont
 | id | Nom | Règle | Fin |
 |---|---|---|---|
 | floraison, nuit | inchangés | | |
-| noix | La Noix d'or | 3c3. Une grosse noix au centre. On la ramasse en marchant dessus, on ne tire plus tant qu'on la porte, on la lance au bouton de tir. La noix dans l'arbre adverse = un but, l'arbre fleurit d'un stade. | 2 buts, ou le plus de buts à 2:30, puis but en or |
+| noix | La Noix d'or | 3c3. Une grosse noix au centre. On la ramasse en marchant dessus, on ne tire plus tant qu'on la porte, on la lance au bouton de tir. La noix dans l'arbre adverse = un but, l'arbre fleurit d'un stade. | 3 buts, ou le plus de buts à 2:30, puis but en or |
 | escargot | L'Escargot | 3c3. Un escargot géant et affamé au centre. Il avance vers l'arbre adverse quand ton équipe est la plus nombreuse à côté. | arrivé à un arbre il le mange ; sinon le plus loin à 2:30 |
 | cercle | Le Cercle de lune | 3c3. Tenir le cercle de lumière, qui se déplace toutes les 30 s. | 100 % |
-| couronnes | Les Couronnes | 3c3. Chacun porte 2 couronnes, un KO prend celles de la victime (7 au plus sur une tête). | total d'équipe à 2:00 |
+| couronnes | Les Couronnes | 3c3. Chacun porte 1 couronne (5 au plus sur une tête). Un KO fait tomber celles de la victime, il faut les ramasser. | couronnes prises à l'autre camp à 2:00 |
 | brume | La Brume | 6 joueurs, chacun pour soi, une vie. La brume se referme. Cosses = fruits de force. | dernier debout |
 
 ## 2. Héros (8 nouveaux, 16 au total)

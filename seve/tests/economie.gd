@@ -101,7 +101,7 @@ func _ready() -> void:
 			if o[0] == "heros" and Sauve.possede(o[1]): bon = false
 	v("soixante boutiques valides", bon)
 	var of := Saison.boutique(Saison.jour())
-	v("une offre s'achète une fois", Sauve.prend_offre(1, of[1]).size() > 0 and Sauve.prend_offre(1, of[1]).is_empty())
+	v("une offre s'achète une fois", Sauve.prend_offre(1).size() > 0 and Sauve.prend_offre(1).is_empty())
 	Sauve.p.compte = {"ko": 5000}
 	var su: Dictionary = Saison.SUCCES.filter(func(x): return x.id == "ko")[0]
 	for i in 3: bon = bon and Sauve.prend_succes(su).size() > 0

@@ -53,11 +53,12 @@ func _montre(l: Array, suite: Callable) -> void:
 	if l.is_empty(): suite.call()
 	else: _offre(l.map(func(x): return [0] + x), suite)
 
+static func _place(n: int) -> String: return "1er" if n == 1 else "%de" % n
 func _ratio(n: int) -> String: return "%dk" % (n / 1000) if n >= 10000 else str(n)
 
 # ------------------------------------------------------------ accueil
 
-const SALUTS := ["On y va ?", "Encore une partie !", "J'ai dormi dans une souche.", "Tu sens la sève, toi.", "Il fait bon ici.", "Je suis prêt.", "Hé, ça chatouille !", "On prend l'escargot ?", "J'ai faim de fruits.", "La brume approche..."]
+const SALUTS := ["On y va ?", "Encore une partie !", "J'ai dormi dans une souche.", "Tu sens la sève, toi.", "Il fait bon ici.", "On est prêts ?", "Hé, ça chatouille !", "On prend l'escargot ?", "J'ai faim de fruits.", "La brume approche..."]
 
 func _accueil() -> void:
 	var id: String = Sauve.p.choix
@@ -129,7 +130,7 @@ func _accueil() -> void:
 		["Cosses", "cosse", "4fa83a", func(): va("cosses"), Sauve.p.cosses[0] + Sauve.p.cosses[1] + Sauve.p.cosses[2], "Prochaine %d/%d" % [Sauve.p.vers_cosse, Saison.VERS_COSSE]],
 		["Quêtes", "quetes", "2f9bd8", func(): va("quetes"), Sauve.quetes_pretes(), "Trois par jour"],
 		["Aventure", "livre", "8a6bf0", func(): va("aventure"), 0, "Terminée" if Sauve.p.chapitre >= Donnees.CHAPITRES.size() else "Chapitre %d" % (Sauve.p.chapitre + 1)],
-		["Habitués", "classement", "c98a2a", func(): _ong = "classement"; va("profil"), 0, "%de de la forêt" % _rang()]]
+		["Habitués", "classement", "c98a2a", func(): _ong = "classement"; va("profil"), 0, "%s de la forêt" % _place(_rang())]]
 	for i in 6:
 		var o: Array = l[i]
 		var g := b(o[0], o[1], Color(o[2]), Rect2(MG + (i % 2) * (lb + 12), y + (i / 2) * (hb + 12), lb, hb), o[3], 25)
@@ -167,7 +168,7 @@ func _accueil() -> void:
 	j.pulse = true
 	j.rayon = 48
 	if Sauve.p.serie >= 2: dessin(func(d: Control): Style.ecrit(d, Vector2(W - MD - ld / 2, H - 12), "%d victoires de suite" % Sauve.p.serie, 20, Style.OR, 6, Style.gras(), 1))
-	elif Sauve.p.victoire_jour != Saison.jour(): dessin(func(d: Control): Style.ecrit(d, Vector2(W - MD - ld / 2, H - 12), "Première victoire du jour : +40 au passe", 20, Style.CREME, 6, Style.gras(), 1))
+	elif Sauve.p.mode != "nuit" and Sauve.p.victoire_jour != Saison.jour(): dessin(func(d: Control): Style.ecrit(d, Vector2(W - MD - ld / 2, H - 12), "Première victoire du jour : +40 au passe", 20, Style.CREME, 6, Style.gras(), 1))
 
 func _arene_du_moment() -> String: return Rencontre.arene_du_moment(Sauve.p.mode)
 
@@ -576,7 +577,8 @@ func _groupe(l: Array) -> Array:
 	var co := [0, 0, 0]
 	var r: Array = []
 	for x: Array in l:
-		if x[0] == "graines": g += x[1]
+		if x.size() > 2 and Donnees.HEROS.has(x[2]): r.append(x)
+		elif x[0] == "graines": g += x[1]
 		elif x[0] == "ambre": a += x[1]
 		elif x[0] == "cosse": co[x[1]] += 1
 		else: r.append(x)
@@ -611,9 +613,7 @@ func _boutique() -> void:
 			_recompense(x, [0] + Saison.CADEAUX[i], Vector2((lj - 10) / 2, 56), fait, 0.86)
 			Style.ecrit(x, Vector2(14, 26), str(i + 1), 20, Color(1, 1, 1, 0.8), 5))
 	# offres
-	var of := Saison.boutique(Saison.jour()) if _offres_jour != Saison.jour() else _offres
-	_offres = of
-	_offres_jour = Saison.jour()
+	var of := Sauve.offres()
 	var n := of.size() + 1
 	var l := (W - MG - MD - (n - 1) * 14) / n
 	var y := 344.0
@@ -621,7 +621,7 @@ func _boutique() -> void:
 	dessin(func(x: Control): Style.ecrit(x, Vector2(MG + 8, 332), "Offres du jour", 26, Style.CREME, 7))
 	for i in of.size():
 		var o: Array = of[i]
-		var pris: bool = Sauve.offre_prise(i) or (o[0] == "heros" and Sauve.possede(o[1]))
+		var pris: bool = Sauve.offre_prise(i)
 		var ok: bool = Sauve.p[o[2]] >= o[3]
 		var ra := ""
 		if o[0] == "heros": ra = Donnees.HEROS[o[1]].rarete
@@ -633,7 +633,7 @@ func _boutique() -> void:
 			elif o[0] == "habillage": Style.ecrit(x, Vector2(l / 2, 34), "Pour %s" % Donnees.nom(str(o[1]).split(":")[0]), 19, Color(1, 1, 1, 0.85), 4, Style.gras(), 1))
 		if not pris:
 			var g := Galet.neuf(str(o[3]), "graine" if o[2] == "graines" else "ambre", (Style.VERT if o[2] == "graines" else Color("f08a1f")) if ok else Color("5d7672"), Rect2(20, hh - 96, l - 40, 76), func():
-				var d := Sauve.prend_offre(i, o)
+				var d := Sauve.prend_offre(i)
 				if d.size(): _montre([d], func(): va("boutique", false))
 				else:
 					Son.jouer("ui_refus")
@@ -643,8 +643,6 @@ func _boutique() -> void:
 	gc.sous = "Des surprises"
 	gc.pastille = Sauve.p.cosses[0] + Sauve.p.cosses[1] + Sauve.p.cosses[2]
 	gc.taille_ico = 70
-var _offres: Array = []
-var _offres_jour := -1
 
 # ------------------------------------------------------------ profil et onglets
 
@@ -677,7 +675,7 @@ func _onglet_profil() -> void:
 		if t: x.draw_texture_rect(t, Rect2(24, 18, 130, 130), false)
 		Style.ecrit(x, Vector2(176, 64), Sauve.p.nom, 40, Color.WHITE, 10)
 		Style.ecrit(x, Vector2(176, 98), Saison.TITRES.get(Sauve.p.titre, "Nouvelle pousse"), 24, Style.OR, 6, Style.gras())
-		Style.ecrit(x, Vector2(176, 132), "%de sur %d dans la forêt" % [_rang(), Habitues.TOUS.size() + 1], 21, Color(1, 1, 1, 0.8), 5, Style.gras())
+		Style.ecrit(x, Vector2(176, 132), "%s sur %d dans la forêt" % [_place(_rang()), Habitues.TOUS.size() + 1], 21, Color(1, 1, 1, 0.8), 5, Style.gras())
 		var pa: int = maxi(1, Sauve.compteur("parties"))
 		var st := [["petale", "Pétales", Sauve.total()], ["trophee", "Victoires", Sauve.p.victoires], ["horloge", "Réussite", "%d %%" % int(100.0 * Sauve.compteur("victoires") / pa)], ["crane", "KO", Sauve.compteur("ko")], ["goutte", "Gouttes versées", Sauve.compteur("depot")], ["noix", "Buts", Sauve.compteur("but")], ["couronne", "Couronnes", Sauve.compteur("couronne")], ["lune", "Vague record", Sauve.p.nuit_record], ["brume", "Brumes gagnées", Sauve.compteur("v_brume")], ["heros", "Héros favori", Donnees.nom(fav)]]
 		for i in st.size():

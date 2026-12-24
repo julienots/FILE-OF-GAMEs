@@ -74,7 +74,9 @@ func point(x: float) -> Vector2:
 func avance(dt: float) -> void:
 	nb = [0, 0]
 	for a in c.acteurs:
-		if a.vivant and not a.fixe and not a.sec and a.pos.distance_to(pos) < PRES and a.hauteur < 1.5 and not a.actes.get("sous_terre", false): nb[a.equipe] += 1
+		if a.vivant and not a.fixe and not a.sec and a.pos.distance_to(pos) < PRES and a.hauteur < 1.5 and not a.actes.get("sous_terre", false):
+			nb[a.equipe] += 1
+			if c.phase == "jeu": a.stats.tenu += dt
 	var d: int = nb[0] - nb[1]
 	elan = maxf(0.0, elan - dt)
 	var but := 0.0
@@ -114,11 +116,14 @@ func gagnant_au_temps() -> int: return -1 if absf(u) < 1.0 else (0 if u > 0.0 el
 func annonce_prolongation() -> Array: return ["Il hésite", "Les trois premiers mètres gagnent"]
 ## La coquille arrête les tirs droits : c'est un abri qui marche.
 func arrete(t: Combat.Tir) -> bool: return t.duree <= 0.0 and t.pos.distance_to(pos) < 0.95 and t.genre != "vague"
+## La coquille arrête les tirs : on ne vise pas au travers.
+func tire_sur(ia: IA, b: Acteur) -> bool:
+	return ia.a.s.genre in Combat.LOBES or Geometry2D.get_closest_point_to_segment(pos, ia.a.pos, b.pos).distance_to(pos) > 1.05
 func tension() -> float: return 1.0 if prolonge or c.temps < 25.0 else clampf(absf(u) / longueur[0] * 1.4 - 0.4, 0.0, 0.9)
 func regarder_fin() -> Vector2: return pos
 func raison(g: bool) -> String:
 	if absf(u) >= longueur[0] - 0.1: return "L'escargot a mangé leur arbre" if g else "L'escargot a mangé ton arbre"
-	return "L'escargot était de ton côté du jeu" if g else "L'escargot allait vers ton arbre"
+	return "L'escargot allait vers leur arbre" if g else "L'escargot allait vers ton arbre"
 
 func montre(dt: float) -> void:
 	if objet == null: return

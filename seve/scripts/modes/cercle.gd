@@ -74,6 +74,9 @@ func avance(dt: float) -> void:
 			c.termine(e)
 			return
 	_horloge(dt)
+	if prolonge and c.phase == "jeu":
+		c.temps -= dt
+		if c.temps < -45.0: c.termine(_departage())
 
 func gagnant_au_temps() -> int: return -1 if absf(tenu[0] - tenu[1]) < 0.5 else (0 if tenu[0] > tenu[1] else 1)
 func annonce_prolongation() -> Array: return ["Égalité", "Le premier seul dans le cercle gagne"]

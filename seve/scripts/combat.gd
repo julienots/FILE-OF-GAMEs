@@ -658,7 +658,7 @@ func _arc(a: Acteur, dir: Vector2) -> void:
 			b = null
 			dm = 3.8
 			for x in ennemis(a.equipe):
-				if touches.has(x) or not x.ciblable() or x.pos.distance_to(ici) > dm: continue
+				if touches.has(x) or not x.ciblable() or x.pos.distance_to(ici) > dm or not vue(ici, x.pos): continue
 				dm = x.pos.distance_to(ici)
 				b = x
 	if visuel: fx.foudre(points)
@@ -778,6 +778,7 @@ func _touche(t: Tir) -> bool:
 		if t.genre == "vent":
 			blesse(a, t.degats, t.de, true)
 			a.pousse = t.dir * (9.0 if a.rayon > 0.8 else 17.0)
+			if regles: regles.secoue(a)
 			var n := (a.gouttes + 1) / 2
 			if n > 0:
 				a.gouttes -= n
@@ -795,6 +796,7 @@ func _touche(t: Tir) -> bool:
 				a.etourdi = maxf(a.etourdi, 1.35)
 				a.file.clear()
 				if regles: regles.secoue(a)
+				a.hauteur = 0.0
 				a.actes = {"n": "tire", "t": 0.0, "mene": true, "vers": t.de.pos + t.dir * 1.5, "cocon": true}
 				son("tisse_attrape", a.p3())
 			return true
@@ -1122,7 +1124,7 @@ func _jaillit(a: Acteur, p: Vector2, d: float, touches: Array, i: int) -> void:
 		if touches.has(b) or not b.ciblable() or b.pos.distance_to(p) > 1.05 + b.rayon: continue
 		touches.append(b)
 		blesse(b, d, a, true)
-		if b != boss: b.enracine = maxf(b.enracine, 1.7)
+		if b.vivant and b != boss: b.enracine = maxf(b.enracine, 1.7)
 	if mode == "floraison" and not touches.has("arbre") and arbre2(1 - a.equipe).distance_to(p) < 2.2:
 		touches.append("arbre")
 		frappe_arbre(1 - a.equipe, d, a, true)

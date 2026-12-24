@@ -87,6 +87,21 @@ static func palier(n: int, i: int, or_: bool) -> Array:
 	return ["graines", 100] if r.randf() < 0.5 else (["cosse", 1] if i > 14 else ["cosse", 0])
 
 ## Offres du jour : [genre, valeur, monnaie, prix]
+## Une offre lisible, ou vide si la sauvegarde est abîmée.
+static func offre(o) -> Array:
+	if typeof(o) != TYPE_ARRAY or o.size() != 4 or not o[2] in ["graines", "ambre"] or not typeof(o[3]) in [TYPE_INT, TYPE_FLOAT] or o[3] <= 0: return []
+	match o[0]:
+		"heros": if not Donnees.HEROS.has(o[1]): return []
+		"emote": if not EMOTES.has(o[1]): return []
+		"habillage":
+			var a := str(o[1]).split(":")
+			if a.size() != 2 or not Donnees.HEROS.has(a[0]) or not a[1] in ["1", "2"]: return []
+		"cosse", "ambre", "graines":
+			if not typeof(o[1]) in [TYPE_INT, TYPE_FLOAT] or o[1] < 0 or (o[0] == "cosse" and o[1] > 2): return []
+			return [o[0], int(o[1]), o[2], int(o[3])]
+		_: return []
+	return [o[0], o[1], o[2], int(o[3])]
+
 static func boutique(j: int) -> Array:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(j) + 11

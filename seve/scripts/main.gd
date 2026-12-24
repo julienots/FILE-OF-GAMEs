@@ -121,6 +121,7 @@ func _quitte() -> void:
 		if Sauve.petales(id) > 15: Sauve.ajoute_petales(id, -4)
 		Sauve.p.serie = 0
 		Sauve.p.parties += 1
+		Sauve.compte("parties")
 		Sauve.sauver()
 	await voile.ferme("Sève", "")
 	await _accueil("aventure" if partie.regle.has("chapitre") else "accueil")
@@ -191,7 +192,7 @@ static func gagne(r: Dictionary, regle: Dictionary) -> Dictionary:
 			g.petales = 8 + mini(4, Sauve.p.serie - 1)
 			g.graines = 18 + mini(12, s.depots + s.buts * 4 + s.couronnes + int(s.tenu / 6.0)) + mini(8, s.ko)
 		else:
-			Sauve.p.serie = 0
+			if r.mode != "brume" or r.place > 3: Sauve.p.serie = 0
 			g.petales = 0 if p < 15 else (-3 if p < 80 else -5)
 			g.graines = 6 + mini(8, s.depots / 2 + s.buts * 3 + s.couronnes / 2 + int(s.tenu / 12.0))
 			if r.mode == "brume":
@@ -215,6 +216,7 @@ static func gagne(r: Dictionary, regle: Dictionary) -> Dictionary:
 
 ## Saison, cosse en route, première victoire du jour, souvenirs des habitués.
 static func _suites(r: Dictionary, g: Dictionary, v: bool) -> void:
+	if r.mode == "nuit" and (r.vague < 3 or r.duree < 45.0): return # partir tout de suite ne rapporte rien
 	var bien: bool = v or (r.mode == "brume" and r.place <= 2) or (r.mode == "nuit" and r.vague >= 6)
 	g["points"] = 40 if bien else 20
 	if r.mode == "nuit": g.points = clampi(r.vague * 6, 6, 60)

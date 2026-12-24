@@ -66,7 +66,7 @@ func avance(dt: float) -> void:
 		for i in n:
 			var q := pos + vit * dt / n
 			var e := _entre_dans(q)
-			if e >= 0 and h < 3.0:
+			if e >= 0 and e != touche and h < 3.0: # personne ne marque dans son propre arbre
 				_marque(1 - e)
 				return
 			if c.arene.mur(q) < R:
@@ -108,6 +108,7 @@ func lache(v := Vector2.ZERO) -> void:
 	lanceur = porteur
 	t_lanceur = 0.6
 	porteur = null
+	if c.arene.mur(pos) < R * 0.5: pos = c.libre(pos)
 	vit = v + Vector2.from_angle(c.rng.randf() * TAU) * 1.2
 	vh = 3.5
 	h = 0.9
@@ -162,7 +163,7 @@ func _marque(e: int) -> void:
 	if c.score[e] >= 3 or prolonge:
 		c.termine(e)
 		return
-	c.annonce.emit("But !" if e == 0 else "But pour eux", ("Marqué par " + marqueur.nom) if marqueur else "Contre leur camp", Donnees.ALLIE if e == 0 else Donnees.ADVERSE)
+	c.annonce.emit("But !" if e == 0 else "But pour eux", ("Marqué par " + marqueur.nom) if marqueur else "", Donnees.ALLIE if e == 0 else Donnees.ADVERSE)
 	fete = 2.6
 	remis = false
 	c.tirs.clear()

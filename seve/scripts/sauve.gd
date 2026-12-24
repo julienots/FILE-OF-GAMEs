@@ -13,7 +13,7 @@ func neuf() -> Dictionary:
 	return {"version": 2, "nom": "Toi", "graines": 50, "petales": {}, "record_petales": 0, "chemin": 0, "heros": ["braise", "pic", "mousse"], "niveaux": {}, "habillages": {"braise": [0], "pic": [0], "mousse": [0]}, "porte": {},
 		"choix": "braise", "mode": "floraison", "chapitre": 0, "entraine": false, "nuit_record": 0, "parties": 0, "victoires": 0, "serie": 0, "quetes": [], "jour": "",
 		"ambre": 20, "cosses": [1, 0, 0], "garantie": 0, "vers_cosse": 0, "emotes": Saison.EMOTES_BASE.duplicate(), "roue": Saison.EMOTES_BASE.duplicate(), "titre": "", "titres": [], "compte": {}, "succes": {},
-		"saison": 0, "points": 0, "or": false, "pris": [], "pris_or": [], "cadeau_jour": 0, "cadeau_n": 0, "boutique_jour": 0, "boutique_pris": [], "victoire_jour": 0,
+		"saison": 0, "points": 0, "or": false, "pris": [], "pris_or": [], "cadeau_jour": 0, "cadeau_n": 0, "boutique_jour": 0, "offres": [], "premier": 0, "boutique_pris": [], "victoire_jour": 0,
 		"habitues": {}, "courrier": [], "modes_jour": [], "vus": [], "icone": "braise", "mode_jour": 0,
 		"reglages": {"musique": 0.8, "effets": 1.0, "vibration": true, "qualite": 1, "secousse": true, "gaucher": false, "auto_qualite": true}}
 
@@ -83,6 +83,9 @@ func _assainir() -> void:
 		p[k] = l
 	p.roue = p.roue.filter(func(x): return p.emotes.has(x)).slice(0, Saison.BULLES)
 	if p.roue.is_empty(): p.roue = Saison.EMOTES_BASE.duplicate()
+	p.reglages.qualite = clampi(int(p.reglages.qualite), 0, 2)
+	p.offres = p.offres.map(Saison.offre)
+	if p.offres.size() != 4 or p.offres.has([]): p.offres = []
 	p.vus = p.vus.filter(func(x): return typeof(x) == TYPE_STRING)
 	p.modes_jour = p.modes_jour.filter(func(x): return typeof(x) == TYPE_STRING)
 	p.titres = p.titres.filter(func(x): return typeof(x) == TYPE_STRING and Saison.TITRES.has(x))
@@ -126,9 +129,17 @@ func sauver() -> void:
 
 func verifier_jour() -> void:
 	verifier_saison()
+	if p.premier == 0: p.premier = Saison.jour()
 	var j := Time.get_date_string_from_system()
 	if p.jour == j and p.quetes.size() == 3: return
 	p.jour = j
+	# une quête finie hier est payée même si on a oublié de la prendre
+	var du := 0
+	for q in p.quetes:
+		if q.fait >= q.n and not q.pris: du += q.gain
+	if du > 0:
+		p.graines += du
+		ecrit_courrier("", "Tu avais fini des quêtes sans passer les prendre. Voilà tes %d graines." % du)
 	p.modes_jour = []
 	_nouvelles()
 	var r := RandomNumberGenerator.new()
@@ -265,13 +276,16 @@ func _tirage(k: int) -> Array:
 func verifier_saison() -> void:
 	var n := Saison.numero()
 	if p.saison == n: return
+	if p.saison > n: # horloge remise en arrière : on garde tout
+		p.saison = n
+		return
 	if p.saison > 0 and p.points > 0:
 		# ce qui n'avait pas été pris n'est pas perdu
 		var nb := 0
 		for i in palier_atteint():
 			if not p.pris.has(i): donne.callv(Saison.palier(p.saison, i, false)); nb += 1
 			if p.or and not p.pris_or.has(i): donne.callv(Saison.palier(p.saison, i, true)); nb += 1
-		if nb > 0: ecrit_courrier("", "La saison « %s » est finie. Les %d récompenses que tu avais laissées sont dans ta besace." % [Saison.nom(p.saison), nb])
+		if nb > 0: ecrit_courrier("", "La saison « %s » est finie. %s dans ta besace." % [Saison.nom(p.saison), "La récompense que tu avais laissée est" if nb == 1 else "Les %d récompenses que tu avais laissées sont" % nb])
 	p.saison = n
 	p.points = 0
 	p.or = false
@@ -328,12 +342,27 @@ func prend_cadeau() -> Array:
 	sauver()
 	return d
 
-func offre_prise(i: int) -> bool: return p.boutique_jour == Saison.jour() and p.boutique_pris.has(i)
-func prend_offre(i: int, o: Array) -> Array:
-	if offre_prise(i) or not paie(o[2], o[3]): return []
-	if p.boutique_jour != Saison.jour():
+## Les offres du jour, tirées une fois et gardées jusqu'au lendemain.
+func offres() -> Array:
+	if p.boutique_jour != Saison.jour() or p.offres.is_empty():
+		p.offres = Saison.boutique(Saison.jour())
+		if p.boutique_jour != Saison.jour(): p.boutique_pris = []
 		p.boutique_jour = Saison.jour()
-		p.boutique_pris = []
+		sauver()
+	return p.offres
+func offre_prise(i: int) -> bool:
+	if p.boutique_pris.has(i): return true
+	var o: Array = offres()[i]
+	match o[0]:
+		"heros": return possede(o[1])
+		"emote": return p.emotes.has(o[1])
+		"habillage":
+			var a := str(o[1]).split(":")
+			return p.habillages.get(a[0], []).has(int(a[1]))
+	return false
+func prend_offre(i: int) -> Array:
+	var o: Array = offres()[i]
+	if offre_prise(i) or not paie(o[2], o[3]): return []
 	p.boutique_pris.append(i)
 	var d := donne(o[0], o[1])
 	sauver()
@@ -360,7 +389,7 @@ func non_lus() -> int: return p.courrier.filter(func(x): return not x.lu).size()
 
 func petales_habitue(h: String) -> int:
 	var x: Dictionary = p.habitues.get(h, {})
-	return Habitues.petales(h, posmod(Saison.jour(), 400), int(x.get("perdu", 0)) + int(x.get("gagne", 0)))
+	return Habitues.petales(h, clampi(Saison.jour() - int(p.premier) + 8, 0, 400), int(x.get("perdu", 0)) + int(x.get("gagne", 0)))
 
 ## Un mot des habitués, chaque matin.
 func _nouvelles() -> void:

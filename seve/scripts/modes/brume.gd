@@ -73,6 +73,10 @@ func sur_ko(a: Acteur, de: Acteur) -> void:
 	c.son("elimine")
 	if a.humain:
 		c.place = places[a]
+		# la partie s'arrête ici : les survivants sont classés sur la vie qui leur reste
+		var l := c.acteurs.filter(func(x: Acteur): return x.vivant and not x.fixe and not places.has(x))
+		l.sort_custom(func(x: Acteur, y: Acteur): return x.pv > y.pv)
+		for i in l.size(): places[l[i]] = i + 1
 		c.termine(1)
 	elif restants <= 1:
 		for b in c.acteurs:

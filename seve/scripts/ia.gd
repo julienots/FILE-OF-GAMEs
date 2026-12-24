@@ -346,6 +346,7 @@ func _raccourci(p: Vector2) -> Vector2:
 	for x: Dictionary in c.arene.ressorts:
 		var n: float = a.pos.distance_to(x.de) * 1.15 + 1.5 + (x.vers as Vector2).distance_to(p) * 1.05
 		if n < mieux: mieux = n; r = x.de
+	if c.regles is ModeNoix and (c.regles as ModeNoix).porteur == a: return r # la noix ne passe pas sous terre
 	for t: Array in c.arene.terriers:
 		for k in 2:
 			var n: float = a.pos.distance_to(t[k]) * 1.15 + 1.5 + (t[1 - k] as Vector2).distance_to(p) * 1.05

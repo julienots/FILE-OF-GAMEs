@@ -14,6 +14,9 @@ func avance(dt: float) -> void:
 		var g := c.gouttes[i]
 		if g.genre == "couronne" and g.vers == null and g.age > 14.0: c.gouttes.remove_at(i)
 	_horloge(dt)
+	if prolonge and c.phase == "jeu":
+		c.temps -= dt
+		if c.temps < -45.0: c.termine(_departage())
 
 func sur_ko(a: Acteur, _de: Acteur) -> void:
 	if a.fixe: return
@@ -27,6 +30,7 @@ func sur_ko(a: Acteur, _de: Acteur) -> void:
 	c.son("couronne_perdue", a.p3(), -4.0)
 
 func ramasse(a: Acteur, g: Combat.Goutte) -> void:
+	if c.phase != "jeu": return
 	c.son("couronne_prise", a.p3(), 0.0 if a.humain else -9.0, 1.0 + 0.06 * a.couronnes)
 	if a.humain: Sauve.vibre(14)
 	a.couronnes = mini(TETE, a.couronnes + 1)

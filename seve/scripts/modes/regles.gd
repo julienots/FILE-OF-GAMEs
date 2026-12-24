@@ -41,6 +41,13 @@ func regarder_fin() -> Vector2: return Vector2.ZERO
 func gagnant_au_temps() -> int: return -1
 func annonce_prolongation() -> Array: return ["Prolongation", "Le prochain qui marque gagne"]
 
+## Toujours à égalité au bout de la prolongation : les KO, puis les dégâts.
+func _departage() -> int:
+	var n := [0.0, 0.0]
+	for a in c.acteurs:
+		if not a.fixe and not a.sec: n[a.equipe] += a.stats.ko * 100000.0 + a.stats.degats
+	return 0 if n[0] >= n[1] else 1
+
 ## Le temps descend, sonne à dix secondes, puis désigne un camp ou prolonge.
 func _horloge(dt: float) -> void:
 	if prolonge: return
