@@ -82,6 +82,10 @@ func va_au(n: String) -> void:
 	for x in [monde, ciel]:
 		if n == "ferme" and x.get_parent() == null: add_child(x)
 	if n != "ferme" and monde.get_parent(): remove_child(monde)
+	if n != "ferme":      # la basse-cour ne suit pas : sans la ferme, elle tomberait dans le vide
+		cache(fermier); for p in poules + poussins: cache(p)
+		for r in renards: if is_instance_valid(r): r.queue_free()
+		renards.clear()
 	if n in ["terre", "espace", "vide"] and ciel.get_parent(): remove_child(ciel)
 	elif n == "ville" and ciel.get_parent() == null: add_child(ciel)
 	await get_tree().process_frame

@@ -276,7 +276,9 @@ func _allonge() -> float:  # de combien baisser le tronc pour que chaque patte p
 	return clampf(b, 0.0, 0.09)
 
 func _base(d: Vector3, cote: Vector3) -> Basis:
-	var y := d.normalized(); var x := (cote - y * cote.dot(y)).normalized(); return Basis(x, y, x.cross(y))
+	if not d.is_finite() or d.length_squared() < 1e-12: d = Vector3.BACK
+	var y := d.normalized(); var x := cote - y * cote.dot(y); if x.length_squared() < 1e-8: x = Vector3.RIGHT if absf(y.x) < .7 else Vector3.UP; x -= y * x.dot(y)
+	x = x.normalized(); return Basis(x, y, x.cross(y))
 func _tourne(i: int, j: int, d: Vector3, cote: Vector3) -> void:  # oriente l'os i pour que l'os j soit dans la direction d
 	_gq[i] = (_base(d, cote) * _base(_r0[j] - _r0[i], Vector3.RIGHT).inverse()).get_rotation_quaternion()
 
@@ -403,7 +405,8 @@ func _queue(dt: float) -> void:
 	if _q.is_empty():
 		for i in 6: _q.append(x * but[i]); _qv.append(Vector3.ZERO)
 	var n := maxi(1, ceili(dt / 0.012)); var h := dt / n; var vb: Vector3 = ((x * (but[0] as Vector3)) - _q[0]) / dt   # l'amortissement suit la croupe : la queue traîne sans s'enrouler
-	if vb.length() > 20.0: vb = Vector3.ZERO
+	if not vb.is_finite() or vb.length() > 20.0:       # déplacé d'un coup : la queue le suit d'un bloc
+		vb = Vector3.ZERO; for i in 6: _q[i] = x * but[i]; _qv[i] = Vector3.ZERO
 	for i in range(1, 6): _q[i] += vb * dt * 0.88
 	_q[0] = x * but[0]; var bas := _h(_q[1]); var bout := _h(_q[5])   # deux mesures du sol suffisent pour la queue
 	for k in n:

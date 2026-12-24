@@ -18,7 +18,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var dep := int(a[1]) if a.size() > 1 else 0; fin = int(a[2]) if a.size() > 2 else 33; var v := float(a[3]) if a.size() > 3 else 6.0
 	load("res://scripts/main.gd").rapide = true; main = load("res://main.tscn").instantiate(); add_child(main)
 	while main.jeu == null or not main.jeu.pret or main.etat != "titre": await get_tree().process_frame
-	print("titre atteint en %.1f s" % (Time.get_ticks_msec() / 1000.0)); jeu = main.jeu; jeu.robot = true; Etat.nouvelle(); Etat.partie["etape"] = dep; if dep > 0: Etat.partie["chapitre"] = 2; Etat.sauve(); main._choix("continue")
+	print("titre atteint en %.1f s" % (Time.get_ticks_msec() / 1000.0)); jeu = main.jeu; jeu.robot = true; jeu.fin_atteinte.connect(func(): print("  générique atteint"); await get_tree().create_timer(6.0).timeout; var l := Etat.lu(); print("après le générique : ", main.etat, " / ", main.menus.page, ", sur le disque : atteint ", l.get("atteint"), ", fini ", l.get("fini")); _bilan(true)); Etat.nouvelle(); Etat.partie["etape"] = dep; if dep > 0: Etat.partie["chapitre"] = 2; Etat.sauve(); main._choix("continue")
 	else: main._choix("nouvelle")
 	Engine.time_scale = v; Engine.physics_ticks_per_second = int(60 * maxf(1.0, v * .5)); Engine.max_physics_steps_per_frame = 40; Engine.max_fps = 0; t0 = Time.get_ticks_msec(); set_meta("v", v)
 func _process(dt: float) -> void:
