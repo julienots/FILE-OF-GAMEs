@@ -33,7 +33,7 @@ var _eclats: MultiMesh; var _ie := 0; var _volutes: MultiMesh; var _iv := 0; var
 var _mis: Array = []; var _attente: Array = []; var _vent := 0.0; var _h := RandomNumberGenerator.new(); var _q := 2; var _sale := true
 
 func _ready() -> void:
-	_h.seed = 71; var c := A.ciel(self); _et = c.etoiles; progres = .15; await get_tree().process_frame
+	process_priority = 45; _h.seed = 71; var c := A.ciel(self); _et = c.etoiles; progres = .15; await get_tree().process_frame
 	lumieres = A.Lumieres.new(); add_child(lumieres); lumieres.vers(_sol)
 	var m: ArrayMesh = load("res://matieres_cosmos/coquille.res"); _cen = m.get_meta("centres"); _fai = m.get_meta("faibles"); _n = _cen.size(); _prepare(); for i in _fai.size(): if _fai[i].dot(DEBUT) > _fai[_ix].dot(DEBUT): _ix = i
 	progres = .3; await get_tree().process_frame

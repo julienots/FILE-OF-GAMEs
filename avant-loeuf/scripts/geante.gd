@@ -15,6 +15,8 @@ var pts := 0.0
 var vie := 1.0
 var bilan := {"gens": 0, "voitures": 0, "arbres": 0, "maisons": 0, "immeubles": 0}
 var but = null
+var large := 1.0                     # portée de la gueule et des serres
+var vise := Callable()                # l’étape impose sa cible
 var _force := 1.0
 var _mord := 0.0; var _calme := 9.0; var _t := 0.0; var _pied := 0.0; var _taille := 1.2; var _fini := false; var _cri := 0.0; var _aile := 0.0
 
@@ -34,7 +36,7 @@ func presse(n: String) -> void:
 		"cri": _rugit()
 func _racle() -> void:
 	await jeu.pause(.35)
-	for i in 2: if is_inside_tree(): _gagne(ville.ecrase(devant(-.1), _taille * 1.15, force() * 1.3)); jeu.fx.terre(devant(-.2), j.global_basis.z, _taille); jeu.vue.secoue(.35); await jeu.pause(.4)
+	for i in 2: if is_inside_tree(): _gagne(ville.ecrase(devant(-.1), _taille * 1.15 * large, force() * 1.3)); jeu.fx.terre(devant(-.2), j.global_basis.z, _taille); jeu.vue.secoue(.35); await jeu.pause(.4)
 func _rugit() -> void:
 	if _cri > 0.0: return
 	_cri = 2.2; j.corps.crie(1.2); Son.joue("rugit_geant" if _taille > 3.0 else "rugit", j.global_position, 3.0); jeu.vue.secoue(.8); ville.cri(j.global_position, _taille * 6.0 + 12.0); create_tween().tween_property(j, "machoire", .45, .15); await jeu.pause(.8); if is_inside_tree() and _mord <= 0.0: create_tween().tween_property(j, "machoire", 0.0, .3)
@@ -42,7 +44,7 @@ func _croque() -> void:
 	if _mord > 0.0: return
 	_mord = .62; Son.joue("machoire_ouvre", j.global_position, -8.0, .9); var w := create_tween(); w.tween_property(j, "machoire", 1.0, .13).set_ease(Tween.EASE_OUT); w.tween_interval(.20); w.tween_property(j, "machoire", 0.0, .14).set_ease(Tween.EASE_IN)
 	await jeu.pause(.14); if not is_inside_tree(): return
-	var p := devant(.55); var r := _taille * .72 + .5; var d: Dictionary = ville.mange(p, r, force(), _bouche); ville.frappe(p + Vector3.UP * _taille * .4, r * 1.2); var g := _gagne(d)
+	var p := devant(.55); var r := (_taille * .72 + .5) * large; var d: Dictionary = ville.mange(p, r, force(), _bouche); ville.frappe(p + Vector3.UP * _taille * .4, r * 1.2); var g := _gagne(d)
 	if g > 0.0: Son.joue("engloutit", j.global_position, clampf(-6.0 + g, -6.0, 3.0), clampf(1.15 - _taille * .008, .6, 1.2)); vie = minf(1.0, vie + g / besoin * .8)
 	await jeu.pause(.32); if is_inside_tree(): Son.joue("machoire_claque", j.global_position, 1.0, clampf(1.1 - _taille * .01, .55, 1.1)); jeu.vue.secoue(.25)
 	if g > 0.0 and Etat.reglages["vibre"]: Input.vibrate_handheld(30)
@@ -68,6 +70,7 @@ func _avale(genre: String, p: Vector3) -> void:
 func _tir(d: Vector3, _v: Vector3, genre: String) -> void: Son.joue({"balle": "coup_feu", "rafale": "mitrailleuse", "obus": "char_tir", "missile": "missile_part"}.get(genre, "coup_feu"), d, -4.0)
 ## La proie montrée au joueur : la meilleure bouchée pour le chemin, pas la plus proche. Une géante ne court pas après les réverbères.
 func _proie(f: float):
+	if vise.is_valid(): var c = vise.call(); if c != null: return c
 	var m = null; var s := 1e9; var o := j.global_position
 	for g: String in PRIX:
 		if _taille > 3.5 and g in ["gens", "arbres"]: continue

@@ -144,7 +144,7 @@ func _etape_ville(d: Dictionary) -> void:
 	var neuf: bool = jeu.ici != "ville"; jeu.gloutonne = false
 	if neuf: await noir(1.0, .4); await jeu.va_au("ville"); j.devient("poule"); j.visible = true; jeu.crainte = 1.0
 	_monstre(d.k); boutons(true); hud.bouton("gratte", "serre", "Piétiner"); hud.bouton("saut", "aile", "Voler"); hud.bouton("cri", "cri", ""); jeu.heure = d.h; j.ailes = 999.0; j.limites = jeu.ville.bornes.grow(-12.0) if "bornes" in jeu.ville else Rect2(-440, -590, 880, 1200); j.plafond = 30.0 + d.a * 5.0
-	var g := preload("res://scripts/geante.gd").new(); g.jeu = jeu; g.j = j; g.ville = jeu.ville; g.hud = hud; g.de = d.de; g.a = d.a; g.besoin = d.besoin; jeu.ville.taille = d.de; _n.append(g); jeu.add_child(g); Son.ambiance(d.son)
+	var g := preload("res://scripts/geante.gd").new(); g.jeu = jeu; g.j = j; g.ville = jeu.ville; g.hud = hud; g.de = d.de; g.a = d.a; g.besoin = d.besoin; g.vise = d.get("vise", Callable()); g.large = d.get("large", 1.0); jeu.ville.taille = d.de; _n.append(g); jeu.add_child(g); Son.ambiance(d.son)
 	if neuf: j.place(jeu.au_sol(jeu.lieu(d.ou)) + Vector3.UP * (d.de * .1 + .2), d.cap); vue.derriere(d.cap); vue.rend()
 	else: await noir(1.0, .5)
 	await hud.carton(d.titre, d.sous, 2.4); jeu.chantier = g; noir(0.0, 1.2); hud.dit("", d.dit); hud.objectif(d.objectif); tache = {"ville": g}
@@ -183,10 +183,26 @@ func la_capitale() -> void:
 	await _etape_ville({"k": .65, "h": 2.4, "ou": "capitale", "cap": 0.0, "de": 14.0, "a": 45.0, "besoin": 1400.0, "titre": "La capitale", "sous": "Huit siècles de pierre. Une bouchée après l’autre.", "dit": "Les cloches sonnent pour toi.", "objectif": "Avale la capitale", "son": {"a_panique": .6, "chars": .5, "helico": .4, "m_armee": 1.0}, "alertes": [[0.0, 2], [.35, 3]],
 		"radio": [["La radio", "Le ministre a déclaré que c’était une poule."], ["La radio", "Le ministre ne déclare plus rien."], ["Haut-parleur", "Feu à volonté !"], ["La radio", "Il fait nuit. Il va faire nuit longtemps."]]})
 	await _rugit_plan(); await noir(1.0, .6)
+var _guette: Array = []
 func la_tour() -> void:
-	jeu.ciel.rouge = .6; var fin := func(): return jeu.ville.reste("tour") < .45 or (jeu.chantier and jeu.chantier.pts > 900.0)
-	await _etape_ville({"k": 1.0, "h": 5.2, "ou": "jardin", "cap": 0.0, "de": 45.0, "a": 90.0, "besoin": 420.0, "titre": "La tour", "sous": "Le plus haut perchoir du monde.", "dit": "Tout ce qui vole est là-haut. Avec toi.", "objectif": "Abats la tour", "son": {"a_ruines": .7, "helico": .7, "m_armee": 1.0}, "alertes": [[0.0, 3]], "fin": fin,
+	jeu.ciel.rouge = .6; var chute := []; var fin := func():
+		if jeu.ville and chute.is_empty() and not _guette.has(jeu.ville): _guette.append(jeu.ville); jeu.ville.tombe.connect(func(p: Vector3, h: float): if h > 100.0: chute.append(p))
+		return not chute.is_empty()
+	var vise := func():      # la jambe debout la plus proche, puis le fût
+		var b = jeu.ville.bati; var m = null; var d := 1e9
+		for i: int in b.tour_pieds: if b.etat[i] == b.DEBOUT: var x: float = j.global_position.distance_to(b.centre[i]); if x < d: d = x; m = b.centre[i]
+		return m if m != null else (b.centre[b.tour_corps] if b.tour_corps >= 0 and b.etat[b.tour_corps] == b.DEBOUT else null)
+	await _etape_ville({"k": 1.0, "h": 5.2, "ou": "jardin", "cap": 0.0, "de": 45.0, "a": 90.0, "besoin": 420.0, "titre": "La tour", "sous": "Le plus haut perchoir du monde.", "dit": "Tout ce qui vole est là-haut. Avec toi.", "objectif": "Abats la tour", "son": {"a_ruines": .7, "helico": .7, "m_armee": 1.0}, "alertes": [[0.0, 3]], "fin": fin, "vise": vise, "large": .42,
 		"radio": [["La radio", "S’il reste quelqu’un, éteignez la radio."]]})
+	# Elle tombe : on la regarde tomber.
+	if not chute.is_empty():
+		cinema(true); var t: Vector3 = jeu.au_sol(chute[0]); var es := j.get_world_3d().direct_space_state; var o := t + Vector3(210, 70, 0); var n0 := -1
+		for i in 16:
+			var q: Vector3 = jeu.au_sol(t + Vector3(210, 0, 0).rotated(Vector3.UP, i * TAU / 16.0)) + Vector3.UP * 62.0; var n := 0
+			for h: float in [12.0, 50.0, 110.0, 165.0]: var r := es.intersect_ray(PhysicsRayQueryParameters3D.create(q, t + Vector3.UP * h, 1)); if not r or r.position.distance_to(t) < 60.0 or r.position.y > t.y + 60.0: n += 1
+			if absf(sin(i * TAU / 16.0 + PI * .5)) < .5: n += 1
+			if n > n0: n0 = n; o = q
+		vue.near = 1.0; vue.far = 3000.0; vue.plan(o, o + Vector3.UP * 14.0 + (t - o).normalized() * 18.0, t + Vector3.UP * 72.0, 8.0, 56.0); await attends(4.6); vue.secoue(1.0); await attends(2.6)
 	await _rugit_plan(4.2); jeu.ville.alerte(0); Son.ambiance({"a_ruines": 1.0}); vue.plan(j.global_position + Vector3(-140, 60, 170), j.global_position + Vector3(-170, 95, 220), j, 9.0, 50.0, Vector3.UP * 40.0); await attends(2.0); await pense("Plus une voix. Le vent dans les fenêtres."); await pense("Tu as encore faim."); await noir(1.0, 1.4); jeu.ciel.rouge = 0.0
 
 # ================================================================ 7. La Terre

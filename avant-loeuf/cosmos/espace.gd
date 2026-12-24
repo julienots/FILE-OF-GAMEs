@@ -11,7 +11,7 @@ const PREAVIS := 1.5
 ## nom, rayon, angle autour du Soleil (degrés), distance au Soleil, hauteur
 const PARCOURS := [["Lune", 22.0, 13.0, 935.0, 14.0], ["Mars", 30.0, 33.0, 950.0, -18.0], ["Ceinture", 60.0, 52.0, 960.0, 6.0], ["Jupiter", 110.0, 76.0, 1040.0, 30.0], ["Saturne", 90.0, 106.0, 1010.0, -25.0], ["Uranus", 52.0, 133.0, 960.0, 25.0], ["Neptune", 50.0, 157.0, 940.0, -20.0], ["Vénus", 40.0, 190.0, 720.0, 16.0], ["Mercure", 20.0, 222.0, 520.0, -10.0]]
 ## matière, genre, air, bosses, vents, cœur, gain, tour (rad/s), inclinaison
-const ROBES := {"Lune": ["lune", 0, Color(0, 0, 0), 1.0, 0.0, Color(1, .42, .10), 1.0, .010, .1], "Mars": ["mars", 1, Color(.10, .055, .035), .85, 0.0, Color(1, .34, .08), 1.35, .02, .44], "Jupiter": ["jupiter", 2, Color(.030, .024, .018), 0.0, 1.0, Color(1, .70, .35), 1.0, .035, .05], "Saturne": ["saturne", 2, Color(.040, .032, .018), 0.0, .5, Color(1, .74, .38), .85, .035, .47], "Uranus": ["uranus", 2, Color(.02, .06, .07), 0.0, .25, Color(.55, .95, 1.0), .52, .02, 1.6], "Neptune": ["neptune", 2, Color(.02, .055, .14), 0.0, .7, Color(.45, .70, 1.0), 1.25, .025, .49], "Vénus": ["venus", 2, Color(.07, .055, .03), 0.0, .6, Color(1, .55, .12), 1.0, -.02, .05], "Mercure": ["mercure", 0, Color(0, 0, 0), 1.0, 0.0, Color(1, .36, .07), 1.5, .012, .0]}
+const ROBES := {"Lune": ["lune", 0, Color(0, 0, 0), 1.0, 0.0, Color(1, .42, .10), 1.0, .010, .1], "Mars": ["mars", 1, Color(.10, .055, .035), .85, 0.0, Color(1, .34, .08), 1.35, .02, .44], "Jupiter": ["jupiter", 2, Color(.030, .024, .018), 0.0, 1.0, Color(1, .70, .35), 1.0, .035, .05], "Saturne": ["saturne", 2, Color(.040, .032, .018), 0.0, .5, Color(1, .74, .38), .85, .035, .47], "Uranus": ["uranus", 2, Color(.02, .06, .07), 0.0, .25, Color(.55, .95, 1.0), .52, .02, 1.6], "Neptune": ["neptune", 2, Color(.028, .050, .085), 0.0, .7, Color(.55, .74, 1.0), .95, .025, .49], "Vénus": ["venus", 2, Color(.07, .055, .03), 0.0, .6, Color(1, .55, .12), 1.0, -.02, .05], "Mercure": ["mercure", 0, Color(0, 0, 0), 1.0, 0.0, Color(1, .36, .07), 1.5, .012, .0]}
 var pret := false
 var progres := 0.0
 var bouche: Callable
@@ -25,7 +25,7 @@ var _ph := 0.0; var _tj := 0.0; var _dir := Vector3.BACK; var _mord := false    
 
 static func place(i: int) -> Vector3: var a := deg_to_rad(PARCOURS[i][2]); return P_SOLEIL + Vector3(sin(a) * PARCOURS[i][3], PARCOURS[i][4], cos(a) * PARCOURS[i][3])
 func _ready() -> void:
-	_h.seed = 5; _ciel = A.ciel(self); lumieres = A.Lumieres.new(); add_child(lumieres); progres = .1; await get_tree().process_frame
+	process_priority = 45; _h.seed = 5; _ciel = A.ciel(self); lumieres = A.Lumieres.new(); add_child(lumieres); progres = .1; await get_tree().process_frame
 	var com := {"craquelures": A.cube("craquelures"), "bruits": A.cube("bruits"), "bruit": A.tex("bruit_plan.webp"), "astre": P_SOLEIL}
 	for i in PARCOURS.size():
 		var l: Array = PARCOURS[i]; var p := place(i); var n: Node3D; var mats: Array = []
@@ -118,5 +118,9 @@ func _uniformes() -> void:
 	for a in astres: for m: ShaderMaterial in a.mats: m.set_shader_parameter("lumiere", l); m.set_shader_parameter("temps", _temps); if a.nom == "Ceinture": m.set_shader_parameter("eclat", 3.4 * j)
 	_md.set_shader_parameter("temps", _temps); _md.set_shader_parameter("astre", P_SOLEIL); _mf.set_shader_parameter("temps", _temps); _mf.set_shader_parameter("force", maxf(0.0, 1.0 - _x * 4.0)); _nfl.visible = _x < .25; _mc.set_shader_parameter("force", 1.0 - smoothstep(.05, .42, _x)); _mc.set_shader_parameter("rayon", R_SOLEIL * (1.0 - .35 * smoothstep(.1, .5, _x))); _mc.set_shader_parameter("teinte", Vector3(1, .48, .16).lerp(Vector3(1, .14, .02), r))
 	_ms.set_shader_parameter("x", _x); _ms.set_shader_parameter("feu", 1.0 - .55 * r); _ms.set_shader_parameter("avale", clampf((_x - .12) / .88, 0.0, 1.0)); _ms.set_shader_parameter("gueule", _gueule(P_SOLEIL))
-	if _ciel.has("mat"): _ciel.mat.set_shader_parameter("force", .55 * j * j); _ciel.etoiles.set_shader_parameter("force", j * j); _ciel.env.ambient_light_energy = .35 * j
-	var s: Vector3 = lumieres.sujet.global_position if is_instance_valid(lumieres.sujet) and lumieres.sujet.is_inside_tree() else Vector3.ZERO; lumieres.vers(P_SOLEIL - s); lumieres.soleil.light_energy = 2.6 * j; lumieres.soleil.light_color = Color(1, .95, .88).lerp(Color(1, .22, .05), r); lumieres.force = 1.2 * j; lumieres.douce = .8 * j
+	if _ciel.has("mat"): _ciel.mat.set_shader_parameter("force", .55 * j * j); _ciel.etoiles.set_shader_parameter("force", lerpf(.16, 1.0, j * j)); _ciel.env.ambient_light_energy = lerpf(.24, .35, j)
+	var s: Vector3 = lumieres.sujet.global_position if is_instance_valid(lumieres.sujet) and lumieres.sujet.is_inside_tree() else Vector3.ZERO; lumieres.vers(P_SOLEIL - s); lumieres.soleil.light_energy = 2.6 * j; lumieres.soleil.light_color = Color(1, .95, .88).lerp(Color(1, .22, .05), r); lumieres.force = lerpf(1.7, 1.2, j); lumieres.douce = lerpf(.55, .8, j)
+	# Ce qu'elle avale l'éclaire du dedans : la gueule rougeoie, puis s'éteint avec lui
+	var h := 60.0
+	if is_instance_valid(cible): var c = cible.get("ech"); h = float(c) * .45 * cible.global_basis.get_scale().y if c != null else 60.0
+	var g := _gueule(P_SOLEIL); lumieres.braise.position = g + (P_SOLEIL - g).normalized() * h * .10; lumieres.braise.omni_range = h * 1.3; lumieres.braise.light_color = Color(1, .62, .26).lerp(Color(1, .20, .04), r); lumieres.braise.light_energy = 9.0 * smoothstep(.03, .35, _x) * j if _x > 0.0 else 0.0
