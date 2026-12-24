@@ -698,7 +698,11 @@ def interface():
 def add(a, b, g=1., h=1.): o = np.zeros(max(len(a), len(b))); o[:len(a)] += a/np.abs(a).max()*h; o[:len(b)] += b/np.abs(b).max()*g; return o
 
 # ================================================================ DEUXIÈME LOT : du fermier à l'œuf de l'univers
-def ecrit3(nom, x, cible=-18., **o): ecrit(nom, x, cible, 3.5 if x.shape[-1] < 2.5*SR else 2, **o)  # les longs fracas se passent d'un débit élevé
+def ecrit3(nom, x, cible=-18., **o):
+    # Une aspiration ou un avion naissent de rien : on coupe ce qui ne s'entend pas encore, pour que le son réponde au geste.
+    x = np.atleast_2d(x); a = np.abs(x).max(0); k = np.nonzero(a > a.max()*.02)[0][0]
+    if k > .035*SR: x = fondu(x[:, k-int(.012*SR):], .012, 0)
+    ecrit(nom, x, cible, 3.5 if x.shape[-1] < 2.5*SR else 2, **o)  # les longs fracas se passent d'un débit élevé
 def serie3(nom, l, cible, **o): [ecrit3('%s_%d' % (nom, i+1), x, cible, **o) for i, x in enumerate(l)]
 def piste(d): return np.zeros(int(d*SR))
 def clair(x, mini=-6.5):
@@ -782,6 +786,11 @@ def fermier():
         for k in range(17): t = abs(r.normal(0, .045)); pose(o, fondu(tord(tk[k % 3], r.uniform(.9, 1.5)), .0006, .03), t, r.uniform(.15, .6)); pose(o, fane(tord(pl[k % 3], r.uniform(.8, 1.3)), .05), t, r.uniform(.05, .22))
         pose(o, e('ricochet_1', (5.2, 8.2)[i], (6.2, 8.85)[i], 700, 6500, 1.4, (1.18, 1.05)[i]), .035, .38); pose(o, e('ricochet_1', (9.6, 1.8)[i], (10.5, 2.8)[i], 900, 6500, 1.4, 1.35), .11, .16); pose(o, brut('aile_6', .3, 1.2, 900, 8000, .8, 1.), .08, .14); l.append(dehors(o, 1.2, .12, 4500))
     serie3('plomb', l, -16)
+
+    # La paille qui cède sous un poids : froissement plein, puis quelques brins qui se redressent.
+    l = []
+    for i in range(2): o = piste(1.5); pose(o, forme(e('paille', 12+8*i, 12.9+8*i, 250, 9000, 1., .85, seuil=None), (0, 0), (.05, 1), (.35, .5), (1.05, 0)), 0, 1.); pose(o, forme(e('paille', 5+i, 5.7+i, 700, 9000, 1., seuil=None), (0, 0), (.1, 1), (.7, 0)), .5, .3); pose(o, e('corps_sac', 6.4+1.3*i, 6.8+1.3*i, 60, 700, 1., .9), 0, .3); l.append(dehors(o, .6, .08))
+    serie3('paille', l, -20)
 
 # ---------------------------------------------------------------- le vol
 def battue(r, i, ampleur=1., t2=.52):

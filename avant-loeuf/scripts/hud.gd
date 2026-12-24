@@ -11,7 +11,7 @@ var pad: Control
 var _doigts := {}                     # index -> [genre, origine, position]
 var _boutons := {}                    # nom -> {icone, texte, r, pos, vis, tenu, force}
 var _dit: Label; var _nom: Label; var _boite: Control; var _obj: Label; var _objc: Control
-var _voile: ColorRect; var _carton: Control; var _ct: Label; var _cs: Label
+var _chg: Control; var _voile: ColorRect; var _carton: Control; var _ct: Label; var _cs: Label
 var _dit_t := 0.0; var _obj_a := 0.0; var actif := false
 var avance := 0.0                     # anneau de progression autour du bouton d’action
 var _ic := {}
@@ -36,6 +36,7 @@ func _ready() -> void:
 	_boite = Control.new(); pad.add_child(_boite); _nom = _label(titre, 24, PAILLE); _dit = _label(texte, 29, COQ); _boite.add_child(_nom); _boite.add_child(_dit)
 	_voile = ColorRect.new(); _voile.color = Color(0, 0, 0, 0); _voile.set_anchors_preset(Control.PRESET_FULL_RECT); _voile.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_voile)
 	_carton = Control.new(); _carton.set_anchors_preset(Control.PRESET_FULL_RECT); _carton.mouse_filter = Control.MOUSE_FILTER_IGNORE; _carton.modulate.a = 0; add_child(_carton)
+	_chg = Control.new(); _chg.set_anchors_preset(Control.PRESET_FULL_RECT); _chg.mouse_filter = Control.MOUSE_FILTER_IGNORE; _chg.visible = false; add_child(_chg); _chg.draw.connect(func() -> void: _dessine_charge(_chg.size))      # au-dessus du voile noir
 	_ct = _label(titre, 78, COQ); _cs = _label(texte, 28, COQ); _carton.add_child(_ct); _carton.add_child(_cs)
 	_boutons = {"action": {"icone": "bec", "texte": "Picorer", "r": 62.0, "vis": true, "a": 1.0}, "gratte": {"icone": "gratte", "texte": "Gratter", "r": 44.0, "vis": true, "a": 1.0}, "saut": {"icone": "aile", "texte": "Battre", "r": 47.0, "vis": true, "a": 1.0}, "cri": {"icone": "cri", "texte": "", "r": 42.0, "vis": true, "a": 1.0}, "pause": {"icone": "pause", "texte": "", "r": 30.0, "vis": true, "a": 1.0}}
 	get_viewport().size_changed.connect(_range); _range()
@@ -135,19 +136,18 @@ func _process(dt: float) -> void:
 	_choix_a = move_toward(_choix_a, 1.0 if not _choix.is_empty() else 0.0, dt * 2.5); _flash = maxf(0.0, _flash - dt * 1.6)
 	_bandes = move_toward(_bandes, 1.0 if bandes else 0.0, dt * 2.5)
 	for n in _boutons: var b: Dictionary = _boutons[n]; b.a = move_toward(b.a, 1.0 if b.vis and actif and (not bandes or n == "pause") else 0.0, dt * 5.0); b.pulse = maxf(0.0, b.get("pulse", 0.0) - dt * 1.5)
-	pad.queue_redraw()
+	pad.queue_redraw(); _chg.visible = charge >= 0.0; if _chg.visible: _chg.queue_redraw()
 
 func _dessine_charge(s: Vector2) -> void:
-	pad.draw_rect(Rect2(Vector2.ZERO, s), Color.BLACK); var c := s * .5 + Vector2(0, -34); var bat := 1.0 + .03 * sin(Time.get_ticks_msec() * .005); var p := PackedVector2Array()
+	_chg.draw_rect(Rect2(Vector2.ZERO, s), Color.BLACK); var c := s * .5 + Vector2(0, -34); var bat := 1.0 + .03 * sin(Time.get_ticks_msec() * .005); var p := PackedVector2Array()
 	for i in 49: var a := TAU * i / 48.0; p.append(c + Vector2(sin(a) * 46.0 * (1.0 + .13 * cos(a)), cos(a) * 60.0) * bat)
-	pad.draw_colored_polygon(p, Color("cbb79c")); pad.draw_polyline(p, Color("8a755c"), 2.0, true)
-	pad.draw_rect(Rect2(c + Vector2(-130, 92), Vector2(260, 6)), Color(COQ, .16)); pad.draw_rect(Rect2(c + Vector2(-130, 92), Vector2(260 * clampf(charge, 0, 1), 6)), PAILLE)
-	var t: String = LORE[_lore % LORE.size()]; var l := texte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x; pad.draw_string(texte, Vector2((s.x - l) * .5, c.y + 142), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color(COQ, .85))
+	_chg.draw_colored_polygon(p, Color("cbb79c")); _chg.draw_polyline(p, Color("8a755c"), 2.0, true)
+	_chg.draw_rect(Rect2(c + Vector2(-130, 92), Vector2(260, 6)), Color(COQ, .16)); _chg.draw_rect(Rect2(c + Vector2(-130, 92), Vector2(260 * clampf(charge, 0, 1), 6)), PAILLE)
+	var t: String = LORE[_lore % LORE.size()]; var l := texte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x; _chg.draw_string(texte, Vector2((s.x - l) * .5, c.y + 142), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color(COQ, .85))
 func _dessine() -> void:
 	var s := pad.size
 	if _bandes > 0.0: var h := s.y * .085 * smoothstep(0, 1, _bandes); pad.draw_rect(Rect2(0, 0, s.x, h), Color.BLACK); pad.draw_rect(Rect2(0, s.y - h, s.x, h), Color.BLACK)
 	if _obj_a > 0.0: pad.draw_circle(_objc.position + Vector2(12, 17), 7.0, Color(PAILLE, _obj_a), true, -1, true); pad.draw_arc(_objc.position + Vector2(12, 17), 11.5, 0, TAU, 24, Color(PAILLE, _obj_a * .5), 2.0, true)
-	if charge >= 0.0: _dessine_charge(s)
 	if _flash > 0.0: pad.draw_rect(Rect2(Vector2.ZERO, s), Color(CRETE, _flash * .30))
 	for i in _choix.size():
 		var q := _rect_choix(i); var ca := smoothstep(0, 1, _choix_a); var bo := StyleBoxFlat.new(); bo.bg_color = Color(CRETE if i == 1 else Color("2c2126"), .94 * ca); bo.set_corner_radius_all(39); bo.border_width_bottom = 6; bo.border_color = Color(Color("6b080f") if i == 1 else PLUME, ca); bo.anti_aliasing = true; pad.draw_style_box(bo, q)
