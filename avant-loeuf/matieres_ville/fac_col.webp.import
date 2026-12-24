@@ -2,16 +2,26 @@
 
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
+uid="uid://sj773ur2n18u"
+path.s3tc="res://.godot/imported/fac_col.webp-04c013c471331ef4798b81a3befd5b79.s3tc.ctexarray"
+path.etc2="res://.godot/imported/fac_col.webp-04c013c471331ef4798b81a3befd5b79.etc2.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://matieres_ville/fac_col.webp"
+dest_files=["res://.godot/imported/fac_col.webp-04c013c471331ef4798b81a3befd5b79.s3tc.ctexarray", "res://.godot/imported/fac_col.webp-04c013c471331ef4798b81a3befd5b79.etc2.ctexarray"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/channel_pack=0
 mipmaps/generate=true

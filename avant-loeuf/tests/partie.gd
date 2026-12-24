@@ -105,12 +105,16 @@ func _contourne(p: Vector3, dt: float) -> Vector3:
 		else: _pd = d
 		_pt = 0.0
 	return p
+var _monte := false
 func _vers(p: Vector3, dt: float, m := 1.0) -> void:
 	var j = jeu.joueuse; var q := p; var o: Vector3 = j.global_position; var dedans: bool = o.y > .45 and absf(o.x) < 3.2 and absf(o.z) < 2.2; var veut: bool = p.y > .45 and absf(p.x) < 3.2 and absf(p.z) < 2.2
 	var tr: Vector3 = jeu.lieu("trappe"); var pied := Vector3(tr.x, 0, tr.z + 2.6)
 	if dedans != veut:
 		if dedans: q = tr if absf(o.x - tr.x) > .22 and o.z < tr.z - .25 else pied
-		else: q = pied if (o.z < pied.z - .5 and o.y < .1) or absf(o.x - pied.x) > .3 and o.z > 2.2 and o.y < .12 else Vector3(tr.x, 0, tr.z - .9)
+		else:
+			if o.y > .12 or Vector2(o.x - pied.x, o.z - pied.z).length() < .25: _monte = true      # bien en face de la rampe : on ne recule plus
+			elif absf(o.x - pied.x) > .45 or o.z > pied.z + 1.0 or o.z < 2.2: _monte = false
+			q = Vector3(tr.x, 0, tr.z - .9) if _monte else pied
 	var d := q - o; d.y = 0; j.commande = Vector2(d.x, -d.z).normalized().rotated(-jeu.vue.lacet) * m
 	_immo = _immo + dt if o.distance_to(_dern) < .02 * j.ech * Engine.time_scale else 0.0; _dern = o
 	if _immo > 1.2: j.commande = j.commande.rotated(1.3 if fmod(_immo, 4.0) < 2.6 else -1.3); j.saut = fmod(_immo, 1.0) < .5

@@ -9,6 +9,7 @@ from plan import u, R, hauteur
 import bati as B
 from bati import *
 import monuments as Mo
+from reseau import reseau
 
 BRUT, PROJ = sys.argv[1], sys.argv[2]; t0 = time.time()
 Mo.reserve()
@@ -67,4 +68,4 @@ print("triangles : fin %d, loin %d, fer %d" % tuple(tot), "%.0f s" % (time.time(
 for k, b in enumerate(BAT): b["pate"] = ""
 for n, ms in PATES.items():
 	for i in set(int(c[0]) for c in ms[0].c0): BAT[i]["pate"] = n
-json.dump({"batiments": BAT, "pates": info, "jardins": [[round(float(v), 2) for v in (*a, *b, *n, k)] for a, b, n, k in JARDINS], "lieux": Mo.LIEUX, "baies": json.load(open(PROJ + "/outils/ville/baies.json"))}, open(PROJ + "/matieres_ville/ville.json", "w"), separators=(",", ":"))
+json.dump({"batiments": BAT, "pates": info, "jardins": [[round(float(v), 2) for v in (*a, *b, *n, k)] for a, b, n, k in JARDINS], "lieux": Mo.LIEUX, "reseau": reseau(), "baies": json.load(open(PROJ + "/outils/ville/baies.json"))}, open(PROJ + "/matieres_ville/ville.json", "w"), separators=(",", ":"))

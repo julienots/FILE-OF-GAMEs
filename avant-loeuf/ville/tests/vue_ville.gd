@@ -2,7 +2,7 @@ extends Node3D
 ## Planches de contrôle : godot -s tests/lance.gd -- ../ville/tests/vue_ville [vues séparées par des virgules | tout | mesure] [dossier] [q=0..3] [h=heure] [rouge=0..1] [rase=zone] [mange=1] [alerte=n] [t=secondes]
 ## Vue : heure, oeil (y au-dessus du sol), cible (idem), champ.
 const VUES := {
-	"village_rue": [16.5, Vector3(16, 1.6, 385), Vector3(-6, 4, 425), 62], "place": [10.0, Vector3(0, 1.7, 497), Vector3(-42, 5, 450), 64], "place_soir": [19.4, Vector3(0, 1.7, 497), Vector3(-42, 5, 450), 64], "place_nuit": [22.5, Vector3(0, 1.7, 497), Vector3(-42, 5, 450), 64], "eglise": [9.0, Vector3(-22, 1.5, 468), Vector3(-39, 13, 415), 66], "mairie": [10.5, Vector3(-28, 1.6, 474), Vector3(-66, 5, 470), 60], "mur": [11.0, Vector3(-3, 1.3, 432), Vector3(5, 1.8, 420), 62], "ferme": [17.5, Vector3(110, 2.0, 446), Vector3(150, 3, 478), 62],
+	"village_rue": [16.5, Vector3(16, 1.6, 385), Vector3(-6, 4, 425), 62], "place": [10.0, Vector3(0, 1.7, 497), Vector3(-42, 5, 450), 64], "place_soir": [19.4, Vector3(0, 1.7, 497), Vector3(-42, 5, 450), 64], "place_nuit": [22.5, Vector3(0, 1.7, 497), Vector3(-42, 5, 450), 64], "eglise": [9.0, Vector3(-22, 1.5, 468), Vector3(-39, 13, 415), 66], "mairie": [10.5, Vector3(-28, 1.6, 474), Vector3(-66, 5, 470), 60], "gens": [10.0, Vector3(-14, 1.6, 482), Vector3(-26, 1.2, 474), 60], "arrivee": [21.8, Vector3(47, 2.0, 592), Vector3(30, 2, 560), 62], "parc": [15.0, Vector3(-62, 1.7, -112), Vector3(-60, 0.4, -130), 66], "mur": [11.0, Vector3(-3, 1.3, 432), Vector3(5, 1.8, 420), 62], "ferme": [17.5, Vector3(110, 2.0, 446), Vector3(150, 3, 478), 62],
 	"faubourg": [16.0, Vector3(-3, 2.2, 262), Vector3(-26, 6, 190), 62], "pavillons": [10.0, Vector3(-222, 2.2, 206), Vector3(-262, 4, 232), 62], "gare": [15.0, Vector3(168, 2.4, 232), Vector3(214, 5, 204), 64], "ateliers": [18.8, Vector3(-206, 2.5, 113), Vector3(-240, 5, 70), 62], "faubourg_haut": [16.5, Vector3(40, 60, 380), Vector3(-30, 0, 180), 60], "silo": [17.0, Vector3(216, 3, 132), Vector3(272, 14, 180), 62],
 	"quai": [18.9, Vector3(20, 3, 24), Vector3(-40, 8, -80), 64], "pont": [17.0, Vector3(-48, 2.2, 30), Vector3(-64, 6, -90), 62], "boulevard": [15.5, Vector3(-60, 3, -112), Vector3(-44, 12, -200), 64], "facade": [11.0, Vector3(-46, 2.0, -140), Vector3(-34, 7, -165), 64], "facade_nuit": [22.5, Vector3(-46, 2.0, -140), Vector3(-34, 7, -165), 64], "etoile": [18.9, Vector3(20, 9, -262), Vector3(80, 10, -310), 66], "parvis": [17.5, Vector3(-168, 2.6, -236), Vector3(-90, 22, -238), 70], "abside": [10.0, Vector3(20, 14, -262), Vector3(-50, 14, -236), 64], "magasin": [16.0, Vector3(76, 3, -146), Vector3(48, 9, -178), 64],
 	"toits": [18.6, Vector3(-150, 34, -120), Vector3(40, 10, -300), 60], "haut": [16.5, Vector3(-20, 120, 40), Vector3(30, 0, -260), 60], "haut_soir": [19.5, Vector3(-200, 95, -60), Vector3(60, 0, -300), 60], "haut_nuit": [22.5, Vector3(-20, 120, 40), Vector3(30, 0, -260), 60], "tour": [17.5, Vector3(40, 4, -430), Vector3(48, 80, -520), 70], "tour_loin": [19.2, Vector3(200, 60, -200), Vector3(48, 70, -520), 60], "horizon": [18.9, Vector3(60, 3, 600), Vector3(0, 12, 300), 62], "tout": [12.5, Vector3(0, 420, 480), Vector3(0, 0, 0), 60]}
@@ -18,9 +18,14 @@ func _ready() -> void:
 	if op.has("q"): v.qualite(op.q.to_int()); ciel.qualite(op.q.to_int())
 	ciel.rouge = op.get("rouge", "0").to_float()
 	if op.has("rase"): for i in v.bati.n: if v.ZONES[v.bati.zone_de[i]] == op.rase and randf() < op.get("part", "1").to_float(): v.bati.effondre(i, randf() * TAU)
+	if op.has("poule"): var po := Node3D.new(); add_child(po); v.cible = po; v.taille = op.poule.to_float()
 	if op.has("alerte"): v.alerte(op.alerte.to_int())
 	for n in noms:
 		var q: Array = VUES[n]; ciel.heure = op.get("h", str(q[0])).to_float(); var p: Vector3 = q[1]; var c: Vector3 = q[2]; cam.position = Vector3(p.x, v.hauteur(p.x, p.z) + p.y, p.z); cam.look_at(Vector3(c.x, v.hauteur(c.x, c.z) + c.y, c.z)); cam.fov = q[3]
+		if op.has("poule"): v.cible.position = Vector3(c.x, v.hauteur(c.x, c.z), c.z)
+		if n == "parc":       # un exemplaire de chaque modèle, en épi
+			for i in v.trafic.n: v.trafic.etat[i] = 0
+			for g in 10: v.trafic.etat[g] = 1; v.trafic.genre[g] = g; v.trafic._teinte[g] = v.trafic.PEINTURES[[0, 2, 3, 6, 0, 5, 4, 3, 4, 4][g]]; var pp := Vector3(-67.5 + (g % 5) * 3.1 + (g / 5) * 1.0, 0, -121 - (g / 5) * 9.5); pp.y = v.hauteur(pp.x, pp.z); v.trafic.pos[g] = pp; v.trafic.cap[g] = PI + .55; v.trafic._min[g] = 1e9; v.trafic._penche[g] = 0.0
 		if op.has("mange"): v.mange(Vector3(c.x, v.hauteur(c.x, c.z) + c.y, c.z), op.get("r", "8").to_float(), op.mange.to_float(), func(): return cam.position + Vector3(0, 2, 0))
 		if a[1] == "mesure":
 			for i in 5: await get_tree().process_frame

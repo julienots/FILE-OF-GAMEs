@@ -62,8 +62,8 @@ def decale(ch, d, n0=None, n1=None, ferme=False, lim=1.7):
 		if not ferme and i == 0: k = dehors(ch[0], ch[1]) if n0 is None else np.asarray(n0)
 		elif not ferme and i == m - 1: k = dehors(ch[-2], ch[-1]) if n1 is None else np.asarray(n1)
 		else:
-			a, b = dehors(ch[i - 1], ch[i]), dehors(ch[i], ch[(i + 1) % m]); k = a + b; q = k @ k
+			a, b = dehors(ch[i - 1], ch[i]), dehors(ch[i], ch[(i + 1) % m]); a = a if a @ a > .5 else b; b = b if b @ b > .5 else a; k = a + b; q = k @ k
 			k = k * 2 / q if q > .2 else a
-			L = math.hypot(*k); k = k * min(1, lim / L)
+			L = max(math.hypot(*k), 1e-6); k = k * min(1, lim / L)
 		o[i] = ch[i] + k * d
 	return o

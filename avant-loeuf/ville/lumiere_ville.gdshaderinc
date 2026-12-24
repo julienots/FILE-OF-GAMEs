@@ -16,7 +16,7 @@ const float COTE = 600.0;
 vec2 sur_plan(vec2 p) { return p / (2.0 * COTE) + 0.5; }
 float haut_ombre(vec2 p) { float r = texture(ombres, sur_plan(p)).r; return r * r * 230.0 - 12.0; }
 float soleil_vu(vec3 p, vec3 n) {
-	vec2 q = p.xz + n.xz * 1.5; float doux = 0.35 + 0.02 * max(p.y, 0.0);
+	vec2 q = p.xz + n.xz * 1.9; float doux = 0.35 + 0.02 * max(p.y, 0.0);
 	float s = max(abs(q.x), abs(q.y)) > COTE - 2.0 ? 1.0 : smoothstep(-doux, doux, p.y + 0.9 + 0.8 * abs(n.y) - haut_ombre(q));
 	for (int i = 0; i < 3; i++) if (l_poule[i].w > 0.0) {
 		vec3 e = l_poule[i].xyz - p; float t = dot(e, l_dir);
@@ -38,7 +38,7 @@ vec3 ambiante(vec3 n) { return n.y > 0.0 ? mix(l_cote, l_haut * 0.65 + l_cote * 
 vec3 ajoute(vec3 a, vec3 b, vec3 c) { return pow(pow(max(a, vec3(1e-5)), vec3(0.4545)) + pow(max(b, vec3(0.0)), vec3(0.4545)) + pow(max(c, vec3(0.0)), vec3(0.4545)), vec3(2.2)); }   // le moteur additionne ses passes en sRGB : même chose ici
 // a : couleur, n et p dans le monde, ao : part de ciel vue, br : brillance 0..1, o : direction vers l'oeil
 vec3 eclaire(vec3 a, vec3 n, vec3 ng, vec3 p, vec3 o, float ao, float br) {
-	float s = dot(ng, l_dir) > -0.05 ? soleil_vu(p, ng) : 0.0, nl = max(dot(n, l_dir), 0.0); vec3 h = normalize(o + l_dir);
+	float s = dot(ng, l_dir) > -0.05 ? soleil_vu(p, ng) : 0.0, nl = max(dot(n, l_dir), 0.0) * mix(smoothstep(0.04, 0.26, dot(ng, l_dir)), 1.0, abs(ng.y)); vec3 h = normalize(o + l_dir);
 	float sp = br > 0.02 ? pow(max(dot(n, h), 0.0), mix(12.0, 180.0, br)) * br * 1.6 : 0.0;
 	return ajoute(a * ambiante(n) * ao, (a * nl + vec3(sp)) * l_dir_c * s * mix(ao, 1.0, 0.45), a * (reverbere(p, ng) + lampes(p, n)));
 }

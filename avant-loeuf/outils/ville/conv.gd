@@ -17,7 +17,9 @@ func _init():
 			col[i] = Color(c[i * 4] * .5, c[i * 4 + 1] * .5, c[i * 4 + 2] * .5, c[i * 4 + 3])
 			cu.encode_float(i * 8, c0[i * 4]); cu.encode_float(i * 8 + 4, c0[i * 4 + 1] + 16.0 * (c0[i * 4 + 2] + 1.0) + clampf(c0[i * 4 + 3], 0, 1) * .99)
 		var t := []; t.resize(Mesh.ARRAY_MAX); t[Mesh.ARRAY_VERTEX] = pos; t[Mesh.ARRAY_NORMAL] = nor; t[Mesh.ARRAY_TEX_UV] = uv; t[Mesh.ARRAY_TEX_UV2] = uv2; t[Mesh.ARRAY_COLOR] = col; t[Mesh.ARRAY_CUSTOM0] = cu.to_float32_array(); t[Mesh.ARRAY_INDEX] = idx
-		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t, [], {}, Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		var brut4 := f.begins_with("veh_")        # véhicules : CUSTOM0 = pièce et pivot, tels quels
+		if brut4: t[Mesh.ARRAY_CUSTOM0] = c0; t[Mesh.ARRAY_COLOR] = null; t[Mesh.ARRAY_TEX_UV2] = null
+		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT if brut4 else Mesh.ARRAY_CUSTOM_RG_FLOAT) << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		var e := ResourceSaver.save(m, "%s/%s.res" % [sortie, f.get_basename()], ResourceSaver.FLAG_COMPRESS); n += 1
 		if e != OK: print("échec ", f, " ", e)
 	# Cartes brutes
