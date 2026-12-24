@@ -19,12 +19,12 @@ Les yeux : noirs à la ferme, rouges dans les champs, le ciel et la ville, blanc
 | 22 `le_village` | 6. La ville | Se poser. Avaler ce qui tient dans le bec, grandir. | 4 m |
 | 23 `les_faubourgs` | 6 | Voitures, arbres, maisons. La police, puis l'armée. | 14 m |
 | 24 `la_capitale` | 6 | Immeubles, cathédrale, chars, avions. | 45 m |
-| 25 `la_tour` | 6 | La grande tour et tout ce qui vole. | Plus un bruit |
+| 25 `la_tour` | 6 | La grande tour, ses six jambes, et tout ce qui vole. | La tour est tombée |
 | 26 `la_coquille` | 7. La Terre | La Terre est ronde, elle a une coquille. Toquer là où elle cède, sous les missiles. | Elle s'ouvre |
 | 27 `le_jaune` | 7 | Dedans, il y a un jaune. Le boire. | Avalé |
 | 28 `les_grains` | 8. La fin de tout | Lune, planètes, astéroïdes : des grains. | Tous picorés |
 | 29 `le_soleil` | 8 | Passer entre les éruptions, ouvrir la gueule assez grand. | Il fait noir |
-| 30 `les_etoiles` | 8 | Les galaxies, une par une. Puis la dernière étoile. | Zéro étoile |
+| 30 `les_etoiles` | 8 | Douze galaxies, une par une. Les autres comprennent. Puis la dernière étoile. | Zéro étoile |
 | 31 `qui_etait_la` | 8 | Quelque chose ouvre un œil. C'est le sien. Couver, pondre. | L'œuf |
 | 32 `avant_l_oeuf` | Fin | Dans la coquille, un cœur bat. Générique. | Retour au titre |
 
