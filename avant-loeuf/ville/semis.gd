@@ -71,7 +71,7 @@ func batit() -> void:
 func _multi(me: Mesh, m: Material, nb: int) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = me; mm.instance_count = nb; mm.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.custom_aabb = AABB(Vector3(-700, -20, -700), Vector3(1400, 300, 1400)); mi.visible = false; add_child(mi); return mi
-func qualite(q: int) -> void: portee = [.55, .75, 1.0, 1.5][q]; _sale = true
+func qualite(q: int) -> void: portee = [.55, .75, .9, 1.5][q]; _sale = true
 func transfo(i: int) -> Transform3D: return Transform3D(Basis(Vector3.UP, _angle[i]).scaled(Vector3.ONE * _ech[i]), pos[i])
 
 func _process(dt: float) -> void:

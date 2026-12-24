@@ -45,11 +45,11 @@ def boucle(L, s0, s1, t0, t1): return [L(s0, t0), L(s1, t0), L(s1, t1), L(s0, t1
 def pignon(M, q, y, h, couche, col, n):
 	"""Triangle au-dessus du mur q[0] q[1]."""
 	M.pan([pt(q[0], y), pt(q[1], y), pt((q[0] + q[1]) / 2, y + h)], couche, col, .95, .2, n)
-def contrefort(M, p, a, y, h, l, prof, couche, col, f):
+def contrefort(M, p, a, y, h, l, prof, couche, col, f, dos=False):
 	"""Contrefort à deux ressauts et glacis. p au nu du mur, a : direction sortante."""
 	n = np.array([math.sin(a), math.cos(a)])
 	for k, (h0, h1, d) in enumerate(((0, .58, 1.), (.58, 1., .66)) if f else ((0, 1., .85),)):
-		c = p + n * prof * d / 2; M.boite((c[0], y + h * (h0 + h1) / 2 - (.6 if k == 0 else 0), c[1]), (l, h * (h1 - h0) + (1.2 if k == 0 else 0), prof * d), couche, col, a, 1., .35, "xXZY", .7 if k == 0 else 1.)
+		c = p + n * prof * d / 2; M.boite((c[0], y + h * (h0 + h1) / 2 - (.6 if k == 0 else 0), c[1]), (l, h * (h1 - h0) + (1.2 if k == 0 else 0), prof * d), couche, col, a, 1., .35, "xXzZY" if dos else "xXZY", .7 if k == 0 else 1.)
 def pinacle(M, c, y, l, h, col, f):
 	tube(M, c, y, y + h * .35, l * .7, l * .62, 4, LISSE, col, .3, math.pi / 4, lisse_=False); tube(M, c, y + h * .35, y + h, l * .85 if f else l * .6, .01, 4, LISSE, col, .35, math.pi / 4, lisse_=False)
 
@@ -208,7 +208,7 @@ def cathedrale():
 		# Chevet
 		M.id = ids["ch"]; ab = [L(7.2, 70), L(6.4, 74.5), L(2.9, 77.4), L(-2.9, 77.4), L(-6.4, 74.5), L(-7.2, 70)]; ba = [L(15, 70), L(13.2, 76.8), L(6, 81.5), L(-6, 81.5), L(-13.2, 76.8), L(-15, 70)]; murs(M, ba, Y, [(OGIVE, HB, 1)], PIERRE, C, 5., (.65, 1.), .35); murs(M, ab, Y + HB + 2, [(OGIVE, H - HB - 2, 1)], PIERRE, C, 5., (.9, 1.), .25); nappe(M, [(ba, Y + HB), (ab, Y + HB + 3)], [ZINC], [(.72, .78, .8)]); K = pt(L(0, 70), Y + H + 9.3)
 		for k in range(5): M.pan([pt(ab[k], Y + H), pt(ab[k + 1], Y + H), K], ARDOISE, ar, 1, .2, nor(pt((ab[k] + ab[k + 1]) / 2 - L(0, 70), 4.)))
-		for k in range(1, 5): d = ba[k] - L(0, 70); an = math.atan2(d[0], d[1]); contrefort(M, ba[k], an, Y, 17, 1.2, 2.4, PIERRE, C, f); d = d / math.hypot(*d); pinacle(M, ba[k] + d * 1.4, Y + 17, 1., 5, G, f); poutre(M, pt(ba[k] + d * .6, Y + 16.4), pt(ab[k], Y + 22.4), .7, .75, PIERRE, C, f)
+		for k in range(1, 5): d = ba[k] - L(0, 70); an = math.atan2(d[0], d[1]); contrefort(M, ba[k], an, Y, 17, 1.2, 2.4, PIERRE, C, f, True); d = d / math.hypot(*d); pinacle(M, ba[k] + d * 1.4, Y + 17, 1., 5, G, f); poutre(M, pt(ba[k] + d * .6, Y + 16.4), pt(ab[k], Y + 22.4), .7, .75, PIERRE, C, f)
 	LIEUX["parvis"] = [-138, -238]
 
 # --- Grands magasins : îlot haussmannien à grandes baies, dômes de zinc et verre aux angles

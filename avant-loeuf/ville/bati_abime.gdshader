@@ -24,7 +24,7 @@ void fragment() {
 		if (w.y < 0.22 || w.y > b.y - 0.06 || w.x < 0.14) { a = texture(mur_col, vec3(q / 1.4, w.x < 0.14 ? 15.0 : 13.0)).rgb * 0.85; bord = 0.6; }      // tranche des planchers et des cloisons
 		a = mix(a, texture(mur_col, vec3(q / 1.6, 15.0)).rgb * 0.75, bord); ALBEDO = eclaire(a, normalize(mix(vec3(0.0, 1.0, 0.0), N, 0.5 + 0.5 * bord)), N, wp, o, mix(0.75, 0.9, bord) * mix(1.0, 0.45, pr * (1.0 - bord)), 0.0);
 	} else {
-		vec3 c = facade(UV, UV2, o, length(CAMERA_POSITION_WORLD - wp), dFdx(UV), dFdy(UV)); float s = smoothstep(1.6, 1.0, d); ALBEDO = mix(c, c * vec3(0.42, 0.38, 0.35), s * (0.55 + 0.45 * n3.r));
+		vec3 c = facade(UV, UV2, o, length(CAMERA_POSITION_WORLD - wp), dFdx(UV), dFdy(UV)); float s = (1.0 - smoothstep(1.0, 1.6, d)); ALBEDO = mix(c, c * vec3(0.42, 0.38, 0.35), s * (0.55 + 0.45 * n3.r));
 	}
 	}
 }

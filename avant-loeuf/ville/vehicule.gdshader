@@ -22,6 +22,7 @@ void fragment() {
 	vec3 c = texture(veh_col, vec3(uv, couche)).rgb, m = texture(veh_mat, vec3(uv, couche)).rgb, N = normalize(wn), o = normalize(CAMERA_POSITION_WORLD - wp), r = reflect(-o, N); if (!FRONT_FACING) N = -N;
 	vec3 a = c * mix(vec3(1.0), te, m.r) * 0.85; float br = max(m.g * 1.25 - 0.2, 0.0), chrome = m.g * (1.0 - m.r) * smoothstep(0.75, 0.9, m.g) * smoothstep(0.25, 0.5, c.r), fr = mix(0.05, 0.75, pow(1.0 - max(dot(N, o), 0.0), 4.0));
 	vec4 b = texture(bruit, uv * 1.3 + te.rg); a = mix(a, vec3(0.22, 0.19, 0.15), 0.28 * (1.0 - om) + 0.10 * b.g);
+	a *= mix(1.0, 0.58, smoothstep(0.30, 0.75, dot(a, vec3(0.33))));       // une tôle claire reste sous le blanc : le soleil fait le reste
 	if (st.x > 0.0) { a = mix(a, vec3(0.03, 0.027, 0.025), st.x * smoothstep(0.35, 0.65, b.r * 0.6 + b.g * 0.5)); br *= 1.0 - 0.7 * st.x; }
 	vec3 l = eclaire(a * (1.0 - 0.7 * chrome), N, normalize(wn), wp, o, mix(0.55, 1.0, om) * (0.75 + 0.25 * N.y), br * 0.8);
 	vec2 u = vec2(atan(r.x, -r.z) / 6.2832 + 0.5, acos(clamp(r.y, -1.0, 1.0)) / 3.1416); vec3 ci = mix(l_cote, l_haut, smoothstep(0.0, 0.7, r.y)) * (0.45 + 1.0 * dot(textureLod(ciel_img, u, 2.5).rgb, vec3(0.33))); ci = mix(l_cote * vec3(0.30, 0.28, 0.25), ci, smoothstep(-0.04, 0.10, r.y));

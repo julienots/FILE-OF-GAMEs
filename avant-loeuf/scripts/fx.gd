@@ -41,7 +41,7 @@ func _lot(n: int, q: int, vie: float, c: Color, t: float, genre: String, g: Vect
 		if genre in ["motte", "plume"]: s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		if genre == "plume": s.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER; s.distance_fade_min_distance = .16; s.distance_fade_max_distance = .42      # jamais une plume géante collée à l'écran
 		else: s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		if genre == "lueur": s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		if genre == "lueur": s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; s.disable_fog = true
 		m.material = s; p.mesh = m; var gr := Gradient.new(); gr.colors = [Color(1, 1, 1, 1), Color(1, 1, 1, .8), Color(1, 1, 1, 0)]; gr.offsets = [0, .6, 1]; if genre in ["rond", "lueur"]: p.color_ramp = gr
 		if genre == "rond": var cu := Curve.new(); cu.add_point(Vector2(0, .4)); cu.add_point(Vector2(1, 1.0)); p.scale_amount_curve = cu
 		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = .03; add_child(p); l.append(p)

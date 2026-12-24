@@ -5,7 +5,7 @@ const DEBOUT := 0
 const TOMBE := 1
 const RASE := 2
 const CASE := 50.0
-const VUE := [70.0, 95.0, 125.0, 190.0]        # portée des maillages fins selon la qualité
+const VUE := [70.0, 95.0, 102.0, 190.0]        # portée des maillages fins selon la qualité
 var ville: Node3D
 var n := 0
 var centre := PackedVector3Array()              # pied du bâtiment

@@ -37,7 +37,7 @@ void vertex() {
 	else if (et.x > 0.0) {                                      // effondrement : les étages s'écrasent par le bas, l'ensemble penche et se disloque
 		float t = et.x, H = pied.w, d = H * t * t * 1.12, a = h - d; vec2 s = vec2(cos(et.y), sin(et.y));
 		vec3 m = floor(rep / vec3(3.7, 3.3, 3.7)); float g = h1(m.xz + m.y * 3.1), g2 = h1(m.zy + m.x * 1.7);
-		float bas = 0.4 + 1.6 * g, ec = smoothstep(2.0, -6.0, a); a -= (g - 0.3) * 5.0 * t * t * smoothstep(0.0, 6.0, h);
+		float bas = 0.4 + 1.6 * g, ec = (1.0 - smoothstep(-6.0, 2.0, a)); a -= (g - 0.3) * 5.0 * t * t * smoothstep(0.0, 6.0, h);
 		vec2 k = VERTEX.xz - pied.xz; float penche = 0.28 * t * t * (H > 14.0 ? 1.0 : 0.6);
 		VERTEX.xz += s * max(a, 0.0) * penche + k * (ec * 0.22 + 0.10 * t * t * g2) + (vec2(g, g2) - 0.5) * 3.2 * t * t;
 		VERTEX.y = pied.y + max(a, bas * smoothstep(0.0, 3.0, h) * (1.0 - 0.5 * t)) - length(k) * penche * 0.10;

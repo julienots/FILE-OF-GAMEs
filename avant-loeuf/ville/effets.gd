@@ -36,7 +36,8 @@ func batit() -> void:
 func _multi(m: Mesh, ma: Material, nb: int) -> MultiMesh:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; mm.instance_count = nb; var z := PackedFloat32Array(); z.resize(nb * 16); mm.buffer = z
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = ma; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.custom_aabb = AABB(Vector3(-800, -30, -800), Vector3(1600, 500, 1600)); add_child(mi); return mm
-func qualite(q: int) -> void: _nb = NB[q]; _nd = NB_D[q]; _b.visible_instance_count = _nb; _d.visible_instance_count = _nd; _ib %= _nb; _id %= _nd
+func qualite(q: int) -> void: _nb = NB[q]; _nd = NB_D[q]; _b.visible_instance_count = _nb; _d.visible_instance_count = _nd; _ib %= _nb; _id %= _nd; (_t_mat() as ShaderMaterial).set_shader_parameter("fin", 0.0 if q == 0 else 1.0)
+func _t_mat() -> Material: return (get_child(2) as MultiMeshInstance3D).material_override
 ## Fait compiler chaque shader sous le voile de chargement.
 func prechauffe() -> void:
 	var cam := get_viewport().get_camera_3d()

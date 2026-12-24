@@ -57,7 +57,7 @@ def empile(noms, base, cols, tiers):
 	W, H = cols, len(noms) // cols; A = np.zeros((H * S, W * S, 3), np.float32); B = A.copy()
 	for k, n in enumerate(noms):
 		c, no, h, r = couche(n); j, i = k // cols * S, k % cols * S; A[j:j + S, i:i + S] = np.clip(c, 0, 1); B[j:j + S, i:i + S, :2] = no; B[j:j + S, i:i + S, 2] = np.clip(h if tiers == 'h' else r, 0, 1); print(k, n, flush=True)
-	im = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)); im(A).save(f'{PROJ}/matieres_ville/{base}_col.jpg', quality=89, subsampling=0); im(B).save(f'{PROJ}/matieres_ville/{base}_nor.webp', quality=86, method=3)
+	im = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)); im(A).save(f'{PROJ}/matieres_ville/{base}_col.jpg', quality=89, subsampling=0); im(B).resize((B.shape[1] // 2, B.shape[0] // 2), Image.BOX).save(f'{PROJ}/matieres_ville/{base}_nor.webp', quality=86, method=3)
 q = sys.argv[3:] or ['mur', 'sol']
 if 'mur' in q: empile(MUR, 'mur', 4, 'r')
 if 'sol' in q: empile(SOL, 'sol', 4, 'h')

@@ -12,7 +12,10 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var noms := (a[1].split(",") if a.size() > 1 and not a[1] in ["tout", "mesure"] else PackedStringArray(VUES.keys())); var dos := a[2] if a.size() > 2 else "user://"; var op := {}
 	for x in a: if "=" in x: op[x.split("=")[0]] = x.split("=")[1]
 	ciel = load("res://monde/ciel.gd").new(); add_child(ciel); ciel.heure = 12.0; cam = Camera3D.new(); cam.near = .15; cam.far = 4000; add_child(cam); cam.make_current(); cam.position = Vector3(0, 60, 560)
+	for i in 4: await get_tree().process_frame
+	var m0 := [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576.0]
 	var t0 := Time.get_ticks_msec(); v = load("res://ville/ville.gd").new(); v.cible = null; add_child(v); while not v.pret: await get_tree().process_frame
+	print("mémoire de la ville : textures %.0f Mo, tampons %.0f Mo" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0 - m0[0], RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576.0 - m0[1]])
 	print("construit en %d ms" % (Time.get_ticks_msec() - t0)); get_viewport().msaa_3d = Viewport.MSAA_2X
 	if op.has("q"): v.qualite(op.q.to_int()); ciel.qualite(op.q.to_int())
 	ciel.rouge = op.get("rouge", "0").to_float()
@@ -45,7 +48,14 @@ func _ready() -> void:
 		if op.has("g") and v.armee:       # au plus près d'un engin de l'armée (g = genre), la poule au fond
 			for e in v.armee.engins:
 				if e.g == op.g.to_int() and e.etat <= 1: var u: Vector3 = (e.p - v.cible.position); u.y = 0.0; u = u.normalized(); var l: float = op.get("d", "11").to_float(); cam.position = e.p + u * l + Vector3(-u.z, 0, u.x) * l * .55 + Vector3.UP * l * .28; cam.position.y = maxf(cam.position.y, v.hauteur(cam.position.x, cam.position.z) + 1.2); cam.look_at(e.p + Vector3.UP * 1.2 - u * 4.0); break
+		if op.has("mire"):       # attend un obus en l'air, et cadre le cercle avec la poule
+			RenderingServer.render_loop_enabled = false
+			for z in 900:
+				await get_tree().process_frame
+				if v.armee.coups.any(func(x): return x.t > op.mire.to_float()): break
+			RenderingServer.render_loop_enabled = true
+			for x in v.armee.coups: if x.t > op.mire.to_float(): var w: Vector3 = (x.a - x.b) * Vector3(1, 0, 1); w = w.normalized(); cam.position = x.p - w * 9.0 + Vector3(-w.z, 0, w.x) * 5.0; cam.position.y = maxf(x.p.y + .5, v.hauteur(cam.position.x, cam.position.z) + 1.5); cam.look_at(x.p + w * 1.5)
 		var tt: float = op.get("t", "0").to_float(); var d := 0.0; var k := 0
-		while d < tt or k < 12: await get_tree().process_frame; d += get_process_delta_time(); k += 1
+		while d < tt or k < (2 if op.has("mire") else 12): await get_tree().process_frame; d += get_process_delta_time(); k += 1
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [dos, n], .9); print(n, " ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	print("vidéo : %.0f Mo" % (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0)); get_tree().quit()

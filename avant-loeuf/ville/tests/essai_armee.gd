@@ -20,6 +20,10 @@ func _ready() -> void:
 		if nt.is_empty(): err += 1; printerr("ÉCHEC : aucun tir")
 		if lourd > 3: err += 1; printerr("ÉCHEC : trop de menaces")
 		var m = v.armee.proche(po.position, 60.0, ""); if m != null: po.position = m; var co: Dictionary = v._compte(); v.armee.mange(m + Vector3.UP * 2.0, 12.0, 60.0, func(): return Vector3.ZERO, co); print("   à la bouche : ", co)
-	v.alerte(0)
+	v.alerte(3)
+	for k in 500: await get_tree().process_frame
+	v.alerte(0); nt.clear()
+	for k in 32: await get_tree().process_frame
+	if v.armee._feux > 0.0 or not nt.is_empty() or not v.armee.coups.is_empty() or not v.armee._balles.is_empty(): err += 1; printerr("ÉCHEC : la troupe tire ou éclaire encore une seconde après la fin d'alerte")
 	for k in 900: await get_tree().process_frame
 	print("après la fin d'alerte : %d engins, %d hommes" % [v.armee.engins.size(), v.armee.hommes.size()]); print("ESSAI ARMÉE : %d erreur(s)" % err); get_tree().quit(1 if err else 0)

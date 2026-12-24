@@ -15,7 +15,7 @@ const KAKI := Color(.30, .31, .20)
 
 class Engin:
 	var g := 4; var p := Vector3.ZERO; var cap := 0.0; var etat := 0; var route := PackedVector3Array(); var k := 0; var vite := 0.0; var roue := 0.0; var tour := 0.0; var t := 0.0; var pv := 1.0; var froisse := 0.0; var hommes := 0
-	var penche := 0.0; var roulis := 0.0; var v := Vector3.ZERO; var vol: Array = []; var phase := 0.0; var fini := 0.0; var vise := -1
+	var penche := 0.0; var roulis := 0.0; var v := Vector3.ZERO; var vol: Array = []; var phase := 0.0; var fini := 0.0; var vise := -1; var rai := 0.0
 class Homme:
 	var c := 12; var p := Vector3.ZERO; var but := Vector3.ZERO; var cap := 0.0; var a := 0; var ph := 0.0; var t := 0.0; var etat := 0; var vol: Array = []; var v := Vector3.ZERO; var chef: Engin; var arrive := false
 class Coup:       # obus, roquette, bombe : [départ, arrivée, durée, avancée, flèche]
@@ -37,13 +37,14 @@ var _av := Vector3.ZERO                           # vitesse de la poule, lissée
 var _dp := Vector3.ZERO
 var _nuit := 0.0
 var _touche_t := 0.0
+var _feux := 0.0                                  # projecteurs : montent et s'éteignent en une seconde
 var touches := 0
 
 func batit() -> void:
 	name = "Armee"; var f: Node3D = ville.foule
 	for i in f.noeuds.size(): _astar.add_point(i, f.noeuds[i])
 	for k: Vector2i in f.liens: _astar.connect_points(k.x, k.y)
-	var q := PlaneMesh.new(); q.size = Vector2(2, 2); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = 8; mm.visible_instance_count = 0
+	var q := PlaneMesh.new(); q.size = Vector2(2, 2); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = 8; mm.visible_instance_count = 0
 	_mire = MultiMeshInstance3D.new(); _mire.multimesh = mm; var m := ShaderMaterial.new(); m.shader = load("res://ville/mire.gdshader"); m.render_priority = 2; _mire.material_override = m; _mire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _mire.custom_aabb = AABB(Vector3(-700, -20, -700), Vector3(1400, 300, 1400)); _mire.visible = false; add_child(_mire)
 func nuit(x: float) -> void: _nuit = x
 func alerte(n: int) -> void:
@@ -51,7 +52,7 @@ func alerte(n: int) -> void:
 	if n == niveau: return
 	niveau = n; _naitre = .3; _lourd = 3.5; _avion = 7.0
 	if n == 0:
-		coups.clear()
+		coups.clear(); _balles.clear()
 		for e in engins: if e.etat <= POSTE: _repli(e)
 		for h in hommes: if h.etat <= POSTE: h.etat = REPLI
 func _poule() -> Vector3: return ville.cible.global_position if is_instance_valid(ville.cible) else Vector3(1e6, 0, 0)
@@ -60,7 +61,7 @@ func _stop(g: int) -> float: return (24.0 if g == POLICE else (30.0 if g == CAMI
 func _process(dt: float) -> void:
 	if not ville.pret: return
 	if niveau == 0 and engins.is_empty() and hommes.is_empty() and coups.is_empty(): _mire.visible = false; return
-	var h := _poule(); _naitre -= dt; _touche_t -= dt
+	var h := _poule(); _naitre -= dt; _touche_t -= dt; _feux = move_toward(_feux, 1.0 if niveau > 0 else 0.0, dt * 1.2)
 	if dt > 0.0: _av = _av.lerp((h - _dp) / dt if h.distance_to(_dp) < 12.0 + ville.taille else Vector3.ZERO, minf(dt * 4.0, 1.0))
 	_dp = h
 	if niveau > 0 and _naitre < 0.0: _naitre = .8; _renfort(h)
@@ -238,7 +239,7 @@ func _coups(dt: float, h: Vector3) -> void:
 		var b: Array = _balles[i]; var t: float = (ville.temps - b[2]) / b[3]
 		if t > 1.0: _balles.remove_at(i); continue
 		var p: Vector3 = b[0].lerp(b[1], t); var l := .02 + p.distance_to(o) * .0016; tr.append([b[0].lerp(b[1], maxf(0.0, t - .35)), p, Color(1.0, .72, .30), l * .4, l, 1.6, 1.0])
-	var mi := PackedFloat32Array(); mi.resize(128); var nm := 0
+	var mi := PackedFloat32Array(); mi.resize(160); var nm := 0
 	for i in range(coups.size() - 1, -1, -1):
 		var c := coups[i]
 		if c.avant > 0.0:
@@ -248,7 +249,7 @@ func _coups(dt: float, h: Vector3) -> void:
 				c.a = _bouche(c.de); c.d = clampf(c.a.distance_to(c.b) / (62.0 if c.g == "obus" else 55.0), .75, 2.4); c.fl = c.a.distance_to(c.b) * (.13 if c.g == "obus" else .02); c.de.vise = -1; c.p = c.a; ville.tir.emit(c.a, c.b, c.g); ville.eclair(c.a, 16.0, Color(2.2, 1.3, .5), .14)
 				if ville.effets: for k in 4: ville.effets.bouffee(c.a, (c.b - c.a).normalized() * randf_range(3, 9), .5, 2.4, 1.4, .5, 3 if k == 0 else 0, .3)
 		else:
-			c.t += dt / c.d; var p := c.a.lerp(c.b, c.t) + Vector3.UP * 4.0 * c.fl * c.t * (1.0 - c.t); var l := maxf(.16, p.distance_to(o) * .004); tr.append([c.p.lerp(p, -1.5), p, Color(1.0, .55, .18), l * .3, l * 1.6, 2.4, 1.0]); c.trace -= dt
+			c.t += dt / c.d; var p := c.a.lerp(c.b, c.t) + Vector3.UP * 4.0 * c.fl * c.t * (1.0 - c.t); var l := maxf(.16, p.distance_to(o) * .004); var u := (p - c.p).normalized(); tr.append([p - u * minf(1.8 + c.r * .45, p.distance_to(c.a)), p, Color(1.0, .50, .16), l * .4, l * 1.05, 2.0, 1.0]); c.trace -= dt
 			if c.trace < 0.0 and ville.effets: c.trace = .045; ville.effets.bouffee(p, Vector3.ZERO, .25 + c.r * .05, .8 + c.r * .22, 1.6, .55, 0 if c.g == "obus" else 1, .3, 1.6, 1.4)
 			c.p = p; var cor: Vector3 = h + Vector3.UP * ville.taille * .5; var pris: bool = p.distance_to(cor) < ville.taille * .42
 			if pris or c.t >= 1.0:
@@ -256,14 +257,17 @@ func _coups(dt: float, h: Vector3) -> void:
 				if pris or Vector2(p.x - h.x, p.z - h.z).length() < c.r + ville.taille * .22 and absf(p.y - h.y) < ville.taille + c.r: touches += 1; ville.touche.emit(.10 if pris else .05)
 				continue
 		if nm < 8:
-			var u := clampf(1.0 - c.avant, 0.0, 1.0) * .55 + c.t * .45; var q := nm * 16; nm += 1; mi[q] = c.r; mi[q + 3] = c.b.x; mi[q + 5] = 1.0; mi[q + 7] = c.b.y; mi[q + 10] = c.r; mi[q + 11] = c.b.z; mi[q + 12] = u; mi[q + 13] = .9
+			var av := clampf(1.0 - c.avant, 0.0, 1.0) * .55 + c.t * .45; var q := nm * 20; nm += 1; mi[q] = c.r; mi[q + 3] = c.b.x; mi[q + 5] = 1.0; mi[q + 7] = c.b.y; mi[q + 10] = c.r; mi[q + 11] = c.b.z; mi[q + 16] = av; mi[q + 17] = .9
 	_mire.visible = nm > 0
 	if nm > 0: _mire.multimesh.buffer = mi; _mire.multimesh.visible_instance_count = nm
-	if _nuit > .1:       # projecteurs des hélicoptères et des chars, tenus sur elle
-		var np := 0
+	if _nuit > .1 and _feux > 0.0:       # projecteurs tenus sur elle ; un mur sur le trajet raccourcit le faisceau
+		var np := 0; var esp := get_world_3d().direct_space_state
 		for e in engins:
-			if e.etat != POSTE or e.g == AVION or e.g == CAMION or np >= 5: continue
-			np += 1; var a := e.p + Vector3.UP * (-.8 if e.g == HELICO else 2.2); var b: Vector3 = h + Vector3.UP * ville.taille * (.5 + .12 * sin(ville.temps * .7 + e.phase)); b += (a - b).normalized() * ville.taille * .55; tr.append([a, b, Color(.80, .88, 1.0), .15, ville.taille * .22 + a.distance_to(b) * .03, .16 * _nuit, 0.0])
+			if e.etat > REPLI or e.etat == ARRIVE or e.g == AVION or e.g == CAMION or np >= 4: continue
+			np += 1; var a := e.p + Vector3.UP * (-.8 if e.g == HELICO else 2.2); var b: Vector3 = h + Vector3.UP * ville.taille * (.5 + .12 * sin(ville.temps * .7 + e.phase)); var d := b - a; var l: float = d.length(); var u := d / maxf(l, .1); var lo := minf(l * 1.02, 90.0 + ville.taille)
+			var q := PhysicsRayQueryParameters3D.create(a + u * 3.0, a + u * lo, 1); var z := esp.intersect_ray(q)
+			if not z.is_empty(): lo = minf(lo, a.distance_to(z.position))
+			e.rai = lo if e.rai <= 0.0 else lerpf(e.rai, lo, minf(dt * 6.0, 1.0)); lo = minf(e.rai, lo); tr.append([a, a + u * lo, Color(.80, .88, 1.0), .22, .3 + lo * .11, .15 * _nuit * _feux, 0.0])
 func _eclate(p: Vector3, r: float, c: Coup) -> void:
 	if ville.effets: ville.effets.explosion(p, r)
 	else: ville.explose.emit(p, r)
@@ -300,8 +304,8 @@ func lueurs(_oeil: Vector3) -> Array:
 	var o := []; if _nuit < .1: return o
 	var h := _poule()
 	for e in engins:
-		if e.g == POLICE and e.etat < VOL: var b := fposmod(ville.temps * 1.6 + e.p.x, 1.0); o.append([e.p + Vector3.UP * 1.9, 16.0, Vector3(.10, .22, 1.3) * smoothstep(.0, .2, b) * smoothstep(.55, .35, b) * _nuit])
-		elif e.g == HELICO and e.etat == POSTE: o.append([h + (e.p - h).normalized() * ville.taille * .8 + Vector3.UP * ville.taille * .2, 14.0 + ville.taille * 1.3, Vector3(.50, .55, .62) * _nuit])
+		if e.g == POLICE and e.etat <= REPLI: var b := fposmod(ville.temps * 1.6 + e.p.x, 1.0); o.append([e.p + Vector3.UP * 1.9, 16.0, Vector3(.10, .22, 1.3) * smoothstep(.0, .2, b) * smoothstep(.55, .35, b) * _nuit * _feux])
+		elif e.g == HELICO and (e.etat == POSTE or e.etat == REPLI): o.append([h + (e.p - h).normalized() * ville.taille * .8 + Vector3.UP * ville.taille * .2, 14.0 + ville.taille * 1.3, Vector3(.50, .55, .62) * _nuit * _feux])
 	return o
 
 # --- Ce que la poule leur fait

@@ -229,6 +229,6 @@ def fer():
 if __name__ == "__main__":
 	A = np.zeros((4 * S, 4 * S, 4), np.uint8); B = A.copy(); ba = []
 	for k, f in enumerate(TYPES): t = f(); c, n = t.rend(); j, i = k // 4 * S, k % 4 * S; A[j:j + S, i:i + S] = c * 255 + .5; B[j:j + S, i:i + S] = np.clip(n, 0, 1) * 255 + .5; ba.append([round(float(v), 4) for v in t.baie]); print(k, ba[-1], flush=True)
-	Image.fromarray(A).save(PROJ + "/matieres_ville/fac_col.webp", quality=90, method=3, exact=True); Image.fromarray(B).save(PROJ + "/matieres_ville/fac_nor.webp", quality=92, method=3, exact=True); json.dump(ba, open(PROJ + "/outils/ville/baies.json", "w")); enseignes(); fer()
+	Image.fromarray(A).save(PROJ + "/matieres_ville/fac_col.webp", quality=90, method=3, exact=True); Image.merge("RGBA", [c.resize((c.width // 2, c.height // 2), Image.BOX) for c in Image.fromarray(B).split()]).save(PROJ + "/matieres_ville/fac_nor.webp", quality=92, method=3, exact=True); json.dump(ba, open(PROJ + "/outils/ville/baies.json", "w")); enseignes(); fer()
 	if len(sys.argv) > 3:
 		m = np.array([200, 190, 170]); a = A[..., 3:] / 255.; c = A[..., :3] * a + m * (1 - a); l = np.clip((B[..., 0:1] / 127.5 - 1) * -.6 + (B[..., 1:2] / 127.5 - 1) * .7 + .85, .1, 1.6); c = c * l; c = np.where(B[..., 3:] > 128, [60, 80, 100], c); Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)).resize((1600, 1600), Image.LANCZOS).save(sys.argv[3])

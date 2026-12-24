@@ -66,6 +66,9 @@ class Veh:
 			for i, q in enumerate(Z):
 				k = 2 / n(q); c, si = np.cos(an), np.sin(an); x = np.sign(c) * np.abs(c) ** k * large(q); y = np.sign(si) * np.abs(si) ** k; m = min(max(mil(q), bas(q)), haut(q)); P[i] = np.stack([x + dx, m + np.where(y > 0, y * (haut(q) - m), y * (m - bas(q))), np.full(ns[e], q)], 1)
 			s.projete(e, *s.grille(P), cabine, tex, piece)
+			for A, av in ((P[0], True), (P[-1], False)):       # les bouts francs sont fermés, sinon on voit à travers l'arrière
+				t = A.max(0) - A.min(0)
+				if min(t[0], t[1]) > .10: c = np.tile(A.mean(0), (1, len(A), 1)); s.projete(e, *s.grille(np.concatenate([c, A[None]] if av else [A[None], c])), cabine, tex, piece)
 	def projete(s, e, Q, N, F, cabine=False, tex=None, piece=(0, 0, 0, 0)):
 		if tex: s.ajoute(e, Q, N, np.tile(s.pastille(tex), (len(Q), 1)), F, piece); return
 		g = np.cross(Q[F[:, 1]] - Q[F[:, 0]], Q[F[:, 2]] - Q[F[:, 0]]); g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9); g = g * .5 + N[F].mean(1) * .5; a = np.abs(g)
@@ -268,6 +271,7 @@ def char():
 			for i, (dx, k) in enumerate(((-.27, .86), (-.25, 1.0), (.25, 1.0), (.27, .86))):
 				for j, (z, y) in enumerate(q): G[i, j] = (x + dx, .53 + (y - .53) * k, z * (1 if k == 1 else .97))
 			Q, N, F = s.grille(G); s.projete(e, Q, N, F, False, None, (2, 0, 0, 0)); P = [(x + sg * .24, y, z) for z, y in q]; P.append((x + sg * .24, .53, 0)); n = len(q); s.projete(e, np.array(P, float), np.tile([sg, 0, 0], (n + 1, 1)).astype(float), np.array([(n, j, (j + 1) % n) for j in range(n)]))
+			P = [(x - sg * .24, y, z) for z, y in q]; P.append((x - sg * .24, .53, 0)); s.ajoute(e, np.array(P, float), np.tile([-sg, 0, 0], (n + 1, 1)).astype(float), np.tile(s.pastille("noir"), (n + 1, 1)), np.array([(n, j, (j + 1) % n) for j in range(n)]))       # flanc intérieur
 	s.coque((-1.35, 1.75), courbe([(-1.35, 1.78), (-1.0, 2.05), (0, 2.22), (1.1, 2.16), (1.75, 1.92)]), 1.44, courbe([(-1.35, .55), (-.8, 1.0), (.2, 1.14), (1.3, .92), (1.75, .60)]), 1.66, 2.6, nz=(14, 6), ns=(18, 9), cabine=False, piece=pc)
 	s.coque((-1.70, -1.05), courbe([(-1.70, 1.98), (-1.05, 2.06)]), 1.60, courbe([(-1.70, .30), (-1.05, .48)]), 1.8, 3.0, nz=(4, 3), ns=(12, 7), piece=pc); s.tube([(0, 1.82, -1.4), (0, 1.84, -2.6), (0, 1.86, -4.3)], [.12, .095, .085], "caisse", (10, 5), pc); s.tube([(0, 1.86, -4.25), (0, 1.86, -4.75)], .125, "caisse", (10, 5), pc)
 	s.tube([(.45, 2.10, .35), (.45, 2.40, .35)], .32, "caisse", (12, 6), pc); s.tube([(-.42, 2.1, .5), (-.42, 2.30, .5)], .25, "caisse", (10, 5), pc); s.tube([(-.7, 2.0, 1.2), (-.72, 3.4, 1.35)], .012, "noir", (3, 3), pc, es=(0,)); s.tube([(.45, 2.45, .1), (.45, 2.47, -.75)], .03, "noir", (5, 3), pc)
@@ -291,9 +295,9 @@ def helico():
 		t0, t1 = i / 7, (i + 1) / 7
 		for (p, o), (p2, o2) in zip(q, q[1:] + q[:1]): f = lambda A, B, t: tuple(np.array(A) + (np.array(B) - np.array(A)) * t); s.tube([f(p, o, t0), f(p2, o2, t1)], .018, "gris", (3, 3), es=(0,)); s.tube([f(p, o, t1), f(p2, o2, t1)], .018, "gris", (3, 3), es=(0,))
 	for sg in (-1, 1):
-		s.tube([(sg * 1.05, .22, -2.7), (sg * 1.05, .06, -2.4), (sg * 1.05, .05, .4)], .045, "gris", (6, 3)); s.tube([(sg * 1.05, .06, -1.9), (sg * .4, .8, -1.5)], .03, "gris", (4, 3)); s.tube([(sg * 1.05, .06, -.1), (sg * .4, .8, .1)], .03, "gris", (4, 3)); s.coque((-.5, .7), 1.72, 1.32, .20, 1.5, 2.2, nz=(8, 4), ns=(10, 6), tex="orange", dx=sg * .55)
+		s.tube([(sg * 1.05, .22, -2.7), (sg * 1.05, .06, -2.4), (sg * 1.05, .05, .4)], .045, "gris", (6, 3)); s.tube([(sg * 1.05, .06, -1.9), (sg * .4, .8, -1.5)], .03, "gris", (4, 3)); s.tube([(sg * 1.05, .06, -.1), (sg * .4, .8, .1)], .03, "gris", (4, 3)); s.coque((-.5, .7), 1.72, 1.32, .20, 1.5, 2.2, nz=(8, 4), ns=(10, 6), tex="caisse", dx=sg * .55)
 	for sg in (-1, 1): s.boite((0, 2.80, .05 + sg * 2.6), (.26, .025, 5.0), "gris", (4, 0, .05, 0)); s.boite((.12, 1.78 + sg * .40, 4.55), (.02, .75, .10), "chrome", (5, 1.78, 4.55, 0))
-	s.tube([(0, 2.74, .05), (0, 2.86, .05)], .12, "chrome", (8, 5), (4, 0, .05, 0)); s.bulle((0, .62, -2.0), .12, "phare"); s.coque((4.2, 4.9), courbe([(4.2, 1.9), (4.9, 2.35)]), courbe([(4.2, 1.6), (4.9, 1.45)]), .03, 1.8, 2.2, nz=(4, 3), ns=(6, 5), tex="orange"); TOUS.append(s)
+	s.tube([(0, 2.74, .05), (0, 2.86, .05)], .12, "chrome", (8, 5), (4, 0, .05, 0)); s.bulle((0, .62, -2.0), .12, "phare"); s.coque((4.2, 4.9), courbe([(4.2, 1.9), (4.9, 2.35)]), courbe([(4.2, 1.6), (4.9, 1.45)]), .03, 1.8, 2.2, nz=(4, 3), ns=(6, 5), tex="caisse"); TOUS.append(s)
 helico()
 def avion():
 	L, W, H = 9.0, 3.0, 3.0; s = Veh("avion", L, W, H); ya = 1.5

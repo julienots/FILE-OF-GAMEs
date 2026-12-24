@@ -167,9 +167,13 @@ func _rugit_plan(d := 3.4) -> void:
 		var ca: float = j.cap + (i + 1) / 2 * (1 if i % 2 else -1) * PI / 8.0; var d1 := -Basis(Vector3.UP, ca).z; var n := 0; var o: Vector3 = j.global_position
 		for k: float in [.12, .22, .34, .44]: for l: float in [.35, .8]: if not es.intersect_ray(PhysicsRayQueryParameters3D.create(o + (d1 * 1.2 + Vector3(-d1.z, 0, d1.x) * .4) * j.ech + Vector3.UP * .12 * j.ech, o + (d1 * l + Vector3.UP * k) * j.ech, 1)): n += 1
 		if not es.intersect_ray(PhysicsRayQueryParameters3D.create(o + Vector3.UP * .4 * j.ech, o + (d1 * 1.2 + Vector3(-d1.z, 0, d1.x) * .4) * j.ech + Vector3.UP * .12 * j.ech, 1)): n += 3
+		var cam: Vector3 = o + (d1 * 1.25 + Vector3(-d1.z, 0, d1.x) * .35 + Vector3.UP * .1) * j.ech      # rien autour de la caméra non plus
+		for m in 6: if not es.intersect_ray(PhysicsRayQueryParameters3D.create(cam + Vector3.UP * .5 * j.ech, cam + Basis(Vector3.UP, m * PI / 3.0).x * .12 * j.ech, 1)): n += 1
+		var ds := PhysicsPointQueryParameters3D.new(); ds.position = cam; ds.collision_mask = 1; if es.intersect_point(ds, 1).is_empty(): n += 4
 		if n > n0: n0 = n; mieux = ca
-		if n == 11: break
+		if n == 21: break
 	j.cap = mieux; j.corps.rotation.y = mieux
+	if jeu.ville and jeu.ville.semis: var av := -Basis(Vector3.UP, mieux).z; for l: float in [.45, .85, 1.2]: jeu.ville.semis.ecrase(jeu.au_sol(j.global_position + (av * l + Vector3(-av.z, 0, av.x) * .25 * l) * j.ech), .3 * j.ech, 6.0, {})      # son souffle couche les arbres devant la caméra
 	var e: float = j.ech; var fr := -Basis(Vector3.UP, j.cap).z; var cote := Vector3(-fr.z, 0, fr.x); var c := j.global_position; vue.near = .1 * e; vue.plan(c + (fr * 1.25 + cote * .35) * e + Vector3.UP * .10 * e, c + (fr * 1.05 + cote * .45) * e + Vector3.UP * .14 * e, j, d, 52.0, Vector3.UP * .33 * e); await attends(.7); Son.joue("rugit_geant", c, 4.0); j.corps.crie(1.4); vue.secoue(1.0); create_tween().tween_property(j, "machoire", 1.0, .25); await attends(d - 1.4); create_tween().tween_property(j, "machoire", 0.0, .3); await attends(.6)
 
 func le_village() -> void:
