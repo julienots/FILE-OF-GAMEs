@@ -4,13 +4,17 @@ class_name Corps extends Node3D
 
 const GESTES_HAUT := ["tir", "touche", "depot"]          # jouables en courant
 const GESTES_PLEIN := ["super", "super_fin", "apparition"] # tout le corps, puis retour au jeu
-const SCENES := ["victoire", "defaite", "menu", "ko", "super_boucle"] # tiennent jusqu'à jouer("jeu")
+const SCENES := ["victoire", "defaite", "menu", "ko", "super_boucle", "emote"] # tiennent jusqu'à jouer("jeu")
+const EN_BOUCLE := ["attente", "course", "menu", "victoire", "defaite", "super_boucle", "emote"]
 const HAUT_DU_CORPS := ["torse", "tete", "machoire", "paupiere_g", "paupiere_d", "sourcil_g", "sourcil_d",
-	"oreille_g", "oreille_d", "bras_g", "bras_d", "avant_bras_g", "avant_bras_d", "main_g", "main_d", "arme", "extra_1", "extra_2"]
+	"oreille_g", "oreille_d", "bras_g", "bras_d", "avant_bras_g", "avant_bras_d", "main_g", "main_d", "arme", "extra_1", "extra_2",
+	"aile_g", "aile_d", "aile_bout_g", "aile_bout_d", "aile_bas_g", "aile_bas_d"]
 const RESSORTS := {"queue_1": [120.0, 9.0], "queue_2": [80.0, 7.0], "queue_3": [55.0, 6.0], "oreille_g": [190.0, 10.0],
-	"oreille_d": [190.0, 10.0], "extra_1": [110.0, 8.0], "extra_2": [70.0, 6.5]}
+	"oreille_d": [190.0, 10.0], "extra_1": [110.0, 8.0], "extra_2": [70.0, 6.5],
+	"aile_g": [230.0, 13.0], "aile_d": [230.0, 13.0], "aile_bout_g": [130.0, 9.0], "aile_bout_d": [130.0, 9.0], "aile_bas_g": [120.0, 8.0], "aile_bas_d": [120.0, 8.0]}
 const REPLI := {"braise": Color("e8692a"), "pic": Color("8a6a4c"), "mousse": Color("6d9a3a"), "glouk": Color("58b64a"),
-	"motte": Color("5d4a63"), "hulotte": Color("c9a06a"), "luce": Color("ffd23a"), "aman": Color("e03a3a")}
+	"motte": Color("5d4a63"), "hulotte": Color("c9a06a"), "luce": Color("ffd23a"), "aman": Color("e03a3a"),
+	"sylve": Color("eadfc4"), "orage": Color("2f3f86"), "brasero": Color("4a3038"), "selene": Color("b8efc6")}
 
 static var _fiches: Dictionary = {}
 static var _nuanceurs: Array[Shader] = []
@@ -35,6 +39,8 @@ var _pas := 1.0
 var _scene := 0.0
 var _scene_but := 0.0
 var _scene_nom := ""
+var _scene_vite := 8.0      # vitesse du fondu vers ou depuis une scène
+var _marche_scene := 0.0    # depuis combien de temps il court pendant sa victoire
 var _voile := 1.0
 var _eclat := 0.0
 var _eclat_duree := 0.12
@@ -43,6 +49,12 @@ var _mort := false
 var _os_bouche := -1
 var _bouche_loc := Vector3.INF
 var _modif: Ressort
+var _lumiere: Dictionary = {}   # fiche "lumiere" : légendaires seulement
+var _halo: MeshInstance3D
+var _halo_mat: ShaderMaterial
+var _sursaut := 0.0
+
+static var _nuanceur_halo: Shader
 
 static func fiche(nom: String) -> Dictionary:
 	if _fiches.is_empty() and FileAccess.file_exists("res://persos/fiches.json"):
@@ -50,14 +62,14 @@ static func fiche(nom: String) -> Dictionary:
 	return _fiches.get(nom, {})
 
 func _nuanceur(cache: bool) -> Shader:
-	var cle := (1 if cache else 0) + (2 if id == "grand_sec" else 0)
+	var cle := (1 if cache else 0) + (2 if id == "grand_sec" else 0) + (4 if not _lumiere.is_empty() else 0)
 	if _nuanceurs.is_empty():
-		_nuanceurs.resize(4)
+		_nuanceurs.resize(8)
 	if _nuanceurs[cle] == null:
 		var s: Shader = load("res://scripts/perso.gdshader")
 		if cle > 0:
 			var t := Shader.new()
-			var d := ("#define CACHE\n" if cle & 1 else "") + ("#define DEUX\n" if cle & 2 else "")
+			var d := ("#define CACHE\n" if cle & 1 else "") + ("#define DEUX\n" if cle & 2 else "") + ("#define LUMIERE\n" if cle & 4 else "")
 			t.code = s.code.replace("shader_type spatial;", "shader_type spatial;\n" + d)
 			s = t
 		_nuanceurs[cle] = s
@@ -80,6 +92,7 @@ func _batir(habillage: int) -> void:
 	var f := fiche(id)
 	hauteur = f.get("hauteur", 1.7)
 	vitesse_course = f.get("vitesse_course", 4.0)
+	_lumiere = f.get("lumiere", {})
 	var m: Node3D = (load(chemin) as PackedScene).instantiate()
 	_pivot.add_child(m)
 	var tex: Texture2D
@@ -91,6 +104,10 @@ func _batir(habillage: int) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = _nuanceur(false)
 	mat.set_shader_parameter("peinture", tex)
+	if not _lumiere.is_empty():
+		mat.set_shader_parameter("force", float(_lumiere.get("force", 1.2)))
+		mat.set_shader_parameter("rythme", float(_lumiere.get("rythme", 2.0)))
+		mat.set_shader_parameter("dephasage", randf() * TAU)
 	_mats = [mat]
 	for n in m.find_children("*", "MeshInstance3D", true, false):
 		n.material_override = mat
@@ -108,12 +125,69 @@ func _batir(habillage: int) -> void:
 	_modif.corps = self
 	_os.add_child(_modif)
 	_modif.preparer(f.get("ressorts", []))
+	if _lumiere.has("halos"):
+		_monter_halos(habillage)
+
+## Halos doux des légendaires : un seul maillage de cartes tournées vers la caméra, porté par les os.
+## fiche "lumiere" : {force, rythme, halos: [[os, x, y, z, rayon, couleur]], couleurs: [[hex...] par habillage]}
+func _monter_halos(habillage: int) -> void:
+	var teintes: Array = _lumiere.get("couleurs", [["ffffff"]])
+	teintes = teintes[clampi(habillage, 0, teintes.size() - 1)]
+	var pos := PackedVector3Array()
+	var nor := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var col := PackedColorArray()
+	var osx := PackedInt32Array()
+	var pds := PackedFloat32Array()
+	var idx := PackedInt32Array()
+	for h: Array in _lumiere.halos:
+		var o := _os.find_bone(h[0])
+		if o < 0:
+			continue
+		var k := pos.size()
+		var c := Color(str(teintes[clampi(int(h[5]), 0, teintes.size() - 1)]))
+		c.a = clampf(float(h[4]), 0.0, 1.0)   # rayon en m, porté par l'alpha
+		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			pos.append(Vector3(h[1], h[2], h[3]))
+			nor.append(Vector3.UP)
+			uv.append(q)
+			col.append(c)
+			osx.append_array([o, 0, 0, 0])
+			pds.append_array([1.0, 0.0, 0.0, 0.0])
+		idx.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
+	if pos.is_empty():
+		return
+	var t := []
+	t.resize(Mesh.ARRAY_MAX)
+	t[Mesh.ARRAY_VERTEX] = pos
+	t[Mesh.ARRAY_NORMAL] = nor
+	t[Mesh.ARRAY_TEX_UV] = uv
+	t[Mesh.ARRAY_COLOR] = col
+	t[Mesh.ARRAY_BONES] = osx
+	t[Mesh.ARRAY_WEIGHTS] = pds
+	t[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
+	if _nuanceur_halo == null:
+		_nuanceur_halo = load("res://scripts/halo_perso.gdshader")
+	_halo_mat = ShaderMaterial.new()
+	_halo_mat.shader = _nuanceur_halo
+	_halo_mat.set_shader_parameter("rythme", float(_lumiere.get("rythme", 2.0)))
+	_halo_mat.set_shader_parameter("dephasage", _mats[0].get_shader_parameter("dephasage"))
+	_halo = MeshInstance3D.new()
+	_halo.mesh = am
+	_halo.material_override = _halo_mat
+	_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_halo.extra_cull_margin = 1.0
+	_os.add_child(_halo)
+	_halo.skin = _os.create_skin_from_rest_transforms()
+	_halo.skeleton = NodePath("..")
 
 func _monter_arbre() -> void:
 	for a in _lecteur.get_animation_list():
 		var an := _lecteur.get_animation(a)
 		_durees[a] = an.length
-		an.loop_mode = Animation.LOOP_LINEAR if a in ["attente", "course", "menu", "victoire", "defaite", "super_boucle"] else Animation.LOOP_NONE
+		an.loop_mode = Animation.LOOP_LINEAR if a in EN_BOUCLE else Animation.LOOP_NONE
 	_racine = AnimationNodeBlendTree.new()
 	var ajoute := func(nom: String, anim: String):
 		var n := AnimationNodeAnimation.new()
@@ -172,6 +246,12 @@ func allure(vitesse: Vector3, regard: float) -> void:
 	var dt := get_process_delta_time()
 	var v := Vector2(vitesse.x, vitesse.z)
 	var n := v.length()
+	# une émote se coupe dès qu'on marche ; une victoire, seulement si l'on repart vraiment
+	if n > 0.3 and _scene_nom == "emote":
+		_couper_scene()
+	_marche_scene = _marche_scene + dt if n > 0.3 and _scene_nom == "victoire" else 0.0
+	if _marche_scene > 0.25:
+		_couper_scene()
 	var cap := regard
 	var sens := 1.0
 	if n > 0.3:
@@ -191,7 +271,17 @@ func allure(vitesse: Vector3, regard: float) -> void:
 		_arbre.set("parameters/marche/blend_amount", _marche)
 		_arbre.set("parameters/pas/scale", _pas)
 
-## tir, touche, depot (en courant) ; super, super_fin, apparition ; victoire, defaite, menu, super_boucle (tenus) ; jeu (retour).
+func _couper_scene() -> void:
+	_scene_but = 0.0
+	_scene_nom = ""
+	_scene_vite = 16.0
+	_marche_scene = 0.0
+
+## Vrai tant qu'il danse (l'émote s'arrête seule en marchant, en tirant ou en prenant un coup).
+func en_emote() -> bool:
+	return _scene_nom == "emote"
+
+## tir, touche, depot (en courant) ; super, super_fin, apparition ; victoire, defaite, menu, super_boucle, emote (tenus) ; jeu (retour).
 func jouer(nom: String) -> void:
 	if _arbre == null:
 		_repli_geste(nom)
@@ -199,16 +289,23 @@ func jouer(nom: String) -> void:
 	if nom == "jeu":
 		_scene_but = 0.0
 		_scene_nom = ""
+		_scene_vite = 8.0
 		_mort = false
 		return
 	if not _durees.has(nom):
 		return
+	if nom in ["tir", "super", "super_boucle", "super_fin"]:
+		_sursaut = 1.0
 	if nom in GESTES_HAUT:
+		if _scene_nom == "emote" or (_scene_nom == "victoire" and nom == "tir"):
+			_couper_scene()
 		if nom == "touche" and _arbre.get("parameters/haut/active"):
 			return
 		(_racine.get_node("a_haut") as AnimationNodeAnimation).animation = nom
 		_arbre.set("parameters/haut/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	elif nom in GESTES_PLEIN:
+		if _scene_nom == "emote":
+			_scene_vite = 16.0
 		_scene_but = 0.0
 		_scene_nom = ""
 		(_racine.get_node("a_plein") as AnimationNodeAnimation).animation = nom
@@ -218,6 +315,8 @@ func jouer(nom: String) -> void:
 		_arbre.set("parameters/cale/seek_request", 0.0)
 		_scene_but = 1.0
 		_scene_nom = nom
+		_scene_vite = 8.0
+		_marche_scene = 0.0
 
 func duree(nom: String) -> float:
 	return _durees.get(nom, 0.5)
@@ -257,6 +356,8 @@ func opacite(a: float) -> void:
 			m.shader = _nuanceur(cache)
 		if cache:
 			m.set_shader_parameter("voile", a)
+	if _halo_mat:
+		_halo_mat.set_shader_parameter("voile", a)
 	for p in _peaux:
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if a < 0.6 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
@@ -267,6 +368,8 @@ func contour(c: Color) -> void:
 func lueur(f: float) -> void:
 	for m in _mats:
 		m.set_shader_parameter("lueur", f)
+	if _halo_mat:
+		_halo_mat.set_shader_parameter("lueur", f)
 
 ## Grand Sec : le feuillage est replié (os extra_2 à zéro) ; refleurir le déploie et change l'écorce.
 var feuillage := 0.0
@@ -302,9 +405,17 @@ func _process(dt: float) -> void:
 		for m in _mats:
 			var c: Color = m.get_meta("c", Color.WHITE)
 			m.set_shader_parameter("eclat", Color(c.r, c.g, c.b, 0.85 * _eclat))
+	if _halo:
+		_halo.visible = reactif
+	if _sursaut > 0.0 and not _lumiere.is_empty():
+		_sursaut = maxf(0.0, _sursaut - dt * 2.6)
+		for m in _mats:
+			m.set_shader_parameter("sursaut", _sursaut)
+		if _halo_mat:
+			_halo_mat.set_shader_parameter("sursaut", _sursaut)
 	if _arbre:
 		if _scene != _scene_but:
-			_scene = move_toward(_scene, _scene_but, dt * (14.0 if _mort else 8.0))
+			_scene = move_toward(_scene, _scene_but, dt * (14.0 if _mort else _scene_vite))
 			_arbre.set("parameters/scene/blend_amount", _scene)
 		# boule de Pic : la boucle tourne pour de vrai autour de l'axe des épaules
 		if _scene_nom == "super_boucle" and id == "pic":

@@ -11,6 +11,13 @@ uniform vec4 eclat : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 uniform vec4 equipe : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 uniform vec3 ombre : source_color = vec3(0.40, 0.42, 0.66);
 uniform float lueur = 1.0;
+#ifdef LUMIERE
+// légendaires : l'alpha de la peinture porte le masque de lumière (1 = rien, 0,25 = pleine lumière)
+uniform float force = 1.2;
+uniform float rythme = 2.0;
+uniform float dephasage = 0.0;
+uniform float sursaut = 0.0;
+#endif
 #ifdef CACHE
 uniform float voile = 1.0;
 #endif
@@ -21,7 +28,8 @@ void fragment() {
 	float t = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
 	if (t > voile) discard;
 #endif
-	vec3 c = texture(peinture, UV).rgb;
+	vec4 brut = texture(peinture, UV);
+	vec3 c = brut.rgb;
 #ifdef DEUX
 	c = mix(c, texture(peinture_2, UV).rgb, fondu);
 #endif
@@ -37,6 +45,12 @@ void fragment() {
 		+ bord * ciel * (c * 0.5 + 0.10) * 0.55
 		+ equipe.rgb * equipe.a * bord * 0.75
 		+ eclat.rgb * eclat.a * 0.6;
+#ifdef LUMIERE
+	float lum = clamp((1.0 - brut.a) / 0.75, 0.0, 1.0);
+	float souffle = 1.0 + 0.24 * sin(TIME * rythme + dephasage + UV.x * 5.0) + 0.7 * sursaut;
+	ALBEDO *= 1.0 - 0.72 * lum;
+	EMISSION += c * lum * force * souffle * lueur * (1.0 - eclat.a);
+#endif
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT);

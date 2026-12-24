@@ -9,50 +9,97 @@ const SEVE := Color("ffc23a")
 const SEUILS: Array[int] = [0, 8, 20, 36, 55]
 const STADES: Array[String] = ["Graine", "Pousse", "Arbrisseau", "Arbre", "En fleur"]
 const PORTAGE := 10
-const ORDRE: Array[String] = ["braise", "pic", "mousse", "glouk", "motte", "hulotte", "luce", "aman"]
+const ORDRE: Array[String] = ["braise", "pic", "mousse", "glouk", "motte", "noisette", "nacre", "hulotte", "luce", "aman", "suie", "tisse", "sylve", "orage", "brasero", "selene"]
+const RARETES := {
+	"commun": {"nom": "Commun", "couleur": "7fc4a0", "prix": 0, "doublon": 5},
+	"rare": {"nom": "Rare", "couleur": "4fb0ff", "prix": 80, "doublon": 15},
+	"epique": {"nom": "Épique", "couleur": "b87bff", "prix": 200, "doublon": 40},
+	"legendaire": {"nom": "Légendaire", "couleur": "ffb21f", "prix": 450, "doublon": 120}}
+const RANGS: Array[String] = ["commun", "rare", "epique", "legendaire"]
 
-## genre du tir : eventail, rafale, onde, balayage, cloche, plume, rayon, nuage
+## genre du tir : eventail, rafale, onde, balayage, cloche, plume, rayon, nuage,
+## ricochet, jet, dagues, aiguille, traits, arc, souffle, lunes
 const HEROS := {
-	"braise": {"nom": "Braise", "titre": "La renarde qui souffle le chaud", "role": "Assaut", "couleur": "ff8a2b",
+	"braise": {"rarete": "commun", "nom": "Braise", "titre": "La renarde qui souffle le chaud", "role": "Assaut", "couleur": "ff8a2b",
 		"pv": 4000, "vitesse": 4.35, "genre": "eventail", "n": 7, "ouverture": 0.62, "degats": 252, "portee": 5.6, "v": 15.0, "r": 0.2, "recharge": 1.55, "delai": 0.06,
 		"super": "ruee", "super_nom": "Traînée", "super_portee": 6.8, "super_degats": 700, "super_cout": 4400,
 		"tir_txt": "Un éventail de sept braises. De près, tout touche.", "super_txt": "Fonce tout droit et laisse le sol en feu.",
 		"histoire": "Elle a gardé le dernier feu de l'hiver dans une courge. Depuis, elle refuse de prêter sa courge."},
-	"pic": {"nom": "Pic", "titre": "Le hérisson qui n'a rien demandé", "role": "Tireur", "couleur": "b98a5a",
+	"pic": {"rarete": "commun", "nom": "Pic", "titre": "Le hérisson qui n'a rien demandé", "role": "Tireur", "couleur": "b98a5a",
 		"pv": 3500, "vitesse": 4.2, "genre": "rafale", "n": 5, "ouverture": 0.05, "degats": 445, "portee": 9.2, "v": 19.0, "r": 0.17, "recharge": 1.7, "delai": 0.05, "cadence": 0.075,
 		"super": "boule", "super_nom": "Roule-boule", "super_portee": 9.0, "super_degats": 620, "super_cout": 4300,
 		"tir_txt": "Cinq épines à la file, loin et droit.", "super_txt": "Se met en boule et rebondit sur tout ce qui dépasse.",
 		"histoire": "Il voulait dormir jusqu'au printemps. Le printemps n'est pas venu. Il est très fatigué et très fâché."},
-	"mousse": {"nom": "Mousse", "titre": "L'ours qu'on prend pour une colline", "role": "Colosse", "couleur": "7fae4b",
+	"mousse": {"rarete": "commun", "nom": "Mousse", "titre": "L'ours qu'on prend pour une colline", "role": "Colosse", "couleur": "7fae4b",
 		"pv": 6300, "vitesse": 4.05, "genre": "onde", "n": 2, "ouverture": 0.7, "degats": 440, "portee": 3.5, "v": 15.0, "r": 0.5, "recharge": 1.05, "delai": 0.08, "cadence": 0.2,
 		"super": "grondement", "super_nom": "Grondement", "super_portee": 4.6, "super_degats": 500, "super_cout": 4200,
 		"tir_txt": "Deux coups de poing qui font trembler l'air devant lui.", "super_txt": "Un rugissement qui assomme autour et l'enveloppe d'écorce.",
 		"histoire": "Il est resté assis si longtemps que la forêt lui a poussé dessus. Il n'ose plus se laver, il y a des locataires."},
-	"glouk": {"nom": "Glouk", "titre": "Le crapaud au seau", "role": "Lanceur", "couleur": "4fc56a",
+	"glouk": {"rarete": "rare", "nom": "Glouk", "titre": "Le crapaud au seau", "role": "Lanceur", "couleur": "4fc56a",
 		"pv": 3900, "vitesse": 4.2, "genre": "cloche", "n": 1, "ouverture": 0.0, "degats": 1245, "portee": 7.8, "v": 10.5, "r": 1.65, "recharge": 1.6, "delai": 0.06,
 		"super": "bond", "super_nom": "Grand saut", "super_portee": 8.2, "super_degats": 900, "super_cout": 4000,
 		"tir_txt": "Une grosse bulle par-dessus les murs. Elle éclate là où elle tombe.", "super_txt": "Saute, écrase et ralentit tout le monde.",
 		"histoire": "Sa mare a séché. Il a sauvé l'essentiel : un seau. L'eau, il l'a oubliée."},
-	"motte": {"nom": "Motte", "titre": "La taupe qui prend des raccourcis", "role": "Assassin", "couleur": "8f7bd6",
+	"motte": {"rarete": "rare", "nom": "Motte", "titre": "La taupe qui prend des raccourcis", "role": "Assassin", "couleur": "8f7bd6",
 		"pv": 4900, "vitesse": 4.6, "genre": "balayage", "n": 1, "ouverture": 2.3, "degats": 1030, "portee": 2.7, "v": 0.0, "r": 0.4, "recharge": 1.0, "delai": 0.1,
 		"super": "tunnel", "super_nom": "Tunnel", "super_portee": 2.8, "super_degats": 900, "super_cout": 4200,
 		"tir_txt": "Un grand coup de griffes, large et brutal, au contact.", "super_txt": "Disparaît sous terre et ressort où ça dérange.",
 		"histoire": "Elle a creusé jusqu'aux racines du monde et dit qu'il y a quelqu'un en bas. Personne ne l'écoute, elle est myope."},
-	"hulotte": {"nom": "Hulotte", "titre": "La chouette qui avait raison", "role": "Précision", "couleur": "c9b8ff",
+	"noisette": {"rarete": "rare", "nom": "Noisette", "titre": "L'artificière qui compte jusqu'à deux", "role": "Artificier", "couleur": "d9793a",
+		"pv": 3700, "vitesse": 4.35, "genre": "ricochet", "n": 2, "ouverture": 0.05, "degats": 700, "portee": 8.6, "v": 14.0, "r": 0.24, "recharge": 1.5, "delai": 0.07, "cadence": 0.16, "rebonds": 2,
+		"super": "averse", "super_nom": "Averse", "super_portee": 8.0, "super_degats": 470, "super_cout": 4300,
+		"tir_txt": "Deux noisettes à mèche qui ricochent sur les murs. Les angles sont ses amis.", "super_txt": "Vide sa sacoche vers le ciel. Huit noisettes retombent sur la zone.",
+		"histoire": "Elle avait des réserves pour trois hivers. Elle a trouvé comment les faire sauter. Il lui reste deux hivers."},
+	"nacre": {"rarete": "rare", "nom": "Nacre", "titre": "La loutre qui a perdu la mer", "role": "Tireur", "couleur": "4fd0d8",
+		"pv": 3800, "vitesse": 4.4, "genre": "jet", "n": 6, "ouverture": 0.035, "degats": 300, "portee": 7.4, "v": 17.0, "r": 0.2, "recharge": 1.45, "delai": 0.05, "cadence": 0.05,
+		"super": "deferlante", "super_nom": "Déferlante", "super_portee": 10.0, "super_degats": 780, "super_cout": 4200,
+		"tir_txt": "Six jets d'eau serrés qui bousculent un peu à chaque coup.", "super_txt": "Une vague qui traverse tout, emporte les adversaires et éteint les feux.",
+		"histoire": "La mer s'est retirée pendant sa sieste. Elle garde la dernière vague dans sa conque, et sa planche, au cas où."},
+	"hulotte": {"rarete": "epique", "nom": "Hulotte", "titre": "La chouette qui avait raison", "role": "Précision", "couleur": "c9b8ff",
 		"pv": 3200, "vitesse": 4.15, "genre": "plume", "n": 1, "ouverture": 0.0, "degats": 1020, "portee": 10.8, "v": 24.0, "r": 0.2, "recharge": 1.75, "delai": 0.08, "bonus_loin": 1.15,
 		"super": "bourrasque", "super_nom": "Bourrasque", "super_portee": 9.5, "super_degats": 450, "super_cout": 4300,
 		"tir_txt": "Une plume rapide. Plus la cible est loin, plus elle fait mal.", "super_txt": "Un mur de vent qui repousse et fait lâcher la sève.",
 		"histoire": "Elle avait prédit la sécheresse il y a cent ans. Elle est ravie. Enfin, triste. Mais ravie."},
-	"luce": {"nom": "Luce", "titre": "La luciole de garde", "role": "Soutien", "couleur": "ffe066",
+	"luce": {"rarete": "epique", "nom": "Luce", "titre": "La luciole de garde", "role": "Soutien", "couleur": "ffe066",
 		"pv": 3600, "vitesse": 4.4, "genre": "rayon", "n": 1, "ouverture": 0.0, "degats": 950, "soin": 560, "portee": 7.8, "v": 17.0, "r": 0.32, "recharge": 1.25, "delai": 0.06,
 		"super": "halo", "super_nom": "Halo", "super_portee": 3.8, "super_degats": 0, "super_cout": 3900,
 		"tir_txt": "Un éclat qui blesse les adversaires et soigne les amis qu'il traverse.", "super_txt": "Un dôme de lumière qui soigne pendant quatre secondes.",
 		"histoire": "Les autres lucioles sont parties chercher la lumière. Elle est restée, au cas où la lumière reviendrait."},
-	"aman": {"nom": "Aman", "titre": "Le sage qu'il ne faut pas lécher", "role": "Contrôle", "couleur": "ff5d6c",
+	"aman": {"rarete": "epique", "nom": "Aman", "titre": "Le sage qu'il ne faut pas lécher", "role": "Contrôle", "couleur": "ff5d6c",
 		"pv": 3900, "vitesse": 4.1, "genre": "nuage", "n": 1, "ouverture": 0.0, "degats": 405, "portee": 7.2, "v": 12.0, "r": 1.6, "recharge": 1.7, "delai": 0.07,
 		"super": "rejeton", "super_nom": "Rejeton", "super_portee": 5.0, "super_degats": 420, "super_cout": 4300,
 		"tir_txt": "Un nuage de spores qui reste sur place et ronge.", "super_txt": "Plante un petit champignon très mal élevé qui tire tout seul.",
 		"histoire": "Il parle aux racines. Elles répondent, mais très lentement. Leur dernière conversation dure depuis onze ans."},
+	"suie": {"rarete": "epique", "nom": "Suie", "titre": "La corneille qui emprunte", "role": "Assassin", "couleur": "7c86a8",
+		"pv": 3300, "vitesse": 4.65, "genre": "dagues", "n": 3, "ouverture": 0.2, "degats": 430, "portee": 6.4, "v": 20.0, "r": 0.17, "recharge": 1.35, "delai": 0.05, "dos": 0.35,
+		"super": "ombre", "super_nom": "Ombre", "super_portee": 6.4, "super_degats": 0, "super_cout": 4000,
+		"tir_txt": "Trois dagues-plumes. Dans le dos, elles font un tiers de dégâts en plus.", "super_txt": "Disparaît quatre secondes. Le coup suivant fait double et vole la sève.",
+		"histoire": "Elle ne vole pas, elle met à l'abri. Personne ne sait où est l'abri. Elle non plus, depuis mardi."},
+	"tisse": {"rarete": "epique", "nom": "Tisse", "titre": "La couturière à quatre bras de trop", "role": "Contrôle", "couleur": "d9669a",
+		"pv": 3600, "vitesse": 4.15, "genre": "aiguille", "n": 1, "ouverture": 0.0, "degats": 1010, "portee": 8.8, "v": 20.0, "r": 0.22, "recharge": 1.55, "delai": 0.07, "ralentit": 0.68,
+		"super": "cocon", "super_nom": "Cocon", "super_portee": 8.8, "super_degats": 600, "super_cout": 4200,
+		"tir_txt": "Une longue aiguille qui coud les pieds au sol. La cible marche au ralenti.", "super_txt": "Attrape le premier touché, l'emballe et le ramène devant elle.",
+		"histoire": "Elle recoud les feuilles mortes sur les branches. Ça ne marche pas, mais de loin, on y croit."},
+	"sylve": {"rarete": "legendaire", "nom": "Sylve", "titre": "Le cerf dont la forêt se souvient", "role": "Gardien", "couleur": "8fe86a",
+		"pv": 4300, "vitesse": 4.3, "genre": "traits", "n": 3, "ouverture": 0.34, "degats": 420, "portee": 8.6, "v": 14.0, "r": 0.24, "recharge": 1.5, "delai": 0.06, "guide": 2.6,
+		"super": "racines", "super_nom": "Racines", "super_portee": 9.0, "super_degats": 760, "super_cout": 4400,
+		"tir_txt": "Trois traits de lumière qui courbent leur route vers la cible.", "super_txt": "Une ligne de racines jaillit du sol et cloue les adversaires sur place.",
+		"histoire": "Ses bois bourgeonnent encore. On dit que quand la dernière feuille tombera, il redeviendra une clairière."},
+	"orage": {"rarete": "legendaire", "nom": "Orage", "titre": "La lynx qui arrive avant le bruit", "role": "Assassin", "couleur": "6f8cff",
+		"pv": 3800, "vitesse": 4.55, "genre": "arc", "n": 1, "ouverture": 0.42, "degats": 960, "portee": 6.6, "v": 60.0, "r": 0.3, "recharge": 1.35, "delai": 0.07,
+		"super": "foudre", "super_nom": "Coup de foudre", "super_portee": 8.5, "super_degats": 1100, "super_cout": 4400,
+		"tir_txt": "Un éclair instantané qui saute sur deux voisins.", "super_txt": "Disparaît dans un éclair et frappe là où elle réapparaît.",
+		"histoire": "Les nuages l'ont élevée. Ils n'ont pas plu depuis un an, et elle a très envie d'en parler à quelqu'un."},
+	"brasero": {"rarete": "legendaire", "nom": "Brasero", "titre": "Le dragon de poche", "role": "Colosse", "couleur": "ff5a2a",
+		"pv": 5200, "vitesse": 4.1, "genre": "souffle", "n": 5, "ouverture": 0.4, "degats": 235, "portee": 4.7, "v": 14.0, "r": 0.4, "recharge": 1.3, "delai": 0.06, "cadence": 0.09, "brulure": 260,
+		"super": "meteore", "super_nom": "Météore", "super_portee": 9.0, "super_degats": 1150, "super_cout": 4500,
+		"tir_txt": "Un souffle de feu tenu. Ceux qui en sortent brûlent encore un peu.", "super_txt": "S'envole et s'écrase en laissant un cratère de flammes.",
+		"histoire": "Il devait garder le feu sous la montagne. Il s'est endormi dessus. Il jure que c'était le contraire."},
+	"selene": {"rarete": "legendaire", "nom": "Séléné", "titre": "La reine qui dort le jour", "role": "Soutien", "couleur": "b9f0d0",
+		"pv": 3900, "vitesse": 4.25, "genre": "lunes", "n": 2, "ouverture": 0.3, "degats": 400, "portee": 7.4, "v": 13.0, "r": 0.36, "recharge": 1.45, "delai": 0.07,
+		"super": "eclipse", "super_nom": "Éclipse", "super_portee": 6.5, "super_degats": 170, "super_cout": 4300,
+		"tir_txt": "Deux lunes partent, traversent et reviennent. Elles touchent à l'aller et au retour.", "super_txt": "Un dôme de nuit : dedans, l'ennemi et ses tirs avancent au ralenti.",
+		"histoire": "La lune lui a prêté un croissant. Elle comptait le rendre. Puis elle a vu comme il lui allait."},
 }
 
 const SECS := {
@@ -66,7 +113,9 @@ const HABILLAGES := {
 	"braise": ["Rousse", "Renarde polaire", "Cendre"], "pic": ["Ronchon", "Cactus", "Hérisson des neiges"],
 	"mousse": ["Forestier", "Ours des neiges", "Mousse d'automne"], "glouk": ["Mare", "Dendrobate", "Mare bleue"],
 	"motte": ["Mineuse", "Rose des sables", "Charbon"], "hulotte": ["Grand bois", "Harfang", "Crépuscule"],
-	"luce": ["Lanterne", "Coccinelle", "Nuit bleue"], "aman": ["Amanite", "Lactaire bleu", "Bolet"]}
+	"luce": ["Lanterne", "Coccinelle", "Nuit bleue"], "aman": ["Amanite", "Lactaire bleu", "Bolet"],
+	"noisette": ["Artificière", "Deuxième", "Troisième"], "nacre": ["Lagune", "Deuxième", "Troisième"], "suie": ["Minuit", "Deuxième", "Troisième"], "tisse": ["Couturière", "Deuxième", "Troisième"],
+	"sylve": ["Vieille forêt", "Deuxième", "Troisième"], "orage": ["Tempête", "Deuxième", "Troisième"], "brasero": ["Magma", "Deuxième", "Troisième"], "selene": ["Pleine lune", "Deuxième", "Troisième"]}
 const PRIX_HABILLAGE := [0, 250, 600]
 const PRIX_NIVEAU := [0, 0, 30, 60, 100, 160, 240, 340, 460, 600]
 const NIVEAU_MAX := 9
@@ -76,8 +125,31 @@ const ARENES := {
 	"automne": {"nom": "Le Bois Roux", "sous": "Fin d'après-midi"},
 	"marais": {"nom": "Le Marais", "sous": "Là où ça brille"},
 	"givre": {"nom": "Le Névé", "sous": "Première neige"},
+	"verger": {"nom": "Le Verger", "sous": "Pluie de pétales"},
+	"ruines": {"nom": "Les Ruines", "sous": "Un temple oublié"},
+	"canyon": {"nom": "Le Canyon", "sous": "Terre d'ocre"},
+	"cendres": {"nom": "Les Cendres", "sous": "Ce qui repousse"},
+	"lagon": {"nom": "Le Lagon", "sous": "Marée basse"},
 	"chene": {"nom": "Le Vieux Chêne", "sous": "Nuit blanche"}}
-const ROTATION: Array[String] = ["clairiere", "automne", "marais", "givre"]
+const ROTATION: Array[String] = ["clairiere", "verger", "automne", "lagon", "marais", "canyon", "givre", "ruines", "cendres"]
+
+## Les modes. debut : mot du départ. cols : ce que montre le tableau de fin.
+const MODES := {
+	"floraison": {"nom": "Floraison", "icone": "arbre", "couleur": "3a9f5a", "contre": "3 contre 3", "duree": 180.0, "debut": "Ça pousse !",
+		"txt": "Ramasse la sève au centre et verse-la au pied de ton arbre. Premier arbre en fleur : gagné."},
+	"noix": {"nom": "La Noix d'or", "icone": "noix", "couleur": "d98a1f", "contre": "3 contre 3", "duree": 150.0, "debut": "À la noix !",
+		"txt": "Attrape la noix, passe-la, lance-la dans l'arbre d'en face. Trois buts et c'est plié."},
+	"escargot": {"nom": "L'Escargot", "icone": "escargot", "couleur": "8a6bd0", "contre": "3 contre 3", "duree": 150.0, "debut": "En avant, doucement !",
+		"txt": "Un escargot géant a faim. Reste près de lui pour le guider jusqu'à l'arbre d'en face."},
+	"cercle": {"nom": "Le Cercle de lune", "icone": "cercle", "couleur": "3f7fd0", "contre": "3 contre 3", "duree": 210.0, "debut": "Tiens le cercle !",
+		"txt": "Occupe le cercle de lumière avec ton équipe. Il change de place, garde l'œil ouvert."},
+	"couronnes": {"nom": "Les Couronnes", "icone": "couronne", "couleur": "d0506a", "contre": "3 contre 3", "duree": 120.0, "debut": "Bas les couronnes !",
+		"txt": "Chaque KO prend les couronnes de la victime. L'équipe la plus couronnée gagne."},
+	"brume": {"nom": "La Brume", "icone": "brume", "couleur": "4a6f8a", "contre": "Six, chacun pour soi", "duree": 150.0, "debut": "Reste debout !",
+		"txt": "Une seule vie et la brume qui se referme. Casse les cosses pour devenir plus fort."},
+	"nuit": {"nom": "Nuit blanche", "icone": "lune", "couleur": "4a56c9", "contre": "3 contre la nuit", "duree": 0.0, "debut": "Tiens bon !",
+		"txt": "Les Secs veulent boire le vieux chêne. Tiens le plus de vagues possible."}}
+const ORDRE_MODES: Array[String] = ["floraison", "noix", "escargot", "cercle", "couronnes", "brume", "nuit"]
 
 ## Chemin des saisons : paliers en pétales totaux
 const CHEMIN: Array = [
@@ -86,7 +158,8 @@ const CHEMIN: Array = [
 	[400, "heros", "luce"], [480, "graines", 220], [560, "habillage", "glouk:1"], [650, "heros", "aman"], [750, "graines", 280],
 	[860, "habillage", "motte:1"], [980, "graines", 340], [1100, "habillage", "hulotte:1"], [1250, "graines", 420], [1400, "habillage", "luce:1"],
 	[1600, "graines", 500], [1800, "habillage", "aman:1"], [2050, "graines", 700], [2350, "habillage", "braise:2"], [2700, "graines", 1000],
-	[3200, "habillage", "aman:2"]]
+	[3200, "habillage", "aman:2"], [3600, "heros", "noisette"], [4000, "cosse", 2], [4500, "heros", "nacre"], [5000, "ambre", 80], [5600, "heros", "suie"], [6200, "cosse", 2],
+	[6900, "heros", "tisse"], [7700, "ambre", 150], [8600, "cosse", 2], [9600, "heros", "sylve"]]
 
 const QUETES := [
 	{"id": "depot", "txt": "Verse %d gouttes à ton arbre", "n": [25, 40], "gain": 60},
@@ -96,7 +169,13 @@ const QUETES := [
 	{"id": "vol", "txt": "Vole %d gouttes à l'arbre adverse", "n": [3, 6], "gain": 70},
 	{"id": "vague", "txt": "Tiens %d vagues en Nuit blanche", "n": [4, 7], "gain": 70},
 	{"id": "soin", "txt": "Fais grandir ton arbre de %d stades", "n": [5, 8], "gain": 60},
-	{"id": "cosse", "txt": "Casse %d cosses", "n": [8, 15], "gain": 50}]
+	{"id": "cosse", "txt": "Casse %d cosses", "n": [8, 15], "gain": 50},
+	{"id": "gagne", "txt": "Gagne %d parties, tous modes", "n": [2, 4], "gain": 80},
+	{"id": "modes", "txt": "Joue %d modes différents", "n": [2, 3], "gain": 70},
+	{"id": "fruit", "txt": "Mange %d fruits", "n": [5, 9], "gain": 50},
+	{"id": "but", "txt": "Marque %d fois à la Noix d'or", "n": [1, 3], "gain": 70},
+	{"id": "couronne", "txt": "Prends %d couronnes", "n": [8, 14], "gain": 70},
+	{"id": "emote", "txt": "Envoie %d bulles aux autres", "n": [4, 8], "gain": 40}]
 
 ## Héros qui rejoignent l'équipe en fin de chapitre
 const RALLIEMENTS := {1: "glouk", 3: "motte", 4: "hulotte", 6: "luce", 7: "aman"}
@@ -112,7 +191,16 @@ const ASTUCES: Array[String] = [
 	"Un stade atteint ne se perd jamais, même si on te vole.",
 	"Les cosses rouges se cassent au tir : deux gouttes, sans passer par le centre.",
 	"Livrer deux gouttes vaut mieux qu'en perdre dix.",
-	"Les tirs en cloche passent au-dessus des murs. Le reste, non."]
+	"Les tirs en cloche passent au-dessus des murs. Le reste, non.",
+	"Un champignon rebondi te fait sauter par-dessus le mur. Regarde qui t'attend derrière.",
+	"Un terrier a deux bouts. Les autres le savent aussi.",
+	"Tant que tu portes la noix, tu ne tires pas. Le bouton de tir la lance.",
+	"L'escargot n'avance que pour l'équipe la plus nombreuse à côté de lui.",
+	"Une grosse tête couronnée se voit de loin. La tienne aussi.",
+	"Dans la Brume, une cosse cassée vaut mieux qu'un duel perdu.",
+	"Les noisettes ricochent. Tire dans les angles, tu verras.",
+	"La Déferlante de Nacre éteint les flammes.",
+	"Quand un habitué t'envoie un bonjour, tu peux lui répondre avec la bulle."]
 
 ## Aventure. avant/apres : [qui, réplique]. regle : modifie le combat.
 const CHAPITRES: Array = [

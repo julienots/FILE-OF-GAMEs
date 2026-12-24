@@ -45,7 +45,22 @@ var hauteur := 0.0
 var cache := false
 var voile := 1.0
 var degats_f := 1.0
-var stats := {"degats": 0, "soins": 0, "ko": 0, "morts": 0, "depots": 0, "vols": 0, "supers": 0, "cosses": 0}
+var stats := {"degats": 0, "soins": 0, "ko": 0, "morts": 0, "depots": 0, "vols": 0, "supers": 0, "cosses": 0, "buts": 0, "couronnes": 0, "fruits": 0, "tenu": 0.0, "bulles": 0}
+var enracine := 0.0
+var brule := {} ## t, tic, d, de
+var furtif := 0.0
+var coup_double := false
+var vif := 0.0 ## fruits : temps restant
+var fort := 0.0
+var passage := 0.0 ## délai avant de reprendre un ressort ou un terrier
+var puissance := 0 ## La Brume : graines de force mangées
+var couronnes := 0
+var bulle := {} ## émote ou réplique au-dessus de la tête : genre, txt, t
+var danse := 0.0
+var t_bulle := 0.0
+var habitue := "" ## identifiant de l'habitué qui joue ce héros
+var serie_ko := 0
+var pique := 0.0 ## vient de prendre un coup
 var vie_duree := -1.0
 var dernier: Acteur
 var pas_t := 0.0
@@ -60,6 +75,7 @@ func prepare(combat: Combat, ident: String, eq: int, fiche: Dictionary, p: Vecto
 	habillage = fiche.get("habillage", 0)
 	nom = fiche.get("nom", Donnees.nom(id))
 	humain = fiche.get("humain", false)
+	habitue = fiche.get("habitue", "")
 	sec = Donnees.SECS.has(id)
 	fixe = id == "rejeton"
 	if fixe: s = {"pv": 2200, "vitesse": 0.0, "portee": 6.5, "degats": 420, "cadence": 0.85}
@@ -92,14 +108,30 @@ func vitesse_max() -> float:
 	if not sec: v *= 1.0 - 0.022 * gouttes
 	if c.mode == "floraison" and c.stades[equipe] >= 2: v *= 1.08
 	if lent > 0.0: v *= lent_f
+	if vif > 0.0: v *= 1.22
+	if furtif > 0.0: v *= 1.22
+	if c.regles: v *= c.regles.vitesse(self)
+	if enracine > 0.0: v = 0.0
 	return v
+
+## Fait monter une bulle : "emote" (icône) ou "mot" (réplique).
+func dit(genre: String, txt: String, d := 2.4) -> void:
+	bulle = {"genre": genre, "txt": txt, "t": 0.0, "d": d}
+	t_bulle = d
+	stats.bulles += 1
+	if c.visuel and not cache: Son.jouer("emote" if genre == "emote" else "bulle", p3(), -4.0 if humain else -9.0)
+	c.evenement.emit("bulle", {"qui": self, "genre": genre, "txt": txt})
+
+func danser() -> void:
+	danse = 2.2
+	anim("emote")
 
 func anim(n: String) -> void:
 	if c.visuel and not fixe: corps.jouer(n)
 
 func avancer(dt: float) -> void:
 	if not vivant:
-		if not sec and not fixe:
+		if not sec and not fixe and (c.regles == null or c.regles.revient(self)):
 			t_retour -= dt
 			if t_retour <= 0.0: c.retour(self)
 		return
@@ -112,7 +144,23 @@ func avancer(dt: float) -> void:
 	revele = maxf(0.0, revele - dt)
 	delai = maxf(0.0, delai - dt)
 	lent = maxf(0.0, lent - dt)
+	enracine = maxf(0.0, enracine - dt)
+	furtif = maxf(0.0, furtif - dt)
+	vif = maxf(0.0, vif - dt)
+	fort = maxf(0.0, fort - dt)
+	passage = maxf(0.0, passage - dt)
+	pique = maxf(0.0, pique - dt)
+	danse = maxf(0.0, danse - dt)
 	calme += dt
+	if not brule.is_empty():
+		brule.t -= dt
+		brule.tic -= dt
+		if brule.tic <= 0.0:
+			brule.tic = 0.5
+			var qui: Acteur = brule.de if is_instance_valid(brule.de) else null
+			c.blesse(self, brule.d, qui)
+			if not vivant: return
+		if not brule.is_empty() and brule.t <= 0.0: brule = {}
 	if bouclier > 0.0:
 		bouclier_t -= dt
 		if bouclier_t <= 0.0: bouclier = 0.0
@@ -146,6 +194,10 @@ func avancer(dt: float) -> void:
 		regard = lerp_angle(regard, atan2(vit.x, vit.y), 1.0 - exp(-14.0 * dt))
 
 func montre(dt: float) -> void:
+	t_bulle -= dt
+	if not bulle.is_empty():
+		bulle.t += dt
+		if bulle.t > bulle.d: bulle = {}
 	position = Vector3(pos.x, hauteur, pos.y)
 	if fixe:
 		if vivant: corps.rotation.y = lerp_angle(corps.rotation.y, regard, 1.0 - exp(-12.0 * dt))
@@ -164,6 +216,7 @@ func montre(dt: float) -> void:
 	elif vivant and c.arene.herbe(pos):
 		if equipe == 0: but = 0.55
 		elif cache: but = 0.0
+	if furtif > 0.0 and vivant: but = 0.45 if equipe == 0 else (0.0 if cache else 0.6)
 	voile = move_toward(voile, but, dt * 6.0)
 	corps.opacite(voile)
 	corps.visible = voile > 0.02
@@ -181,6 +234,8 @@ func encaisse(n: float, de: Acteur) -> float:
 		bouclier -= a
 		r -= a
 	pv -= r
+	pique = 1.6
+	danse = 0.0
 	if c.visuel:
 		if not fixe:
 			corps.flash(Color(1, 1, 1), 0.09)

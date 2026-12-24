@@ -10,8 +10,11 @@ func _ready() -> void:
 	charger()
 
 func neuf() -> Dictionary:
-	return {"version": 1, "nom": "Toi", "graines": 50, "petales": {}, "record_petales": 0, "chemin": 0, "heros": ["braise", "pic", "mousse"], "niveaux": {}, "habillages": {"braise": [0], "pic": [0], "mousse": [0]}, "porte": {},
+	return {"version": 2, "nom": "Toi", "graines": 50, "petales": {}, "record_petales": 0, "chemin": 0, "heros": ["braise", "pic", "mousse"], "niveaux": {}, "habillages": {"braise": [0], "pic": [0], "mousse": [0]}, "porte": {},
 		"choix": "braise", "mode": "floraison", "chapitre": 0, "entraine": false, "nuit_record": 0, "parties": 0, "victoires": 0, "serie": 0, "quetes": [], "jour": "",
+		"ambre": 20, "cosses": [1, 0, 0], "garantie": 0, "vers_cosse": 0, "emotes": Saison.EMOTES_BASE.duplicate(), "roue": Saison.EMOTES_BASE.duplicate(), "titre": "", "titres": [], "compte": {}, "succes": {},
+		"saison": 0, "points": 0, "or": false, "pris": [], "pris_or": [], "cadeau_jour": 0, "cadeau_n": 0, "boutique_jour": 0, "boutique_pris": [], "victoire_jour": 0,
+		"habitues": {}, "courrier": [], "modes_jour": [], "vus": [], "icone": "braise", "mode_jour": 0,
 		"reglages": {"musique": 0.8, "effets": 1.0, "vibration": true, "qualite": 1, "secousse": true, "gaucher": false, "auto_qualite": true}}
 
 func charger() -> void:
@@ -23,7 +26,17 @@ func charger() -> void:
 		_fusion(p, j.data)
 		break
 	_assainir()
+	if int(p.version) < 2: _passe_en_deux()
 	verifier_jour()
+
+## Une partie de la 1.0 garde tout, et reçoit de quoi découvrir la suite.
+func _passe_en_deux() -> void:
+	p.version = 2
+	p.ambre = 60
+	p.cosses = [2, 1, 1]
+	p.compte = {"parties": p.parties, "victoires": p.victoires, "nuit": p.nuit_record, "chapitre": p.chapitre, "heros": p.heros.size()}
+	p.icone = p.choix
+	ecrit_courrier("", "La forêt s'est réveillée. Tes héros, tes graines et tes pétales sont là. On t'a laissé quatre cosses et un peu d'ambre.")
 
 func _fusion(base: Dictionary, lu: Dictionary) -> void:
 	for k: String in lu:
@@ -58,7 +71,38 @@ func _assainir() -> void:
 				if typeof(x) in [TYPE_INT, TYPE_FLOAT] and int(x) in [1, 2] and not l.has(int(x)): l.append(int(x))
 		p.habillages[id] = l
 		if not l.has(int(p.porte.get(id, 0))): p.porte[id] = 0
-	if not p.mode in ["floraison", "nuit"]: p.mode = "floraison"
+	if not Donnees.MODES.has(p.mode): p.mode = "floraison"
+	p.ambre = maxi(0, p.ambre)
+	var co: Array = []
+	for i in 3: co.append(maxi(0, int(p.cosses[i])) if i < p.cosses.size() and typeof(p.cosses[i]) in [TYPE_INT, TYPE_FLOAT] else 0)
+	p.cosses = co
+	for k: String in ["emotes", "roue"]:
+		var l: Array = []
+		for x in (Saison.EMOTES_BASE if k == "emotes" else []) + Array(p[k]):
+			if typeof(x) == TYPE_STRING and Saison.EMOTES.has(x) and not l.has(x): l.append(x)
+		p[k] = l
+	p.roue = p.roue.filter(func(x): return p.emotes.has(x)).slice(0, Saison.BULLES)
+	if p.roue.is_empty(): p.roue = Saison.EMOTES_BASE.duplicate()
+	p.titres = p.titres.filter(func(x): return typeof(x) == TYPE_STRING and Saison.TITRES.has(x))
+	if not p.titres.has(p.titre): p.titre = ""
+	for k: String in ["pris", "pris_or", "boutique_pris"]:
+		var l: Array = []
+		for x in p[k]:
+			if typeof(x) in [TYPE_INT, TYPE_FLOAT]: l.append(int(x))
+		p[k] = l
+	for k: String in ["compte", "succes"]:
+		var net := {}
+		for x in p[k]:
+			if typeof(p[k][x]) in [TYPE_INT, TYPE_FLOAT]: net[x] = int(p[k][x])
+		p[k] = net
+	var hb := {}
+	for x in p.habitues:
+		if Habitues.TOUS.has(x) and typeof(p.habitues[x]) == TYPE_DICTIONARY:
+			hb[x] = {}
+			for c: String in ["avec", "gagne", "contre", "perdu"]: hb[x][c] = int(p.habitues[x].get(c, 0))
+	p.habitues = hb
+	p.courrier = p.courrier.filter(func(x): return typeof(x) == TYPE_DICTIONARY and x.has_all(["de", "txt", "lu"]))
+	if not Donnees.HEROS.has(p.icone): p.icone = p.choix
 	var q: Array = []
 	for x in p.quetes:
 		if typeof(x) == TYPE_DICTIONARY and x.has_all(["id", "n", "fait", "pris", "gain"]): q.append({"id": str(x.id), "n": int(x.n), "fait": int(x.fait), "pris": bool(x.pris), "gain": int(x.gain)})
@@ -79,9 +123,12 @@ func sauver() -> void:
 	d.rename("profil.json.tmp", "profil.json")
 
 func verifier_jour() -> void:
+	verifier_saison()
 	var j := Time.get_date_string_from_system()
 	if p.jour == j and p.quetes.size() == 3: return
 	p.jour = j
+	p.modes_jour = []
+	_nouvelles()
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(j)
 	var l := Donnees.QUETES.duplicate()
@@ -132,17 +179,200 @@ func prendre_palier() -> Array:
 	if paliers_prets() == 0: return []
 	var r: Array = Donnees.CHEMIN[p.chemin]
 	p.chemin += 1
-	match r[1]:
-		"graines": p.graines += int(r[2])
-		"heros":
-			if possede(r[2]): r = [r[0], "graines", 200, r[2]]
-			else: debloque(r[2])
-		"habillage":
-			var a: PackedStringArray = str(r[2]).split(":")
-			if habille(a[0], int(a[1])): r = [r[0], "graines", Donnees.PRIX_HABILLAGE[int(a[1])] / 2, r[2]]
-	if r.size() == 4: p.graines += int(r[2])
+	var d := donne(r[1], r[2])
 	sauver()
-	return r
+	return [r[0]] + d
+
+## Donne une récompense. Renvoie [genre, valeur] de ce qui a vraiment été reçu, plus la valeur d'origine si c'était un doublon.
+func donne(genre: String, v) -> Array:
+	match genre:
+		"graines": p.graines += int(v)
+		"ambre": p.ambre += int(v)
+		"cosse": p.cosses[int(v)] += 1
+		"titre": if not p.titres.has(v): p.titres.append(v)
+		"emote":
+			if p.emotes.has(v):
+				p.ambre += 10
+				return ["ambre", 10, v]
+			p.emotes.append(v)
+			if p.roue.size() < Saison.BULLES: p.roue.append(v)
+		"heros":
+			if possede(v):
+				var n: int = Donnees.RARETES[Donnees.HEROS[v].rarete].doublon
+				p.ambre += n
+				return ["ambre", n, v]
+			debloque(v)
+		"habillage":
+			var a: PackedStringArray = str(v).split(":")
+			if habille(a[0], int(a[1])):
+				var n: int = Donnees.PRIX_HABILLAGE[int(a[1])] / 2
+				p.graines += n
+				return ["graines", n, v]
+	return [genre, v]
+
+func paie(monnaie: String, n: int) -> bool:
+	if p[monnaie] < n: return false
+	p[monnaie] -= n
+	return true
+
+# ------------------------------------------------------------ cosses surprises
+
+## Ouvre une cosse du stock : liste de [genre, valeur, (origine si doublon)].
+func ouvre_cosse(k: int) -> Array:
+	if p.cosses[k] < 1: return []
+	p.cosses[k] -= 1
+	var s: Dictionary = Saison.COSSES[k]
+	var l: Array = [donne("graines", snappedi(randi_range(s.grain[0], s.grain[1]), 5))]
+	p.garantie += s.points
+	for i in int(s.tirages): l.append(_tirage(k))
+	compte("cosses")
+	# le plus beau pour la fin
+	var rang := func(x: Array) -> int:
+		if x[0] == "heros": return 10 + Donnees.RANGS.find(Donnees.HEROS[x[1]].rarete)
+		return {"graines": 0, "ambre": 1, "emote": 2, "habillage": 3}.get(x[0], 0)
+	l.sort_custom(func(a, b): return rang.call(a) < rang.call(b))
+	sauver()
+	return l
+
+func _tirage(k: int) -> Array:
+	var c: Dictionary = Saison.CHANCES[k]
+	var r := randf() * 100.0
+	if p.garantie >= Saison.GARANTIE: r = 0.0
+	for x: String in ["legendaire", "epique", "rare"]:
+		if r < float(c[x]):
+			if x == "legendaire": p.garantie = 0
+			var tous: Array = Donnees.ORDRE.filter(func(h): return Donnees.HEROS[h].rarete == x)
+			var neufs: Array = tous.filter(func(h): return not possede(h))
+			return donne("heros", (neufs if neufs.size() else tous).pick_random())
+		r -= float(c[x])
+	if r < float(c.habillage):
+		var l: Array = []
+		for id: String in p.heros:
+			for h in [1, 2]:
+				if not p.habillages[id].has(h): l.append("%s:%d" % [id, h])
+		if l.size(): return donne("habillage", l.pick_random())
+		return donne("graines", 150)
+	r -= float(c.habillage)
+	if r < float(c.emote):
+		var l: Array = Saison.EMOTES.keys().filter(func(x): return not p.emotes.has(x))
+		if l.size(): return donne("emote", l.pick_random())
+	return donne("ambre", randi_range(Saison.AMBRE_TIRAGE[k][0], Saison.AMBRE_TIRAGE[k][1]))
+
+# ------------------------------------------------------------ passe
+
+func verifier_saison() -> void:
+	var n := Saison.numero()
+	if p.saison == n: return
+	if p.saison > 0 and p.points > 0:
+		# ce qui n'avait pas été pris n'est pas perdu
+		var nb := 0
+		for i in palier_atteint():
+			if not p.pris.has(i): donne.callv(Saison.palier(p.saison, i, false)); nb += 1
+			if p.or and not p.pris_or.has(i): donne.callv(Saison.palier(p.saison, i, true)); nb += 1
+		if nb > 0: ecrit_courrier("", "La saison « %s » est finie. Les %d récompenses que tu avais laissées sont dans ta besace." % [Saison.nom(p.saison), nb])
+	p.saison = n
+	p.points = 0
+	p.or = false
+	p.pris = []
+	p.pris_or = []
+
+func palier_atteint() -> int: return mini(Saison.PALIERS, int(p.points) / Saison.COUT_PALIER)
+func passe_prets() -> int:
+	var n := 0
+	for i in palier_atteint():
+		if not p.pris.has(i): n += 1
+		if p.or and not p.pris_or.has(i): n += 1
+	return n
+
+func prend_passe(i: int, or_: bool) -> Array:
+	var l: Array = p.pris_or if or_ else p.pris
+	if i >= palier_atteint() or l.has(i) or (or_ and not p.or): return []
+	l.append(i)
+	var d: Array = donne.callv(Saison.palier(p.saison, i, or_))
+	sauver()
+	return d
+
+# ------------------------------------------------------------ compteurs, succès, cadeaux
+
+func compte(id: String, n := 1) -> void: p.compte[id] = int(p.compte.get(id, 0)) + n
+func compteur(id: String) -> int:
+	match id:
+		"heros": return p.heros.size()
+		"nuit": return p.nuit_record
+		"chapitre": return p.chapitre
+	return int(p.compte.get(id, 0))
+func succes_prets() -> int:
+	var n := 0
+	for s in Saison.SUCCES:
+		var k := int(p.succes.get(s.id, 0))
+		if k < 3 and compteur(s.id) >= s.n[k]: n += 1
+	return n
+func prend_succes(s: Dictionary) -> Array:
+	var k := int(p.succes.get(s.id, 0))
+	if k >= 3 or compteur(s.id) < s.n[k]: return []
+	p.succes[s.id] = k + 1
+	var l: Array = [donne("ambre", Saison.GAIN_SUCCES[k])]
+	if k == 2: l.append(donne("titre", s.titre))
+	sauver()
+	return l
+
+func cadeau_pret() -> bool: return p.cadeau_jour != Saison.jour()
+func prend_cadeau() -> Array:
+	if not cadeau_pret(): return []
+	p.cadeau_jour = Saison.jour()
+	var c: Array = Saison.CADEAUX[p.cadeau_n % 7]
+	p.cadeau_n += 1
+	var d := donne(c[0], c[1])
+	sauver()
+	return d
+
+func offre_prise(i: int) -> bool: return p.boutique_jour == Saison.jour() and p.boutique_pris.has(i)
+func prend_offre(i: int, o: Array) -> Array:
+	if offre_prise(i) or not paie(o[2], o[3]): return []
+	if p.boutique_jour != Saison.jour():
+		p.boutique_jour = Saison.jour()
+		p.boutique_pris = []
+	p.boutique_pris.append(i)
+	var d := donne(o[0], o[1])
+	sauver()
+	return d
+
+# ------------------------------------------------------------ habitués et courrier
+
+func note_habitue(h: String, avec: bool, gagne: bool) -> void:
+	if not Habitues.TOUS.has(h): return
+	if not p.habitues.has(h): p.habitues[h] = {"avec": 0, "gagne": 0, "contre": 0, "perdu": 0}
+	var x: Dictionary = p.habitues[h]
+	if avec:
+		x.avec += 1
+		if gagne: x.gagne += 1
+	else:
+		x.contre += 1
+		if not gagne: x.perdu += 1
+
+func ecrit_courrier(de: String, txt: String) -> void:
+	p.courrier.push_front({"de": de, "txt": txt, "lu": false})
+	while p.courrier.size() > 24: p.courrier.pop_back()
+
+func non_lus() -> int: return p.courrier.filter(func(x): return not x.lu).size()
+
+func petales_habitue(h: String) -> int:
+	var x: Dictionary = p.habitues.get(h, {})
+	return Habitues.petales(h, posmod(Saison.jour(), 400), int(x.get("perdu", 0)) + int(x.get("gagne", 0)))
+
+## Un mot des habitués, chaque matin.
+func _nouvelles() -> void:
+	if p.parties < 2: return
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(Saison.jour())
+	var l: Array = p.habitues.keys()
+	if l.size():
+		l.sort()
+		var h: String = l[r.randi() % l.size()]
+		var x: Dictionary = p.habitues[h]
+		if x.perdu > 0 and x.perdu >= x.contre - x.perdu and x.contre > 0: ecrit_courrier(h, ["Déjà %d fois que je te bats. Entraîne-toi, je t'attends." % x.perdu, "Je suis aux %s toute la journée. Viens prendre ta revanche." % ["ruines", "bords du marais", "cerisiers", "rochers du canyon"][r.randi() % 4]][r.randi() % 2])
+		elif x.gagne > 1: ecrit_courrier(h, ["On a gagné %d fois ensemble. On remet ça ?" % x.gagne, "Bonne équipe, toi et moi. Je garde la place à ta gauche."][r.randi() % 2])
+		else: ecrit_courrier(h, ["Je t'ai vu jouer hier. Pas mal, le coup dans les herbes.", "Il y a du monde au Lagon ce matin.", "Quelqu'un a encore nourri l'escargot. Il ne passe plus la porte."][r.randi() % 3])
 
 func debloque(id: String) -> void:
 	if not p.heros.has(id): p.heros.append(id)

@@ -25,6 +25,10 @@ var clavier := false
 var gaucher := false
 var montre_tir := true
 var montre_super := true
+var roue := 0.0 ## ouverture de la roue des bulles, 0..1
+var roue_ouverte := false
+var repos_bulle := 0.0
+var montre_bulles := true
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -79,6 +83,34 @@ func centre_super() -> Vector2: return Vector2(_m(size.x - 365 - marge.y), size.
 func centre_dep() -> Vector2: return Vector2(_m(210 + marge.x), size.y - 185)
 func rect_pause() -> Rect2: return Rect2(size.x - 84 - marge.y, 18, 64, 60)
 
+func rect_bulle() -> Rect2: return Rect2(size.x - 84 - marge.y, 92, 64, 60)
+func _place_roue(i: int) -> Vector2:
+	return rect_bulle().get_center() + Vector2(-104.0 - 92.0 * (i % 3), -4.0 + 96.0 * (i / 3))
+
+func _touche_roue(p: Vector2) -> bool:
+	if roue_ouverte:
+		roue_ouverte = false
+		for i in Sauve.p.roue.size():
+			if _place_roue(i).distance_to(p) < 46.0:
+				envoie(Sauve.p.roue[i])
+				return true
+		return rect_bulle().grow(12).has_point(p)
+	if rect_bulle().grow(12).has_point(p):
+		roue_ouverte = true
+		Son.jouer("ui_onglet", null, -6.0)
+		return true
+	return false
+
+func envoie(id: String) -> void:
+	var j := c.joueur
+	if j == null or repos_bulle > 0.0: return
+	repos_bulle = 1.6
+	j.dit("emote", id)
+	Sauve.vibre(10)
+	if id == "danse" and j.vivant and j.actes.is_empty(): j.danser()
+	for a in c.acteurs:
+		if a.ia is IA: a.ia.entend(j, id)
+
 func _input(e: InputEvent) -> void:
 	if not is_visible_in_tree() or c == null: return
 	if e is InputEventScreenTouch:
@@ -87,6 +119,9 @@ func _input(e: InputEvent) -> void:
 			if rect_pause().grow(14).has_point(p) and c.phase != "fin":
 				get_viewport().set_input_as_handled()
 				pause.emit()
+				return
+			if montre_bulles and c.phase != "intro" and _touche_roue(p):
+				get_viewport().set_input_as_handled()
 				return
 			if not actif:
 				# le pouce posé pendant le décompte servira au départ
@@ -138,10 +173,11 @@ func _leve(i: int) -> void:
 
 func _dist(d: Vector2, sup: bool) -> float:
 	var portee: float = c.joueur.s.super_portee if sup else c.joueur.s.portee
+	if not sup and c.regles and not c.regles.peut_tirer(c.joueur): portee = 9.0
 	return portee * clampf((d.length() / RAY - 0.2) / 0.8, 0.12, 1.0)
 
 func _tire(dir: Vector2, dist: float) -> void:
-	if c.joueur.vivant and c.joueur.munitions < 1.0:
+	if c.joueur.vivant and c.joueur.munitions < 1.0 and (c.regles == null or c.regles.peut_tirer(c.joueur)):
 		Son.jouer("sans_munition")
 		return
 	c.attaque(c.joueur, dir, dist)
@@ -151,10 +187,13 @@ func auto(sup: bool) -> void:
 	var j := c.joueur
 	if j == null or not j.vivant: return
 	var portee: float = j.s.super_portee if sup else j.s.portee
-	var cloche: bool = j.s.genre in ["cloche", "nuage"] if not sup else j.s.super in ["bond", "rejeton", "tunnel"]
+	if not sup and c.regles and not c.regles.peut_tirer(j):
+		_lance_objet(j)
+		return
+	var cloche: bool = j.s.genre in Combat.LOBES if not sup else j.s.super in Combat.SUPERS_LOBES
 	var b: Acteur = null
 	var dm := portee + 0.8
-	if sup and j.s.super in ["tunnel", "boule", "ruee"]: dm = 9.0
+	if sup and j.s.super in ["tunnel", "boule", "ruee", "ombre"]: dm = 9.0
 	for a in c.ennemis(j.equipe):
 		if not c.visible_pour(a, j.equipe) or not a.ciblable(): continue
 		var d := a.pos.distance_to(j.pos) - a.rayon
@@ -180,15 +219,28 @@ func auto(sup: bool) -> void:
 	if sup: c.lance_super(j, dir, dist)
 	else: _tire(dir.normalized(), dist)
 
+## Appui bref en portant la noix : vers l'arbre s'il est à portée, sinon au copain le mieux placé, sinon devant.
+func _lance_objet(j: Acteur) -> void:
+	var leur := c.arbre2(1 - j.equipe)
+	var but := Vector2.INF
+	if leur.distance_to(j.pos) < 9.5: but = leur
+	else:
+		for a in c.acteurs:
+			if a != j and a.equipe == j.equipe and a.vivant and a.pos.distance_to(j.pos) < 9.0 and a.pos.distance_to(leur) < j.pos.distance_to(leur) and c.vue(j.pos, a.pos, 0.3): but = a.pos + a.vit * 0.4
+	var dir := (but - j.pos) if but != Vector2.INF else Vector2(sin(j.regard), cos(j.regard)) * 6.0
+	c.attaque(j, dir, dir.length())
+
 func _process(dt: float) -> void:
 	temps += dt
 	alpha = move_toward(alpha, 1.0 if actif else 0.0, dt * 4.0)
 	alerte = maxf(0.0, alerte - dt * 0.8)
 	super_t = maxf(0.0, super_t - dt * 1.5)
 	aide_t += dt
+	repos_bulle = maxf(0.0, repos_bulle - dt)
+	roue = move_toward(roue, 1.0 if roue_ouverte else 0.0, dt * 7.0)
 	for e in 2:
 		saut[e] = maxf(0.0, saut[e] - dt * 1.4)
-		if c: vu[e] = lerpf(vu[e], float(c.score[e]) / c.objectif, 1.0 - exp(-7.0 * dt))
+		if c and c.regles == null: vu[e] = lerpf(vu[e], float(c.score[e]) / c.objectif, 1.0 - exp(-7.0 * dt))
 	if annonces.size():
 		annonces[0].t += dt * (1.0 if annonces.size() == 1 else 1.7)
 		if annonces[0].t > 2.3: annonces.pop_front()
@@ -232,6 +284,7 @@ func _draw() -> void:
 	if c == null or c.fx == null: return
 	if c.phase != "intro" or actif: _acteurs()
 	_nombres()
+	_bulles()
 	if alpha > 0.01:
 		_reperes()
 		_commandes()
@@ -245,7 +298,7 @@ func _draw() -> void:
 
 func _acteurs() -> void:
 	for a in c.acteurs:
-		if not a.vivant or a.actes.get("sous_terre", false) and a.equipe == 1 or a.voile < 0.3 and a.equipe == 1: continue
+		if not a.vivant or a.actes.get("sous_terre", false) and a.equipe != 0 or a.voile < 0.3 and a.equipe != 0: continue
 		if c.phase == "fin": continue
 		var h: float = (a.corps.hauteur if a.corps is Corps else 1.0) + 0.45
 		var p := ecran(a.p3(h))
@@ -273,6 +326,40 @@ func _acteurs() -> void:
 				var an := temps * 5.0 + i * TAU / 3
 				draw_texture_rect(FX.tex("etoile"), Rect2(p + Vector2(cos(an) * 30 - 11, sin(an) * 9 - 8), Vector2(22, 22)), false, Color("ffe45a"))
 
+func _bulles() -> void:
+	for a in c.acteurs:
+		if a.bulle.is_empty() or a.voile < 0.3 and a.equipe != 0: continue
+		var h: float = (a.corps.hauteur if a.corps is Corps else 1.0) + 0.45
+		var p := ecran(a.p3(h)) + Vector2(0, -46 if c.phase != "fin" else -10)
+		if p.x < -60 or p.x > size.x + 60 or p.y < 0 or p.y > size.y + 40: continue
+		var t: float = a.bulle.t
+		var k := (1.0 + 0.45 * exp(-9.0 * t) * cos(20.0 * t)) * minf(1.0, t / 0.07) * clampf((a.bulle.d - t) / 0.16, 0.0, 1.0)
+		if k < 0.03: continue
+		draw_set_transform(p, 0.05 * sin(temps * 5.0 + a.pos.x) if a.bulle.genre == "emote" else 0.0, Vector2.ONE * k)
+		var mot: bool = a.bulle.genre == "mot"
+		var l := Style.largeur(a.bulle.txt, 21, Style.gras()) + 34 if mot else 84.0
+		var ht := 44.0 if mot else 80.0
+		var fond := Color("fffaf0") if a.equipe == 0 or c.mode == "brume" else Color("ffe9e4")
+		draw_colored_polygon(PackedVector2Array([Vector2(-11, -13), Vector2(12, -13), Vector2(1, 5)]), Style.ENCRE)
+		Style.bloc(self, Rect2(-l / 2 - 3, -ht - 13, l + 6, ht + 6), Style.ENCRE, 24, 0, 3, false)
+		Style.bloc(self, Rect2(-l / 2, -ht - 10, l, ht), fond, 22, 0, 3, false)
+		draw_colored_polygon(PackedVector2Array([Vector2(-7, -13), Vector2(8, -13), Vector2(1, -2)]), fond)
+		if mot: Style.ecrit(self, Vector2(0, -ht / 2 - 3), a.bulle.txt, 21, Style.ENCRE, 0, Style.gras(), 1)
+		else: Style.image(self, "e_" + a.bulle.txt, Vector2(0, -ht / 2 - 10), 64)
+	draw_set_transform(Vector2.ZERO)
+
+func _roue() -> void:
+	var r := rect_bulle()
+	Style.bloc(self, r, Color("21564e") if repos_bulle <= 0.0 else Color("47615d"), 22, 6, 4, false)
+	Style.image(self, "bulle", r.get_center() + Vector2(0, -3), 38)
+	if roue < 0.02: return
+	for i in Sauve.p.roue.size():
+		var q := r.get_center().lerp(_place_roue(i), 1.0 - pow(1.0 - roue, 3.0))
+		draw_circle(q + Vector2(0, 4), 41 * roue, Color(0, 0.05, 0.05, 0.35))
+		draw_circle(q, 40 * roue, Color(Style.ENCRE, 0.9))
+		draw_circle(q, 35 * roue, Color("fffaf0"))
+		Style.image(self, "e_" + Sauve.p.roue[i], q, 54 * roue)
+
 func _nombres() -> void:
 	for n in c.fx.nombres:
 		var k: float = n.t / 0.85
@@ -282,7 +369,7 @@ func _nombres() -> void:
 		col.a = 1.0 - maxf(0.0, (k - 0.6) / 0.4)
 		Style.anime(self, p, t, str(int(n.v)), 30, col, 7, null, 1, Color(Style.ENCRE, col.a))
 
-func _fleche(p: Vector3, ic: String, col: Color, fort: float) -> void:
+func fleche(p: Vector3, ic: String, col: Color, fort: float) -> void:
 	var cam := c.fx.cam
 	var q := ecran(p)
 	if cam.is_position_behind(p): q = size - q
@@ -304,12 +391,13 @@ func _reperes() -> void:
 	var j := c.joueur
 	if j == null or not j.vivant: return
 	if c.mode == "floraison":
-		if j.gouttes > 0: _fleche(c.arene.arbres[0] + Vector3(0, 1, 0), "arbre", Donnees.ALLIE, 1.0)
-		elif alerte > 0.0: _fleche(c.arene.arbres[0] + Vector3(0, 1, 0), "arbre", Donnees.ADVERSE, 2.0)
+		if j.gouttes > 0: fleche(c.arene.arbres[0] + Vector3(0, 1, 0), "arbre", Donnees.ALLIE, 1.0)
+		elif alerte > 0.0: fleche(c.arene.arbres[0] + Vector3(0, 1, 0), "arbre", Donnees.ADVERSE, 2.0)
 	elif c.mode == "entrainement":
-		if j.gouttes > 0: _fleche(c.arene.arbres[0] + Vector3(0, 1, 0), "arbre", Donnees.ALLIE, 1.0)
-	elif c.mode == "nuit": _fleche(c.arene.arbres[0] + Vector3(0, 1, 0), "arbre", Donnees.ADVERSE if alerte > 0.0 else Donnees.ALLIE, 1.0)
-	elif c.mode == "final" and c.boss: _fleche(c.boss.p3(1.5), "arbre", Donnees.SEVE, 1.0)
+		if j.gouttes > 0: fleche(c.arene.arbres[0] + Vector3(0, 1, 0), "arbre", Donnees.ALLIE, 1.0)
+	elif c.regles: c.regles.reperes(self)
+	elif c.mode == "nuit": fleche(c.arene.arbres[0] + Vector3(0, 1, 0), "arbre", Donnees.ADVERSE if alerte > 0.0 else Donnees.ALLIE, 1.0)
+	elif c.mode == "final" and c.boss: fleche(c.boss.p3(1.5), "arbre", Donnees.SEVE, 1.0)
 
 func _commandes() -> void:
 	var j := c.joueur
@@ -340,7 +428,15 @@ func _commandes() -> void:
 		_bille(o + d.limit_length(RAY * 0.8), 50 if plein else 42, Color("ffb71e") if plein else Color("5b6f6c"), A * (1.0 if plein else 0.8), "eclair")
 		draw_arc(o, 58, -PI / 2, -PI / 2 + TAU, 48, Color(Style.ENCRE, 0.55 * A), 11, true)
 		if j.charge > 0.01: draw_arc(o, 58, -PI / 2, -PI / 2 + TAU * j.charge, 48, Color(Style.OR, A), 7, true)
-	if not j.vivant:
+	var xf := size.x / 2 - 60
+	for q in [[j.vif, "vitesse", 6.0], [j.fort, "force", 7.0], [j.furtif, "chut", 4.2]]:
+		if float(q[0]) <= 0.0: continue
+		var o2 := Vector2(xf, size.y - 52)
+		draw_circle(o2, 30, Color(Style.ENCRE, 0.7 * A))
+		draw_arc(o2, 27, -PI / 2, -PI / 2 + TAU * float(q[0]) / float(q[2]), 32, Color(Style.OR, A), 6, true)
+		Style.image(self, q[1] if q[1] != "chut" else "e_chut", o2, 36, Color(1, 1, 1, A))
+		xf += 70
+	if not j.vivant and (c.regles == null or c.regles.revient(j)):
 		Style.ecrit(self, Vector2(size.x / 2, size.y * 0.66), "De retour dans %d" % ceili(maxf(0.0, j.t_retour)), 44, Color.WHITE, 12, null, 1)
 
 func _socle(p: Vector2, r: float, col: Color) -> void:
@@ -357,6 +453,7 @@ func _bille(p: Vector2, r: float, col: Color, a: float, ic: String) -> void:
 func _haut() -> void:
 	var x := size.x / 2
 	if c.phase == "intro" or c.phase == "fin": return
+	if c.regles: c.regles.haut(self)
 	if c.mode == "floraison":
 		for e in 2:
 			var s := -1.0 if e == 0 else 1.0
@@ -402,6 +499,7 @@ func _haut() -> void:
 		var r := rect_pause()
 		Style.bloc(self, r, Color("21564e"), 22, 6, 2, false)
 		Style.image(self, "pause", r.get_center() + Vector2(0, -3), 34)
+	if montre_bulles: _roue()
 
 func _barre_boss(y: float) -> void:
 	if c.boss == null or not is_instance_valid(c.boss) or not c.boss.vivant: return
@@ -410,7 +508,8 @@ func _barre_boss(y: float) -> void:
 	Style.ecrit(self, Vector2(x, y + 16), "Grand Sec", 20, Color.WHITE, 6, null, 1)
 
 func _journal() -> void:
-	var y := 110.0
+	var y := 186.0
+	if roue_ouverte: return
 	for n in journal:
 		var a := clampf(4.5 - n.t, 0.0, 1.0) * clampf(n.t * 6.0, 0.0, 1.0)
 		var f := Style.gras()

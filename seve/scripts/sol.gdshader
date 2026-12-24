@@ -52,6 +52,16 @@ void fragment() {
 		float R = taille.x * 0.97;
 		al = (1.0 - lis(R - 0.03, R, r)) * 0.2 + (1.0 - lis(0.03, 0.09, abs(r - R + 0.07))) * 0.9;
 		al += (1.0 - lis(R * a - 0.03, R * a, r)) * 0.32;
+	} else if (forme == 8) {
+		// cercle de lune : bord net, vagues lentes, étoiles
+		float R = taille.x * 0.97 * (0.3 + 0.7 * a);
+		float an = atan(p.x, p.y);
+		al = (1.0 - lis(R - 0.03, R, r)) * (0.14 + 0.16 * r * r / (R * R));
+		al += (1.0 - lis(0.05, 0.12, abs(r - R + 0.12))) * 0.9;
+		al += (1.0 - lis(0.02, 0.06, abs(r - R * 0.78))) * 0.45 * step(0.0, sin(an * 16.0 + t * 1.2));
+		float o = fract(t * 0.35);
+		al += (1.0 - lis(0.0, 0.35, abs(r - R * o))) * 0.22 * (1.0 - o) * step(r, R);
+		al *= a;
 	} else {
 		float R = taille.x * 0.97;
 		float an = atan(p.x, p.y);

@@ -3,6 +3,8 @@ class_name Arene extends Node3D
 
 const EQUIPES := [Color("35a7ff"), Color("ff4d5a")]
 const D := "res://decor/"
+const R_ARBRE := 1.55
+const R_SOURCE := 1.12
 const RAYONS := [1.9, 3.3, 5.0, 7.0, 9.0]
 const FEUILLAGES := [[Color("5fd6c4"), Color("17688c")], [Color("ff9a8c"), Color("a02c50")], [Color("c3df62"), Color("2f8052")]]
 const BIOMES := {
@@ -20,11 +22,15 @@ var source := Vector3.ZERO
 var departs: Array = [[], []]
 var cosses: Array[Vector3] = []
 var entrees: Array[Vector3] = []
+var ressorts: Array = []        ## {"de": Vector2, "vers": Vector2} : on saute par-dessus un mur
+var terriers: Array = []        ## [Vector2, Vector2] : on entre d'un côté, on sort de l'autre
+var solos: Array[Vector3] = []  ## 6 départs sur le pourtour, chacun pour soi
 
 var _pas := 8
 var _l := 320
 var _h := 176
-var _mur := PackedFloat32Array()
+var _nu := PackedFloat32Array()   # murs seuls, sans arbres ni source
+var _mur := PackedFloat32Array()  # murs, arbres et source présents
 var _eau := PackedFloat32Array()
 var _herbe := PackedByteArray()
 var _d := {}
@@ -35,7 +41,10 @@ var _couche: Array[ShaderMaterial] = []   # herbes qui se couchent
 var _trouees: Array[ShaderMaterial] = []  # feuillages percés autour des acteurs
 var _plantes: Array = []                  # état des arbres
 var _verdure := [Vector4(), Vector4()]
+var _avec_source := true
+var _avec_arbres := true
 var _source: Node3D
+var _halo_source: MeshInstance3D
 var _seve: ShaderMaterial
 var _elan := 0.0
 var _gerbe: CPUParticles3D
@@ -64,15 +73,53 @@ func _lire() -> void:
 		for p in d.departs[k]: departs[k].append(_v(p))
 	for p in d.cosses: cosses.append(_v(p))
 	for p in d.entrees: entrees.append(_v(p))
+	for r in d.get("ressorts", []): ressorts.append({"de": Vector2(r.de[0], r.de[1]), "vers": Vector2(r.vers[0], r.vers[1])})
+	for t in d.get("terriers", []): terriers.append([Vector2(t[0][0], t[0][1]), Vector2(t[1][0], t[1][1])])
+	for p in d.get("solos", []): solos.append(_v(p))
 	var o := FileAccess.get_file_as_bytes("res://data/arenes/%s_champ.bin" % id)
 	var n := _l * _h
-	_mur.resize(n)
+	_nu.resize(n)
 	_eau.resize(n)
 	for i in n:
-		_mur[i] = (o[i] - 128) / 32.0
+		_nu[i] = (o[i] - 128) / 32.0
 		_eau[i] = (o[n + i] - 128) / 32.0
 	_herbe = o.slice(2 * n)
 	_d = d
+	_ronds()
+
+## Murs + arbres et source encore présents.
+func _ronds() -> void:
+	_mur = _nu.duplicate()
+	if _avec_arbres:
+		for a in arbres: _rond(a, R_ARBRE)
+	if _avec_source: _rond(source, R_SOURCE)
+
+func _rond(p: Vector3, r: float) -> void:
+	var cx := (p.x + taille.x * 0.5) * _pas - 0.5
+	var cy := (p.z + taille.y * 0.5) * _pas - 0.5
+	var e := (r + 4.0) * _pas     # le champ est borné à 4 m
+	for y in range(maxi(0, int(cy - e)), mini(_h, int(cy + e) + 2)):
+		for x in range(maxi(0, int(cx - e)), mini(_l, int(cx + e) + 2)):
+			var d := sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / _pas - r
+			if d < _mur[y * _l + x]: _mur[y * _l + x] = d
+
+## Retire la source, image et collision : le centre devient du sol libre. À appeler juste après creer().
+func sans_source() -> void:
+	if not _avec_source: return
+	_avec_source = false
+	_ronds()
+	for o in [_source, _halo_source, _gerbe]: o.visible = false
+
+## Retire les arbres d'équipe, image, verdure et collision (chacun pour soi). À appeler juste après creer().
+func sans_arbres() -> void:
+	if not _avec_arbres: return
+	_avec_arbres = false
+	_ronds()
+	for a in _plantes:
+		a.racine.visible = false
+		a.touffes.visible = false
+	_verdure = [Vector4(0, 0, 0, 0), Vector4(0, 0, 0, 0)]
+	_sol.set_shader_parameter("verdure", PackedVector4Array(_verdure))
 
 func _v(p) -> Vector3:
 	return Vector3(p[0], 0, p[1])
@@ -105,7 +152,7 @@ func _lit(t: PackedFloat32Array, p: Vector2) -> float:
 
 ## Arbre d'une équipe au stade 0..4 ; progres 0..1 vers le stade suivant.
 func pousse(equipe: int, stade: int, progres: float) -> void:
-	if equipe >= _plantes.size(): return
+	if equipe >= _plantes.size() or not _avec_arbres: return
 	var a: Dictionary = _plantes[equipe]
 	stade = clampi(stade, 0, 4)
 	progres = clampf(progres, 0.0, 1.0)
@@ -127,7 +174,7 @@ func pousse(equipe: int, stade: int, progres: float) -> void:
 
 ## Grand final : l'arbre fleurit, la verdure gagne toute la carte, pluie de pétales.
 func fleurir(equipe: int) -> void:
-	if equipe >= _plantes.size(): return
+	if equipe >= _plantes.size() or not _avec_arbres: return
 	pousse(equipe, 4, 1.0)
 	var a: Dictionary = _plantes[equipe]
 	a.rayon_cible = 30.0
@@ -138,7 +185,7 @@ func fleurir(equipe: int) -> void:
 
 ## L'arbre est frappé.
 func souffrir(equipe: int) -> void:
-	if equipe >= _plantes.size(): return
+	if equipe >= _plantes.size() or not _avec_arbres: return
 	var a: Dictionary = _plantes[equipe]
 	a.choc = 1.0
 	a.v -= 0.8
@@ -147,6 +194,7 @@ func souffrir(equipe: int) -> void:
 
 ## La source crache une goutte.
 func jet() -> void:
+	if not _avec_source: return
 	_elan = 1.0
 	_gerbe.restart()
 
@@ -353,7 +401,7 @@ func _planter(i: int, src: Node3D, bouquet: Mesh) -> void:
 		ts.append(Transform3D(Basis(Vector3.UP, g.randf() * TAU).scaled(Vector3.ONE * g.randf_range(0.7, 1.25)), Vector3(q.x, 0, q.y)))
 	a.bouquets = _mat("herbe", {bouquet = true, fleur = EQUIPES[i].lerp(Color.WHITE, 0.45) if arbres.size() > 1 else Color("ffe9a0")})
 	_couche.append(a.bouquets)
-	_semer(bouquet, a.bouquets, ts, false)
+	a.touffes = _semer(bouquet, a.bouquets, ts, false)
 	_plantes.append(a)
 	pousse(i, 0, 0.0)
 	a.e = a.cible
@@ -427,6 +475,7 @@ func _puits() -> void:
 	h.mesh.size = Vector2(4.4, 4.4)
 	h.material_override = _mat("halo", {couleur = Color(1.0, 0.66, 0.2, 0.42), bat = 0.22})
 	h.position = source + Vector3(0, 0.6, 0)
+	_halo_source = h
 	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(h)
 	_gerbe = CPUParticles3D.new()
@@ -537,7 +586,7 @@ func _atmosphere() -> void:
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
-	for i in _plantes.size():
+	for i in _plantes.size() if _avec_arbres else 0:
 		var a: Dictionary = _plantes[i]
 		# ressort : la croissance dépasse puis se pose
 		a.v += (a.cible - a.e) * 150.0 * dt
@@ -557,7 +606,8 @@ func _process(dt: float) -> void:
 		c.a = 0.1 + 0.05 * a.stade + 0.6 * a.eclat
 		a.halo.material_override.set_shader_parameter("couleur", c)
 		a.halo.position.y = 1.0 + 0.7 * a.stade
-	_sol.set_shader_parameter("verdure", PackedVector4Array(_verdure))
+	if _avec_arbres: _sol.set_shader_parameter("verdure", PackedVector4Array(_verdure))
+	if not _avec_source: return
 	_elan = move_toward(_elan, 0.0, dt * 1.8)
 	_seve.set_shader_parameter("elan", _elan)
 	var k := 1.0 + 0.1 * _elan * sin(_elan * 14.0)

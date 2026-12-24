@@ -9,13 +9,21 @@ class Tir extends RefCounted:
 	var genre: String; var pos: Vector2; var dir: Vector2; var v: float; var reste: float; var portee: float; var r: float
 	var degats: float; var equipe: int; var de: Acteur; var touches: Array = []; var h := 0.9; var age := 0.0; var bonus := 0.0
 	var depuis: Vector2; var but: Vector2; var duree := 0.0; var perce := false; var tour := 0.0; var est_super := false; var mort := false; var arbre := false
+	var rebonds := 0; var guide := 0.0; var retour := false; var effet := {}
 
 class Zone extends RefCounted:
 	var genre: String; var pos: Vector2; var r: float; var duree: float; var age := 0.0; var degats: float; var tic := 0.0; var pas := 0.5; var equipe: int; var de: Acteur; var vue: Node3D; var est_super := false
 
 class Goutte extends RefCounted:
-	var pos: Vector2; var h := 0.4; var vit: Vector2; var vh := 0.0; var age := 0.0; var vers: Acteur; var arbre := -1; var t := 0.0; var de: Vector3; var sol := false; var interdit: Acteur; var interdit_t := 0.0; var valeur := 1
+	var pos: Vector2; var h := 0.4; var vit: Vector2; var vh := 0.0; var age := 0.0; var vers: Acteur; var arbre := -1; var t := 0.0; var de: Vector3; var sol := false; var interdit: Acteur; var interdit_t := 0.0; var valeur := 1; var genre := "seve"; var camp := -1
 
+const LOBES := ["cloche", "nuage"] ## tirs qui passent au-dessus des murs
+const SUPERS_LOBES := ["bond", "rejeton", "tunnel", "averse", "racines", "foudre", "meteore", "eclipse"]
+var regles: Regles ## modes de la 2.0, vide pour Floraison, Nuit blanche et l'Aventure
+var fruits: Array = [] ## {genre, pos, t, noeud, garde}
+var t_fruit := 14.0
+var place := 0 ## rang du joueur dans la Brume
+var faune: Faune
 var regle: Dictionary
 var mode := "floraison"
 var visuel := true
@@ -71,30 +79,35 @@ func prepare(r: Dictionary) -> void:
 	else: rng.randomize()
 	arene = Arene.creer(r.arene)
 	add_child(arene)
+	regles = Regles.creer(mode)
+	if regles:
+		regles.c = self
+		arene.sans_source()
+		if mode == "brume": arene.sans_arbres()
 	if visuel:
 		fx = FX.new()
 		add_child(fx)
 		fx.prepare(self)
 	_grille()
-	for p: Vector3 in arene.cosses:
-		var d := {"pos": Vector2(p.x, p.z), "t": 0.0, "noeud": null}
-		if visuel:
-			d.noeud = Arene.modele("cosse")
-			add_child(d.noeud)
-			d.noeud.position = p
-			d.noeud.rotation.y = rng.randf() * TAU
-		cosses.append(d)
-	for e in 2:
-		var l: Array = r.equipes[e] if r.equipes.size() > e else []
+	for p: Vector3 in arene.cosses: ajoute_cosse(p)
+	_passages()
+	var solos: Array = arene.solos.duplicate() if mode == "brume" else []
+	if solos.size(): solos = solos.slice(rng.randi() % solos.size()) + solos
+	for e in r.equipes.size():
+		var l: Array = r.equipes[e]
 		for i in l.size():
-			var q: Vector3 = arene.departs[e][i % arene.departs[e].size()]
+			var q: Vector3 = solos[e] if e < solos.size() else arene.departs[e % 2][i % arene.departs[e % 2].size()]
 			var a := ajoute(l[i].id, e, l[i], Vector2(q.x, q.z))
 			if a.humain: joueur = a
 			if not a.humain: a.ia = IA.new(a, i, l[i].get("adresse", difficulte))
 	var av: Array = r.get("avance", [0, 0])
 	for e in 2:
 		if av[e] > 0: _score(e, av[e], true)
-	if mode != "floraison":
+	if regles:
+		if visuel and mode != "brume":
+			for e in 2: arene.pousse(e, 1, 0.6)
+		regles.prepare()
+	elif mode != "floraison":
 		chene_max = 22000.0
 		chene_pv = chene_max
 		if visuel: arene.pousse(0, 3, 0.5)
@@ -105,6 +118,116 @@ func prepare(r: Dictionary) -> void:
 		vagues_max = 0
 	if joueur == null and acteurs.size(): joueur = acteurs[0]
 	if not visuel: phase = "jeu"
+	else:
+		faune = Faune.creer(r.arene, arene)
+		if faune: add_child(faune)
+
+func ajoute_cosse(p: Vector3) -> void:
+	var d := {"pos": Vector2(p.x, p.z), "t": 0.0, "noeud": null}
+	if visuel:
+		d.noeud = Arene.modele("cosse")
+		add_child(d.noeud)
+		d.noeud.position = p
+		d.noeud.rotation.y = rng.randf() * TAU
+	cosses.append(d)
+
+# ------------------------------------------------------------ objets de carte
+
+var _ressorts: Array = [] ## noeuds, dans l'ordre d'arene.ressorts
+
+func _passages() -> void:
+	if not visuel or mode in ["final", "nuit"]: return
+	for x: Dictionary in arene.ressorts:
+		var o := Objet.creer("ressort")
+		add_child(o)
+		o.position = Vector3(x.de.x, 0, x.de.y)
+		var d: Vector2 = x.vers - x.de
+		o.rotation.y = atan2(d.x, d.y)
+		_ressorts.append(o)
+	for l: Array in arene.terriers:
+		for p: Vector2 in l:
+			var o := Objet.creer("terrier")
+			add_child(o)
+			o.position = Vector3(p.x, 0, p.y)
+
+func _emprunte(a: Acteur) -> void:
+	if a.passage > 0.0 or a.sec or a.fixe or a.hauteur > 0.3 or not a.actes.is_empty() or a.etourdi > 0.0: return
+	for i in arene.ressorts.size():
+		var x: Dictionary = arene.ressorts[i]
+		if a.pos.distance_to(x.de) > 0.72: continue
+		a.passage = 1.6
+		a.actes = {"n": "saut", "t": 0.0, "mene": true, "de": a.pos, "vers": x.vers, "d": clampf(a.pos.distance_to(x.vers) / 9.0, 0.5, 0.8)}
+		son("ressort", a.p3(), 0.0 if a.humain else -6.0)
+		if visuel:
+			_ressorts[i].jouer("rebond")
+			fx.anneau(a.p3(0.1), 1.3, Color("ffd7a0"), 0.3)
+			if a.humain: Sauve.vibre(25)
+		return
+	for l: Array in arene.terriers:
+		for k in 2:
+			if a.pos.distance_to(l[k]) > 0.72: continue
+			if regles is ModeNoix and regles.porteur == a: return
+			a.passage = 3.5
+			a.actes = {"n": "terrier", "t": 0.0, "mene": true, "intouchable": true, "sous_terre": true, "vers": l[1 - k]}
+			son("terrier_entre", a.p3(), 0.0 if a.humain else -6.0)
+			if visuel: fx.terre(a.p3(), 14)
+			return
+
+func pose_fruit(g: String, p: Vector2, garde := false) -> void:
+	p = libre(p)
+	var n: Node3D
+	if visuel:
+		n = Objet.creer(g)
+		add_child(n)
+		n.position = Vector3(p.x, 0, p.y)
+		fx.rebond(n, 0.05, 1.0)
+		son("fruit_apparait", n.position, -8.0)
+	fruits.append({"genre": g, "pos": p, "t": 0.0, "noeud": n, "garde": garde})
+
+func mange_fruit(f: Dictionary, a: Acteur) -> void:
+	fruits.erase(f)
+	if f.noeud: f.noeud.queue_free()
+	if a == null: return
+	a.stats.fruits += 1
+	if a.humain: Sauve.vibre(16)
+	son("fruit_pris", a.p3(), 0.0 if a.humain else -9.0)
+	if visuel: fx.prise(a)
+	if mode == "brume" and f.genre == "fruit_force":
+		a.puissance += 1
+		a.pv_max += a.s.pv * 0.08
+		a.pv = minf(a.pv_max, a.pv + a.s.pv * 0.08)
+		a.degats_f *= 1.07
+		return
+	match f.genre:
+		"fruit_vitesse": a.vif = 6.0
+		"fruit_force": a.fort = 7.0
+		"fruit_bouclier":
+			a.bouclier = maxf(a.bouclier, a.pv_max * 0.3)
+			a.bouclier_t = 9.0
+
+const FRUITS := ["fruit_vitesse", "fruit_force", "fruit_bouclier"]
+
+func _fruits(dt: float) -> void:
+	if mode in ["entrainement", "final"]: return
+	for f in fruits.duplicate():
+		f.t += dt
+		if f.t < 0.35: continue
+		for a in acteurs:
+			if a.vivant and not a.sec and not a.fixe and a.hauteur < 0.8 and not a.actes.get("sous_terre", false) and a.pos.distance_to(f.pos) < 0.95:
+				mange_fruit(f, a)
+				break
+	t_fruit -= dt
+	if t_fruit > 0.0: return
+	t_fruit = rng.randf_range(20.0, 27.0)
+	if mode == "brume" or fruits.size() >= 4: return
+	# deux fruits identiques, en miroir : personne n'est avantagé
+	for essai in 30:
+		var p := Vector2(rng.randf_range(2.5, arene.taille.x * 0.32), rng.randf_range(-0.42, 0.42) * arene.taille.y)
+		if minf(arene.mur(p), arene.eau(p)) < 0.9 or minf(arene.mur(Vector2(-p.x, p.y)), arene.eau(Vector2(-p.x, p.y))) < 0.9: continue
+		var g: String = FRUITS[rng.randi() % 3]
+		pose_fruit(g, p)
+		if mode != "nuit": pose_fruit(g, Vector2(-p.x, p.y))
+		return
 
 func ajoute(id: String, e: int, fiche: Dictionary, p: Vector2) -> Acteur:
 	var a := Acteur.new()
@@ -129,6 +252,15 @@ func _grille() -> void:
 			var m := minf(arene.mur(p), arene.eau(p))
 			if m < 0.5: astar.set_point_solid(i, true)
 			elif m < 0.95: astar.set_point_weight_scale(i, 1.7)
+	# on ne marche pas sur un ressort par distraction
+	var pas_la: Array = []
+	for x: Dictionary in arene.ressorts: pas_la.append(x.de)
+	for l: Array in arene.terriers: pas_la.append_array(l)
+	for p: Vector2 in pas_la:
+		for dy in range(-2, 3):
+			for dx in range(-2, 3):
+				var i := Vector2i(((p - astar.offset) / PAS).round()) + Vector2i(dx, dy)
+				if astar.is_in_boundsv(i) and astar.get_point_position(i).distance_to(p) < 0.95: astar.set_point_weight_scale(i, 6.0)
 
 func case(p: Vector2) -> Vector2i:
 	var i := Vector2i(((p - astar.offset) / PAS).round())
@@ -219,6 +351,8 @@ func _process(dt: float) -> void:
 	for a in acteurs:
 		if a.vivant and a.voile > 0.02: pieds.append(a.p3())
 	arene.pietiner(pieds)
+	if regles: regles.montre(dt)
+	if faune: faune.bouge(dt, pieds)
 	fx.suit(dt)
 
 func avancer(dt: float) -> void:
@@ -237,13 +371,17 @@ func avancer(dt: float) -> void:
 	if _inverse: ordre.reverse()
 	for a: Acteur in ordre:
 		if a.vivant and a.ia and not (a.humain and a.actes.has("jamais")) and a.etourdi <= 0.0: a.ia.pense(dt)
-		if is_instance_valid(a): a.avancer(dt)
+		if phase != "jeu": return
+		if is_instance_valid(a):
+			a.avancer(dt)
+			if a.vivant and not (mode in ["final", "nuit"]): _emprunte(a)
 	_separe()
 	_tirs(dt)
 	_zones(dt)
 	_gouttes(dt)
 	_cosses(dt)
-	if phase == "jeu": _arbres(dt)
+	_fruits(dt)
+	if regles == null and phase == "jeu": _arbres(dt)
 	for i in range(acteurs.size() - 1, -1, -1):
 		var a := acteurs[i]
 		if not a.vivant and (a.sec or a.fixe) and a != boss:
@@ -260,7 +398,8 @@ func _caches() -> void:
 		if a.actes.get("sous_terre", false):
 			a.cache = true
 			continue
-		if a.revele > 0.0 or a.gouttes >= 5 or not arene.herbe(a.pos): continue
+		if a.revele > 0.0 or a.gouttes >= 5 or not (arene.herbe(a.pos) or a.furtif > 0.0): continue
+		if regles is ModeNoix and regles.porteur == a: continue
 		var pres := false
 		for b in acteurs:
 			if b.equipe != a.equipe and b.vivant and b.pos.distance_squared_to(a.pos) < 5.3:
@@ -308,7 +447,9 @@ func _regles(dt: float) -> void:
 	elif mode == "final":
 		temps -= dt
 		if temps <= 0.0: termine(1)
-	elif mode == "entrainement": pass
+	elif regles:
+		regles.avance(dt)
+		return
 	# source
 	if mode == "nuit": return
 	t_source -= dt
@@ -385,6 +526,8 @@ func _entre(id: String) -> void:
 # ------------------------------------------------------------ attaques
 
 func attaque(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
+	if regles and a.vivant and a.etourdi <= 0.0 and a.actes.is_empty() and phase == "jeu" and regles.geste(a, dir, dist if dist > 0.0 else 9.0): return true
+	if regles and not regles.peut_tirer(a): return false
 	if not a.vivant or a.munitions < 1.0 or a.delai > 0.0 or a.etourdi > 0.0 or not a.actes.is_empty(): return false
 	if dir.length() < 0.01: dir = Vector2(sin(a.regard), cos(a.regard))
 	dir = dir.normalized()
@@ -438,7 +581,88 @@ func attaque(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
 				var t := _tir(a, "lueur", dir, s.v, s.portee, s.r, s.degats)
 				t.perce = true
 				_eclair(a, dir)])
+		"ricochet", "jet":
+			for i in int(s.n):
+				a.file.append([s.delai + i * float(s.cadence), func():
+					var t := _tir(a, "noisette" if s.genre == "ricochet" else "eau", dir.rotated(rng.randf_range(-1, 1) * float(s.ouverture)), s.v, s.portee, s.r, s.degats)
+					if s.genre == "ricochet": t.rebonds = s.rebonds
+					else: t.effet = {"pousse": 1.6}
+					if i % 2 == 0: _eclair(a, dir)])
+		"dagues", "traits", "lunes":
+			a.file.append([s.delai, func():
+				for i in int(s.n):
+					var k := (float(i) / (int(s.n) - 1) - 0.5) * float(s.ouverture)
+					var t := _tir(a, {"dagues": "dague", "traits": "trait", "lunes": "lune"}[s.genre], dir.rotated(k), s.v, s.portee, s.r, s.degats)
+					match s.genre:
+						"dagues": t.effet = {"dos": s.dos}
+						"traits": t.guide = s.guide
+						"lunes": t.perce = true
+				_eclair(a, dir)])
+		"aiguille":
+			a.file.append([s.delai, func():
+				var t := _tir(a, "aiguille", dir, s.v, s.portee, s.r, s.degats)
+				t.effet = {"lent": s.ralentit, "duree": 1.3}
+				_eclair(a, dir)])
+		"arc": a.file.append([s.delai, func(): _arc(a, dir)])
+		"souffle":
+			if visuel: fx.souffle(a, dir, s.portee, s.ouverture, s.delai, float(s.cadence) * int(s.n))
+			for i in int(s.n):
+				a.file.append([s.delai + i * float(s.cadence), func(): _cone(a, dir, s.portee, s.ouverture, s.degats, 0.8, s.brulure)])
+	if faune: faune.bruit(a.p3(), 1.0)
 	return true
+
+## Éclair : instantané, saute sur deux voisins.
+func _arc(a: Acteur, dir: Vector2) -> void:
+	var s := a.s
+	var points := PackedVector3Array([a.corps.bouche() if visuel and a.corps is Corps else a.p3(1.0)])
+	var b: Acteur
+	var dm := 1e9
+	for x in ennemis(a.equipe):
+		var q := x.pos - a.pos
+		var l := q.length()
+		if l - x.rayon > float(s.portee) or not x.ciblable() or x.hauteur > 1.2: continue
+		if l > 0.8 and absf(dir.angle_to(q)) > float(s.ouverture) + x.rayon / l: continue
+		if not visible_pour(x, a.equipe) and l > 2.5: continue
+		if not vue(a.pos, x.pos, 0.02): continue
+		var n := l + absf(dir.angle_to(q)) * 4.0
+		if n < dm: dm = n; b = x
+	if b == null:
+		var fin := a.pos + dir * float(s.portee)
+		var k := 0.3
+		while k < float(s.portee):
+			var p := a.pos + dir * k
+			if mode == "floraison" and p.distance_to(arbre2(1 - a.equipe)) < 2.0:
+				frappe_arbre(1 - a.equipe, float(s.degats) * _force(a), a)
+				fin = p
+				break
+			var pris := false
+			for o in cosses:
+				if o.t <= 0.0 and p.distance_to(o.pos) < 0.95:
+					casse(o, a)
+					pris = true
+					break
+			if pris or arene.mur(p) < 0.03:
+				fin = p
+				break
+			k += 0.25
+		points.append(Vector3(fin.x, 0.7, fin.y))
+	else:
+		var touches: Array = []
+		var d := float(s.degats) * _force(a)
+		while b and touches.size() < 3:
+			touches.append(b)
+			points.append(b.p3(0.8))
+			var ici := b.pos
+			blesse(b, d, a)
+			d *= 0.55
+			b = null
+			dm = 3.8
+			for x in ennemis(a.equipe):
+				if touches.has(x) or not x.ciblable() or x.pos.distance_to(ici) > dm: continue
+				dm = x.pos.distance_to(ici)
+				b = x
+	if visuel: fx.foudre(points)
+	_eclair(a, dir)
 
 func _tir(a: Acteur, g: String, dir: Vector2, v: float, portee: float, r: float, d: float) -> Tir:
 	var t := Tir.new()
@@ -450,12 +674,15 @@ func _tir(a: Acteur, g: String, dir: Vector2, v: float, portee: float, r: float,
 	return t
 
 func _force(a: Acteur) -> float:
-	return a.degats_f * (1.12 if mode == "floraison" and stades[a.equipe] >= 3 else 1.0)
+	return a.degats_f * (1.12 if mode == "floraison" and stades[a.equipe] >= 3 else 1.0) * (1.2 if a.fort > 0.0 else 1.0)
 
 func _eclair(a: Acteur, dir: Vector2) -> void:
 	if visuel: fx.eclair(a, dir)
 
-func _cone(a: Acteur, dir: Vector2, portee: float, demi: float, d: float, recul: float) -> void:
+func enflamme(b: Acteur, d: float, de: Acteur, duree := 2.0) -> void:
+	if b.ciblable(): b.brule = {"t": duree, "tic": minf(0.5, b.brule.get("tic", 0.5)), "d": d, "de": de}
+
+func _cone(a: Acteur, dir: Vector2, portee: float, demi: float, d: float, recul: float, feu := 0.0) -> void:
 	var n := 0
 	for b in ennemis(a.equipe):
 		var q := b.pos - a.pos
@@ -464,6 +691,7 @@ func _cone(a: Acteur, dir: Vector2, portee: float, demi: float, d: float, recul:
 		if l > 0.7 and absf(dir.angle_to(q)) > demi + b.rayon / l * 0.6: continue
 		if not vue(a.pos, b.pos, 0.02): continue
 		blesse(b, d * _force(a), a)
+		if feu > 0.0: enflamme(b, feu * a.degats_f * 0.25, a)
 		b.pousse += (q / maxf(l, 0.1)) * recul * (0.3 if b.rayon > 0.8 else 1.0)
 		n += 1
 	for k in 2:
@@ -476,9 +704,22 @@ func _cone(a: Acteur, dir: Vector2, portee: float, demi: float, d: float, recul:
 			if q.length() < portee + 0.4 and absf(dir.angle_to(q)) < demi + 0.3: casse(o, a)
 	if n and visuel and a.humain: fx.secoue(0.12)
 
-func _tirs(dt: float) -> void:
+func _tirs(pas: float) -> void:
+	var nuits: Array[Zone] = []
+	for z in zones:
+		if z.genre == "eclipse": nuits.append(z)
 	for t in tirs:
+		var dt := pas
+		for z in nuits:
+			if z.equipe != t.equipe and t.pos.distance_to(z.pos) < z.r: dt = pas * 0.35
 		t.age += dt
+		if t.guide > 0.0: _guide(t, dt)
+		if t.retour:
+			var q := t.de.pos - t.pos
+			if not t.de.vivant or q.length() < 0.8 or t.age > 4.0:
+				t.mort = true
+				continue
+			t.dir = q.normalized()
 		if t.duree > 0.0:
 			var k := minf(1.0, t.age / t.duree)
 			t.pos = t.depuis.lerp(t.but, k)
@@ -492,7 +733,13 @@ func _tirs(dt: float) -> void:
 		for i in n:
 			t.pos += t.dir * d / n
 			t.reste -= d / n
-			if _touche(t) or t.reste <= 0.0:
+			var stop := _touche(t)
+			if t.genre == "lune" and not t.retour and (stop or t.reste <= 0.0):
+				t.retour = true
+				t.touches.clear()
+				t.reste = 99.0
+				break
+			if stop or t.reste <= 0.0:
 				t.mort = true
 				if t.reste <= 0.0 and visuel: fx.fin_tir(t)
 				break
@@ -502,6 +749,20 @@ func _tirs(dt: float) -> void:
 			tirs[j] = tirs[i]
 			j += 1
 	tirs.resize(j)
+
+## Le trait courbe sa route vers l'adversaire le plus proche de son axe.
+func _guide(t: Tir, dt: float) -> void:
+	var b: Acteur
+	var m := 0.95
+	for x in ennemis(t.equipe):
+		if not x.ciblable() or not visible_pour(x, t.equipe): continue
+		var q := x.pos - t.pos
+		if q.length() > 6.5: continue
+		var an := absf(t.dir.angle_to(q))
+		if an < m: m = an; b = x
+	if b:
+		var an := t.dir.angle_to(b.pos - t.pos)
+		t.dir = t.dir.rotated(clampf(an, -t.guide * dt, t.guide * dt))
 
 func _touche(t: Tir) -> bool:
 	for a in acteurs:
@@ -522,11 +783,42 @@ func _touche(t: Tir) -> bool:
 				a.gouttes -= n
 				lache(a.pos, n, t.dir * 4.0, 0.8, 5.0, a)
 			continue
+		if t.genre == "vague":
+			blesse(a, t.degats, t.de, true)
+			a.pousse = t.dir * (8.0 if a.rayon > 0.8 else 19.0)
+			if regles: regles.secoue(a)
+			continue
+		if t.genre == "cocon":
+			if visuel: fx.impact(t, a)
+			blesse(a, t.degats, t.de, true)
+			if a.vivant and a != boss:
+				a.etourdi = maxf(a.etourdi, 1.35)
+				a.file.clear()
+				if regles: regles.secoue(a)
+				a.actes = {"n": "tire", "t": 0.0, "mene": true, "vers": t.de.pos + t.dir * 1.5, "cocon": true}
+				son("tisse_attrape", a.p3())
+			return true
 		var d := t.degats
+		if t.effet.has("dos") and t.dir.dot(Vector2(sin(a.regard), cos(a.regard))) > 0.35: d *= 1.0 + float(t.effet.dos)
+		if t.effet.has("lent"):
+			a.lent = maxf(a.lent, t.effet.duree)
+			a.lent_f = t.effet.lent
+		if t.effet.has("pousse"): a.pousse += t.dir * float(t.effet.pousse) * (0.3 if a.rayon > 0.8 else 1.0)
 		if t.bonus > 0.0: d *= 1.0 + t.bonus * (1.0 - t.reste / t.portee)
 		if visuel: fx.impact(t, a)
 		blesse(a, d, t.de, t.est_super)
+		if t.perce: continue
 		return true
+	if regles and not t.retour and regles.arrete(t):
+		if visuel: fx.impact(t, null)
+		return true
+	if t.genre == "vague":
+		for z in zones:
+			if z.genre == "feu" and z.equipe != t.equipe and z.pos.distance_to(t.pos) < z.r + t.r: z.age = z.duree
+		for a in acteurs:
+			if a.equipe == t.equipe and a.pos.distance_to(t.pos) < t.r + 0.5: a.brule = {}
+		for g in gouttes:
+			if g.sol and g.pos.distance_to(t.pos) < t.r + 0.4: g.vit = t.dir * 8.0
 	if t.genre == "vent":
 		for g in gouttes:
 			if g.sol and g.pos.distance_to(t.pos) < t.r + 0.4: g.vit = t.dir * 7.0
@@ -536,12 +828,23 @@ func _touche(t: Tir) -> bool:
 			t.arbre = true
 			frappe_arbre(e, t.degats, t.de, t.est_super)
 			if visuel: fx.impact(t, null)
-			return t.genre != "vent"
+			return not (t.genre in ["vent", "vague"])
 	for o in cosses:
 		if o.t <= 0.0 and t.pos.distance_to(o.pos) < 0.6 + t.r:
 			casse(o, t.de)
-			return t.genre != "vent"
+			return not (t.genre in ["vent", "vague"])
+	if t.retour: return false
 	if arene.mur(t.pos) < 0.03:
+		if t.rebonds > 0:
+			var m := _pente(arene.mur, t.pos)
+			if t.dir.dot(m) < 0.0: t.dir = t.dir.bounce(m).normalized()
+			t.pos += m * (0.06 - arene.mur(t.pos))
+			t.rebonds -= 1
+			t.degats *= 1.12
+			t.reste = maxf(t.reste, 3.4)
+			son("impact_mur", Vector3(t.pos.x, 0, t.pos.y), -12.0)
+			if visuel: fx.impact(t, null)
+			return false
 		if visuel:
 			fx.impact(t, null)
 			son("impact_mur", Vector3(t.pos.x, 0, t.pos.y), -10.0)
@@ -560,7 +863,8 @@ func _eclate(t: Tir) -> void:
 		_souffle(t.but, t.r, t.degats, t.de, 2.0)
 		if visuel: fx.eclate(t)
 		return
-	_souffle(t.but, t.r, t.degats, t.de, 4.0)
+	_souffle(t.but, t.r, t.degats, t.de, 4.0, t.est_super)
+	if faune: faune.bruit(Vector3(t.but.x, 0, t.but.y), 2.0)
 	son("explosion", Vector3(t.but.x, 0, t.but.y), -7.0)
 	if visuel: fx.eclate(t)
 
@@ -600,6 +904,12 @@ func _zones(dt: float) -> void:
 			if not a.vivant or a.pos.distance_to(z.pos) > z.r + a.rayon * 0.6: continue
 			if z.genre == "halo":
 				if a.equipe == z.equipe: soin(a, z.degats, z.de)
+			elif z.genre == "eclipse":
+				if a.equipe == z.equipe: a.munitions = minf(3.0, a.munitions + 0.22)
+				else:
+					a.lent = maxf(a.lent, 0.6)
+					a.lent_f = 0.55
+					blesse(a, z.degats, z.de, true)
 			elif a.equipe != z.equipe and a.hauteur < 1.0: blesse(a, z.degats, z.de, z.est_super)
 		if z.genre == "spores" and mode == "floraison":
 			var e := 1 - z.equipe
@@ -611,6 +921,12 @@ func _zones(dt: float) -> void:
 
 func blesse(a: Acteur, d: float, de: Acteur, sup := false) -> void:
 	if not a.ciblable(): return
+	var vole := false
+	if de and de.coup_double and a.equipe != de.equipe:
+		de.coup_double = false
+		de.furtif = 0.0
+		d *= 2.0
+		vole = true
 	if mode == "final" and a == boss:
 		boss.ia.ebranle(d, de)
 		_charge(de, d * 0.6, sup)
@@ -618,12 +934,16 @@ func blesse(a: Acteur, d: float, de: Acteur, sup := false) -> void:
 		return
 	var n := a.encaisse(d, de)
 	if n <= 0.0: return
+	if vole and a.gouttes > 0 and not de.sec:
+		var k := mini(3, a.gouttes)
+		a.gouttes -= k
+		de.gouttes = mini(Donnees.PORTAGE, de.gouttes + k)
 	if de:
 		de.calme = 0.0
 		de.stats.degats += int(n)
 		_charge(de, n, sup)
 	if visuel:
-		fx.nombre(a, n, Color.WHITE if a.equipe == 1 else Color("ff8a8a"))
+		fx.nombre(a, n, Color.WHITE if a.equipe != 0 else Color("ff8a8a"))
 		if de and de.humain: son("impact", a.p3(), -5.0)
 		elif a.humain: son("impact", a.p3(), -3.0, 0.8); fx.secoue(clampf(n / a.pv_max * 1.2, 0.05, 0.35)); Sauve.vibre(18)
 	if a.pv <= 0.0: tuer(a, de)
@@ -654,6 +974,10 @@ func tuer(a: Acteur, de: Acteur) -> void:
 	a.file.clear()
 	a.hauteur = 0.0
 	a.stats.morts += 1
+	a.brule = {}
+	a.enracine = 0.0; a.furtif = 0.0; a.vif = 0.0; a.fort = 0.0
+	a.coup_double = false
+	a.serie_ko = 0
 	a.vit = Vector2.ZERO
 	a.t_retour = 0.0 if a.sec or a.fixe else 4.0
 	var n := a.gouttes
@@ -663,6 +987,8 @@ func tuer(a: Acteur, de: Acteur) -> void:
 	if de and not a.fixe:
 		if de.fixe and is_instance_valid(de.dernier): de = de.dernier
 		de.stats.ko += 1
+		de.serie_ko += 1
+	if regles: regles.sur_ko(a, de)
 	if a.sec: points += int(a.s.points)
 	if visuel:
 		if not a.fixe: a.corps.mourir()
@@ -674,6 +1000,8 @@ func tuer(a: Acteur, de: Acteur) -> void:
 			son("ko", a.p3(), -2.0)
 		if a.humain or (de and de.humain and not a.sec): lent_visuel = 0.22; Sauve.vibre(45)
 	evenement.emit("ko", {"qui": a, "par": de})
+	for b in acteurs:
+		if b.ia is IA: b.ia.apprend_ko(a, de)
 
 func retour(a: Acteur) -> void:
 	a.vivant = true
@@ -696,6 +1024,7 @@ func retour(a: Acteur) -> void:
 
 func lance_super(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
 	if not a.vivant or a.charge < 1.0 or a.etourdi > 0.0 or not a.actes.is_empty(): return false
+	if regles: regles.secoue(a)
 	if dir.length() < 0.01: dir = Vector2(sin(a.regard), cos(a.regard))
 	dir = dir.normalized()
 	var s := a.s
@@ -712,6 +1041,7 @@ func lance_super(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
 	son(a.id + "_super", a.p3(), 0.0 if a.humain else -5.0)
 	son(a.id + "_voix_super", a.p3(), -2.0 if a.humain else -8.0)
 	if visuel: fx.super_debut(a)
+	if faune: faune.bruit(a.p3(), 2.0)
 	evenement.emit("super", {"qui": a})
 	var d: float = s.super_degats * _force(a)
 	match s.super:
@@ -739,12 +1069,137 @@ func lance_super(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
 			r.dernier = a
 			r.vie_duree = 14.0
 			r.ia = IARejeton.new(r)
+		"averse":
+			var p := a.pos + dir * dist
+			for i in 8:
+				var q := p + Vector2.from_angle(i * 2.4 + rng.randf() * 0.5) * (0.4 + 2.3 * sqrt(i / 7.0))
+				a.file.append([0.28 + i * 0.11, func():
+					var t := _tir(a, "marron", dir, 10.0, 6.0, 1.35, s.super_degats)
+					t.depuis = q - dir * 0.8
+					t.but = q
+					t.duree = 0.55
+					t.est_super = true
+					if visuel: fx.menace(q, 1.35, 0.55)])
+		"deferlante":
+			a.file.append([0.14, func():
+				var t := _tir(a, "vague", dir, 11.0, s.super_portee, 1.6, s.super_degats)
+				t.est_super = true
+				t.perce = true
+				son("nacre_vague", a.p3(), -2.0)])
+		"ombre":
+			a.furtif = 4.2
+			a.revele = 0.0
+			a.coup_double = true
+			if visuel: fx.fumee(a.p3(0.4), Color("3a3f58"))
+		"cocon":
+			a.file.append([0.1, func():
+				var t := _tir(a, "cocon", dir, 17.0, s.super_portee, 0.45, s.super_degats)
+				t.est_super = true])
+		"racines":
+			var touches: Array = []
+			for i in 8:
+				a.file.append([0.12 + i * 0.065, func():
+					var p := a.actes.get("o", a.pos) as Vector2 + dir * (1.1 + i * 1.12)
+					_jaillit(a, p, d, touches, i)])
+			a.actes = {"n": "racines", "t": 0.0, "fige": true, "o": a.pos}
+		"foudre":
+			a.actes = {"n": "foudre", "t": 0.0, "mene": true, "intouchable": true, "but": libre(a.pos + dir * dist), "d": d}
+		"meteore":
+			a.actes = {"n": "meteore", "t": 0.0, "de": a.pos, "but": libre(a.pos + dir * dist), "mene": true, "intouchable": true, "d": d}
+		"eclipse":
+			a.file.append([0.18, func():
+				var z := zone("eclipse", a.pos + dir * maxf(0.0, dist - 1.0), 3.9, 5.0, s.super_degats * a.degats_f, a)
+				z.pas = 0.4
+				son("selene_eclipse", Vector3(z.pos.x, 0, z.pos.y))])
 	return true
+
+func _jaillit(a: Acteur, p: Vector2, d: float, touches: Array, i: int) -> void:
+	if absf(p.x) > arene.taille.x / 2 or absf(p.y) > arene.taille.y / 2: return
+	if visuel:
+		fx.racine(p, 0.95)
+		if i % 3 == 0: son("sylve_racines", Vector3(p.x, 0, p.y), -3.0)
+	for b in ennemis(a.equipe):
+		if touches.has(b) or not b.ciblable() or b.pos.distance_to(p) > 1.05 + b.rayon: continue
+		touches.append(b)
+		blesse(b, d, a, true)
+		if b != boss: b.enracine = maxf(b.enracine, 1.7)
+	if mode == "floraison" and not touches.has("arbre") and arbre2(1 - a.equipe).distance_to(p) < 2.2:
+		touches.append("arbre")
+		frappe_arbre(1 - a.equipe, d, a, true)
+	_casse_zone(p, 0.9, a)
 
 func super_avance(a: Acteur, dt: float) -> void:
 	var x := a.actes
 	x.t += dt
 	match x.n:
+		"saut":
+			var k := minf(1.0, x.t / float(x.d))
+			a.pos = (x.de as Vector2).lerp(x.vers, k)
+			a.hauteur = sin(k * PI) * 3.2
+			a.vit = (x.vers - x.de).normalized() * 5.0
+			if k >= 1.0:
+				a.hauteur = 0.0
+				a.actes = {}
+				if visuel: fx.poussiere(a.p3(), 6)
+		"terrier":
+			if x.t > 0.55:
+				a.pos = x.vers
+				a.actes = {}
+				a.revele = 0.4
+				a.anim("apparition")
+				son("terrier_sort", a.p3(), 0.0 if a.humain else -6.0)
+				if visuel: fx.terre(a.p3(), 14)
+		"tire":
+			a.pos = glisse(a.pos, ((x.vers as Vector2) - a.pos) * minf(1.0, dt * 9.0), a.rayon * 0.9, true)
+			a.vit = Vector2.ZERO
+			if x.t > 0.45:
+				a.actes = {}
+				if arene.eau(a.pos) < a.rayon * 0.7: a.pos = libre(a.pos)
+		"racines":
+			if x.t > 0.7: a.actes = {}
+		"foudre":
+			a.vit = Vector2.ZERO
+			if x.t > 0.16 and not x.get("parti", false):
+				x["parti"] = true
+				x["sous_terre"] = true
+				if visuel: fx.foudre(PackedVector3Array([a.p3(0.5), a.p3(9.0)]), 1.6)
+			if x.t > 0.42:
+				a.pos = x.but
+				a.actes = {}
+				a.revele = 1.0
+				son("orage_frappe", a.p3())
+				a.anim("tir")
+				if visuel:
+					fx.foudre(PackedVector3Array([a.p3(10.0), a.p3(0.2)]), 2.4)
+					fx.anneau(a.p3(0.1), 2.7, Color("9fb4ff"), 0.4)
+					fx.secoue(0.4)
+				for b in ennemis(a.equipe):
+					if b.pos.distance_to(a.pos) < 2.7 + b.rayon and b.ciblable() and b != boss: b.etourdi = maxf(b.etourdi, 0.6)
+				_souffle(a.pos, 2.7, x.d, a, 5.0, true)
+		"meteore":
+			var k := clampf((x.t - 0.2) / 0.85, 0.0, 1.0)
+			a.vit = Vector2.ZERO
+			if x.t > 0.2 and not x.get("vole", false):
+				x["vole"] = true
+				a.anim("super_boucle")
+				son("brasero_envol", a.p3())
+				if visuel: fx.menace(x.but, 3.0, 0.85)
+			a.pos = (x.de as Vector2).lerp(x.but, k * k * (3.0 - 2.0 * k))
+			a.hauteur = 7.0 * (1.0 - pow(2.0 * k - 1.0, 4.0)) * (1.0 if k < 0.5 else 1.0 - pow(k * 2.0 - 1.0, 2.0) * 0.4)
+			if k >= 1.0:
+				a.hauteur = 0.0
+				a.actes = {}
+				a.anim("super_fin")
+				son("brasero_impact", a.p3())
+				if visuel:
+					fx.anneau(a.p3(0.1), 3.0, Color("ff8a3a"), 0.45)
+					fx.terre(a.p3(), 14)
+					fx.secoue(0.6)
+				for b in ennemis(a.equipe):
+					if b.pos.distance_to(a.pos) < 3.0 + b.rayon: enflamme(b, 80.0 * a.degats_f, a)
+				_souffle(a.pos, 3.0, x.d, a, 8.0, true)
+				var z := zone("feu", a.pos, 2.1, 3.0, 230.0 * _force(a), a)
+				z.est_super = true
 		"ruee":
 			var d := minf(x.reste, 19.0 * dt)
 			var av := a.pos
@@ -885,6 +1340,11 @@ func _gouttes(dt: float) -> void:
 			g.h = lerpf(g.h, 1.2, minf(1.0, g.t))
 			if g.t >= 1.0:
 				gouttes.remove_at(i)
+				if g.genre == "couronne":
+					regles.ramasse(g.vers, g)
+					if visuel: fx.prise(g.vers)
+					if phase != "jeu": return
+					continue
 				g.vers.gouttes += 1
 				if visuel:
 					if g.vers.humain:
@@ -911,7 +1371,7 @@ func _gouttes(dt: float) -> void:
 			var att := 0
 			for o in gouttes:
 				if o.vers == a: att += 1
-			if a.gouttes + att >= Donnees.PORTAGE: continue
+			if g.genre == "seve" and a.gouttes + att >= Donnees.PORTAGE: continue
 			var d := a.pos.distance_to(g.pos)
 			if d < dm: dm = d; mieux = a
 		if mieux:
@@ -1029,7 +1489,12 @@ func frappe_chene(d: float) -> void:
 func casse(o: Dictionary, de: Acteur) -> void:
 	o.t = 25.0
 	if de: de.stats.cosses += 1
-	lache(o.pos, 2, Vector2.ZERO, 0.6, 5.5)
+	if regles == null: lache(o.pos, 2, Vector2.ZERO, 0.6, 5.5)
+	elif mode == "brume":
+		o.t = 1e9
+		pose_fruit("fruit_force", o.pos, true)
+	else: pose_fruit(FRUITS[rng.randi() % 3], o.pos)
+	if faune: faune.bruit(Vector3(o.pos.x, 0, o.pos.y), 1.5)
 	if visuel:
 		if o.noeud: o.noeud.visible = false
 		son("cosse_casse", Vector3(o.pos.x, 0, o.pos.y), -3.0)
@@ -1061,6 +1526,8 @@ func termine(e: int) -> void:
 		if mode == "floraison" and score[e] >= objectif:
 			arene.fleurir(e)
 			son("arbre_fleur")
+		elif regles:
+			if e < 2 and mode != "brume": arene.fleurir(e)
 		elif e == 0 and mode != "floraison":
 			arene.fleurir(0)
 			son("arbre_fleur")
@@ -1072,8 +1539,8 @@ func termine(e: int) -> void:
 func resultat() -> Dictionary:
 	var l: Array = []
 	for a in acteurs:
-		if not a.sec and not a.fixe: l.append({"id": a.id, "nom": a.nom, "equipe": a.equipe, "humain": a.humain, "habillage": a.habillage, "stats": a.stats})
-	return {"gagnant": gagnant, "score": score.duplicate(), "stades": stades.duplicate(), "mode": mode, "joueurs": l, "vague": vague, "points": points, "duree": ecoule, "verse": verse}
+		if not a.sec and not a.fixe: l.append({"id": a.id, "nom": a.nom, "equipe": a.equipe, "humain": a.humain, "habillage": a.habillage, "stats": a.stats, "habitue": a.habitue, "place": regles.places.get(a, 0) if regles is ModeBrume else 0})
+	return {"gagnant": gagnant, "score": score.duplicate(), "stades": stades.duplicate(), "mode": mode, "joueurs": l, "vague": vague, "points": points, "duree": ecoule, "verse": verse, "place": place, "arene": arene.id}
 
 func son(n: String, p = null, vol := 0.0, h := 1.0) -> void:
 	if visuel: Son.jouer(n, p, vol, h)

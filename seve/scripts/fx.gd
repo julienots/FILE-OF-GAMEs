@@ -59,13 +59,68 @@ func prepare(combat: Combat) -> void:
 	visee2 = _forme(2, Color.WHITE)
 	visee.visible = false
 	visee2.visible = false
-	var nd := 0 if c.mode == "final" else (1 if c.mode == "entrainement" else c.arene.arbres.size())
+	if c.mode == "couronnes":
+		var co := Objet.creer("couronne")
+		var mc := _premier(co)
+		_couronnes = _multi(mc[0] if mc[0] else _boule(0.2), mc[1], 60)
+		co.free()
+	var nd: int = (2 if c.mode == "noix" else 0) if c.regles else 0 if c.mode == "final" else (1 if c.mode == "entrainement" else c.arene.arbres.size())
 	for e in nd:
 		var d := _forme(7, Donnees.ALLIE if e == 0 else Donnees.ADVERSE)
-		_taille(d, Vector2(3.2, 3.2))
+		_taille(d, Vector2.ONE * (ModeNoix.BUT if c.mode == "noix" else 3.2))
 		d.position = c.arene.arbres[e] + Vector3(0, 0.05, 0)
 		_depots.append(d)
 	cible_cam = Vector2.ZERO
+
+var _couronnes: MultiMeshInstance3D
+
+## Premier maillage d'une scène et sa matière.
+func _premier(n: Node) -> Array:
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh: return [mi.mesh, mi.material_override if mi.material_override else (mi.get_surface_override_material(0) if mi.get_surface_override_material(0) else mi.mesh.surface_get_material(0))]
+	return [null, null]
+
+func forme(f: int, col: Color) -> MeshInstance3D: return _forme(f, col)
+func taille(m: MeshInstance3D, t: Vector2) -> void: _taille(m, t)
+func par(m: MeshInstance3D, n: String, v) -> void: _par(m, n, v)
+
+## Colonne de lumière : anneau vertical qui s'éteint vers le haut.
+func pilier(r: float, col: Color, h := 3.4) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 48
+	for i in n + 1:
+		var a := TAU * i / n
+		for b in 2:
+			st.set_color(Color(1, 1, 1, 0.0 if b else 1.0))
+			st.add_vertex(Vector3(cos(a) * r, h * b, sin(a) * r))
+		if i < n:
+			var q := i * 2
+			for x in [q, q + 1, q + 2, q + 2, q + 1, q + 3]: st.add_index(x)
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	var t := _mat_vent()
+	t.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	t.albedo_color = col
+	m.material_override = t
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	return m
+
+## Nappe de brume percée d'un trou rond.
+func brume() -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var p := PlaneMesh.new()
+	p.size = c.arene.taille + Vector2(36, 30)
+	m.mesh = p
+	var s := ShaderMaterial.new()
+	s.shader = load("res://scripts/brume.gdshader")
+	s.render_priority = 3
+	m.material_override = s
+	m.position.y = 1.15
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	return m
 
 func _boule(r: float) -> SphereMesh:
 	var s := SphereMesh.new()
@@ -138,6 +193,86 @@ func _mailles_tirs() -> void:
 		"crachat": _multi(_boule(0.19), _mat_vif(Color("ffd0a8"), 0.6), 32),
 		"echarde": _multi(_fuseau(0.1, 0.9), _mat_vif(Color("ff8c3a"), 0.9), 48),
 		"vent": _multi(_croissant(), _mat_vent(), 8)}
+	# seulement les tirs des héros présents
+	var g := {}
+	for e: Array in c.regle.equipes:
+		for x: Dictionary in e: g[x.id] = true
+	if g.has("noisette"):
+		_tirs["noisette"] = _multi(_noisette(0.21), _mat_vif(Color("c97b3c"), 0.35), 16)
+		_tirs["marron"] = _multi(_noisette(0.34), _mat_vif(Color("d9873f"), 0.45), 24)
+	if g.has("nacre"):
+		_tirs["eau"] = _multi(_fuseau(0.15, 0.6), _mat_vif(Color("7fe9ff"), 0.9), 48)
+		_tirs["vague"] = _multi(_rouleau(), _mat_vent(), 4)
+	if g.has("suie"): _tirs["dague"] = _multi(_fuseau(0.12, 0.78, 0.25), _mat_vif(Color("8d9bd0"), 0.55), 32)
+	if g.has("tisse"):
+		_tirs["aiguille"] = _multi(_fuseau(0.055, 1.25), _mat_vif(Color("ffe3f1"), 0.9), 16)
+		_tirs["cocon"] = _multi(_boule(0.34), _mat_vif(Color("fff6fb"), 0.7), 6)
+	if g.has("sylve"): _tirs["trait"] = _multi(_fuseau(0.1, 0.85), _mat_vif(Color("c8ff8a"), 1.8), 32)
+	if g.has("selene"): _tirs["lune"] = _multi(_lune(0.42), _mat_vif(Color("e9fff2"), 1.3), 16)
+
+## Noisette : boule un peu pointue.
+func _noisette(r: float) -> ArrayMesh:
+	var l := PackedVector2Array()
+	for i in 9:
+		var k := i / 8.0
+		l.append(Vector2(sin(k * PI) * r * (1.0 - 0.18 * k), -cos(k * PI) * r * (1.0 + 0.25 * k)))
+	return _tourne(l, 12)
+
+## Solide de révolution autour de Y.
+func _tourne(l: PackedVector2Array, n: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in l.size():
+		var t := (l[mini(i + 1, l.size() - 1)] - l[maxi(0, i - 1)]).normalized()
+		for j in n + 1:
+			var a := TAU * j / n
+			st.set_normal(Vector3(cos(a) * t.y, -t.x, sin(a) * t.y))
+			st.add_vertex(Vector3(cos(a) * l[i].x, l[i].y, sin(a) * l[i].x))
+	for i in l.size() - 1:
+		for j in n:
+			var q := i * (n + 1) + j
+			for x in [q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2]: st.add_index(x)
+	return st.commit()
+
+## Croissant de lune à plat, bombé.
+func _lune(r: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 20
+	for i in n + 1:
+		var a := lerpf(0.55, TAU - 0.55, float(i) / n)
+		var e := Vector2(cos(a), sin(a)) * r
+		var d := e.lerp(Vector2(cos(a), sin(a)) * r * 0.72 + Vector2(r * 0.34, 0), sin(float(i) / n * PI))
+		var m := (e + d) / 2
+		for q: Array in [[e, 0.0, Vector3(cos(a), 0.2, sin(a))], [m, 0.13 * sin(float(i) / n * PI), Vector3.UP], [d, 0.0, Vector3(-cos(a), 0.2, -sin(a))]]:
+			st.set_normal((q[2] as Vector3).normalized())
+			st.add_vertex(Vector3(q[0].x, q[1], q[0].y))
+		if i < n:
+			for b in 2:
+				var k := i * 3 + b
+				for x in [k, k + 1, k + 3, k + 3, k + 1, k + 4, k, k + 3, k + 1, k + 3, k + 4, k + 1]: st.add_index(x)
+	return st.commit()
+
+## Rouleau de vague : une crête qui se recourbe vers l'avant.
+func _rouleau() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pr := [Vector2(0, -1.5), Vector2(0.25, -0.95), Vector2(0.7, -0.45), Vector2(1.15, -0.05), Vector2(1.42, 0.3), Vector2(1.38, 0.58), Vector2(1.1, 0.72), Vector2(0.85, 0.62)]
+	var co := [Color("1a86b8", 0.0), Color("1f9ac8", 0.6), Color("34b8dc", 0.85), Color("5fd6ea", 0.92), Color("c4f6ff", 0.95), Color("ffffff", 0.95), Color("e8fdff", 0.8), Color("ffffff", 0.0)]
+	var n := 18
+	for i in n + 1:
+		var k := float(i) / n * 2.0 - 1.0
+		var e := pow(maxf(0.0, 1.0 - k * k), 0.45)
+		for j in pr.size():
+			var q: Vector2 = pr[j]
+			st.set_color(co[j])
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(k * 1.75, q.x * (0.25 + 0.75 * e) * (1.0 + 0.09 * sin(i * 1.9)), q.y - 0.75 * k * k))
+	for i in n:
+		for j in pr.size() - 1:
+			var q := i * pr.size() + j
+			for x in [q, q + 1, q + pr.size(), q + pr.size(), q + 1, q + pr.size() + 1]: st.add_index(x)
+	return st.commit()
 
 func _mat_bulle(col: Color) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -273,13 +408,17 @@ func _montre_tirs() -> void:
 		var b := Basis.looking_at(Vector3(-t.dir.x, 0, -t.dir.y)) if t.dir != Vector2.ZERO else Basis()
 		if t.genre in ["braise", "echarde"]: b = b * Basis(Vector3.FORWARD, t.tour + temps * 9.0)
 		elif t.genre in ["bulle", "spore"]: b = b.scaled(Vector3.ONE * (0.85 + 0.12 * sin(temps * 14.0 + t.tour) + minf(0.15, t.age)))
-		elif t.genre == "vent": b = b.scaled(Vector3.ONE * minf(1.0, 0.4 + t.age * 4.0))
+		elif t.genre in ["noisette", "marron"]: b = b * Basis(Vector3.RIGHT, temps * 15.0 + t.tour)
+		elif t.genre == "lune": b = Basis(Vector3.UP, temps * 13.0 + t.tour)
+		elif t.genre in ["dague", "aiguille"]: b = b * Basis(Vector3.BACK, temps * 12.0 + t.tour)
+		elif t.genre in ["vent", "vague"]: b = b.scaled(Vector3.ONE * minf(1.0, 0.4 + t.age * 4.0))
 		mm.set_instance_transform(i, Transform3D(b, p))
-		mm.set_instance_color(i, Color(1, 1, 1, minf(1.0, t.reste * 0.6)) if t.genre == "vent" else Color.WHITE)
+		mm.set_instance_color(i, Color(1, 1, 1, minf(1.0, t.reste * 0.6)) if t.genre in ["vent", "vague"] else Color.WHITE)
 		if nl < 60:
-			var coul: Color = {"braise": Color("ff7a1f"), "epine": Color("ffdf9e"), "plume": Color("b79bff"), "lueur": Color("ffe25a"), "bulle": Color("3fe0b0"), "spore": Color("ff5a72"), "crachat": Color("ff9a6a"), "echarde": Color("ff6a1a"), "vent": Color("cfeaff")}[t.genre]
-			coul.a = 0.6 if t.genre in ["epine", "plume", "vent"] else 0.9
-			var e := {"lueur": 1.7, "bulle": 1.5, "braise": 1.0, "spore": 1.3}.get(t.genre, 0.8) as float
+			var coul: Color = {"braise": Color("ff7a1f"), "epine": Color("ffdf9e"), "plume": Color("b79bff"), "lueur": Color("ffe25a"), "bulle": Color("3fe0b0"), "spore": Color("ff5a72"), "crachat": Color("ff9a6a"), "echarde": Color("ff6a1a"), "vent": Color("cfeaff"),
+				"noisette": Color("ff9a3a"), "marron": Color("ff9a3a"), "eau": Color("3fc8ff"), "vague": Color("6fdcff"), "dague": Color("5a6ad8"), "aiguille": Color("ff8fc4"), "cocon": Color("ffd8ec"), "trait": Color("9dff5a"), "lune": Color("a8ffd8")}[t.genre]
+			coul.a = 0.6 if t.genre in ["epine", "plume", "vent", "eau", "aiguille", "dague"] else 0.9
+			var e := {"lueur": 1.7, "bulle": 1.5, "braise": 1.0, "spore": 1.3, "trait": 1.2, "lune": 1.5, "vague": 3.0, "cocon": 1.2}.get(t.genre, 0.8) as float
 			lu.set_instance_transform(nl, Transform3D(Basis().scaled(Vector3.ONE * e), p))
 			lu.set_instance_color(nl, coul)
 			nl += 1
@@ -297,9 +436,21 @@ func _montre_gouttes() -> void:
 	var lu := _lueurs.multimesh
 	var i := 0
 	var nl := _nl
+	var nc := 0
 	for g in c.gouttes:
 		if i >= 110: break
 		var p := Vector3(g.pos.x, g.h, g.pos.y)
+		if g.genre == "couronne":
+			if nc < 60:
+				var ec := 1.0 if g.age < 11.0 or fmod(g.age, 0.3) < 0.18 else 0.01
+				_couronnes.multimesh.set_instance_transform(nc, Transform3D(Basis(Vector3.UP, temps * 2.4 + g.pos.x).scaled(Vector3.ONE * ec), p + Vector3(0, 0.15 + 0.08 * sin(temps * 3.0 + g.pos.x), 0)))
+				_couronnes.multimesh.set_instance_color(nc, Color.WHITE)
+				nc += 1
+				if nl < 150:
+					lu.set_instance_transform(nl, Transform3D(Basis().scaled(Vector3.ONE * 1.3), p))
+					lu.set_instance_color(nl, Color(Donnees.ALLIE if g.camp == 0 else Donnees.ADVERSE, 0.5))
+					nl += 1
+			continue
 		var e := 1.0
 		if g.arbre >= 0:
 			var but := (c.boss.p3(2.6) if c.mode == "final" else c.arene.arbres[mini(g.arbre, c.arene.arbres.size() - 1)] + Vector3(0, 1.0 + c.stades[g.arbre] * 0.8, 0))
@@ -314,7 +465,7 @@ func _montre_gouttes() -> void:
 			lu.set_instance_color(nl, Color(1.0, 0.68, 0.16, 0.55))
 			nl += 1
 	for a in c.acteurs:
-		if a.gouttes == 0 or not a.vivant or a.voile < 0.3 and a.equipe == 1: continue
+		if a.gouttes == 0 or not a.vivant or a.voile < 0.3 and a.equipe != 0: continue
 		for k in a.gouttes:
 			if i >= 110: break
 			var an := TAU * k / a.gouttes + temps * 1.5
@@ -327,6 +478,14 @@ func _montre_gouttes() -> void:
 			lu.set_instance_transform(nl, Transform3D(Basis().scaled(Vector3.ONE * (2.0 + 0.22 * a.gouttes)), a.p3(1.0)))
 			lu.set_instance_color(nl, Color(1.0, 0.66, 0.14, 0.14 + 0.04 * a.gouttes))
 			nl += 1
+	if _couronnes:
+		for a in c.acteurs:
+			if nc >= 60 or not a.vivant or a.fixe or a.couronnes < 1 or a.voile < 0.3 or not (a.corps is Corps): continue
+			var e := 0.75 + 0.09 * a.couronnes
+			_couronnes.multimesh.set_instance_transform(nc, Transform3D(Basis(Vector3.UP, temps * 1.2).scaled(Vector3.ONE * e), a.p3(a.corps.hauteur + 0.12 + 0.05 * sin(temps * 3.0))))
+			_couronnes.multimesh.set_instance_color(nc, Color.WHITE)
+			nc += 1
+		_couronnes.multimesh.visible_instance_count = nc
 	mm.visible_instance_count = i
 	lu.visible_instance_count = nl
 
@@ -446,6 +605,12 @@ func impact(t: Combat.Tir, a: Acteur) -> void:
 		"plume": _particules("etincelle", p, Color("cdb8ff"), r, 1.3)
 		"lueur": _particules("etincelle", p, Color("fff08a"), r, 1.2)
 		"crachat": _particules("bouffee", p, Color("ff9fa8"), r, 0.6)
+		"noisette": _particules("etincelle", p, Color("ffb45a"), r, 1.1)
+		"eau": _particules("eau", p, Color("9fecff"), r, 0.55)
+		"dague": _particules("etincelle", p, Color("9fb0ff"), r, 0.9)
+		"aiguille", "cocon": _particules("bouffee", p, Color("fff0f8"), r, 0.55)
+		"trait": _particules("feuille", p, Color("b8ff7a"), r, 0.7)
+		"lune": _particules("etincelle", p, Color("d8ffe9"), r, 1.0)
 	if a: _particules("eclair", p, Color(1, 0.95, 0.8), Vector3.UP, 0.8)
 
 func fin_tir(t: Combat.Tir) -> void:
@@ -454,6 +619,11 @@ func fin_tir(t: Combat.Tir) -> void:
 func eclate(t: Combat.Tir) -> void:
 	var p := Vector3(t.but.x, 0.4, t.but.y)
 	var col := Color("6fe8b8") if t.genre == "bulle" else Color("ff9a3c")
+	if t.genre == "marron":
+		anneau(Vector3(p.x, 0.1, p.z), t.r, col, 0.3)
+		_particules("etincelle", p, Color("ffb84a"), Vector3.UP, 1.6)
+		_particules("bouffee", p, Color("f3d9b0"), Vector3.UP, 1.1)
+		return
 	anneau(Vector3(p.x, 0.1, p.z), t.r, col, 0.35)
 	_particules("bulle" if t.genre == "bulle" else "bois", p, Color("b8ffe6") if t.genre == "bulle" else Color("c98a4a"), Vector3.UP, 1.4)
 	_particules("eau", p, col, Vector3.UP, 1.0)
@@ -520,6 +690,113 @@ func racines(p: Vector2) -> void:
 	_particules("terre", q, Color("6b4a35"), Vector3.UP, 2.0)
 	_particules("bois", q, Color("ff9a4a"), Vector3.UP, 2.0)
 
+## Éclair en zigzag le long des points, visible un instant.
+func foudre(points: PackedVector3Array, ep := 1.0) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var oeil := cam.global_position
+	var n := 0
+	for i in points.size() - 1:
+		var a := points[i]
+		var b := points[i + 1]
+		var m := maxi(4, int(a.distance_to(b) / 0.7))
+		var l := PackedVector3Array()
+		for k in m + 1:
+			var j := 0.0 if k == 0 or k == m else 0.32 * ep
+			l.append(a.lerp(b, float(k) / m) + Vector3(randf_range(-j, j), randf_range(-j, j) * 0.6, randf_range(-j, j)))
+		for couche in 2:
+			var w := (0.34 if couche == 0 else 0.1) * ep
+			var col := Color(0.35, 0.5, 1.0, 0.5) if couche == 0 else Color(1, 1, 1, 1)
+			for k in m:
+				var d := (l[k + 1] - l[k]).normalized()
+				var s := d.cross((oeil - l[k]).normalized()).normalized() * w * 0.5
+				for v: Vector3 in [l[k] - s, l[k] + s, l[k + 1] + s, l[k] - s, l[k + 1] + s, l[k + 1] - s]:
+					st.set_color(col)
+					st.add_vertex(v)
+				n += 1
+		_particules("etincelle", b, Color("a8c0ff"), Vector3.UP, 1.2)
+	if n == 0: return
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var t := _mat_vent()
+	t.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mi.material_override = t
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	_sols.append({"m": mi, "t": 0.0, "d": 0.2, "g": "eclair"})
+
+## Souffle de feu : un jet qui suit la gueule du héros.
+func souffle(a: Acteur, dir: Vector2, portee: float, ouv: float, delai: float, dur: float) -> void:
+	var q := CPUParticles3D.new()
+	q.amount = 34
+	q.lifetime = 0.42
+	q.one_shot = false
+	q.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	q.emission_sphere_radius = 0.12
+	q.direction = Vector3(dir.x, 0.03, dir.y)
+	q.spread = rad_to_deg(ouv) * 0.85
+	q.flatness = 0.75
+	q.gravity = Vector3(0, 1.4, 0)
+	q.initial_velocity_min = portee / 0.42 * 0.8
+	q.initial_velocity_max = portee / 0.42 * 1.1
+	q.damping_min = 2.0
+	q.damping_max = 5.0
+	q.angle_min = -180.0
+	q.angle_max = 180.0
+	var cu := Curve.new()
+	cu.add_point(Vector2(0, 0.25)); cu.add_point(Vector2(0.55, 1.0)); cu.add_point(Vector2(1, 0.35))
+	q.scale_amount_curve = cu
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.25, 0.6, 1.0])
+	g.colors = PackedColorArray([Color(1.0, 0.97, 0.7, 1), Color(1.0, 0.72, 0.18, 0.95), Color(0.98, 0.34, 0.08, 0.8), Color(0.45, 0.12, 0.08, 0.0)])
+	q.color_ramp = g
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = tex("bouffee")
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	q.mesh = _quad(1.25)
+	q.mesh.surface_set_material(0, m)
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.emitting = false
+	add_child(q)
+	_sols.append({"m": q, "t": -delai, "d": dur + 0.5, "g": "souffle", "a": a, "stop": dur})
+
+func fumee(p: Vector3, col: Color) -> void:
+	_particules("bouffee", p, col, Vector3.UP, 1.8)
+	_particules("feuille", p, col.lightened(0.15), Vector3.UP, 1.1)
+
+var _touffe: Mesh
+## Racines qui percent le sol puis se retirent.
+func racine(p: Vector2, r: float) -> void:
+	if _touffe == null:
+		var st := SurfaceTool.new()
+		for i in 6:
+			var an := i * TAU / 6 + 0.4 * (i % 2)
+			var l := 1.5 if i % 2 else 2.1
+			var b := Basis(Vector3(cos(an), 0, sin(an)), 0.35 + 0.18 * (i % 3)) * Basis(Vector3.RIGHT, -PI / 2)
+			st.append_from(_fuseau(0.17, l), 0, Transform3D(b, Vector3(sin(an), 0, -cos(an)) * 0.34 * (0.4 + i % 2) + Vector3(0, 0.3, 0)))
+		_touffe = st.commit()
+	var m := MeshInstance3D.new()
+	m.mesh = _touffe
+	var t := StandardMaterial3D.new()
+	t.albedo_color = Color("8a6238")
+	t.rim_enabled = true
+	t.rim = 0.8
+	t.emission_enabled = true
+	t.emission = Color("7fe04a")
+	t.emission_energy_multiplier = 0.28
+	m.material_override = t
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	m.position = Vector3(p.x, 0, p.y)
+	m.rotation.y = randf() * TAU
+	m.scale = Vector3.ONE * 0.01
+	_sols.append({"m": m, "t": 0.0, "d": 1.5, "g": "racine", "r": r})
+	_particules("terre", m.position, Color("6b4a35"), Vector3.UP, 0.9)
+
 func ko(a: Acteur) -> void:
 	var p := a.p3(0.8)
 	var col := Donnees.couleur(a.id)
@@ -575,19 +852,19 @@ func zone(z: Combat.Zone) -> void:
 	var n := Node3D.new()
 	add_child(n)
 	n.position = Vector3(z.pos.x, 0, z.pos.y)
-	var m := _forme(5 if z.genre == "feu" else 2, {"feu": Color("ff6a1a"), "spores": Donnees.ADVERSE if z.equipe == 1 else Color("c9a0ff"), "halo": Color("fff08a")}[z.genre])
+	var m := _forme(5 if z.genre == "feu" else 2, {"feu": Color("ff6a1a"), "eclipse": Color("7c86ff"), "spores": Donnees.ADVERSE if z.equipe == 1 else Color("c9a0ff"), "halo": Color("fff08a")}[z.genre])
 	remove_child(m)
 	n.add_child(m)
 	m.position.y = 0.08
 	_taille(m, Vector2(z.r, z.r))
 	var x := {"n": n, "m": m, "g": z.genre, "z": z, "p": []}
-	if z.genre == "halo":
+	if z.genre in ["halo", "eclipse"]:
 		var d := MeshInstance3D.new()
 		d.mesh = _boule(1.0)
 		d.mesh.radial_segments = 32
 		d.mesh.rings = 16
-		d.material_override = _mat_bulle(Color("ffe98a"))
-		(d.material_override as ShaderMaterial).set_shader_parameter("force", 0.5)
+		d.material_override = _mat_bulle(Color("ffe98a") if z.genre == "halo" else Color("6a70ff"))
+		(d.material_override as ShaderMaterial).set_shader_parameter("force", 0.5 if z.genre == "halo" else 0.95)
 		d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(d)
 		x["d"] = d
@@ -650,6 +927,15 @@ func _anime(dt: float) -> void:
 		match s.g:
 			"onde", "menace": _par(s.m, "a", k)
 			"fondu": _par(s.m, "teinte", Color(0.92, 1.0, 0.7, 1.0 - k))
+			"eclair": (s.m.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, (1.0 - k) * (1.0 if fmod(s.t, 0.07) < 0.045 else 0.45))
+			"souffle":
+				if is_instance_valid(s.a) and s.a.vivant:
+					s.m.position = s.a.corps.bouche() if s.a.corps is Corps else s.a.p3(0.8)
+					s.m.emitting = s.t >= 0.0 and s.t < s.stop
+				else: s.m.emitting = false
+			"racine":
+				var e: float = minf(1.0, s.t / 0.12) * (1.0 + 0.25 * exp(-9.0 * s.t) * sin(30.0 * s.t)) * clampf((s.d - s.t) / 0.3, 0.0, 1.0)
+				s.m.scale = Vector3(s.r, s.r * maxf(0.01, e), s.r)
 			"griffe":
 				var q: Color = s.c
 				q.a = 1.0 - k * k
@@ -685,16 +971,21 @@ func _anime(dt: float) -> void:
 func montre_visee(a: Acteur, dir: Vector2, dist: float, sup: bool) -> void:
 	var s := a.s
 	var col := Donnees.SEVE if sup else Color(1, 1, 1)
-	var g: String = {"ruee": "ligne", "boule": "ligne", "grondement": "disque", "bond": "cible", "tunnel": "disque", "bourrasque": "ligne", "halo": "disque", "rejeton": "cible"}[s.super] if sup else {"eventail": "cone", "onde": "cone", "balayage": "cone", "rafale": "ligne", "plume": "ligne", "rayon": "ligne", "cloche": "cible", "nuage": "cible"}[s.genre]
+	var g: String = {"ruee": "ligne", "boule": "ligne", "grondement": "disque", "bond": "cible", "tunnel": "disque", "bourrasque": "ligne", "halo": "disque", "rejeton": "cible",
+		"averse": "cible", "deferlante": "ligne", "ombre": "disque", "cocon": "ligne", "racines": "ligne", "foudre": "cible", "meteore": "cible", "eclipse": "cible"}[s.super] if sup else {"eventail": "cone", "onde": "cone", "balayage": "cone", "rafale": "ligne", "plume": "ligne", "rayon": "ligne", "cloche": "cible", "nuage": "cible",
+		"ricochet": "ligne", "jet": "ligne", "dagues": "cone", "aiguille": "ligne", "traits": "cone", "arc": "cone", "souffle": "cone", "lunes": "cone"}[s.genre]
+	var porte: bool = not sup and c.regles != null and not c.regles.peut_tirer(a)
+	if porte: g = "ligne"
 	var portee: float = s.super_portee if sup else s.portee
+	if porte: portee = maxf(2.5, dist)
 	visee.visible = g in ["ligne", "cone"]
 	visee2.visible = g in ["cible", "disque"]
 	var p := a.pos
 	if g == "ligne":
-		var l := {"ruee": 0.8, "boule": 0.7, "bourrasque": 1.5}.get(s.super, 0.4) as float if sup else 0.28
+		var l := {"ruee": 0.8, "boule": 0.7, "bourrasque": 1.5, "deferlante": 1.6, "racines": 0.95, "cocon": 0.45}.get(s.super, 0.4) as float if sup else 0.28
 		var L := portee
 		var x := 0.4
-		while x < portee and not (sup and s.super == "boule"):
+		while x < portee and not (sup and s.super in ["boule", "racines"]):
 			if c.arene.mur(p + dir * x) < 0.05 and c.arene.mur(p) > 0.1:
 				L = x
 				break
@@ -705,13 +996,13 @@ func montre_visee(a: Acteur, dir: Vector2, dist: float, sup: bool) -> void:
 		visee.position = Vector3(p.x + dir.x * L / 2, 0.09, p.y + dir.y * L / 2)
 	elif g == "cone":
 		_par(visee, "forme", 1)
-		_par(visee, "a", {"eventail": s.ouverture * 0.55, "onde": s.ouverture, "balayage": s.ouverture / 2}[s.genre])
+		_par(visee, "a", {"eventail": s.ouverture * 0.55, "onde": s.ouverture, "balayage": s.ouverture / 2, "dagues": s.ouverture * 0.6, "traits": s.ouverture * 0.6, "arc": s.ouverture, "souffle": s.ouverture, "lunes": s.ouverture * 0.7}[s.genre])
 		_taille(visee, Vector2(portee, portee))
 		visee.position = Vector3(p.x, 0.09, p.y)
 	elif g == "cible":
-		var r: float = ({"bond": 3.1, "rejeton": 0.9}[s.super] if sup else s.r)
+		var r: float = ({"bond": 3.1, "rejeton": 0.9, "averse": 3.4, "foudre": 2.7, "meteore": 3.0, "eclipse": 3.9}[s.super] if sup else s.r)
 		var q := p + dir * clampf(dist, 1.2, portee)
-		if sup: q = c.libre(q)
+		if sup and s.super in ["bond", "rejeton", "foudre", "meteore"]: q = c.libre(q)
 		_taille(visee2, Vector2(r, r))
 		visee2.position = Vector3(q.x, 0.09, q.y)
 	else:
