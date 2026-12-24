@@ -40,6 +40,7 @@ func demarrer(r: Dictionary) -> void:
 		lecon = Lecon.new()
 		add_child(lecon)
 		lecon.commence(self)
+	elif Donnees.MODES.has(r.mode): _affiche()
 	c.fx.cible_cam = c.arbre2(1) if c.arene.arbres.size() > 1 else c.arbre2(0) + Vector2(6, 0)
 	c.fx.suit(0.0)
 
@@ -51,7 +52,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	match _etape:
 		"presente":
-			var d := 3.6 if regle.mode != "entrainement" else 1.6
+			var d := 3.6 + _long if regle.mode != "entrainement" else 1.6
 			var k := clampf(_t / d, 0.0, 1.0)
 			k = k * k * (3 - 2 * k)
 			var a: Vector2 = Vector2.ZERO if c.mode == "brume" else c.arbre2(1) if c.arene.arbres.size() > 1 else c.arbre2(0) + Vector2(7, -2)
@@ -114,6 +115,46 @@ func _go() -> void:
 		hud.compte = Donnees.MODES[regle.mode].debut if Donnees.MODES.has(regle.mode) else "À boire !"
 		hud.compte_t = 0.0
 		Son.jouer("partez")
+
+## Nom du mode et règle du jeu pendant le survol. La règle reste plus longtemps les premières fois.
+var _carte: Dessin
+var _long := 0.0
+func _affiche() -> void:
+	var m: Dictionary = Donnees.MODES[regle.mode]
+	var neuf: bool = Sauve.p.vus.count(regle.mode) < 2 and not regle.has("chapitre")
+	if neuf:
+		Sauve.p.vus.append(regle.mode)
+		_long = 2.2
+	_carte = Dessin.new()
+	_carte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_carte.anime = true
+	var x := {"sort": -1.0}
+	_carte.f = func(d: Control):
+		var t: float = d.get("t")
+		if _etape != "presente" and x.sort < 0.0: x.sort = t
+		var a := clampf(t / 0.3, 0.0, 1.0) * (1.0 if x.sort < 0.0 else clampf(1.0 - (t - x.sort) / 0.25, 0.0, 1.0))
+		if a <= 0.0:
+			if x.sort >= 0.0: d.queue_free()
+			return
+		d.modulate.a = a
+		var s := d.size
+		var y := s.y * (0.36 if neuf else 0.42) + 30.0 * (1.0 - a)
+		for k in 2: d.draw_texture_rect(FX.tex("doux"), Rect2(s.x / 2 - 900, y - 300, 1800, 700), false, Color(0.02, 0.1, 0.09, 0.62))
+		Style.image(d, m.icone, Vector2(s.x / 2, y - 76), 128.0 * (1.0 + 0.25 * exp(-6.0 * t) * cos(14.0 * t)))
+		Style.ecrit(d, Vector2(s.x / 2, y + 50), m.nom, 66, Style.CREME, 18, null, 1)
+		Style.ecrit(d, Vector2(s.x / 2, y + 88), Donnees.ARENES[regle.arene].nom, 27, Style.OR, 7, Style.gras(), 1)
+		if neuf:
+			var l := _coupe(m.txt, 30, 900.0)
+			for i in l.size(): Style.ecrit(d, Vector2(s.x / 2, y + 146 + i * 38), l[i], 30, Color.WHITE, 8, Style.gras(), 1)
+	couche.add_child(_carte)
+
+static func _coupe(t: String, taille: int, l: float) -> Array:
+	var r: Array = [""]
+	for m in t.split(" "):
+		var q: String = m if r[-1] == "" else r[-1] + " " + m
+		if Style.largeur(q, taille, Style.gras()) > l: r.append(m)
+		else: r[-1] = q
+	return r
 
 var _saluts: Array = []
 ## Après le coup de sifflet, chacun dit son mot.

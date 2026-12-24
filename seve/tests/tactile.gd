@@ -77,7 +77,7 @@ func _ready() -> void:
 	Engine.time_scale = 2.0
 	m = load("res://main.tscn").instantiate()
 	add_child(m)
-	v("premier lancement : leçon", await attends(func(): return m.partie != null and m.partie.c != null and m.partie._etape == "jeu"))
+	v("premier lancement : leçon", await attends(func(): return m.partie != null and m.partie.c != null and m.partie._etape == "jeu", 60))
 	var h := m.partie.hud
 	var c := m.partie.c
 	var j := c.joueur

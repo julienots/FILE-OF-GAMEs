@@ -83,6 +83,8 @@ func _assainir() -> void:
 		p[k] = l
 	p.roue = p.roue.filter(func(x): return p.emotes.has(x)).slice(0, Saison.BULLES)
 	if p.roue.is_empty(): p.roue = Saison.EMOTES_BASE.duplicate()
+	p.vus = p.vus.filter(func(x): return typeof(x) == TYPE_STRING)
+	p.modes_jour = p.modes_jour.filter(func(x): return typeof(x) == TYPE_STRING)
 	p.titres = p.titres.filter(func(x): return typeof(x) == TYPE_STRING and Saison.TITRES.has(x))
 	if not p.titres.has(p.titre): p.titre = ""
 	for k: String in ["pris", "pris_or", "boutique_pris"]:
