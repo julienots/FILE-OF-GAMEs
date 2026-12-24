@@ -11,6 +11,7 @@ const CHANCES := [
 	{"legendaire": 1.0, "epique": 4.0, "rare": 9.0, "habillage": 18.0, "emote": 14.0},
 	{"legendaire": 3.0, "epique": 10.0, "rare": 14.0, "habillage": 26.0, "emote": 12.0}]
 const AMBRE_TIRAGE := [[3, 8], [6, 14], [12, 25]]
+const VERS_COSSE := 6 ## une victoire vaut 2, une partie 1
 const GARANTIE := 100 ## points de cosse avant un légendaire assuré
 
 const EMOTES := {

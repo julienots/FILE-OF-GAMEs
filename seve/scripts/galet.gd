@@ -14,7 +14,9 @@ var pastille := 0 ## petit rond rouge
 var actif := true
 var son := "ui_clic"
 var align := 1 ## 0 gauche, 1 centre
+var marge := 22.0
 var prix := -1
+var monnaie := "graine"
 var _bas := false
 var _depart := Vector2.ZERO
 var _k := 0.0
@@ -79,7 +81,7 @@ func _draw() -> void:
 	var lt := Style.largeur(texte, taille_txt) if texte != "" else 0.0
 	var ec := 12.0 if texte != "" and icone != "" else 0.0
 	var li := taille_ico if icone != "" else 0.0
-	var x := m.x - (lt + ec + li) / 2 if align == 1 else 22.0
+	var x := m.x - (lt + ec + li) / 2 if align == 1 else marge
 	if icone != "": Style.image(self, icone, Vector2(x + li / 2, m.y), taille_ico, Color.WHITE if actif else Color(1, 1, 1, 0.6))
 	if texte != "":
 		var y := m.y + taille_txt * 0.35
@@ -89,7 +91,7 @@ func _draw() -> void:
 	if prix >= 0:
 		var t := str(prix)
 		var l := Style.largeur(t, 24)
-		Style.image(self, "graine", Vector2(size.x / 2 - l / 2 - 6, size.y / 2 + 12), 28)
+		Style.image(self, monnaie, Vector2(size.x / 2 - l / 2 - 6, size.y / 2 + 12), 28)
 		Style.ecrit(self, Vector2(size.x / 2 - l / 2 + 14, size.y / 2 + 21), t, 24)
 	if pastille > 0:
 		draw_circle(Vector2(size.x - 8, 8), 15, Style.ENCRE)

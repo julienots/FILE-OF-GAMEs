@@ -30,9 +30,10 @@ func _retaille() -> void:
 func va(nom: String, empile := true) -> void:
 	if empile and not ecran in ["", nom, "dialogue", "resultats"]: pile.append(ecran)
 	ecran = nom
-	if nom in ["accueil", "resultats"]: pile.clear()
+	if nom in ["accueil", "resultats", "salon"]: pile.clear()
 	elif nom == "aventure": pile.assign(["accueil"])
 	_bloque = false
+	if vitrine and nom != "accueil": vitrine.compagnie([])
 	for e in get_children():
 		e.hide()
 		e.queue_free()
@@ -68,7 +69,7 @@ func _entre(n: Control, d: float) -> void:
 func retour() -> bool:
 	if _bloque: return true
 	if ecran == "accueil" or ecran == "": return false
-	if ecran in ["dialogue", "resultats"]: return true
+	if ecran in ["dialogue", "resultats", "salon"]: return true
 	Son.jouer("ui_retour")
 	var p: String = pile.pop_back() if pile.size() else "accueil"
 	va(p, false)
@@ -97,15 +98,21 @@ func _entete(t: String) -> void:
 	_bourse()
 
 func _bourse() -> void:
-	var p := Cadre.neuf(Rect2(W - MD - 190, 20, 190, 58), Color("1d4a43"))
-	p.rayon = 28
-	p.epais = 5
-	add_child(p)
-	var d := Dessin.new()
-	d.f = func(x: Control):
-		Style.image(x, "graine", Vector2(34, 26), 40)
-		Style.ecrit(x, Vector2(64, 37), str(Sauve.p.graines), 30, Style.CREME, 7)
-	p.add_child(d)
+	var dec := 164.0 if ecran == "accueil" else 0.0
+	var l := [["ambre", "ambre", 138.0], ["graine", "graines", 158.0]]
+	var x := W - MD - dec
+	for o: Array in l:
+		x -= o[2]
+		var p := Cadre.neuf(Rect2(x, 20, o[2] - 8, 58), Color("1d4a43"))
+		p.rayon = 28
+		p.epais = 5
+		add_child(p)
+		var d := Dessin.new()
+		d.f = func(c: Control):
+			Style.image(c, o[0], Vector2(32, 26), 40)
+			var t := str(Sauve.p[o[1]]) if Sauve.p[o[1]] < 100000 else "%dk" % (Sauve.p[o[1]] / 1000)
+			Style.ecrit(c, Vector2(58, 37), t, 28, Style.CREME, 7)
+		p.add_child(d)
 
 func fond(a := 0.55) -> void:
 	var f := ColorRect.new()
@@ -123,118 +130,9 @@ static func portrait(id: String, h := 0) -> Texture2D:
 
 # ------------------------------------------------------------ accueil
 
-func _accueil() -> void:
-	var id: String = Sauve.p.choix
-	vitrine.cote_but = 0.0
-	vitrine.zoom_but = 1.0
-	vitrine.montre(id, Sauve.porte(id))
-	Sauve.verifier_jour()
-	# voile bas pour asseoir les boutons
-	dessin(func(d: Control):
-		d.draw_texture_rect(FX.tex("doux"), Rect2(-W * 0.35, H * 0.55, W * 0.95, H * 0.9), false, Color(0.02, 0.1, 0.1, 0.5))
-		d.draw_texture_rect(FX.tex("doux"), Rect2(W * 0.5, H * 0.5, W * 0.95, H), false, Color(0.02, 0.1, 0.1, 0.5))
-		var x := W / 2
-		var n: String = Donnees.HEROS[id].nom
-		Style.ecrit(d, Vector2(x, H - 92), n, 54, Color.WHITE, 14, null, 1)
-		var s := "%d" % Sauve.petales(id)
-		var l := Style.largeur(s, 28)
-		Style.image(d, "petale", Vector2(x - l / 2 - 80, H - 58), 34)
-		Style.ecrit(d, Vector2(x - l / 2 - 56, H - 48), s, 28, Color("ffb3c8"), 7)
-		Style.ecrit(d, Vector2(x + l / 2 - 26, H - 48), "Niveau %d" % Sauve.niveau(id), 26, Style.CREME, 7))
-	# chemin des saisons
-	var prets := Sauve.paliers_prets()
-	var ch := b("", "", Color("2a6f66"), Rect2(MG, 18, 380, 76), func(): va("chemin"))
-	ch.pastille = prets
-	var suiv: int = Donnees.CHEMIN[mini(Sauve.p.chemin, Donnees.CHEMIN.size() - 1)][0]
-	var av: int = Donnees.CHEMIN[Sauve.p.chemin - 1][0] if Sauve.p.chemin > 0 else 0
-	var d2 := Dessin.new()
-	d2.mouse_filter = MOUSE_FILTER_IGNORE
-	d2.f = func(d: Control):
-		Style.image(d, "petale", Vector2(42, 34), 52)
-		var tot := Sauve.total()
-		Style.ecrit(d, Vector2(78, 33), "%d" % tot, 28, Color.WHITE, 7)
-		var tx := "Récompense à prendre" if prets > 0 else ("Prochain palier : %d" % suiv if Sauve.p.chemin < Donnees.CHEMIN.size() else "Chemin terminé")
-		Style.ecrit(d, Vector2(356, 31), tx, 17, Style.CREME if prets == 0 else Style.OR, 4, Style.gras(), 2)
-		Style.barre(d, Rect2(80, 43, 276, 14), clampf(float(Sauve.p.record_petales - av) / maxf(1.0, suiv - av), 0, 1), Color("ff86a8"))
-	ch.add_child(d2)
-	_bourse()
-	var rg := b("", "reglages", Color("2c7f77"), Rect2(W - MD - 282, 18, 78, 64), func(): va("reglages"))
-	rg.taille_ico = 42
-	# colonne gauche
-	var y := H - 366.0
-	var hh := 82.0
-	b("Héros", "heros", Color("ff8f3d"), Rect2(MG, y, 268, hh), func(): choisi = Sauve.p.choix; va("heros"), 32)
-	var av2 := b("Aventure", "livre", Color("8a6bf0"), Rect2(MG, y + 92, 268, hh), func(): va("aventure"), 32)
-	av2.sous = "Terminée" if Sauve.p.chapitre >= Donnees.CHAPITRES.size() else "Chapitre %d" % (Sauve.p.chapitre + 1)
-	var q := b("Quêtes", "quetes", Color("2f9bd8"), Rect2(MG, y + 184, 268, hh), func(): va("quetes"), 32)
-	q.pastille = Sauve.quetes_pretes()
-	# jouer
-	var m: String = Sauve.p.mode
-	var ar := _arene_du_moment()
-	var nuit := m == "nuit"
-	var md := b("Nuit blanche" if nuit else "Floraison", "lune" if nuit else "arbre", Color("4a56c9") if nuit else Color("3a9f5a"), Rect2(W - MD - 420, H - 272, 420, 92), func(): va("modes"), 32)
-	md.sous = ("Record : vague %d" % Sauve.p.nuit_record if Sauve.p.nuit_record > 0 else "À trois contre la nuit") if nuit else Donnees.ARENES[ar].nom
-	md.taille_ico = 62
-	var j := b("JOUER", "", Style.OR, Rect2(W - MD - 420, H - 168, 420, 134), jouer, 64)
-	j.pulse = true
-	j.rayon = 48
-	if Sauve.p.serie >= 2:
-		dessin(func(d: Control): Style.ecrit(d, Vector2(W - MD - 210, H - 288), "%d victoires de suite" % Sauve.p.serie, 24, Style.OR, 7, Style.gras(), 1))
-
-func _arene_du_moment() -> String:
-	return Donnees.ROTATION[int(Sauve.p.parties) % Donnees.ROTATION.size()]
-
-func _modes() -> void:
-	fond(0.6)
-	_entete("Choisis ta partie")
-	var l := minf(560.0, (W - 160) / 2)
-	var y := H / 2 - 210
-	var infos := [["floraison", "Floraison", "arbre", Color("3a9f5a"), "3 contre 3", "Ramasse la sève au centre, verse-la au pied de ton arbre. Premier arbre en fleur : gagné.", Donnees.ARENES[_arene_du_moment()].nom],
-		["nuit", "Nuit blanche", "lune", Color("4a56c9"), "3 contre la nuit", "Les Secs veulent boire le vieux chêne. Tiens le plus de vagues possible.", "Record : vague %d" % Sauve.p.nuit_record]]
-	for i in 2:
-		var o: Array = infos[i]
-		var g := b("", "", o[3], Rect2(W / 2 + (i * 2 - 1) * (l / 2 + 18) - l / 2, y, l, 430), func():
-			Sauve.p.mode = o[0]
-			Sauve.sauver()
-			va("accueil"))
-		g.rayon = 46
-		var d := Dessin.new()
-		d.mouse_filter = MOUSE_FILTER_IGNORE
-		d.f = func(x: Control):
-			Style.image(x, o[2], Vector2(l / 2, 96), 130)
-			Style.ecrit(x, Vector2(l / 2, 212), o[1], 48, Color.WHITE, 12, null, 1)
-			Style.ecrit(x, Vector2(l / 2, 246), o[4], 24, Color(1, 1, 1, 0.9), 6, Style.gras(), 1)
-			Style.ecrit(x, Vector2(l / 2, 392), o[6], 24, Style.OR, 7, Style.gras(), 1)
-			if Sauve.p.mode == o[0]: Style.image(x, "coche", Vector2(l - 48, 46), 60)
-		g.add_child(d)
-		var t := Style.etiquette(o[5], 24, Color.WHITE, Style.gras(), HORIZONTAL_ALIGNMENT_CENTER, 6)
-		t.position = Vector2(40, 262)
-		t.size = Vector2(l - 80, 100)
-		g.add_child(t)
-
-func jouer() -> void:
-	if _bloque: return
-	Son.jouer("ui_deblocage")
-	var id: String = Sauve.p.choix
-	lance.emit(regle_rapide(id, Sauve.p.mode, _arene_du_moment()))
-
-static func regle_rapide(id: String, mode: String, arene: String) -> Dictionary:
-	var pet := Sauve.petales(id)
-	var dif := clampf(0.1 + pet / 230.0, 0.1, 0.92)
-	if Sauve.p.parties < 2: dif = 0.05
-	var niv := Sauve.niveau(id)
-	var noms := Donnees.NOMS_BOTS.duplicate()
-	noms.shuffle()
-	var tous := Donnees.ORDRE.duplicate()
-	tous.shuffle()
-	var autres := tous.filter(func(x): return x != id)
-	var a := [{"id": id, "habillage": Sauve.porte(id), "niveau": niv, "nom": Sauve.p.nom, "humain": true}]
-	for i in 2: a.append({"id": autres[i], "habillage": randi() % 3 if randf() < 0.4 else 0, "niveau": niv, "nom": noms.pop_back(), "adresse": clampf(dif + 0.15, 0.2, 0.85)})
-	if mode == "nuit": return {"mode": "nuit", "arene": "chene", "equipes": [a], "difficulte": 0.35, "rapide": true}
-	tous.shuffle()
-	var e := []
-	for i in 3: e.append({"id": tous[i], "habillage": randi() % 3 if randf() < 0.4 else 0, "niveau": clampi(niv + randi_range(-1, 1), 1, 9), "nom": noms.pop_back(), "adresse": clampf(dif + randf_range(-0.12, 0.12), 0.0, 1.0)})
-	return {"mode": "floraison", "arene": arene, "equipes": [a, e], "difficulte": dif, "rapide": true}
+func _accueil() -> void: pass
+func _arene_du_moment() -> String: return Rencontre.arene_du_moment(Sauve.p.mode)
+static func regle_rapide(id: String, mode: String, arene: String) -> Dictionary: return Rencontre.regle(id, mode, arene)
 
 # ------------------------------------------------------------ héros
 
@@ -263,6 +161,10 @@ func _fiche() -> void:
 	var f := 1.0 + 0.05 * (niv - 1)
 	d.f = func(c: Control):
 		Style.ecrit(c, Vector2(34, 46), s.titre, 27, Color(s.couleur).lightened(0.35), 7)
+		var ra: Dictionary = Donnees.RARETES[s.rarete]
+		var lt := Style.largeur(ra.nom, 19, Style.gras()) + 28
+		Style.barre(c, Rect2(52 + Style.largeur(s.titre, 27), 22, lt, 28), 1.0, Color(ra.couleur), Color(0, 0, 0, 0.25), 3)
+		Style.ecrit(c, Vector2(52 + Style.largeur(s.titre, 27) + lt / 2, 43), ra.nom, 19, Color.WHITE, 5, Style.gras(), 1)
 		var r: String = s.role
 		var lr := Style.largeur(r, 21, Style.gras()) + 34
 		Style.barre(c, Rect2(l - lr - 28, 20, lr, 32), 1.0, Color(s.couleur), Color(0, 0, 0, 0.25), 3)
@@ -270,7 +172,7 @@ func _fiche() -> void:
 		var y := 176.0
 		var pr := float(s.degats) * int(s.n)
 		for i in 3:
-			var q: Array = [["coeur", "Vie", int(s.pv * f), s.pv / 6300.0, Color("6fe04a")], ["cible", "Coup", int(pr * f) if s.genre != "nuage" else "%d ×6" % int(pr * f), pr / 2300.0, Color("ff7a5a")], ["vitesse", "Course", "%.1f" % s.vitesse, (s.vitesse - 3.4) / 1.3, Color("6fc4ff")]][i]
+			var q: Array = [["coeur", "Vie", int(s.pv * f), s.pv / 6300.0, Color("6fe04a")], ["cible", "Coup", int(pr * f) if s.genre != "nuage" else "%d x6" % int(pr * f), pr / 2300.0, Color("ff7a5a")], ["vitesse", "Course", "%.1f" % s.vitesse, (s.vitesse - 3.4) / 1.3, Color("6fc4ff")]][i]
 			var xx := 34 + i * (l - 60) / 3
 			Style.image(c, q[0], Vector2(xx + 18, y), 36)
 			Style.ecrit(c, Vector2(xx + 44, y - 2), str(q[2]), 26, Color.WHITE, 6)
@@ -309,10 +211,19 @@ func _fiche() -> void:
 	# action
 	var r := Rect2(l - 292, y2, 264, 104)
 	if not a:
-		var g := Galet.neuf("Pas encore là", "cadenas", Color("5d7672"), r, Callable(), 26)
-		g.sous = "Chemin ou Aventure"
-		g.actif = false
+		var pr: int = Donnees.RARETES[s.rarete].prix
+		var g := Galet.neuf("", "", Color("f08a1f") if Sauve.p.ambre >= pr else Color("6f7a70"), r, func():
+			if Sauve.paie("ambre", pr):
+				var recu := Sauve.donne("heros", id)
+				Sauve.sauver()
+				_offre([[0] + recu], func(): va("fiche", false))
+			else:
+				Son.jouer("ui_refus")
+				_mot_bas("Il te manque %d d'ambre. Les cosses et le chemin en donnent aussi." % (pr - Sauve.p.ambre)))
+		g.prix = pr
+		g.monnaie = "ambre"
 		p.add_child(g)
+		_titre_sur(g, "Accueillir", r.size)
 	elif not Sauve.p.habillages[id].has(habit):
 		var pr: int = Donnees.PRIX_HABILLAGE[habit]
 		var g := Galet.neuf("", "", Style.LILAS if Sauve.p.graines >= pr else Color("6b6f86"), r, func():
@@ -341,24 +252,38 @@ func _fiche() -> void:
 		p.add_child(g)
 	# bande des portraits
 	var n := Donnees.ORDRE.size()
-	var lp := minf(118.0, (W - MG - MD - 250) / n - 10)
+	var lp := 112.0
+	var sc := ScrollContainer.new()
+	sc.position = Vector2(MG - 6, H - 146)
+	sc.size = Vector2(W - MG - MD - 244, 146)
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	sc.scroll_deadzone = 14
+	add_child(sc)
+	var bande := Control.new()
+	bande.custom_minimum_size = Vector2(n * (lp + 8) + 16, 146)
+	bande.mouse_filter = MOUSE_FILTER_PASS
+	sc.add_child(bande)
 	for i in n:
 		var o: String = Donnees.ORDRE[i]
-		var g := b("", "", Color(Donnees.HEROS[o].couleur) if o == id else Color("2a6058"), Rect2(MG + i * (lp + 10), H - 138, lp, 112), func():
+		var ra := Color(Donnees.RARETES[Donnees.HEROS[o].rarete].couleur)
+		var g := Galet.neuf("", "", ra if o == id else ra.darkened(0.5).lerp(Color("2a6058"), 0.4), Rect2(8 + i * (lp + 8), 10, lp, 112), func():
 			choisi = o
 			habit = Sauve.porte(o)
 			if Sauve.possede(o): Son.jouer(o + "_voix_choix")
 			va("fiche", false))
+		bande.add_child(g)
 		var t := portrait(o, Sauve.porte(o))
 		var e := Dessin.new()
 		e.mouse_filter = MOUSE_FILTER_IGNORE
 		e.f = func(c: Control):
 			if t: c.draw_texture_rect(t, Rect2(lp / 2 - 46, 2, 92, 92), false, Color.WHITE if Sauve.possede(o) else Color(0.12, 0.2, 0.2))
-			else: Style.ecrit(c, Vector2(lp / 2, 60), o, 18, Color.WHITE, 4, null, 1)
+			else: Style.ecrit(c, Vector2(lp / 2, 60), Donnees.nom(o), 18, Color.WHITE, 4, null, 1)
 			if not Sauve.possede(o): Style.image(c, "cadenas", Vector2(lp / 2, 52), 44)
 			else: Style.ecrit(c, Vector2(lp - 8, 98), str(Sauve.niveau(o)), 22, Style.CREME, 6, null, 2)
 			if o == Sauve.p.choix: Style.image(c, "coche", Vector2(16, 18), 30)
 		g.add_child(e)
+	sc.set_deferred("scroll_horizontal", int(maxf(0.0, Donnees.ORDRE.find(id) * (lp + 8) - sc.size.x / 2 + lp / 2)))
 	if a:
 		var pris: bool = Sauve.p.choix == id
 		var g := b("Choisi" if pris else "Choisir", "coche" if pris else "", Color("3b7f77") if pris else Style.OR, Rect2(W - MD - 230, H - 138, 230, 112), func():
@@ -368,6 +293,8 @@ func _fiche() -> void:
 			vitrine.fete()
 			va("accueil"), 34)
 		g.son = "ui_clic"
+
+func _mot_bas(_t: String) -> void: pass
 
 func _titre_sur(g: Galet, t: String, s: Vector2) -> void:
 	var d := Dessin.new()
@@ -450,12 +377,23 @@ func _chemin() -> void:
 		c.add_child(f)
 	s.set_deferred("scroll_horizontal", int(maxf(0.0, 180 + Sauve.p.chemin * pas - W / 2)))
 
-func _recompense(x: Control, r: Array, c: Vector2, pris: bool) -> void:
+func _recompense(x: Control, r: Array, c: Vector2, pris: bool, k := 1.0) -> void:
+	x.draw_set_transform(c, 0, Vector2.ONE * k)
+	c = Vector2.ZERO
 	var m := Color(1, 1, 1, 0.45) if pris else Color.WHITE
 	match r[1]:
 		"graines":
 			Style.image(x, "graine", c + Vector2(0, -12), 66, m)
 			Style.ecrit(x, c + Vector2(0, 52), str(r[2]), 28, m, 7, null, 1)
+		"ambre":
+			Style.image(x, "ambre", c + Vector2(0, -12), 66, m)
+			Style.ecrit(x, c + Vector2(0, 52), str(r[2]), 28, m, 7, null, 1)
+		"cosse":
+			Style.image(x, ["cosse", "cosse1", "cosse2"][int(r[2])], c + Vector2(0, -12), 74, m)
+			Style.ecrit(x, c + Vector2(0, 50), Saison.COSSES[int(r[2])].nom, 17, m, 5, null, 1)
+		"emote":
+			Style.image(x, "e_" + str(r[2]), c + Vector2(0, -12), 70, m)
+			Style.ecrit(x, c + Vector2(0, 50), "Bulle", 18, m, 5, null, 1)
 		"heros":
 			var t := portrait(r[2])
 			if t: x.draw_texture_rect(t, Rect2(c.x - 54, c.y - 54, 108, 108), false, m)
@@ -468,7 +406,8 @@ func _recompense(x: Control, r: Array, c: Vector2, pris: bool) -> void:
 			var tt := 18
 			while Style.largeur(n, tt) > 132 and tt > 11: tt -= 1
 			Style.ecrit(x, c + Vector2(0, 56), n, tt, m, 6, null, 1)
-	if pris: Style.image(x, "coche", c + Vector2(48, -42), 40)
+	if pris: Style.image(x, "coche", c + Vector2(44, -40), 40)
+	x.draw_set_transform(Vector2.ZERO)
 
 func _prend() -> void:
 	var r := Sauve.prendre_palier()
@@ -478,22 +417,38 @@ func _prend() -> void:
 ## Plein écran : on découvre ce qu'on gagne.
 func _offre(l: Array, suite: Callable) -> void:
 	_bloque = true
+	l = l.duplicate()
 	var r: Array = l.pop_front()
-	Son.jouer("ui_deblocage")
+	# un doublon de héros garde sa carte : la rareté se fête, l'ambre vient ensuite
+	var ho: String = r[2] if r[1] == "heros" else (r[3] if r.size() > 3 and Donnees.HEROS.has(r[3]) else "")
+	var retard := 1.23 if ho != "" and Donnees.HEROS[ho].rarete == "legendaire" else 0.0
+	if ho != "": Son.jouer("carte_" + Donnees.HEROS[ho].rarete)
+	else: Son.jouer({"ambre": "ambre", "graines": "ui_petales", "titre": "succes"}.get(r[1], "ui_deblocage"))
 	Sauve.vibre(40)
 	var v := Control.new()
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	v.mouse_filter = MOUSE_FILTER_STOP
 	add_child(v)
 	var gros := r[1] in ["heros", "habillage"] as bool
+	var ra: Dictionary = Donnees.RARETES[Donnees.HEROS[r[2]].rarete] if r[1] == "heros" else {}
 	var d := Dessin.new()
 	d.anime = true
 	d.mouse_filter = MOUSE_FILTER_IGNORE
 	d.f = func(x: Control):
-		var t: float = x.get("t")
-		x.draw_rect(Rect2(-50, -50, W + 100, H + 100), Color(0.02, 0.1, 0.1, minf(0.9, t * 4)))
+		var t: float = x.get("t") - retard
+		x.draw_rect(Rect2(-50, -50, W + 100, H + 100), Color(0.02, 0.1, 0.1, minf(0.93, (t + retard) * 4)))
 		var c := Vector2(W / 2, H * 0.44)
-		var col := Style.OR if not gros else Donnees.couleur(str(r[2]).split(":")[0])
+		if t < 0.0:
+			# la lumière se ramasse avant l'éclat
+			var m := 1.0 + t / retard
+			for i in 40:
+				var an := i * 2.399 + m * 2.0
+				var q := c + Vector2.from_angle(an) * (120.0 + 520.0 * fposmod(i * 0.37 - m * 1.6, 1.0))
+				x.draw_circle(q, 3.0 + 6.0 * m, Color(Donnees.RARETES.legendaire.couleur, 0.75 * m))
+			var z := 90.0 + 260.0 * m
+			x.draw_texture_rect(FX.tex("doux"), Rect2(c - Vector2(z, z), Vector2(z, z) * 2), false, Color(1, 0.93, 0.7, m))
+			return
+		var col: Color = Color(ra.couleur) if ra.size() else ({"graines": Style.VERT, "ambre": Color("ff9a1f"), "cosse": Style.OR, "emote": Style.OR, "titre": Style.LILAS}[r[1]] if not gros else Donnees.couleur(str(r[2]).split(":")[0]))
 		for i in 16:
 			var an := i * TAU / 16 + t * 0.25
 			x.draw_colored_polygon(PackedVector2Array([c, c + Vector2.from_angle(an - 0.09) * 900, c + Vector2.from_angle(an + 0.09) * 900]), Color(col, 0.13))
@@ -505,22 +460,42 @@ func _offre(l: Array, suite: Callable) -> void:
 		if r[1] == "graines":
 			Style.image(x, "graine", Vector2.ZERO, 230)
 			ti = "+%d graines" % r[2]
-			if r.size() > 3: so = "Tu l'avais déjà, voilà de quoi compenser"
+			if r.size() > 3: so = "Tu avais déjà cet habillage, voilà de quoi compenser"
+		elif r[1] == "ambre":
+			Style.image(x, "ambre", Vector2.ZERO, 230)
+			ti = "+%d d'ambre" % r[2]
+			if r.size() > 3: so = "%s est déjà avec toi" % Donnees.nom(r[3]) if Donnees.HEROS.has(r[3]) else "Tu avais déjà cette bulle"
+		elif r[1] == "cosse":
+			Style.image(x, ["cosse", "cosse1", "cosse2"][int(r[2])], Vector2.ZERO, 260)
+			ti = Saison.COSSES[int(r[2])].nom + (" x%d" % r[3] if r.size() > 3 and int(r[3]) > 1 else "")
+			so = "Elle t'attend dans Cosses"
+		elif r[1] == "emote":
+			Style.image(x, "e_" + str(r[2]), Vector2.ZERO, 250)
+			ti = Saison.EMOTES[r[2]]
+			so = "Nouvelle bulle à envoyer en partie"
+		elif r[1] == "titre":
+			Style.image(x, "etoile", Vector2.ZERO, 230)
+			ti = Saison.TITRES[r[2]]
+			so = "Nouveau titre, à porter dans ton profil"
 		else:
 			var a := str(r[2]).split(":")
 			var h := int(a[1]) if a.size() > 1 else 0
 			var tx := portrait(a[0], h)
 			if tx: x.draw_texture_rect(tx, Rect2(-215, -225, 430, 430), false)
 			ti = Donnees.nom(a[0]) if r[1] == "heros" else Donnees.HABILLAGES[a[0]][h]
-			so = Donnees.HEROS[a[0]].titre if r[1] == "heros" else "Nouvel habillage pour " + Donnees.nom(a[0])
+			so = "%s. %s" % [ra.nom, Donnees.HEROS[a[0]].titre] if r[1] == "heros" else "Nouvel habillage pour " + Donnees.nom(a[0])
 		x.draw_set_transform(Vector2.ZERO)
 		Style.ecrit(x, Vector2(W / 2, H * 0.83), ti, 66, Color.WHITE, 16, null, 1)
 		if so != "": Style.ecrit(x, Vector2(W / 2, H * 0.83 + 42), so, 27, Style.CREME, 7, Style.gras(), 1)
+		if retard > 0.0 and t < 0.35: x.draw_rect(Rect2(-50, -50, W + 100, H + 100), Color(1, 0.97, 0.85, 1.0 - t / 0.35))
 		if t > 1.0: Style.ecrit(x, Vector2(W / 2, H - 24), "Touche pour continuer", 20, Color(1, 1, 1, 0.5 + 0.3 * sin(t * 4)), 4, Style.gras(), 1)
 	v.add_child(d)
-	if r[1] == "heros": Son.jouer(str(r[2]) + "_voix_joie")
+	if r[1] == "heros":
+		var vt := v.create_tween()
+		vt.tween_interval(retard + 0.45)
+		vt.tween_callback(func(): Son.jouer(str(r[2]) + "_voix_joie"))
 	v.gui_input.connect(func(e: InputEvent):
-		if e is InputEventMouseButton and e.pressed and float(d.t) > 0.5:
+		if e is InputEventMouseButton and e.pressed and float(d.t) > 0.5 + retard:
 			v.queue_free()
 			_bloque = false
 			if l.size(): _offre(l, suite)
@@ -541,7 +516,7 @@ func _quetes() -> void:
 		add_child(p)
 		var d := Dessin.new()
 		d.f = func(x: Control):
-			Style.image(x, "coche" if q.pris else {"depot": "goutte", "ko": "crane", "victoire": "trophee", "super": "eclair", "vol": "arbre", "vague": "lune", "soin": "arbre", "cosse": "petale"}.get(q.id, "quetes"), Vector2(68, 58), 72)
+			Style.image(x, "coche" if q.pris else {"depot": "goutte", "ko": "crane", "victoire": "trophee", "super": "eclair", "vol": "arbre", "vague": "lune", "soin": "arbre", "cosse": "cosse", "gagne": "trophee", "modes": "etoile", "fruit": "force", "but": "noix", "couronne": "couronne", "emote": "bulle"}.get(q.id, "quetes"), Vector2(68, 58), 72)
 			Style.ecrit(x, Vector2(124, 52), Sauve.quete_txt(q), 30, Color.WHITE, 7)
 			Style.barre(x, Rect2(126, 72, l - 460, 20), float(q.fait) / q.n, Style.OR if fini else Style.BLEU)
 			Style.ecrit(x, Vector2(126 + (l - 460) / 2, 90), "%d / %d" % [q.fait, q.n], 20, Color.WHITE, 6, null, 1)
@@ -553,11 +528,13 @@ func _quetes() -> void:
 			var g := Galet.neuf("+%d" % q.gain, "graine", Style.OR, Rect2(l - 268, 22, 236, 80), func():
 				q.pris = true
 				Sauve.p.graines += q.gain
+				Sauve.p.ambre += 4
+				Sauve.p.points += 20
 				Sauve.sauver()
-				_offre([[0, "graines", q.gain]], func(): va("quetes", false)), 34)
+				_offre([[0, "graines", q.gain], [0, "ambre", 4]], func(): va("quetes", false)), 34)
 			g.pulse = true
 			p.add_child(g)
-	dessin(func(d: Control): Style.ecrit(d, Vector2(W / 2, H - 30), "Trois nouvelles quêtes chaque jour.", 22, Color(1, 1, 1, 0.75), 5, Style.gras(), 1))
+	dessin(func(d: Control): Style.ecrit(d, Vector2(W / 2, H - 30), "Trois nouvelles quêtes chaque jour. Chacune donne aussi 4 d'ambre et 20 points de passe.", 22, Color(1, 1, 1, 0.75), 5, Style.gras(), 1))
 
 # ------------------------------------------------------------ aventure
 
@@ -737,7 +714,7 @@ func _dialogue() -> void:
 			y += 42
 		if nb < txt.length() and t - e.son > 0.07:
 			e.son = t
-			Son.jouer("texte", null, -12.0, {"mousse": 0.7, "glouk": 0.85, "aman": 0.75, "pic": 1.05, "luce": 1.5, "hulotte": 1.25, "motte": 1.15}.get(q[0], 1.0))
+			Son.jouer("texte", null, -12.0, {"mousse": 0.7, "glouk": 0.85, "aman": 0.75, "pic": 1.05, "luce": 1.5, "hulotte": 1.25, "motte": 1.15, "noisette": 1.3, "nacre": 1.1, "suie": 0.95, "tisse": 1.2, "sylve": 0.6, "orage": 0.8, "brasero": 0.65, "selene": 1.05}.get(q[0], 1.0))
 		if nb >= txt.length(): Style.image(x, "jouer", r.end - Vector2(56, 52 + 4 * sin(t * 5)), 38)
 	v.add_child(d)
 	v.gui_input.connect(func(ev: InputEvent):
@@ -809,7 +786,7 @@ func _reglages() -> void:
 		p.add_child(g)
 	p.add_child(Galet.neuf("Refaire la leçon", "main", Color("2f9bd8"), Rect2(m + 30, 186, m - 70, 70), func(): lance.emit(regle_lecon()), 26))
 	p.add_child(Galet.neuf("Changer de nom", "heros", Color("8a6bf0"), Rect2(m + 30, 268, m - 70, 70), func(): va("nom"), 26))
-	_texte(p, "Sève 1.0, un jeu de Julien. Hors ligne, sans pub, sans achat.\nPolices Bagel Fat One et Baloo 2 (OFL). Instruments FluidR3 (MIT). Moteur Godot (MIT).", Rect2(m + 34, 352, m - 78, 110), 18, Color(1, 1, 1, 0.7))
+	_texte(p, "Sève 2.0, un jeu de Julien. Hors ligne, sans pub, sans achat : l'ambre se gagne en jouant.\nPolices Bagel Fat One et Baloo 2 (OFL). Instruments FluidR3 (MIT). Moteur Godot (MIT).", Rect2(m + 34, 352, m - 78, 110), 18, Color(1, 1, 1, 0.7))
 
 func _nom() -> void:
 	fond(0.6)
@@ -844,72 +821,116 @@ static func regle_lecon() -> Dictionary:
 
 # ------------------------------------------------------------ résultats
 
+func _valeurs(mode: String, s: Dictionary) -> Array:
+	var l := [["crane", s.ko], ["cible", s.degats]]
+	match mode:
+		"noix": l.push_front(["noix", s.buts])
+		"couronnes": l.push_front(["couronne", s.couronnes])
+		"cercle": l.push_front(["cercle", "%d s" % int(s.tenu)])
+		"escargot": l.push_front(["escargot", "%d s" % int(s.tenu)])
+		"brume": l.push_front(["force", s.fruits])
+		_: l.push_front(["goutte", s.depots])
+	return l
+
 func _resultats() -> void:
 	fond(0.72)
 	var r := resultat
 	var g := gains
 	var v: bool = r.gagnant == 0
-	var titre := "Victoire" if v else "Défaite"
+	var brume: bool = r.mode == "brume"
+	var titre := "Victoire" if v else ("Égalité" if r.gagnant < 0 else "Défaite")
 	if r.mode == "nuit" and not g.has("chapitre"): titre = "Vague %d" % r.vague
+	if brume: titre = "Dernier debout !" if r.place == 1 else "%de sur 6" % r.place
+	var bien: bool = v or r.mode == "nuit" or (brume and r.place <= 3)
+	var y0 := 128.0
 	dessin(func(d: Control):
-		Style.ecrit(d, Vector2(W / 2, 74), titre, 62, Style.OR if v or titre != "Défaite" else Color("b9c9d4"), 16, null, 1)
-		if r.mode == "floraison": Style.ecrit(d, Vector2(W / 2, 110), "%d à %d" % [r.score[0], r.score[1]], 28, Color.WHITE, 7, null, 1)
-		elif g.get("record", false): Style.ecrit(d, Vector2(W / 2, 110), "Nouveau record", 28, Style.OR, 7, null, 1))
+		Style.ecrit(d, Vector2(W / 2, 70), titre, 62, Style.OR if bien else Color("b9c9d4"), 16, null, 1)
+		if g.get("record", false): Style.ecrit(d, Vector2(W / 2, 106), "Nouveau record", 28, Style.OR, 7, null, 1)
+		elif r.mode in ["noix", "cercle", "escargot", "couronnes", "floraison"]:
+			var u := " %" if r.mode in ["cercle", "escargot"] else ""
+			Style.ecrit(d, Vector2(W / 2, 106), "%d%s à %d%s" % [int(r.score[0]), u, int(r.score[1]), u], 28, Color.WHITE, 7, null, 1))
 	# meilleurs
 	var mvp := {}
-	var best := -1.0
+	var best := -1e9
 	for j: Dictionary in r.joueurs:
 		var s: Dictionary = j.stats
-		var n: float = s.depots * 130.0 + s.vols * 200.0 + s.ko * 350.0 + s.degats * 0.09 + s.soins * 0.09 - s.morts * 120.0
+		var n: float = s.depots * 130.0 + s.vols * 200.0 + s.ko * 350.0 + s.degats * 0.09 + s.soins * 0.09 - s.morts * 120.0 + s.buts * 900.0 + s.couronnes * 60.0 + s.tenu * 25.0
+		if brume: n = -j.place
 		j["note"] = n
 		if n > best: best = n; mvp = j
-	var e := [[], []]
-	for j: Dictionary in r.joueurs: e[j.equipe].append(j)
-	var cols := 2 if e[1].size() else 1
-	var l := minf(620.0, (W - 90) / 2)
+	var col := [[], []]
+	if brume:
+		var l2: Array = r.joueurs.duplicate()
+		l2.sort_custom(func(a, z): return a.place < z.place)
+		for i in l2.size(): col[0 if i < 3 else 1].append(l2[i])
+	else:
+		for j: Dictionary in r.joueurs: col[j.equipe].append(j)
+	var cols := 2 if col[1].size() else 1
+	var l := minf(640.0, (W - 90) / 2)
 	for k in cols:
 		var x0 := W / 2 - l - 12 if k == 0 and cols == 2 else (W / 2 + 12 if k == 1 else W / 2 - l / 2)
-		for i in e[k].size():
-			var j: Dictionary = e[k][i]
-			var p := Cadre.neuf(Rect2(x0, 132 + i * 112, l, 102), (Color("2467a8") if k == 0 else Color("a8374a")) if not j.humain else Color("4f8f1f"))
+		for i in col[k].size():
+			var j: Dictionary = col[k][i]
+			var p := Cadre.neuf(Rect2(x0, y0 + i * 112, l, 102), (Color("2467a8") if k == 0 and not brume else (Color("3f5f7a") if brume else Color("a8374a"))) if not j.humain else Color("4f8f1f"))
 			p.rayon = 36
 			add_child(p)
 			var d := Dessin.new()
 			d.f = func(c: Control):
 				var t := portrait(j.id, j.habillage)
 				if t: c.draw_texture_rect(t, Rect2(10, -4, 100, 100), false)
-				Style.ecrit(c, Vector2(118, 42), j.nom, 27, Color.WHITE, 7)
-				if j == mvp:
+				var tt := 27
+				while Style.largeur(j.nom, tt) > l - 330 - 134: tt -= 1
+				Style.ecrit(c, Vector2(118, 42), j.nom, tt, Color.WHITE, 7)
+				if brume: Style.ecrit(c, Vector2(118, 78), "1er" if j.place == 1 else "%de" % j.place, 26, Style.OR if j.place <= 3 else Color(1, 1, 1, 0.75), 6)
+				elif j == mvp:
 					Style.image(c, "trophee", Vector2(136, 70), 32)
 					Style.ecrit(c, Vector2(158, 78), "Pilier", 20, Style.OR, 5, Style.gras())
 				else: Style.ecrit(c, Vector2(118, 76), Donnees.nom(j.id), 20, Color(1, 1, 1, 0.75), 4, Style.gras())
-				var s: Dictionary = j.stats
-				var xx := l - 330
-				for q in [["goutte", s.depots], ["crane", s.ko], ["cible", s.degats]]:
+				var xx := l - 326
+				for q: Array in _valeurs(r.mode, j.stats):
 					Style.image(c, q[0], Vector2(xx, 46), 36)
-					var tx: String = str(q[1]) if q[1] < 10000 else "%.1fk" % (q[1] / 1000.0)
+					var tx: String = str(q[1]) if typeof(q[1]) == TYPE_STRING or q[1] < 10000 else ("%.1fk" % (q[1] / 1000.0)).replace(".", ",")
 					Style.ecrit(c, Vector2(xx + 24, 57), tx, 26, Color.WHITE, 6)
-					xx += 96 if q[0] != "crane" else 92
+					xx += 110 if q[0] != "crane" else 86
 			p.add_child(d)
 	# gains
 	var d := Dessin.new()
 	d.anime = true
-	var y := 132.0 + 3 * 112 + 10
 	d.f = func(c: Control):
 		var k := clampf((float(c.get("t")) - 0.3) / 0.8, 0.0, 1.0)
 		var items: Array = []
 		if g.get("petales", 0) != 0: items.append(["petale", int(g.petales * k), Color("ffb3c8") if g.petales > 0 else Color("b9c9d4")])
 		if g.get("graines", 0) != 0: items.append(["graine", int(g.graines * k), Color("d6ff9a")])
-		var x := MG + 40.0
+		if g.get("points", 0) != 0: items.append(["passe", int(g.points * k), Color("ffb0dc")])
+		var x := MG + 14.0
 		for q in items:
-			Style.image(c, q[0], Vector2(x + 24, H - 74), 62)
-			Style.ecrit(c, Vector2(x + 62, H - 58), ("%+d" % q[1]), 44, q[2], 11)
-			x += 190
-		if g.get("serie", 0) >= 2: Style.ecrit(c, Vector2(x + 10, H - 62), "Série de %d" % g.serie, 26, Style.OR, 7, Style.gras())
+			var t := "%+d" % q[1]
+			Style.image(c, q[0], Vector2(x + 24, H - 74), 56)
+			Style.ecrit(c, Vector2(x + 56, H - 60), t, 38, q[2], 10)
+			x += 84 + Style.largeur("%+d" % (g.petales if q[0] == "petale" else (g.graines if q[0] == "graine" else g.points)), 38)
+		if g.get("cosse", false): Style.image(c, "cosse", Vector2(x + 30, H - 74), 62 + 5 * sin(float(c.get("t")) * 5.0))
+		elif g.has("points"):
+			Style.image(c, "cosse", Vector2(x + 26, H - 74), 44)
+			Style.ecrit(c, Vector2(x + 52, H - 64), "%d/%d" % [Sauve.p.vers_cosse, Saison.VERS_COSSE], 26, Style.CREME, 7)
+		var li := ""
+		if g.get("premiere", false): li = "Première victoire du jour"
+		elif g.get("serie", 0) >= 2: li = "Série de %d" % g.serie
+		if g.get("cosse", false): li += ("   " if li != "" else "") + "Une cosse gagnée !"
+		if li != "": Style.ecrit(c, Vector2(MG + 18, H - 16), li, 22, Style.OR, 6, Style.gras())
 	add_child(d)
-	b("Continuer", "", Style.OR, Rect2(W - MD - 300, H - 122, 300, 94), _apres_resultats, 38)
-	if not g.has("chapitre") or not v:
-		b("Rejouer", "", Color("2f9bd8"), Rect2(W - MD - 560, H - 122, 244, 94), func(): lance.emit(_regle_chapitre() if g.has("chapitre") else regle_rapide(Sauve.p.choix, r.mode, _arene_du_moment())), 32)
+	b("Continuer", "", Style.OR, Rect2(W - MD - 260, H - 122, 260, 94), _apres_resultats, 36)
+	var groupe: Array = []
+	for j: Dictionary in r.joueurs:
+		if j.equipe == 0 and j.get("habitue", "") != "": groupe.append(j.habitue)
+	if g.has("chapitre"):
+		if not v: b("Rejouer", "", Color("2f9bd8"), Rect2(W - MD - 490, H - 122, 218, 94), func(): lance.emit(_regle_chapitre()), 30)
+	else:
+		b("Rejouer", "", Color("2f9bd8"), Rect2(W - MD - 490, H - 122, 218, 94), func(): prepare_salon(r.mode), 30)
+		if groupe.size() == 2:
+			var ge := b("Même équipe", "", Color("4f9a3f"), Rect2(W - MD - 720, H - 122, 218, 94), func(): prepare_salon(r.mode, groupe), 26)
+			ge.sous = "On les garde"
+
+func prepare_salon(_m: String, _g: Array = []) -> void: pass
 
 func _apres_resultats() -> void:
 	var g := gains

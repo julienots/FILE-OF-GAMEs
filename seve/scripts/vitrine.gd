@@ -41,6 +41,99 @@ func montre(id: String, h: int, anim := "menu") -> void:
 	corps.jouer(anim)
 	t_anim = 0.0
 
+# ------------------------------------------------------------ les copains autour
+
+var amis: Array = [] ## {id, corps, pos, t}
+var bulles: Array = [] ## {id, txt, t, d}
+var _t_mot := 4.0
+
+func compagnie(l: Array) -> void:
+	bulles.clear()
+	if l.is_empty():
+		for a in amis: a.corps.visible = false
+		return
+	if amis.size():
+		var ok := true
+		for a in amis: ok = ok and l.has(a.id)
+		if ok:
+			for a in amis: a.corps.visible = true
+			return
+		for a in amis: a.corps.queue_free()
+		amis.clear()
+	var q := l.duplicate()
+	q.shuffle()
+	for sens in [-1.0, 1.0]:
+		if q.is_empty(): break
+		# la place la plus dégagée jusqu'à la caméra
+		var lieu := Vector3.INF
+		var note := 0.0
+		for ix in 4:
+			for iz in 9:
+				var w := pied + Vector3(sens * (1.55 + ix * 0.2), 0, -2.0 + iz * 0.3)
+				var w2 := Vector2(w.x, w.z)
+				if arene.mur(w2) < 0.4 or arene.eau(w2) < 0.4: continue
+				var n := 1.0 - 0.12 * absf(iz - 2) - 0.1 * ix
+				for k in range(1, 12):
+					var v := Vector2(w.x, w.z).lerp(Vector2(pied.x, pied.z + 7.7), k / 14.0)
+					n -= maxf(0.0, 0.45 - arene.mur(v)) * 0.8
+				if n > note: note = n; lieu = w
+		if lieu == Vector3.INF: continue
+		var id: String = q.pop_back()
+		var c := Corps.creer(id, Sauve.porte(id))
+		add_child(c)
+		c.position = lieu
+		c.contour(Donnees.couleur(id))
+		c.jouer("menu")
+		amis.append({"id": id, "corps": c, "pos": lieu, "t": randf_range(3.0, 9.0), "cap": -sens * 0.45})
+
+func dit(id: String, txt: String) -> void:
+	bulles = bulles.filter(func(b): return b.id != id)
+	bulles.append({"id": id, "txt": txt, "t": 0.0, "d": 2.6})
+	Son.jouer(id + "_voix_choix", null, -4.0)
+	var c := _corps_de(id)
+	if c: c.jouer("emote" if randf() < 0.6 else "victoire")
+	if c == corps: t_anim = 5.5
+	for a in amis:
+		if a.id == id: a.t = 3.0
+
+func _corps_de(id: String) -> Corps:
+	for a in amis:
+		if a.id == id and a.corps.visible: return a.corps
+	return corps if actuel.begins_with(id) else null
+
+func sur_ecran(id: String) -> Vector2:
+	var c := _corps_de(id)
+	return cam.unproject_position(c.global_position + Vector3(0, c.hauteur + 0.12, 0)) if c else Vector2.INF
+
+## Quel héros est sous ce doigt ?
+func touche(p: Vector2) -> String:
+	var l: Array = [[actuel.left(actuel.length() - 1), corps]]
+	for a in amis: l.append([a.id, a.corps])
+	for x: Array in l:
+		var c: Corps = x[1]
+		if c == null or not c.visible: continue
+		var h := cam.unproject_position(c.global_position + Vector3(0, c.hauteur, 0))
+		var b := cam.unproject_position(c.global_position)
+		var r := Rect2(minf(h.x, b.x) - (b.y - h.y) * 0.4, h.y - 20, (b.y - h.y) * 0.8, b.y - h.y + 40)
+		if r.has_point(p): return x[0]
+	return ""
+
+func _vivent(dt: float) -> void:
+	for b in bulles: b.t += dt
+	bulles = bulles.filter(func(b): return b.t < b.d)
+	for a in amis:
+		if not a.corps.visible: continue
+		a.corps.allure(Vector3.ZERO, a.cap + 0.12 * sin(t * 0.6 + a.pos.x))
+		a.t -= dt
+		if a.t <= 0.0:
+			a.t = randf_range(5.0, 11.0)
+			a.corps.jouer(["menu", "menu", "emote", "victoire"].pick_random())
+	_t_mot -= dt
+	if _t_mot <= 0.0 and amis.size() and amis[0].corps.visible:
+		_t_mot = randf_range(9.0, 18.0)
+		var a: Dictionary = amis.pick_random()
+		bulles.append({"id": a.id, "txt": ["Tu viens ?", "Il paraît qu'on a ouvert le canyon.", "Je connais un raccourci.", "J'ai battu mon record hier.", "Tu as nourri l'escargot ?", "On s'ennuie sans toi.", "J'ai rêvé d'une cosse royale.", "Chut, écoute la musique."].pick_random(), "t": 0.0, "d": 3.4})
+
 var t_anim := 0.0
 func fete() -> void:
 	if corps:
@@ -58,6 +151,7 @@ func _process(dt: float) -> void:
 		if t_anim > 9.0:
 			t_anim = 0.0
 			corps.jouer("menu")
+	_vivent(dt)
 	_place(dt)
 
 func _place(_dt: float) -> void:

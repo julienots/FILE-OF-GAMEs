@@ -19,7 +19,7 @@ func _ready() -> void:
 	couche = CanvasLayer.new()
 	couche.layer = 10
 	add_child(couche)
-	menus = Menus.new()
+	menus = Ecrans.new()
 	couche.add_child(menus)
 	var cv := CanvasLayer.new()
 	cv.layer = 50
@@ -59,7 +59,7 @@ func _accueil(ecran := "accueil") -> void:
 		menus.vitrine = vitrine
 	menus.visible = true
 	menus.va(ecran, false)
-	Son.musique("menu")
+	Son.liste(["menu", "menu_b", "menu_c"])
 	Son.ambiance(vitrine.arene.id)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -116,7 +116,7 @@ func _quitte() -> void:
 	if partie.regle.mode == "entrainement" and not Sauve.p.entraine:
 		Sauve.p.entraine = true
 		Sauve.sauver()
-	if partie.regle.get("rapide", false) and partie.regle.mode == "floraison":
+	if partie.regle.get("rapide", false) and partie.regle.mode != "nuit":
 		var id: String = Sauve.p.choix
 		if Sauve.petales(id) > 15: Sauve.ajoute_petales(id, -4)
 		Sauve.p.serie = 0
@@ -145,10 +145,16 @@ static func quetes(r: Dictionary, regle: Dictionary) -> Dictionary:
 		if j.humain: s = j.stats
 	var v: bool = r.gagnant == 0
 	if regle.mode == "entrainement": return s
-	for q in [["depot", s.depots], ["ko", s.ko], ["super", s.supers], ["vol", s.vols], ["cosse", s.cosses]]: Sauve.avance_quete(q[0], q[1])
+	for q in [["depot", s.depots], ["ko", s.ko], ["super", s.supers], ["vol", s.vols], ["cosse", s.cosses], ["fruit", s.fruits], ["but", s.buts], ["couronne", s.couronnes], ["emote", s.bulles]]:
+		Sauve.avance_quete(q[0], q[1])
+		Sauve.compte(q[0], q[1])
 	if r.mode == "floraison":
 		Sauve.avance_quete("soin", r.stades[0])
 		if v: Sauve.avance_quete("victoire")
+	if v: Sauve.avance_quete("gagne")
+	if regle.get("rapide", false) and not Sauve.p.modes_jour.has(r.mode) and r.duree > 40.0:
+		Sauve.p.modes_jour.append(r.mode)
+		Sauve.avance_quete("modes")
 	if r.mode == "nuit": Sauve.avance_quete("vague", maxi(0, r.vague - (0 if v else 1)))
 	return s
 
@@ -173,18 +179,26 @@ static func gagne(r: Dictionary, regle: Dictionary) -> Dictionary:
 				if n == Donnees.CHAPITRES.size() - 1 and not Sauve.habille("mousse", 2): g.offres.append([0, "habillage", "mousse:2"])
 			else: g.graines = 12
 		else: g.graines = 6
-	elif r.mode == "floraison":
+	elif r.mode != "nuit":
 		Sauve.p.parties += 1
 		var p := Sauve.petales(id)
+		Sauve.compte("parties")
 		if v:
 			Sauve.p.victoires += 1
 			Sauve.p.serie += 1
+			Sauve.compte("victoires")
+			Sauve.compte("v_" + r.mode)
 			g.petales = 8 + mini(4, Sauve.p.serie - 1)
-			g.graines = 18 + s.depots + mini(8, s.ko)
+			g.graines = 18 + mini(12, s.depots + s.buts * 4 + s.couronnes + int(s.tenu / 6.0)) + mini(8, s.ko)
 		else:
 			Sauve.p.serie = 0
 			g.petales = 0 if p < 15 else (-3 if p < 80 else -5)
-			g.graines = 6 + s.depots / 2
+			g.graines = 6 + mini(8, s.depots / 2 + s.buts * 3 + s.couronnes / 2 + int(s.tenu / 12.0))
+			if r.mode == "brume":
+				# finir deuxième ou troisième n'est pas perdre
+				g.petales = [0, 8, 5, 3, 0, -2, -4][clampi(r.place, 1, 6)]
+				if p + g.petales < 0: g.petales = 0
+				g.graines += maxi(0, 4 - r.place) * 4
 		g["serie"] = Sauve.p.serie
 	elif r.mode == "nuit":
 		var n: int = r.vague - 1
@@ -193,10 +207,29 @@ static func gagne(r: Dictionary, regle: Dictionary) -> Dictionary:
 			g["record"] = true
 		g.petales = mini(12, n)
 		g.graines = mini(120, n * 6 + r.points / 6)
+	if regle.get("rapide", false): _suites(r, g, v)
 	Sauve.ajoute_petales(id, g.petales)
 	Sauve.p.graines += g.graines
 	Sauve.sauver()
 	return g
+
+## Saison, cosse en route, première victoire du jour, souvenirs des habitués.
+static func _suites(r: Dictionary, g: Dictionary, v: bool) -> void:
+	var bien: bool = v or (r.mode == "brume" and r.place <= 2) or (r.mode == "nuit" and r.vague >= 6)
+	g["points"] = 40 if bien else 20
+	if r.mode == "nuit": g.points = clampi(r.vague * 6, 6, 60)
+	if v and Sauve.p.victoire_jour != Saison.jour():
+		Sauve.p.victoire_jour = Saison.jour()
+		g["premiere"] = true
+		g.points += 40
+	Sauve.p.points += g.points
+	Sauve.p.vers_cosse += 2 if bien else 1
+	if Sauve.p.vers_cosse >= Saison.VERS_COSSE:
+		Sauve.p.vers_cosse -= Saison.VERS_COSSE
+		Sauve.p.cosses[0] += 1
+		g["cosse"] = true
+	for j: Dictionary in r.joueurs:
+		if j.get("habitue", "") != "": Sauve.note_habitue(j.habitue, j.equipe == 0, v if r.mode != "brume" else r.place < j.place)
 
 func _process(dt: float) -> void:
 	# qualité automatique : si l'image traîne, on allège
