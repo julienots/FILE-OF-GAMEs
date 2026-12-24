@@ -197,7 +197,7 @@ func la_tour() -> void:
 		"radio": [["La radio", "S’il reste quelqu’un, éteignez la radio."]]})
 	# Elle tombe : on la regarde tomber.
 	if not chute.is_empty():
-		cinema(true); var t: Vector3 = jeu.au_sol(chute[0]); var es := j.get_world_3d().direct_space_state; var o := t + Vector3(210, 70, 0); var n0 := -1
+		cinema(true); jeu.ville.alerte(0); var t: Vector3 = jeu.au_sol(chute[0]); var es := j.get_world_3d().direct_space_state; var o := t + Vector3(210, 70, 0); var n0 := -1
 		for i in 16:
 			var q: Vector3 = jeu.au_sol(t + Vector3(210, 0, 0).rotated(Vector3.UP, i * TAU / 16.0)) + Vector3.UP * 62.0; var n := 0
 			for h: float in [12.0, 50.0, 110.0, 165.0]: var r := es.intersect_ray(PhysicsRayQueryParameters3D.create(q, t + Vector3.UP * h, 1)); if not r or r.position.distance_to(t) < 60.0 or r.position.y > t.y + 60.0: n += 1

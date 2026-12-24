@@ -160,10 +160,10 @@ func _applique() -> void:
 	var rg := Color(1.75, .34, .26)
 	var f: Color = k["f"]
 	f = f.lerp(Color.WHITE * f.get_luminance() * 0.86, couv * 0.75)
-	f = f.lerp(f.get_luminance() * rg + Color(.035, .002, .0), rouge * 0.9)
+	f = f.lerp(f.get_luminance() * rg + Color(.035, .002, .0), rouge * 0.9) * (1.0 - .5 * rouge)
 	f += Color(.20, .23, .32) * _flash
 	env.fog_light_color = f.linear_to_srgb()
-	env.fog_density = float(k["d"]) * (1.0 + 1.3 * couv) * (1.0 + rouge)
+	env.fog_density = float(k["d"]) * (1.0 + 1.3 * couv) * (1.0 + .15 * rouge)
 	env.fog_height = 1.6
 	env.fog_height_density = float(k["h"])
 	env.fog_sun_scatter = float(k["s"]) * (1.0 - couv)
