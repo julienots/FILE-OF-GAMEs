@@ -66,12 +66,22 @@ func _avale(genre: String, p: Vector3) -> void:
 		"arbres": Son.joue("secoue", p, 0.0, .6)
 		_: Son.joue("mur_craque", p, 2.0)
 func _tir(d: Vector3, _v: Vector3, genre: String) -> void: Son.joue({"balle": "coup_feu", "rafale": "mitrailleuse", "obus": "char_tir", "missile": "missile_part"}.get(genre, "coup_feu"), d, -4.0)
+## La proie montrée au joueur : la meilleure bouchée pour le chemin, pas la plus proche. Une géante ne court pas après les réverbères.
+func _proie(f: float):
+	var m = null; var s := 1e9; var o := j.global_position
+	for g: String in PRIX:
+		if _taille > 3.5 and g in ["gens", "arbres"]: continue
+		var q = ville.proche(o, f, g)
+		if q == null: continue
+		var x: float = o.distance_to(q) / pow(PRIX[g], .55) * (1.6 if g == "arbres" else 1.0) * (.7 if but != null and q.distance_to(but) < 1.0 else 1.0)
+		if x < s: s = x; m = q
+	return m if m != null or _taille <= 3.5 else ville.proche(o, f)
 func _process(dt: float) -> void:
 	_mord -= dt; _cri -= dt; _voix -= dt; _calme += dt; _t -= dt; var k := clampf(pts / besoin, 0, 1); var v := lerpf(de, a, k); if absf(v - _taille) > .001: _taille = move_toward(_taille, v, maxf(.05, absf(v - _taille)) * 2.0 * dt); j.taille(_taille / .45 / (j.corps.ech))
 	ville.taille = _taille; if _calme > 3.0: vie = minf(1.0, vie + dt * .10)
 	hud.taille = _taille; hud.croit = k; hud.vie = vie
 	if _t < 0.0:
-		_t = .4; but = ville.proche(j.global_position, force()); if but == null: _force = minf(_force * 1.25, 3.0); but = ville.proche(j.global_position, force() * 2.0)
+		_t = .4; but = _proie(force()); if but == null: _force = minf(_force * 1.25, 3.0); but = _proie(force() * 2.0)
 		else: _force = move_toward(_force, 1.0, .02)
 		hud.but = but if but != null and Vector2(but.x - j.global_position.x, but.z - j.global_position.z).length() > _taille * 1.6 else null
 	if k >= 1.0 and not _fini: _fini = true; repue.emit()

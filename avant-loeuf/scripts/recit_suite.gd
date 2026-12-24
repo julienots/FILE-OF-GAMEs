@@ -160,6 +160,15 @@ func _etape_ville(d: Dictionary) -> void:
 	jeu.chantier = null; hud.but = null; hud.objectif(""); tache = {}; hud.geante = false; j.taille(d.a / .45 / j.corps.ech); jeu.ville.taille = d.a
 func _rugit_plan(d := 3.4) -> void:
 	cinema(true); if j.en_vol: j.place(jeu.au_sol(j.global_position) + Vector3.UP * .1 * j.ech, j.cap)
+	# Elle se tourne vers le côté le plus dégagé : aucun toit entre la caméra et sa tête.
+	var es := j.get_world_3d().direct_space_state; var mieux: float = j.cap; var n0 := -1
+	for i in 16:
+		var ca: float = j.cap + (i + 1) / 2 * (1 if i % 2 else -1) * PI / 8.0; var d1 := -Basis(Vector3.UP, ca).z; var n := 0; var o: Vector3 = j.global_position
+		for k: float in [.12, .22, .34, .44]: for l: float in [.35, .8]: if not es.intersect_ray(PhysicsRayQueryParameters3D.create(o + (d1 * 1.2 + Vector3(-d1.z, 0, d1.x) * .4) * j.ech + Vector3.UP * .12 * j.ech, o + (d1 * l + Vector3.UP * k) * j.ech, 1)): n += 1
+		if not es.intersect_ray(PhysicsRayQueryParameters3D.create(o + Vector3.UP * .4 * j.ech, o + (d1 * 1.2 + Vector3(-d1.z, 0, d1.x) * .4) * j.ech + Vector3.UP * .12 * j.ech, 1)): n += 3
+		if n > n0: n0 = n; mieux = ca
+		if n == 11: break
+	j.cap = mieux; j.corps.rotation.y = mieux
 	var e: float = j.ech; var fr := -Basis(Vector3.UP, j.cap).z; var cote := Vector3(-fr.z, 0, fr.x); var c := j.global_position; vue.near = .1 * e; vue.plan(c + (fr * 1.25 + cote * .35) * e + Vector3.UP * .10 * e, c + (fr * 1.05 + cote * .45) * e + Vector3.UP * .14 * e, j, d, 52.0, Vector3.UP * .33 * e); await attends(.7); Son.joue("rugit_geant", c, 4.0); j.corps.crie(1.4); vue.secoue(1.0); create_tween().tween_property(j, "machoire", 1.0, .25); await attends(d - 1.4); create_tween().tween_property(j, "machoire", 0.0, .3); await attends(.6)
 
 func le_village() -> void:
@@ -171,7 +180,7 @@ func les_faubourgs() -> void:
 		"radio": [["La radio", "Restez chez vous."], ["La radio", "Ne restez pas chez vous."], ["Haut-parleur", "Volatile ! Posez cette voiture !"], ["La radio", "L’armée demande si quelqu’un a du grain."]]})
 	await _rugit_plan(); await noir(1.0, .6)
 func la_capitale() -> void:
-	await _etape_ville({"k": .65, "h": 2.4, "ou": "capitale", "cap": 0.0, "de": 14.0, "a": 45.0, "besoin": 620.0, "titre": "La capitale", "sous": "Huit siècles de pierre. Une bouchée après l’autre.", "dit": "Les cloches sonnent pour toi.", "objectif": "Avale la capitale", "son": {"a_panique": .6, "chars": .5, "helico": .4, "m_armee": 1.0}, "alertes": [[0.0, 2], [.35, 3]],
+	await _etape_ville({"k": .65, "h": 2.4, "ou": "capitale", "cap": 0.0, "de": 14.0, "a": 45.0, "besoin": 1400.0, "titre": "La capitale", "sous": "Huit siècles de pierre. Une bouchée après l’autre.", "dit": "Les cloches sonnent pour toi.", "objectif": "Avale la capitale", "son": {"a_panique": .6, "chars": .5, "helico": .4, "m_armee": 1.0}, "alertes": [[0.0, 2], [.35, 3]],
 		"radio": [["La radio", "Le ministre a déclaré que c’était une poule."], ["La radio", "Le ministre ne déclare plus rien."], ["Haut-parleur", "Feu à volonté !"], ["La radio", "Il fait nuit. Il va faire nuit longtemps."]]})
 	await _rugit_plan(); await noir(1.0, .6)
 func la_tour() -> void:
