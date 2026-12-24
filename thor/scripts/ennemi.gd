@@ -11,6 +11,7 @@ var genre := ""; var D := {}; var mo: Monde; var mod: Perso; var etat := PATROUI
 var maison := Vector3.ZERO; var but := Vector3.ZERO; var alerte := 0.0; var att_t := 1.0; var act := {}; var au_sol := false; var leve := false; var lent := 0.0; var etd := 0.0; var chaine_ := 0.0; var pierre_ := 0.0; var t_faille := 0.0; var fache := 0.0; var cote := 1.0; var _jet := 0.0; var _n := 0; var _choc := 0.0; var _dis := -1.0; var voile_ := 0.0; var vu := 0.0; var plafond := false; var _attente := 0.0; var allie_ := false; var duree_vie := 0.0; var _ci: Node3D = null; var _tc := 0.0; var _idle := 3.0; var _ev := Vector3.ZERO; var _tev := 0.0; var _diff := []; var jauge := 0.0; var _pas_l := false; var ech_ := 1.0; var tue_par := ""
 signal tombe(e: Ennemi)
 
+var plancher := -1e9 # le dernier regard ne meurt que sous le dernier tonnerre
 func naitre(g: String, p: Vector3, m: Monde) -> Ennemi:
 	genre = g; D = T.get(g, {}); mo = m; global_position = p; maison = p; but = p; _regler(); return self
 func _regler() -> void:
@@ -41,7 +42,7 @@ func degats(d: float, src: Vector3, o := {}) -> void:
 	if pierre_ > 0.0: d *= 1.8; if d > 12.0 or vie - d < vie_max * 0.25: d *= 2.0; pierre_ = 0.0; Fx.i.debris(centre(), rayon * 2.0, centre() - src, false, "pierre")
 	if etat in [ETOURDI, VOLE_] or chaine_ > 0.0: d *= 1.2
 	if lent > 0.0: d *= 1.1
-	vie -= d; _choc = 1.0; alerte = 14.0; fache = minf(1.0, fache + 0.2); jauge = 3.0; Jeu.i.coup_porte(self, d)
+	vie = maxf(vie - d, plancher); _choc = 1.0; alerte = 14.0; fache = minf(1.0, fache + 0.2); jauge = 3.0; Jeu.i.coup_porte(self, d)
 	var p: Vector3 = o.get("p", centre()); if ty != "vent": Fx.i.gerbe("sang" if not D.m in ["spectre", "jotunn"] else ("ames" if D.m == "spectre" else "gravats"), p, (p - src).normalized() + Vector3.UP * 0.3, 0.8 if d < 20 else 1.2)
 	if float(o.get("foudre", 0.0)) > 0.0: Fx.i.eclair(p, p + Vector3(randf_range(-1, 1), randf_range(-0.5, 1), randf_range(-1, 1)) * hauteur * 0.5, Etat.COUL_F[Jeu.i.thor.forme], 0.06, 0.2, 2)
 	if vie <= 0.0: _mourir(o, src); return

@@ -133,6 +133,14 @@ class Rig:
         if k > 1e-3:
             l1, l2 = np.linalg.norm(d0), np.linalg.norm(l0); fk = a + d * l1 + l * l2; c = fk + k * (cib - fk); e = c - a; D = min(max(np.linalg.norm(e), abs(l1 - l2) * 1.05 + .01), (l1 + l2) * .998); w = e / np.linalg.norm(e); pl = a + d * l1 - a; pl = axe(w, g("kv") * -sg) @ (pl - w * (pl @ w)); pl = pl / max(np.linalg.norm(pl), 1e-6); ca = (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D); ca = min(1, max(-1, ca)); kx = w * l1 * ca + pl * l1 * math.sqrt(1 - ca * ca); d = norm(kx); l = norm(w * D - kx); n1 = np.cross(d, l); n = n1 / np.linalg.norm(n1) if np.linalg.norm(n1) > .02 else n
         G[u_] = rep(d, n) @ rep(d0, nr).T; F = rep(l, n) @ rep(l0, nr).T; G[l_] = axe(l, g("bp") * -sg * .5) @ F; G[h_] = axe(l, g("bp") * -sg) @ F; X[l_] = a + G[u_] @ d0; X[h_] = X[l_] + G[l_] @ l0; h0 = s.Q[h_] - A[h_]; cx = np.cross(h0, m["paume"]); cx /= np.linalg.norm(cx); G[h_] = G[h_] @ axe(cx, g("bw")) @ axe(np.asarray(m["paume"], float), g("bi") * sg)
+        so = m.get("sol")
+        if so is not None and "_sol" not in q: # la main ne traverse jamais le sol : poignet remonté par cinématique inverse, paume couchée
+            if X[h_][1] < so:
+                q2 = dict(q); q2.update({"_sol": 1, m["n"] + ".ik": 1., m["n"] + ".prise": 0., m["n"] + ".x": X[h_][0], m["n"] + ".y": so, m["n"] + ".z": X[h_][2]}); s._bras(m, q2, G, X)
+            v = G[h_] @ h0 * m.get("bout", 2.); 
+            if X[h_][1] + v[1] < .03 * s.H * .4:
+                L_ = np.linalg.norm(v); hz = np.array([v[0], 0, v[2]]); nh = np.linalg.norm(hz); hz = hz / nh if nh > .05 * L_ else norm(G[h_] @ np.asarray(m["paume"], float) * [-1, 0, -1] + [0, 0, 1e-6]); sy = min(.98, max(-.98, (.012 * s.H - X[h_][1]) / L_)); G[h_] = entre(v, hz * math.sqrt(1 - sy * sy) + np.array([0, sy, 0])) @ G[h_]
+            if "_sol" in q: return 0.
         c = g("bd")
         for i, o in enumerate(L[4:]):
             pa = s.par[o]; X[o] = X[pa] + G[pa] @ (A[o] - A[pa]); ax, k0 = m.get("doigts", {}).get(o, (cx, 75.)); G[o] = G[pa] @ axe(ax, c * k0)

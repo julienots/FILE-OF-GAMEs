@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_premul_alpha;
+render_mode fog_disabled, unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_premul_alpha;
 // Gerbe sans simulation : tout est calculé à partir de l'âge. INSTANCE_CUSTOM absent : tirages dans UV2 et COLOR.
 uniform float age = 0.0; uniform float duree = 1.0; uniform vec3 dir = vec3(0, 1, 0); uniform float cone = 1.0; uniform float vit = 6.0; uniform vec3 grav = vec3(0, -9.0, 0); uniform float frein = 1.0; uniform float t0 = 0.1; uniform float t1 = 0.3; uniform vec4 c0 : source_color = vec4(1.0); uniform vec4 c1 : source_color = vec4(1.0, 1.0, 1.0, 0.0); uniform float additif = 1.0; uniform float etire = 0.0; uniform float rayon = 0.2; uniform float genre = 0.0; uniform float boucle = 0.0; uniform float spire = 0.0; uniform sampler2D bruit : repeat_enable, filter_linear_mipmap; uniform float force = 1.0; uniform vec3 eclaire = vec3(0.0);
 varying float vi; varying float al; varying vec2 uv; varying float rn;

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode fog_disabled, unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 // Bouclier, champ de gravité, faille : enveloppe énergétique
 uniform vec3 couleur = vec3(1.0, 0.75, 0.3); uniform float force = 1.0; uniform float t = 0.0; uniform float choc = 0.0; uniform sampler2D bruit : repeat_enable; varying vec3 op;
 void vertex() { op = VERTEX; }

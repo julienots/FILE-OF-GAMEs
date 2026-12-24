@@ -6,6 +6,7 @@ from formes import remaille
 from PIL import Image, ImageDraw
 from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
 TAUX = (.36, .13, .045)
+REPERES = dict.fromkeys(("porte_hel", "oeil_pierre", "statue_dieu", "statue_tete", "crane_geant", "main_geante"), (.40, .22, .11))  # pièces uniques vues de loin
 def aire(V, F): return np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1) / 2
 VUES = [(a, e) for a in (0, 45, 90, 135) for e in (4, 30)]
 def ombres(V, F, c, r, n=112):
@@ -33,7 +34,13 @@ def sans_flottants(V, F, d, z0):
         for b in ids:
             if b not in vus and len(P[b].query_ball_tree(P[a], d * .022)) and any(P[b].query_ball_tree(P[a], d * .022)): vus.add(b); file.append(b)
     return compacte(V, F[np.isin(g, list(vus))])
-def candidats(V, F, cible, d, pred):
+def enveloppe(V, F, d, n):
+    """Peau fermée : distance à la surface, intérieur rempli, puis marching cubes. Tient les éléments faits de coques ouvertes."""
+    from scipy.ndimage import binary_fill_holes; from skimage.measure import marching_cubes
+    h = d / n; T = V[F]; a = aire(V, F); r = np.random.default_rng(1); i = r.choice(len(F), 60000, p=a / a.sum()); u = r.random((60000, 2)); m = u.sum(1) > 1; u[m] = 1 - u[m]; P = np.concatenate([V[np.unique(F)], T[i, 0] + (T[i, 1] - T[i, 0]) * u[:, :1] + (T[i, 2] - T[i, 0]) * u[:, 1:]])
+    b = V.min(0) - 2.5 * h; q = np.ceil((np.ptp(V, 0) + 5 * h) / h).astype(int) + 1; G = np.stack(np.meshgrid(*[np.arange(k) * h + b[j] for j, k in enumerate(q)], indexing="ij"), -1); D = cKDTree(P).query(G.reshape(-1, 3), distance_upper_bound=3 * h)[0].reshape(q); D = np.minimum(D, 3 * h) - .62 * h; plein = binary_fill_holes(D < 0) & (D >= 0); D[plein] = -.3 * h
+    v, f, _, _ = marching_cubes(D, 0, spacing=(h,) * 3); v = v + b; f = f.astype(int); t = v[f]; return v, f if np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() > 0 else f[:, ::-1]
+def candidats(V, F, cible, d, pred, peau=True):
     L = []; z0 = V[:, 2].min() if V[:, 2].min() > -2 else -1e9
     for v, f in ([(V, F)] + ([pred] if pred is not None else [])): L.append(allege(*soude(v, f, d * 2e-4), cible))
     g = ilots(V, F); S = np.zeros(g.max() + 1); np.add.at(S, g, aire(V, F)); N = np.bincount(g, minlength=len(S)); et = np.zeros(len(S))
@@ -53,6 +60,8 @@ def candidats(V, F, cible, d, pred):
     for pas in (55, 90):
         try: v, f = remaille(V, F, d / pas); L.append(allege(*soude(v, f, d * 1e-4), cible)) if len(f) > cible else None
         except Exception: pass
+    if cible < len(F) * .2:
+        for n in (24, 36, 52) if peau else (): L.append(allege(*soude(*enveloppe(V, F, d, n), d * 1e-4), cible))
     T = [(*q, 0 if i < nd else (2 if i < nb else 1)) for i, q in enumerate(L) if len(q[1])]; return [q for q in T if len(q[1]) <= cible * 1.25 + 6] or [min(T, key=lambda q: len(q[1]))]
 def habille(D, V, F, angle):
     V0, F0, C0, U0 = D["V"].astype(float), D["F"], D["C"], D["UV"].astype(float); b = BVHTree.FromPolygons(V0.tolist(), F0.tolist(), all_triangles=True); n = nor(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])); n0 = nor(np.cross(V0[F0[:, 1]] - V0[F0[:, 0]], V0[F0[:, 2]] - V0[F0[:, 0]])); d = np.ptp(V0, 0).max(); C = np.zeros(len(F), np.uint8); UV = np.zeros((len(F), 3, 2)); c = V[F].mean(1); a0 = aire(V0, F0)
@@ -87,10 +96,14 @@ def fait(nom):
     f = f"{CACHE}/{nom}.npz"; s = [f"{CACHE}/{nom}.lod{i}.npz" for i in (1, 2, 3)]
     if all(os.path.exists(x) and os.path.getmtime(x) > os.path.getmtime(f) for x in s): return
     D = {k: v for k, v in np.load(f).items()}; V, F = D["V"].astype(float), D["F"].astype(int); c = (V.min(0) + V.max(0)) / 2; r = np.linalg.norm(V - c, axis=1).max(); d = np.ptp(V, 0).max(); S = ombres(V, F, c, r); pred = None; txt = []
-    for i, t in enumerate(TAUX):
+    for i, t in enumerate(REPERES.get(nom, TAUX)):
         cible = max(8, int(len(F) * t))
         if nom in ("herbe_seche", "fougere_morte"): np.savez_compressed(s[i], **brins(D, i, max(cible, 12 if i < 2 else 6))); txt.append("brins"); continue
-        L = candidats(V, F, cible, d, pred); q = [score(S, ombres(v, f_, c, r)) - (0, (.045, .02, 0)[i], .07)[vx] - .25 * max(0, len(f_) / cible - 1.05) for v, f_, vx in L]; j = int(np.argmax(q)); pred = L[j][:2]; np.savez_compressed(s[i], **habille(D, *L[j][:2], (48, 60, 75)[i])); txt.append(f"{len(L[j][1])}:{q[j]:.2f}")
+        for essai in range(3):
+            if essai: cible = int(cible * 1.35)
+            L = candidats(V, F, cible, d, pred, nom != "cage_thoracique" and nom not in REPERES); q = [score(S, ombres(v, f_, c, r)) - (0, (.045, .14, .04)[i], .07)[vx] - .25 * max(0, len(f_) / cible - 1.05) for v, f_, vx in L]
+            if i < 2 or max(q) > .66: break
+        j = int(np.argmax(q)); pred = L[j][:2]; np.savez_compressed(s[i], **habille(D, *L[j][:2], (48, 60, 75)[i])); txt.append(f"{len(L[j][1])}:{q[j]:.2f}")
     print(f"  réduit {nom:20s} {len(F)} -> " + " ".join(txt), flush=True)
 if __name__ == "__main__":
     for n in sys.argv[1:]: fait(n)

@@ -72,6 +72,8 @@ class Carte:
         Image.fromarray((np.clip(im,0,1)*255).astype(np.uint8)).save(f"/tmp/claude-0/s/447737256512/scratchpad/carte_{s.nom}.png")
 def rot(x,z,a): a=math.radians(a); return x*math.cos(a)+z*math.sin(a),-x*math.sin(a)+z*math.cos(a)
 
+CAMPS_XZ=[(-150,490),(450,-420),(600,-620),(840,-430),(-700,-715),(-760,-600)]
+LIEUX=[(-31,905),(225,745),(-215,640),(120,560),(-385,350),(-905,120),(-700,420),(-460,-20),(250,75),(335,372),(-150,-262),(120,-250),(560,-120),(860,-560),(500,-700),(900,-300),(-250,-420),(-745,-560),(-480,-800),(620,120),(700,300),(120,260),(-100,330),(380,-40)]
 def monde():
     s=Carte("monde",1024,2.5,11); X,Z,r=s.X,s.Z,s.rng
     f=lambda *a,**k: fbm(X,Z,*a,rng=r,**k); wx,wz=f(1/260,3)*70,f(1/260,3)*70; Xw,Zw=X+wx,Z+wz; D=lambda x,z: np.hypot(Xw-x,Zw-z)
@@ -93,7 +95,9 @@ def monde():
     # arènes
     hv=s.plat(0,505,52,136); s.plat(0,900,40,146); s.plat(-640,175,46); hh=s.plat(660,-470,92,226); s.plat(765,-640,34,262); s.plat(-600,-800,60,3.2); s.plat(-40,14,26,49)
     for P in R: s.chemin(P,6.5 if P[0]!=(0,900) else 9)
-    for x,z,q in ((-150,770,16),(150,690,16),(10,620,18),(-760,325,16),(-480,120,16),(-815,45,16),(380,-200,16),(430,-620,16),(560,-300,14),(-430,-705,18),(-640,-745,16),(-800,-660,18),(-380,335,34),(-150,-250,26),(250,60,30),(330,360,26)): s.plat(x,z,q,bord=1.1)
+    for x,z,q in ((-150,770,16),(150,690,16),(10,620,18),(-760,325,16),(-480,120,16),(-815,45,16),(380,-200,16),(430,-620,16),(560,-300,14),(-430,-705,18),(-640,-745,16),(-800,-660,18),(-380,335,34),(-150,-250,26),(250,60,30),(330,360,26)): s.plat(x,z,q,max(1.4,float(s.h[s.d(x,z)<q*.6].mean())),bord=1.1)
+    for x,z in CAMPS_XZ+LIEUX: # chaque lieu tient hors de l'eau, sur un replat
+        m0=float(s.h[s.d(x,z)<6].mean()); s.plat(x,z,9,max(1.2,m0),bord=1.3)
     s.h+=f(1/16,3)*.35*(1-sm(0,3,-s.h))
     gy,gx=np.gradient(s.h,s.cell); pente=np.hypot(gx,gy); b1=f(1/40,4); 
     s.w[...,1]=np.clip(F*1.3+f(1/80,4)*.5,0,1)*(1-A)*(1-sm(.5,.9,pente)); s.w[...,2]=np.clip(sm(95,190,s.h+b1*40)*M*1.5,0,1)*(1-sm(.95,1.5,pente)); s.w[...,3]=np.clip(np.maximum(H*1.2,1-sm(2,7,s.h+b1*3)),0,1)
@@ -180,31 +184,35 @@ def monde():
     s.pt("boss_hrungnir","boss",660,-470,r=86,boss="hrungnir"); s.pt("tombe_odin","tombe_odin",765,-640)
     for i,(x,z) in enumerate(((-430,-705),(-640,-745),(-800,-660))): s.pt(f"bateau{i}","objectif",x,z,etape="bateaux")
     s.pt("boss_serpent","boss",-600,-808,r=56,boss="serpent"); s.pt("ygg","passage",-40,16,vers="racines")
-    camps=[(0,770,"asgard",3),(0,660,"asgard",4),(-90,752,"asgard",3),(90,702,"asgard",3),(-200,690,"asgard",4),(200,780,"asgard",4),(-150,490,"asgard",3),(-250,330,"foret",4),(-380,335,"foret",5),(-560,300,"foret",4),(-700,250,"foret",4),(-560,90,"foret",4),(-720,90,"foret",4),(-900,200,"foret",4),(-250,120,"foret",3),(250,60,"lande",5),(330,360,"lande",5),(-150,-250,"lande",4),(130,-90,"lande",3),(260,-170,"montagne",3),(450,-420,"montagne",3),(520,-250,"montagne",3),(430,-560,"montagne",3),(600,-620,"montagne",3),(840,-430,"montagne",3),(-190,-330,"mort",4),(-330,-600,"mort",4),(-520,-690,"mort",5),(-720,-700,"mort",5),(-880,-560,"mort",4)]
+    camps=[(0,770,"asgard",3),(0,660,"asgard",4),(-90,752,"asgard",3),(90,702,"asgard",3),(-200,690,"asgard",4),(200,780,"asgard",4),(-150,490,"asgard",3),(-250,330,"foret",4),(-380,335,"foret",5),(-560,300,"foret",4),(-700,250,"foret",4),(-560,90,"foret",4),(-720,90,"foret",4),(-900,200,"foret",4),(-250,120,"foret",3),(250,60,"lande",5),(330,360,"lande",5),(-150,-250,"lande",4),(130,-90,"lande",3),(260,-170,"montagne",3),(450,-420,"montagne",3),(520,-250,"montagne",3),(430,-560,"montagne",3),(600,-620,"montagne",3),(840,-430,"montagne",3),(-190,-330,"mort",4),(-330,-600,"mort",4),(-520,-690,"mort",5),(-700,-715,"mort",5),(-760,-600,"mort",4)]
     for i,(x,z,q,n) in enumerate(camps): s.pt(f"camp{i}","camp",x,z,zone=q,n=n)
     for i,(x,z) in enumerate(((0,868),(0,575),(-300,300),(-590,215),(-60,40),(330,-190),(600,-390),(-300,-500),(-560,-740))): s.pt(f"autel{i}","autel",x,z); s.p("stele",x+4,z,ry(),1.1)
-    lieux=[(-31,905),(225,745),(-215,640),(120,560),(-385,350),(-905,120),(-700,420),(-460,-20),(250,75),(335,372),(-150,-262),(120,-250),(560,-120),(860,-560),(500,-700),(900,-300),(-250,-420),(-900,-600),(-480,-800),(620,120),(700,300),(120,260),(-100,330),(380,-40)]
+    lieux=LIEUX
     for i,(x,z) in enumerate(lieux):
         q=("coffre","corbeau","tombe","coffre","corbeau","forge","tombe","corbeau")[i%8]; s.pt(f"{q}{i}",q,x,z); s.p({"coffre":"coffre","corbeau":"totem","tombe":"stele","forge":"autel"}[q],x,z,ry(),1.1)
     s.meta=dict(eau=0.0,mat=[21,20,18,14,23,2],ciel="orage",zones=dict(asgard=[0,715,400],foret=[-620,210,470],montagnes=[690,-430,560],helheim=[-560,-760,420],yggdrasil=[-40,-60,150],lande=[200,180,320]))
     s.fin()
 
+def relie(s):
+    from scipy.ndimage import label,binary_erosion
+    L,_=label(binary_erosion(s.plafond-s.h>5,iterations=3)); q={k:int(L[int(v["p"][2]/s.cell+s.N/2),int(v["p"][0]/s.cell+s.N/2)]) for k,v in s.pts.items()}; assert len(set(q.values()))==1 and 0 not in q.values(),q
 def racines():
     s=Carte("racines",512,1.25,23); r=s.rng; X,Z=s.X,s.Z; f=lambda *a,**k: fbm(X,Z,*a,rng=r,**k); wx,wz=f(1/60,3)*22,f(1/60,3)*22; Xw,Zw=X+wx,Z+wz
     S=[(0,250,30,14),(-70,170,24,11),(-190,150,42,20),(-210,20,34,16),(-60,70,38,18),(80,130,30,13),(200,160,40,22),(210,20,32,15),(90,-10,46,24),(-90,-70,32,14),(-200,-130,40,20),(40,-120,30,14),(180,-130,36,18),(0,-225,64,42)]
     T=[(0,1),(1,2),(2,3),(1,4),(4,5),(5,6),(6,7),(7,8),(4,8),(3,9),(8,9),(9,10),(8,11),(7,12),(11,12),(10,13),(11,13),(12,13)]
-    o=np.full(X.shape,-1e9); ht=np.zeros(X.shape); fl=np.zeros(X.shape); W=np.zeros(X.shape); prof=[0,-4,-12,-18,-10,-8,-2,-14,-24,-26,-34,-30,-28,-46]
+    o=np.full(X.shape,-1e9); tun=o.copy(); ht=np.zeros(X.shape); fl=np.zeros(X.shape); W=np.zeros(X.shape); prof=[0,-4,-12,-18,-10,-8,-2,-14,-24,-26,-34,-30,-28,-46]
     for i,(x,z,R,h) in enumerate(S):
         d=R-np.hypot(Xw-x,Zw-z); o=np.maximum(o,d); w=np.exp(np.clip(d,-40,60)/9); ht+=w*h; fl+=w*prof[i]; W+=w
     for a,b in T:
-        A,B=np.array(S[a][:2]),np.array(S[b][:2]); v=B-A; t=np.clip(((Xw-A[0])*v[0]+(Zw-A[1])*v[1])/(v@v),0,1); d=8.5+3*np.sin(t*17)-np.hypot(Xw-A[0]-t*v[0],Zw-A[1]-t*v[1]); o=np.maximum(o,d); w=np.exp(np.clip(d,-40,60)/9); ht+=w*8.5; fl+=w*(prof[a]*(1-t)+prof[b]*t); W+=w
+        A,B=np.array(S[a][:2]),np.array(S[b][:2]); v=B-A; t=np.clip(((Xw-A[0])*v[0]+(Zw-A[1])*v[1])/(v@v),0,1); d=15+4*np.sin(t*17)-np.hypot(Xw-A[0]-t*v[0],Zw-A[1]-t*v[1]); o=np.maximum(o,d); tun=np.maximum(tun,d-4); w=np.exp(np.clip(d,-40,60)/9); ht+=w*13; fl+=w*(prof[a]*(1-t)+prof[b]*t); W+=w
     ht/=W; fl/=W; k=sm(-5,5,o); fl=gaussian_filter(fl,5); ht=gaussian_filter(ht,4)
     s.h=fl+f(1/24,5)*2.2*k+f(1/9,3)*.5+(1-k)*(ht+16); s.plafond=fl+ht*(.72+.45*sm(4,26,o))+f(1/20,5)*3.2-(1-k)*(ht*.35+4)+f(1/7,3)*.7-np.clip(f(1/11,3)-.25,0,1)*7*k
+    s.plafond=np.maximum(s.plafond,s.h+11*sm(-1,7,tun)+f(1/9,3)*1.2*sm(0,4,tun)) # aucun tunnel ne se ferme
     pente=np.hypot(*np.gradient(s.h,s.cell)); ouv=(o>3)&(s.plafond-s.h>4); s.route=np.where(o>2,20,0)
     s.w[...,0]=np.clip(f(1/30,3)*1.6,0,1); s.w[...,1]=np.clip(f(1/18,3)*1.8+.1,0,1); s.w[...,2]=0; s.w[...,3]=np.clip(1-sm(-40,-34,s.h),0,1)*.9; s.herbe[:]=0
     for x,z,R,h in S[:-1]: s.garde(x,z,5)
     s.garde(0,-225,46); s.garde(0,250,12)
-    m=ouv*1.; s.semer(["racine_pilier"],m*(o>9)*.8,19,70,4,(.9,1.3)); s.semer(["racine_arc","racine_murale","racines_sol","racine_arc"],m*(o<14)*.9,13,120,3,(.6,1.1),1.4); s.semer(["champignons","oeufs","os_tas","champignons","rocher_c"],m*.9,7.5,460,1.5,(.6,1.5),1.2); s.semer(["main_geante","cage_thoracique","crane_geant","dieu_mort"],m*(o>10)*.5,45,14,6,(.6,1.),.7)
+    m=ouv*1.; salle=np.max([R-np.hypot(Xw-x,Zw-z) for x,z,R,h in S],axis=0); mm=m; m=m*((tun<1)|(salle>10)); s.semer(["racine_pilier"],m*(o>9)*.8,19,70,4,(.9,1.3)); s.semer(["racine_arc","racine_murale","racines_sol","racine_arc"],m*(o<14)*.9,13,120,3,(.6,1.1),1.4); s.semer(["champignons","oeufs","os_tas","champignons","rocher_c"],m*.9,7.5,460,1.5,(.6,1.5),1.2); s.semer(["main_geante","cage_thoracique","crane_geant","dieu_mort"],m*(o>10)*.5,45,14,6,(.6,1.),.7)
     n=0
     for x,z in r.uniform(-300,300,(4000,2)):
         if s.at(o,x,z)>4 and n<260: n+=1; s.p("cocon" if n%3 else "stalactite",x,z,r.uniform(0,360),r.uniform(.7,1.5),y=float(s.at(s.plafond,x,z))+.5)
@@ -214,7 +222,7 @@ def racines():
     for i,j in enumerate((1,3,4,5,7,8,9,11)): x,z=S[j][:2]; s.pt(f"camp{i}","camp",x,z,zone="racines",n=3 if j!=8 else 5)
     for i,j in enumerate((0,4,8,11)): x,z=S[j][:2]; s.pt(f"autel{i}","autel",x+7,z); s.p("stele",x+9,z,0,1.)
     for i,(j,q) in enumerate(((3,"coffre"),(7,"tombe"),(9,"coffre"),(5,"corbeau"),(12,"forge"))): x,z=S[j][:2]; s.pt(f"{q}{50+i}",q,x-9,z+7); s.p({"coffre":"coffre","corbeau":"totem","tombe":"stele","forge":"autel"}[q],x-9,z+7,0,1.)
-    s.meta=dict(eau=None,mat=[16,19,18,4,13,4],plafond_mat=4,ciel="noir",zones=dict(racines=[0,0,900])); s.fin()
+    s.meta=dict(eau=None,mat=[16,19,18,4,13,4],plafond_mat=4,ciel="noir",zones=dict(racines=[0,0,900])); relie(s); s.fin()
 
 def vide():
     s=Carte("vide",512,1.75,31); r=s.rng; X,Z=s.X,s.Z; f=lambda *a,**k: fbm(X,Z,*a,rng=r,**k); wx,wz=f(1/50,4)*26,f(1/50,4)*26; Xw,Zw=X+wx,Z+wz

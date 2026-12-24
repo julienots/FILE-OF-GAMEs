@@ -214,6 +214,9 @@ func _marquer() -> void: # objets de quête et repères
 func _repere(id: String, p: Vector3, c: Color, g: String) -> void:
 	var m := {"p": p, "c": c, "g": g, "n": null}; if g == "obj": var n := Node3D.new(); add_child(n); n.global_position = p; m.n = n; fx.gerbe("braises", p, Vector3.UP, 2.4, {"boucle": true, "tenue": 1e6, "suit": n, "dec": Vector3.UP * 1.2, "col": c, "n": 1, "rayon": 0.6}); fx.gerbe("feu", p, Vector3.UP, 1.1, {"boucle": true, "tenue": 1e6, "suit": n, "dec": Vector3.UP * 1.1, "col": c}); var l := OmniLight3D.new(); l.light_color = c; l.light_energy = 3.0; l.omni_range = 13.0; l.position.y = 1.8; n.add_child(l)
 	marques[id] = m
+func portee(g: String) -> float: # un bateau se touche depuis sa coque, une braise de près
+	if g == "obj": return {"bateaux": 10.5, "coeurs": 7.0, "cornes": 7.0, "runes": 7.0, "ygg": 8.0, "tombe_odin": 8.0, "etincelle": 8.0}.get(Etat.s.etape, 5.0)
+	return 12.0 if g == "boss" else 5.0
 func _contexte() -> Dictionary: # le bouton dit toujours ce qu'il fera
 	if film.actif or thor.etat in [Thor.MORT, Thor.CINE, Thor.SAISIE]: return {}
 	var p := thor.global_position; var b := {}; var bd := 1e9
@@ -224,7 +227,7 @@ func _contexte() -> Dictionary: # le bouton dit toujours ce qu'il fera
 			elif not e.grand and not e.chef and l < 1.8: b = {"t": "Saisir", "k": "saisir", "e": e}; bd = l
 	if not b.is_empty(): return b
 	for id in marques:
-		var m: Dictionary = marques[id]; var d: float = p.distance_to(m.p); if d < bd and d < (4.6 if m.g != "boss" else 12.0) and boss == null:
+		var m: Dictionary = marques[id]; var d: float = p.distance_to(m.p); if d < bd and d < portee(m.g) and boss == null:
 			var t := ""; match m.g:
 				"obj": t = ICO[Etat.s.etape][0] if ICO.has(Etat.s.etape) else ("Se recueillir" if Etat.s.etape == "tombe_odin" else "Descendre")
 				"boss": t = "Défier" if Etat.s.libre else ""
@@ -337,6 +340,7 @@ func _boss_mort() -> void:
 	var b := boss; boss = null; hud.boss(null); arene(false); for e in ennemis.duplicate(): if e.camp == "boss": e.effacer()
 	ralenti(0.22, 2.2); thor.soigner(200.0); Etat.s.uru += 6; for q in _proj: q.n.queue_free()
 	_proj.clear(); if Etat.s.libre: hud.message("Tombé", b.D.nom); return
+	if b.genre == "regard" and film.actif: return # la scène en cours enchaîne elle-même sur l'épilogue
 	film.boss_tombe(b.genre)
 func forme_changee(f: int) -> void:
 	if hud: hud.forme(f)

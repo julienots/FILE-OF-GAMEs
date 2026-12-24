@@ -691,55 +691,55 @@
 },
 "amb_pluie": {
 "n": 1,
-"db": -17.0,
+"db": 0.0,
 "boucle": true,
 "portee": 0
 },
 "amb_vent": {
 "n": 1,
-"db": -19.0,
+"db": 0.0,
 "boucle": true,
 "portee": 0
 },
 "amb_foret": {
 "n": 1,
-"db": -17.2,
+"db": 0.0,
 "boucle": true,
 "portee": 0
 },
 "amb_blizzard": {
 "n": 1,
-"db": -15.1,
+"db": 0.0,
 "boucle": true,
 "portee": 0
 },
 "amb_ocean": {
 "n": 1,
-"db": -15.5,
+"db": 0.0,
 "boucle": true,
 "portee": 0
 },
 "amb_racines": {
 "n": 1,
-"db": -20.1,
+"db": 0.0,
 "boucle": true,
 "portee": 0
 },
 "amb_vide": {
 "n": 1,
-"db": -18.3,
+"db": 0.0,
 "boucle": true,
 "portee": 0
 },
 "amb_sanctuaire": {
 "n": 1,
-"db": -21.8,
+"db": -0.0,
 "boucle": true,
 "portee": 0
 },
 "amb_grondement": {
 "n": 1,
-"db": -18.2,
+"db": 0.0,
 "boucle": true,
 "portee": 0
 },
@@ -833,10 +833,58 @@
 "boucle": true,
 "portee": 0
 },
+"mus_helheim": {
+"n": 1,
+"db": 0.0,
+"boucle": true,
+"portee": 0
+},
+"mus_racines": {
+"n": 1,
+"db": 0.0,
+"boucle": true,
+"portee": 0
+},
+"mus_vide": {
+"n": 1,
+"db": 0.0,
+"boucle": true,
+"portee": 0
+},
+"mus_sanctuaire": {
+"n": 1,
+"db": 0.0,
+"boucle": true,
+"portee": 0
+},
 "mus_combat": {
 "n": 1,
 "db": 0.0,
 "boucle": true,
+"portee": 0
+},
+"mus_boss_1": {
+"n": 1,
+"db": 0.0,
+"boucle": true,
+"portee": 0
+},
+"mus_boss_2": {
+"n": 1,
+"db": 0.0,
+"boucle": true,
+"portee": 0
+},
+"mus_final": {
+"n": 1,
+"db": 0.0,
+"boucle": true,
+"portee": 0
+},
+"mus_fin": {
+"n": 1,
+"db": -0.0,
+"boucle": false,
 "portee": 0
 },
 "mus_mort": {

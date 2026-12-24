@@ -5,7 +5,7 @@ from verifier import CIBLES
 class Tour:
     def __init__(s, d): s.d = d; s.n = N(d); s.x = np.zeros((2, s.n))
     def pose(s, x, t, g=1., pan=0.):
-        i = int(t * SR) % s.n; th = (pan + 1) * np.pi / 4; x = x[:s.n * 2]
+        i = int(t * SR) % s.n; th = (pan + 1) * np.pi / 4; x = x[:s.n * 2].copy(); x[:300] *= np.linspace(0, 1, 300)
         for c, w in enumerate((np.cos(th), np.sin(th))):
             y = x * g * w * 1.2; j = i
             while len(y): m = min(len(y), s.n - j); s.x[c, j:j + m] += y[:m]; y = y[m:]; j = 0

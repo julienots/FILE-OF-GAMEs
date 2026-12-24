@@ -1,6 +1,6 @@
 class_name Cam extends Camera3D
 ## Caméra d'épaule. Elle ne tourne jamais seule, sauf verrouillage demandé.
-var th: Thor; var lac := PI; var tan_ := -0.12; var dist := 5.2; var _d := 5.2; var _p := Vector3.ZERO; var cible: Ennemi = null; var film := false; var _f := 62.0; var _t := 0.0; var recul := 0.0; var _rl := 0.0; var pousse := 0.0
+var th: Thor; var lac := PI; var tan_ := -0.12; var dist := 4.3; var _d := 4.3; var _p := Vector3.ZERO; var cible: Ennemi = null; var film := false; var _f := 62.0; var _t := 0.0; var recul := 0.0; var _rl := 0.0; var pousse := 0.0
 func regler() -> void: near = 0.12; far = 3200.0; fov = 62.0
 func tourner(d: Vector2) -> void:
 	var s: float = Etat.r.sens * 0.0046; lac -= d.x * s; tan_ = clampf(tan_ - d.y * s * (-1.0 if Etat.r.inv_y else 1.0) * 0.8, -1.30, 1.15)

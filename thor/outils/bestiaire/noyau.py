@@ -97,7 +97,7 @@ def vers_bpy(m, nom="m", uv=None):
     me.update(calc_edges=True); me.polygons.foreach_set("use_smooth", np.ones(n, bool)); ob = bpy.data.objects.new(nom, me); bpy.context.scene.collection.objects.link(ob); return ob
 def de_bpy(ob):
     bpy = bpy_(); dg = bpy.context.evaluated_depsgraph_get(); me = ob.evaluated_get(dg).to_mesh(); me.calc_loop_triangles(); V = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", V); T = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get("vertices", T); return Mail(G(V.reshape(-1, 3)), T.reshape(-1, 3))
-def decimer(m, n, imp=None):
+def decimer(m, n, imp=None, fac=1.):
     """Réduit à n triangles ; imp : importance par sommet (0 normale, 1 préservée)."""
     if len(m.T) <= n: return m.copie()
     bpy = bpy_(); m = Mail(*souder(m.V, m.T)) if imp is None else m; ob = vers_bpy(m)
@@ -105,12 +105,24 @@ def decimer(m, n, imp=None):
         g = ob.vertex_groups.new(name="g"); q = np.round((1 - np.clip(imp, 0, 1)) * 20).astype(int)
         for k in range(1, 21): i = np.nonzero(q == k)[0]; g.add(i.tolist(), k / 20, "REPLACE") if len(i) else None
     d = ob.modifiers.new("d", "DECIMATE"); d.ratio = n / len(m.T); d.use_collapse_triangulate = True
-    if imp is not None: d.vertex_group = "g"; d.vertex_group_factor = 1.
-    r = de_bpy(ob); k = len(r.T)
-    for _ in range(3):
-        if abs(k - n) < n * .02: break
-        d.ratio *= n / k; r = de_bpy(ob); k = len(r.T)
+    if imp is not None: d.vertex_group = "g"; d.vertex_group_factor = fac
+    r = de_bpy(ob); k = len(r.T); lo, hi_ = 0., 1.
+    for _ in range(9):
+        if abs(k - n) < n * .025: break
+        if k > n: hi_ = d.ratio
+        else: lo = d.ratio
+        v = d.ratio * n / k; d.ratio = v if lo < v < hi_ else (lo + hi_) / 2; r = de_bpy(ob); k = len(r.T)
     bpy.data.objects.remove(ob, do_unlink=True); return nettoyer(r)
+def loupe(L):
+    """L : [(centre, rayon, grossissement)]. Déformation lisse qui agrandit certaines régions ; renvoie V -> (V gonflé, échelle locale)."""
+    def f(V):
+        D = np.zeros_like(V); s = np.ones(len(V))
+        for c, r, g in L: d = V - np.asarray(c, float); k = np.exp(-(np.linalg.norm(d, axis=1) / r) ** 4) * (g - 1); D += d * k[:, None]; s += k
+        return V + D, s
+    return f
+def decimer_l(m, n, L):
+    """Décimation qui garde plus de triangles dans les régions sous la loupe, sans groupe de sommets."""
+    f = loupe(L); P, s = f(m.V); q = decimer(Mail(P, m.T), n); d, i = cKDTree(P).query(q.V, k=4, workers=2); w = 1 / (d + 1e-7) ** 2; w /= w.sum(1, keepdims=True); return Mail((w[..., None] * (m.V[i] + (q.V[:, None] - P[i]) / s[i][..., None])).sum(1), q.T)
 def nettoyer(m, mini=8):
     """Retire triangles dégénérés, doublons et miettes."""
     V, T = souder(m.V, m.T, 1e-5); _, i = np.unique(np.sort(T, 1), axis=0, return_index=True); m = Mail(V, T[np.sort(i)]); n, c = composantes(m); k = np.bincount(c[m.T[:, 0]], minlength=n); return Mail(m.V, m.T[k[c[m.T[:, 0]]] >= mini]).compact()

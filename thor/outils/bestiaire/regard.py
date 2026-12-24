@@ -25,7 +25,7 @@ crane = orienter(Mail(*souder(face(dd), np.array(T), 1e-5))); crane = subdiviser
 for e in GR: d = np.linalg.norm(crane.V - e["p"], axis=1) / e["r"]; H_ += e["r"] * (.30 * np.exp(-((d - 1.12) / .30) ** 2) - .22 * np.exp(-(d / .75) ** 2))
 crane.V += Nc * (H_ + (fbm(crane.V, 9, 3, 3) - .5) * .02)[:, None]
 stalk = tube(lisse_courbe([A["cou"] * .35 + A["tete"] * .65, A["tete"] + [0, .02, 0], CT + [0, -.12, -.03]], 8), [.085, .09, .098, .105, .112, .12, .12, .11], 20)
-hc = voxel(unir([Mail(cou.V, cou.T), Mail(crane.V, crane.T), stalk]), .0125, 2); at = attributs(hc.V, tr_, ["W", "rib", "ver"]); W0 = at[0]; tt = sm(A["tete"][1] - .16, A["tete"][1] + .05, hc.V[:, 1]) * (np.linalg.norm(hc.V[:, [0, 2]] - CT[[0, 2]], axis=1) < .5); W0 = W0 * (1 - tt[:, None]); W0[:, ix["tete"]] += tt; W0[:, ix["tete"]] += W0[:, ix["machoire"]]; W0[:, ix["machoire"]] = 0; W0 /= W0.sum(1, keepdims=True); hc.at = dict(W=W0, rib=at[1], ver=at[2])
+hc = voxel(unir([boucher(Mail(cou.V, cou.T)), Mail(crane.V, crane.T), stalk]), .0125, 2); at = attributs(hc.V, tr_, ["W", "rib", "ver"]); W0 = at[0]; tt = sm(A["tete"][1] - .16, A["tete"][1] + .05, hc.V[:, 1]) * (np.linalg.norm(hc.V[:, [0, 2]] - CT[[0, 2]], axis=1) < .5); W0 = W0 * (1 - tt[:, None]); W0[:, ix["tete"]] += tt; W0[:, ix["tete"]] += W0[:, ix["machoire"]]; W0[:, ix["machoire"]] = 0; W0 /= W0.sum(1, keepdims=True); hc.at = dict(W=W0, rib=at[1], ver=at[2])
 print("corps haute def", len(hc), hc.V.min(0), hc.V.max(0))
 # --- bras et mains de la ramure
 o0 = squelette(c); pm = np.cross(norm(o0["main_g"][2] - o0["main_g"][1]), c["head"]["d2a_g"] - c["head"]["d5a_g"]); pm = pm * -np.sign(pm[0]); FG = ["d%d%s_g" % (i, j) for i in (2, 3, 4, 5) for j in "ab"]; km = (w("avant_g", "main_g", "pouce_g", *FG) > .5); av = norm(c["head"]["main_g"] - c["head"]["avant_g"]); km &= ((V0 - c["head"]["avant_g"]) @ av) > .03; b_ = Mail(V0 + hi.normales() * 0, hi.T, None, W=Wh); b_.V = V0 + 0; hh = b_.garder(km); 
@@ -67,7 +67,7 @@ globes, pauph, paupb = [], [], []
 for e in GR:
     e["c"] = e["p"] - e["n"] * e["r"] * .52; g = calotte(e, e["r"], 80, -80, 7, 7, 80); globes.append(g); pauph.append(calotte(e, e["r"] * 1.075, 33, 165, 5, 7)); paupb.append(calotte(e, e["r"] * 1.06, -34, -140, 4, 7))
 # --- basse définition, cuisson
-im = np.clip(tt * (hc.V[:, 2] > CT[2] + .02) * .62 + W0[:, [ix[x] for x in c["noms"] if x[0] == "d" and x[1].isdigit() or x[:5] == "pouce" or x[:4] == "main"]].sum(1) * .40 + at[1] * .1, 0, 1); cb = decimer(hc, 8300, im)
+mg = Q["main_g"] + (Q["d3b_g"] - Q["main_g"]) * .45; cb = decimer_l(hc, 8500, [(CT, .6, 2.1), (mg, .75, 1.7), (mg * [-1, 1, 1], .75, 1.7)])
 P_ = [("corps", cb, hc), ("ramure", unir(bx), unir(bh)), ("mains", unir(bas_), unir(haut_)), ("globes", unir(globes), None), ("pauph", unir(pauph), None), ("paupb", unir(paupb), None)]; print({n: len(b) for n, b, _ in P_}, sum(len(b) for _, b, _ in P_))
 def gros(V): k = np.exp(-(np.linalg.norm(V - CT, axis=1) / .55) ** 4); return V + (V - CT) * (k * 1.5)[:, None]
 t = assembler(P_, S, gros, .045, 1.2, 3); p, n = t.P, t.N; b1, b2, b3 = fbm(p, 2.2, 4, 1), fbm(p, 9, 4, 2), fbm(p, 34, 3, 3); fin = fbm(p, 120, 2, 4)
@@ -81,14 +81,14 @@ out *= ma; t.pose(out * .85, "5d5450", .55); t.pose(out * sm(.45, .7, b2) * .8, 
 liv = tet * sm(.35, .62, b1 * .4 + b2 * .3 + .25); t.pose(liv * .9, "565052", .46); t.pose(tet * sm(.5, .72, fbm(p, 14, 4, 12)) * .7, "38303a", .4); t.pose(tet * craquelures(p, 10, .035, 14, .8) * .6, "2a1424", .38); t.h += tet * craquelures(p, 10, .05, 14, .8) * .0016
 bm = attributs(p, hc, ["W"])[0]; dg = co * bm[:, [ix[x] for x in c["noms"] if x[0] == "d" and x[1].isdigit() or x[:5] == "pouce"]].sum(1); t.pose(dg * .7, "030304", .22)
 cr = craquelures(p, 2.6, .030, 21, .9) * sm(.45, .6, fbm(p, 1.3, 3, 22)); cf = craquelures(p, 8, .03, 23, .7) * sm(.5, .62, fbm(p, 2.4, 3, 24)); fi = (1 - gl) * (1 - .85 * tet) * np.clip(cr + cf * .7, 0, 1); t.pose(fi, "010101", .2, h=-.006); t.fiss = np.clip(fi + .55 * co * sm(.2, .8, rb) * (1 - tet), 0, 1)
-t.runes = (1 - gl) * craquelures(p, 5.5, .03, 31, .9) * sm(.52, .66, fbm(p, 1.7, 3, 32)) * (1 - tet * .7)
+t.runes = .7 * (1 - gl) * craquelures(p, 3.2, .016, 31, .35) * sm(.56, .68, fbm(p, 1.7, 3, 32)) * (1 - tet * .7) * (1 - .65 * ma)
 # yeux
 def iris(q, r2, e, w_, slit=0, lum=1.):
     """q : angle normalisé depuis l'axe (0 centre, 1 bord du globe visible), r2 : angle autour."""
     fib = fbm(np.stack([np.cos(r2) * 3, np.sin(r2) * 3, q * .6 + e["r"] * 90], 1), 5, 3, 3); sc = w_; t.pose(sc, "a89d92", .10, 0.); ve = craquelures(np.stack([np.cos(r2) * q, np.sin(r2) * q, np.full(len(q), e["r"] * 31)], 1), 5, .07, 5, .9) * sm(.35, .9, q); t.pose(sc * ve * .85, "5a1210", .12); t.pose(sc * sm(.75, 1.05, q) * .85, "2a0f10", .2); ir = sc * sm(.50, .46, q); t.pose(ir, "8f8f84", .08); t.pose(ir * sm(.35, .7, fib), "46504a", .08); t.pose(sc * np.exp(-((q - .48) / .035) ** 2), "0b0a0a", .1)
-    pu = sm(.20, .17, q) if not slit else sm(1.0, .85, np.hypot(q * np.cos(r2) / .40, q * np.sin(r2) / .10)); t.pose(sc * pu, "010101", .05); t.yeux = np.maximum(t.yeux, sc * lum * (np.maximum(.95 * sm(.52, .44, q) * (.55 + .6 * fib), .22 * sm(1., .4, q)) * (1 - pu)))
+    pu = sm(.20, .17, q) if not slit else sm(1.0, .85, np.hypot(q * np.cos(r2) / .40, q * np.sin(r2) / .10)); t.pose(sc * pu, "010101", .05); t.yeux = np.maximum(t.yeux, sc * lum * (np.maximum(.42 * sm(.52, .44, q) * (.5 + .7 * fib), .022 * sm(1., .4, q)) * (1 - pu)))
 for k, e in enumerate(GR):
-    v = norm(p - e["c"]); i = gl * (np.abs(np.linalg.norm(p - e["c"], axis=1) - e["r"]) < e["r"] * .03); a = np.arccos(np.clip(v @ e["n"], -1, 1)); iris(a / 1.05, np.arctan2(v @ e["v"], v @ e["u"]), e, i.astype(np.float32), k == 0)
+    v = norm(p - e["c"]); i = gl * (np.abs(np.linalg.norm(p - e["c"], axis=1) - e["r"]) < e["r"] * .14); a = np.arccos(np.clip(v @ e["n"], -1, 1)); iris(a / 1.05, np.arctan2(v @ e["v"], v @ e["u"]), e, i.astype(np.float32), k == 0)
     d = np.linalg.norm(p - e["p"], axis=1) / e["r"]; t.pose(co * sm(1.5, .95, d) * .8, "2a1518", .22); th = np.arctan2((p - e["c"]) @ e["v"], (p - e["c"]) @ e["n"]) / RAD; near = pa * (np.linalg.norm(p - e["c"], axis=1) < e["r"] * 1.2); t.pose(near * np.maximum(sm(47, 34, th) * (th > 0), sm(-46, -35, th) * (th < 0)), "14070a", .16); t.h += near * np.sin(th * .35) * .0012
 for k, e in enumerate(PE):
     q = p - e["p"]; r = e["r"]; x, y, z = q @ e["u"] / r, q @ e["v"] / r, q @ e["n"] / r; i = co * (np.abs(z) < 1.4); al = np.abs(y) / np.maximum(.62 * np.maximum(1 - (x / 1.12) ** 2, 0) ** .75 + .0001, 1e-4); d = np.hypot(x, y); t.pose(i * sm(1.9, 1.0, d) * .75, "2a1518", .24); t.h += i * r * (.22 * np.exp(-((al - 1.35) / .35) ** 2) * (np.abs(x) < 1.15) * sm(2., 1.2, d)); ou = i * sm(1.06, .94, al) * (np.abs(x) < 1.12)

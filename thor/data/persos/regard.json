@@ -1,7 +1,7 @@
 {
  "taille": 8.0,
- "tris": 9300,
- "sommets": 7793,
+ "tris": 13380,
+ "sommets": 11841,
  "os": {
   "main_d": "main_d",
   "main_g": "main_g",
@@ -85,7 +85,7 @@
    "pas": []
   },
   "mort": {
-   "duree": 6.0,
+   "duree": 6.6,
    "boucle": false,
    "impacts": [
     2.6,

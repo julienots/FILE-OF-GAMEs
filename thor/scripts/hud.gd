@@ -184,18 +184,18 @@ func _vignette(s: Vector2, col: Color) -> void:
 	for k in n: c.draw_polygon(PackedVector2Array([m + a[k] * m * 0.86, m + a[k + 1] * m * 0.86, m + a[k + 1] * m * 1.6, m + a[k] * m * 1.6]), PackedColorArray([o, o, col, col]))
 func _jauge(p: Vector2, w: float, h: float, v: float, vr: float, col: Color) -> void: # biseautée, usée au bout
 	var f := func(x: float) -> PackedVector2Array: return PackedVector2Array([p, p + Vector2(w * x, 0), p + Vector2(maxf(0.0, w * x - h * 0.8), h), p + Vector2(h * 0.4, h)])
-	c.draw_colored_polygon(PackedVector2Array([p + Vector2(-3, -3), p + Vector2(w + 5, -3), p + Vector2(w - h * 0.8 + 1, h + 3), p + Vector2(h * 0.4 - 3, h + 3)]), Color(0.01, 0.012, 0.018, 0.62)); if vr > v + 0.004: c.draw_colored_polygon(f.call(clampf(vr, 0.02, 1.0)), Color(0.85, 0.8, 0.7, 0.75))
-	if v > 0.012: var g: PackedVector2Array = f.call(clampf(v, 0.02, 1.0)); c.draw_polygon(g, PackedColorArray([col.darkened(0.35), col, col.darkened(0.15), col.darkened(0.5)])); c.draw_line(g[0] + Vector2(1, 1.5), g[1] + Vector2(-2, 1.5), Color(1, 1, 1, 0.28), 1.5)
+	c.draw_colored_polygon(PackedVector2Array([p + Vector2(-3, -3), p + Vector2(w + 5, -3), p + Vector2(w - h * 0.8 + 1, h + 3), p + Vector2(h * 0.4 - 3, h + 3)]), Color(0.01, 0.012, 0.018, 0.62)); if vr > v + 0.004 and w * vr > h * 1.6: c.draw_colored_polygon(f.call(clampf(vr, 0.02, 1.0)), Color(0.85, 0.8, 0.7, 0.75))
+	if w * v > h * 1.6: var g: PackedVector2Array = f.call(clampf(v, 0.02, 1.0)); c.draw_polygon(g, PackedColorArray([col.darkened(0.35), col, col.darkened(0.15), col.darkened(0.5)])); c.draw_line(g[0] + Vector2(1, 1.5), g[1] + Vector2(-2, 1.5), Color(1, 1, 1, 0.28), 1.5)
 func _jeu(s: Vector2) -> void:
 	var t := j.thor; var fc := t.couleur(); var x := marge.x + 18; var y := marge.y + 18
-	_jauge(Vector2(x, y), 330, 15, t.vie / Etat.vie_max(), _vr, Color(0.72, 0.13, 0.11)); _jauge(Vector2(x + 6, y + 25), 258, 9, t.foudre / Etat.foudre_max(), 0.0, fc.lerp(Color(0.3, 0.6, 1.0), 0.25)); _tx(titre_f, Vector2(x + 6, y + 58), "%s    %d" % [Etat.NOMS_F[t.forme], Etat.s.niv], 16, Color(fc.lerp(Color.WHITE, 0.4), 0.85))
+	_jauge(Vector2(x, y), 330, 15, t.vie / Etat.vie_max(), _vr, Color(0.72, 0.13, 0.11)); _jauge(Vector2(x + 6, y + 25), 258, 9, t.foudre / Etat.foudre_max(), 0.0, fc.lerp(Color(0.3, 0.6, 1.0), 0.25)); _tx(titre_f, Vector2(x + 6, y + 60), "%s    %d" % [Etat.NOMS_F[t.forme], Etat.s.niv], 21, Color(fc.lerp(Color.WHITE, 0.62), 0.95))
 	if _od > 0.0 or j._combat < 0.0: var a := 1.0 if _od > 0.0 else 0.62; _tx(texte_f, Vector2(x + 6, y + 84), _obj, 19, Color(0.93, 0.92, 0.88, a))
 	if _cd > 0.0 and _con.size(): _tx(texte_f, Vector2(x + 6, y + 112), _con[1], 18, Color(0.65, 0.82, 1.0, clampf(_cd, 0, 1)))
 	_boussole(s); _ennemis(s)
 	if _boss and is_instance_valid(_boss): var w := minf(720.0, s.x * 0.5); var p := Vector2(s.x * 0.5 - w * 0.5, marge.y + 74); _tx(titre_f, Vector2(s.x * 0.5, p.y - 9), _boss.D.nom, 21, Color(0.94, 0.90, 0.84), HORIZONTAL_ALIGNMENT_CENTER); _jauge(p, w, 11, _boss.vie / _boss.vie_max, _bv, Color(0.78, 0.16, 0.12)); for k in range(1, int(_boss.D.ph)): var q := p.x + w * k / float(_boss.D.ph); c.draw_line(Vector2(q, p.y - 4), Vector2(q - 6, p.y + 15), Color(0, 0, 0, 0.8), 3.0)
 	for k in _toasts.size(): var q := _toasts[k]; var a := clampf(minf(q.v * 5.0, (3.6 - q.v) * 2.0), 0.0, 1.0); _tx(texte_f, Vector2(s.x * 0.5, s.y * 0.235 + k * 30), q.t, 21, Color(0.95, 0.93, 0.86, a), HORIZONTAL_ALIGNMENT_CENTER)
 	if not _msg.is_empty() and _chd <= 0.0: var a := clampf(minf(_msg.v * 2.5, (5.0 - _msg.v) * 1.6), 0.0, 1.0); _tx(titre_f, Vector2(s.x * 0.5, s.y * 0.355), _msg.a, 40, Color(1.0, 0.95, 0.85, a), HORIZONTAL_ALIGNMENT_CENTER); _filet(Vector2(s.x * 0.5, s.y * 0.38), 240, Color(fc, a)); _multi(texte_f, Vector2(s.x * 0.5, s.y * 0.425), _msg.b, 760, 21, Color(0.86, 0.87, 0.88, a))
-	if _ld > 0.0 and _chd <= 0.0 and _msg.is_empty(): _tx(titre_f, Vector2(s.x * 0.5, s.y * 0.175), _lieu, 28, Color(0.9, 0.9, 0.88, clampf(minf(_ld, (4.5 - _ld) * 1.5), 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
+	if _ld > 0.0 and _chd <= 0.0 and _msg.is_empty(): _tx(titre_f, Vector2(s.x * 0.5, s.y * 0.21), _lieu, 30, Color(0.9, 0.9, 0.88, clampf(minf(_ld, (4.5 - _ld) * 1.5), 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
 	if _sv > 0.0: _rune(Vector2(s.x - marge.z - 110, marge.y + 42), 13, 6, Color(0.7, 0.85, 1.0, minf(_sv, 1.0) * (0.6 + 0.4 * sin(_t * 6.0))), 2.0)
 	if Etat.r.fpsv: _tx(texte_f, Vector2(s.x * 0.5, s.y - 12), "%d i/s   %d dessins   %dk tri" % [roundi(fps_), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000], 15, Color(0.7, 0.9, 0.7, 0.8), HORIZONTAL_ALIGNMENT_CENTER)
 	_manette(s); if roue != "": _dessin_roue(s)
@@ -262,11 +262,14 @@ func _dessin_roue(s: Vector2) -> void:
 	if montre.get("fixe", false): _tx(texte_f, Vector2(o.x, o.y + 6), "Choisis", 18, Color(0.8, 0.82, 0.86, 0.8), HORIZONTAL_ALIGNMENT_CENTER)
 func _boussole(s: Vector2) -> void:
 	var o := Vector2(s.x * 0.5, marge.y + 24); var W := 250.0; var l := j.cam.lac; _filet(o + Vector2(0, 11), W, Color(0.8, 0.84, 0.9, 0.5)); for k in 8: var a := wrapf(l - k * PI * 0.25 - PI, -PI, PI); if absf(a) < 1.3: var x := a / 1.3 * W; var al := 1.0 - absf(a) / 1.3; _tx(titre_f, o + Vector2(x, 5), ["N", "", "O", "", "S", "", "E", ""][k] if k % 2 == 0 else "·", 17, Color(0.85, 0.87, 0.9, 0.75 * al), HORIZONTAL_ALIGNMENT_CENTER)
-	var p := j.thor.global_position
+	var p := j.thor.global_position; var pr := ""; var pd := 1e9 # seule la marque utile la plus proche affiche sa distance
+	for id in j.marques:
+		var q: Dictionary = j.marques[id]; var u: float = p.distance_to(q.p) + (0.0 if q.g == "obj" else 1e5)
+		if q.g in ["obj", "boss"] and u < pd: pd = u; pr = id
 	for id in j.marques:
 		var m: Dictionary = j.marques[id]; var d: Vector3 = m.p - p; var L_ := Vector2(d.x, d.z).length(); if m.g != "obj" and m.g != "boss" and L_ > 90.0 + 90.0 * Etat.bonus("vue"): continue
 		var a := wrapf(l - atan2(d.x, d.z), -PI, PI); var ho := absf(a) > 1.3; if ho and m.g != "obj" and m.g != "boss": continue
-		var x := clampf(a / 1.3, -1.0, 1.0) * W; var q := o + Vector2(x, 13); var r := 6.0 if m.g in ["obj", "boss"] else 3.6; c.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -r), q + Vector2(r * 0.8, 0), q + Vector2(0, r), q + Vector2(-r * 0.8, 0)]), Color(m.c, 0.95)); if m.g in ["obj", "boss"]: _tx(texte_f, q + Vector2(0, 24), "%d m" % roundi(L_), 14, Color(m.c.lerp(Color.WHITE, 0.4), 0.85), HORIZONTAL_ALIGNMENT_CENTER)
+		var x := clampf(a / 1.3, -1.0, 1.0) * W; var q := o + Vector2(x, 13); var r := 6.0 if m.g in ["obj", "boss"] else 3.6; c.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -r), q + Vector2(r * 0.8, 0), q + Vector2(0, r), q + Vector2(-r * 0.8, 0)]), Color(m.c, 0.95 if id == pr or m.g not in ["obj", "boss"] else 0.55)); if id == pr: _tx(texte_f, q + Vector2(0, 27), "%d m" % roundi(L_), 18, Color(m.c.lerp(Color.WHITE, 0.4), 0.85), HORIZONTAL_ALIGNMENT_CENTER)
 func _ennemis(s: Vector2) -> void:
 	var cam := j.cam; for e in j.ennemis:
 		if e.mort or e == _boss: continue

@@ -85,6 +85,9 @@ func saut() -> void:
 	elif etat == AIR: voler(true)
 func voler(oui: bool) -> void:
 	if oui:
+		if etat == SAISIE and saisi and not Jeu.i.sans_vol(): # il monte avec sa prise
+			if au_sol: Fx.i.onde(global_position, 5.0, Color(0.6, 0.65, 0.7), 0.5, 0.6, 0.35); Fx.i.gerbe("poussiere", global_position, Vector3.UP, 1.3); Etat.vib(60, 0.7)
+			act["envol"] = true; act["monte"] = 1.5; _te = minf(_te, 1.0); velocity.y = maxf(velocity.y, 14.0); au_sol = false; Son.jouer("supersonique", null, -9.0, 1.5); return
 		if not etat in [SOL, AIR, ACTION] or Jeu.i.sans_vol(): return
 		var s := au_sol; etat = VOL; act = {}; temps_vol = 0.0; au_sol = false; velocity.y = 15.0 if s else maxf(velocity.y, 5.0); corps.jouer("decollage" if s else "vol_statique", 0.12); Son.jouer("supersonique", null, -9.0, 1.5); Son.boucle("vol", "vol_boucle", null, -20.0)
 		if s: Fx.i.onde(global_position, 5.0, Color(0.6, 0.65, 0.7), 0.5, 0.6, 0.35); Fx.i.gerbe("poussiere", global_position, Vector3.UP, 1.3); Fx.i.gravats(global_position, 5, 0.7); Fx.i.secouer(0.25); Etat.vib(60, 0.7)
@@ -185,7 +188,7 @@ func _impact(n: int) -> void:
 	if etat == CINE: Jeu.i.film_impact(n); return
 	if etat == ACTION and act.has("att"): _frapper()
 func _frapper() -> void:
-	var A: Array = act.att; act.n += 1; act.libre = true; var o := centre() + av() * 0.4; var t := 0; var d: float = A[0] * force() * (1.0 + 0.07 * Etat.s.marteau.poids if mj.en_main() else 1.0) * (1.0 + act.get("puiss", 0.0)); var pe: float = A[1] + 0.12 * forme; var lourd: bool = A[0] > 20; var pt := o + av() * 1.4
+	var A: Array = act.att; var geste_: String = act.anim; var eff_: String = str(act.get("eff", "")); act.n += 1; act.libre = true; var o := centre() + av() * 0.4; var t := 0; var d: float = A[0] * force() * (1.0 + 0.07 * Etat.s.marteau.poids if mj.en_main() else 1.0) * (1.0 + act.get("puiss", 0.0)); var pe: float = A[1] + 0.12 * forme; var lourd: bool = A[0] > 20; var pt := o + av() * 1.4
 	for e in Jeu.i.ennemis:
 		if e.mort: continue
 		var l := e.proche(o); if l > pe: continue
@@ -195,8 +198,9 @@ func _frapper() -> void:
 	var br := mo.decor.frapper(centre() + av() * 1.5, 1.3, (2.5 if lourd else 1.0) * (0.7 + 0.3 * forme), av())
 	if t > 0: _touche_ennemi(pt, lourd, t)
 	elif br > 0: Fx.i.secouer(0.3); Jeu.i.arret(0.05)
-	if lourd: _effet(act.eff, pt)
-	elif act.anim in ["leg4", "poing3"]: Fx.i.onde(global_position + av() * 1.6, 3.2, couleur(), 0.4, 0.5, 0.6); Fx.i.secouer(0.16)
+	if etat != ACTION: return # le coup a déclenché une scène
+	if lourd: _effet(eff_, pt)
+	elif geste_ in ["leg4", "poing3"]: Fx.i.onde(global_position + av() * 1.6, 3.2, couleur(), 0.4, 0.5, 0.6); Fx.i.secouer(0.16)
 func _touche_ennemi(p: Vector3, lourd: bool, n: int) -> void:
 	var c := couleur(); Son.jouer("marteau_coup" if mj.en_main() else "poing", p, 2.0 if lourd else 0.0); Fx.i.gerbe("foudre" if forme in [2, 6] or lourd else "etincelles", p, av() + Vector3.UP * 0.4, 1.1 if lourd else 0.8, {"col": c} if lourd else {}); Fx.i.lumiere(p, c, 5.0 if lourd else 3.0, 8.0, 0.18); Fx.i.secouer(0.30 if lourd else 0.15); Jeu.i.arret(0.085 if lourd else 0.045); Etat.vib(55 if lourd else 25, 0.9 if lourd else 0.45); touche_ok(6.0 if lourd else 3.0)
 func touche_ok(x: float) -> void: foudre = minf(Etat.foudre_max(), foudre + x); ulti = minf(100.0, ulti + x * 0.32 * (1.0 + Etat.bonus("ultime"))); combat = 6.0; coup.emit(1)
@@ -405,7 +409,8 @@ func _tient(d: Vector3, dt: float, g: float) -> void:
 	if not act.has("jet") and _te > 0.35: corps.jouer("tenir", 0.2)
 	if _te > 6.5 and not act.has("jet"): saisi.lacher(Vector3.UP * 2.0); saisi = null; _repos(); return
 	var vol: bool = act.get("envol", false) or act.get("vol", false)
-	if tenu.has("saut") and not au_sol: act["envol"] = true; velocity = velocity.lerp(d * F.vol[forme] * 0.7 + Vector3.UP * 16.0, 1.0 - exp(-dt * 3.0))
+	act["monte"] = float(act.get("monte", 0.0)) - dt
+	if (tenu.has("saut") or act.monte > 0.0) and not au_sol: act["envol"] = true; velocity = velocity.lerp(d * F.vol[forme] * 0.7 + Vector3.UP * 16.0, 1.0 - exp(-dt * 3.0))
 	elif vol and not au_sol: velocity = velocity.lerp(d * F.vol[forme] * 0.7, 1.0 - exp(-dt * 3.0))
 	else: _vers(d * 4.2, 30.0, dt); velocity.y = -2.0 if au_sol else velocity.y - g * dt
 	if not act.has("jet"): _virer(d, 6.0, dt)

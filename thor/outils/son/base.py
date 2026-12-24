@@ -1,5 +1,5 @@
 """Établi sonore de THOR : lecture des sources CC0, filtres, modes, bruits sculptés, foudre physique, voix de monstre, salles, écriture.
-Sources : voir SOURCES.md. Chemins modifiables par les variables REF_SONS (jeux précédents) et REF_ORCH (VSCO 2 CE, VCSL)."""
+Sources : voir docs/SONS.md. Chemins modifiables par les variables REF_SONS (jeux précédents) et REF_ORCH (VSCO 2 CE, VCSL)."""
 import os
 for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"): os.environ.setdefault(v, "1")
 import numpy as np, subprocess, hashlib, glob, json, functools
@@ -213,6 +213,7 @@ def ecrit(nom, x, gain=3., q=3, impact=False, loop=False, fin=.12, seuil=-47, do
     if cible is not None: gain = cible - sonie(x / np.abs(x).max()) - 20 * np.log10(crete)          # niveau voulu en jeu, inscrit dans le fichier (musiques, ambiances)
     if loop: # limite sur trois tours pour rester périodique
         n = x.shape[-1]; y = limite(np.concatenate([x[..., -N(.5) if n > N(.5) else 0:], x, x[..., :N(.5)]], -1), gain, crete); a = y.shape[-1] - n - min(n, N(.5)); x = y[..., a:a + n]
+        if nom.startswith("amb_"): e = uniform_filter1d(np.abs(x).max(0), N(.03), mode="wrap"); x = np.roll(x, -int(np.argmin(e)), -1)          # le raccord tombe au point le plus calme : le codeur y déborde le moins
     else:
         m = np.abs(x).max(0) if st else np.abs(x); 
         if impact: i = np.argmax(m > m.max() * .06); i = max(0, i - 60); x = x[..., i:].copy(); x[..., :40] *= np.linspace(0, 1, 40)

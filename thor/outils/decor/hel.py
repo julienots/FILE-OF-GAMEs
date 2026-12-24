@@ -79,7 +79,7 @@ def drakkar_epave():
 def os_tas():
     r = R_(41); c = Champ((-1.7, -1.5, -.2), (1.7, 1.5, 1.2), .055, OS); c.plus(lambda X, Y, Z: Z - .50 * np.exp(-(X ** 2 + 1.3 * Y ** 2) / .75) + .10 - .10 * cellule(X, Y, Z, 1.6, 1) - .04 * fbm(X, Y, Z, 2, 3)); P = [c.maille(110, angle=40).vire(lambda c, n: (n[:, 2] < .05) | (np.hypot(c[:, 0], c[:, 1]) > 1.55))]
     for i in range(11): a = r.uniform(0, 6.28); d = r.uniform(.2, 1.0); q = A(math.cos(a) * d, math.sin(a) * d, .48 * math.exp(-d * d / .75) + .04); b = r.uniform(0, 6.28); L = r.uniform(.5, .95); e = A(math.cos(b), math.sin(b), r.normal(-.1, .35)) * L * .5; P.append(tube([q - e, q - e * .8, q + e * .8, q + e], [.055, .032, .032, .058], 4, OS, .1, "rond" if i % 3 else "casse", "rond", i, 60, us=.5))
-    for i, (x, y, z) in enumerate(((0, -.30, .42), (.55, -.45, .16), (-.55, -.15, .32), (-.25, .5, .28), (.35, .35, .38))): P.append(crane(96, seed=i, machoire=False).bouge(None, e=.30).bouge(euler(r.normal(-8, 18), r.normal(0, 25), r.normal(0, 50) + (180 if y > .3 else 0)), (x, y, z)))
+    for i, (x, y, z) in enumerate(((0, -.30, .42), (.55, -.45, .16), (-.55, -.15, .32), (-.25, .5, .14), (.35, .35, .24))): P.append(crane(96, seed=i, machoire=False).bouge(None, e=.30).bouge(euler(r.normal(-8, 18), r.normal(0, 25), r.normal(0, 50) + (180 if y > .3 else 0)), (x, y, z)))
     for i in range(5): y = -.35 + i * .13; P.append(tube([(.75, y, .10), (.95, y, .42), (1.25, y + .03, .45), (1.42, y + .05, .12)], [.028, .026, .022, .012], 3, OS, .1, "pointe", "ouvert", i, us=.5))
     finit("os_tas", P, col=[cb((0, 0, .25), (1.8, 1.5, .55))], pv=2, budget=900, portee=.5)
 
@@ -91,13 +91,13 @@ def main_geante():
         p = A(x, -.02, z); a = 0; Q = [p - A(0, 0, .5)]; Q.append(p)
         for l, q in zip(L, pl): a += q; d = A(math.sin(math.radians(ou)) * math.cos(math.radians(a)), -math.sin(math.radians(a)), math.cos(math.radians(a)) * math.cos(math.radians(ou))); p = p + d * l; Q.append(p)
         if i == 1: Q = Q[:4]  # doigt brisé
-        c.chaine(Q, [ra * 1.05, ra * 1.05, ra * .95, ra * .86, ra * .70][:len(Q)], .10)
-        for q in Q[2:4]: c.ell(q + A(0, .10, .02), (ra * 1.02, ra * .85, ra * .8), None, .08)
+        c.chaine(Q, [ra * 1.2, ra * 1.2, ra * 1.05, ra * .95, ra * .76][:len(Q)], .10)
+        for q in Q[2:4]: c.ell(q + A(0, .10, .02), (ra * 1.14, ra * 1.0, ra * .85), None, .08)
         if i != 1: d = nor(Q[-1] - Q[-2]); c.ell(Q[-1] + d * .12 + A(0, .16, .05), (ra * .55, .10, .24), euler(-a), .03)
     c.chaine([(.95, -.25, 2.7), (1.65, -.62, 3.3), (2.0, -1.05, 4.0), (1.92, -1.55, 4.5)], [.52, .45, .40, .30], .18)
     for x in (-.55, 0, .55): c.cap((x * .8, .46, 3.0), (x * 1.05, .42, 4.2), .09, .12, .12)
     c.creuse((-.9, -.75, 3.3), (.8, -.85, 3.75), .06, None, .06); c.creuse((-.8, -.75, 2.75), (.4, -.85, 3.3), .05, None, .06); c.plus(s_tore((.08, .12, 1.75), 1.0, .16, euler(4, 5)), None, None, .05); c.plus(s_tore((.10, .16, 1.35), 1.02, .13, euler(4, 5)), None, None, .05)
-    c.creuse((-1.2, .8, 2.2), (-.6, .9, 4.0), .05, .03, .02); c.bosse(lambda X, Y, Z: .035 * fbm(X, Y, Z, .7, 4) + np.clip(fbm(X, Y, Z, .35, 23) - .5, 0, .3) * .8); c.moins(s_plan((-.32, 0, 6.3), (0, .3, -1)), (-.85, -1.9, 6.1), (.25, .6, 7.6), 0, ROCHE); p = c.maille(2700, angle=52, sans_bas=-.4); p.bouge(euler(-6, -9, 0)); P = [p] + gravats(5, lambda r: (r.normal(0, 1.7), -1.7 + r.normal(0, .4)), (.4, .8), 6)
+    c.creuse((-1.2, .8, 2.2), (-.6, .9, 4.0), .05, .03, .02); c.bosse(lambda X, Y, Z: .035 * fbm(X, Y, Z, .7, 4) + np.clip(fbm(X, Y, Z, .35, 23) - .5, 0, .3) * .8 * np.clip(4 - Z, 0, 1)); c.moins(s_plan((-.32, 0, 6.3), (0, .3, -1)), (-.85, -1.9, 6.1), (.25, .6, 7.6), 0, ROCHE); p = c.maille(2700, angle=52, sans_bas=-.4); p.bouge(euler(-6, -9, 0)); P = [p] + gravats(5, lambda r: (r.normal(0, 1.7), -1.7 + r.normal(0, .4)), (.4, .8), 6)
     d = Champ((-3.2, -3.0, -.4), (3.2, 3.0, 1.2), .12, SABLE); d.plus(lambda X, Y, Z: Z - .62 * np.exp(-((X - .3) ** 2 + (Y - .3) ** 2) / 2.4) + .10 - .06 * fbm(X, Y, X * 0, .5, 3)); P.append(d.maille(110, angle=65).vire(lambda c, n: (n[:, 2] < .1) | (c[:, 2] < -.06))); finit("main_geante", [fonds(p, -.1) for p in P], col=[cc((.1, .2, 1.3), 1.05, 2.6), cb((-.4, 0, 4.0), (2.7, 1.5, 3.0))], pv=0, budget=3000, portee=1.6)
 
 @element
@@ -117,8 +117,9 @@ def porte_hel():
     for s in (-1, 1):  # vantaux de fer, légèrement gauchis
         F = []; H = lambda x: 11.4 + 3.3 * math.sqrt(max(0, 1 - (x / 5.1) ** 2))
         for i in range(4):
-            x = s * (.62 + i * 1.18)
-            for k, (z0, z1) in enumerate(((.05, 4.0), (4.05, 8.1), (8.15, None))): z1 = z1 or H(abs(x) + .3) - .3; F.append(planche((x, .15 + r.normal(0, .03), z0), (x + r.normal(0, .01), .15 + r.normal(0, .03), z1), 1.15, .22, (0, -1, 0), FER, 1, (0, 0), 1000 + i * 3 + k + 20 * s, .0, .5))
+            x = s * (.62 + i * 1.23)
+            for k, (z0, z1) in enumerate(((.05, 4.0), (4.05, 8.1), (8.15, None))): z1 = z1 or H(abs(x) + .2) + .25; F.append(planche((x, .15 + r.normal(0, .03), z0), (x + r.normal(0, .01), .15 + r.normal(0, .03), z1), 1.21, .22, (0, -1, 0), FER, 1, (0, 0), 1000 + i * 3 + k + 20 * s, .0, .5))
+        for x, w, z0, z1 in ((2.5, 4.9, .08, 11.7), (1.85, 3.6, 11.6, 14.3)): F.append(planche((s * x, .27, z0), (s * x, .27, z1), w, .08, (0, -1, 0), FER, 1, (0, 0), 1090 + int(z0), 0, .6))  # fond plein : aucun jour entre les lames
         for z in (1.1, 4.05, 7.2, 10.2):  # pentures à volutes
             F.append(planche((s * .12, -.03, z), (s * 4.75, -.03, z + .02), .46, .13, (0, -1, 0), FER, 2, (0, 0), 1040 + int(z) + s, .01, .4, effile=(1, .6)))
             for i in (0, 2): F.append(tour([(.13, 0), (.10, .09), (0, .13)], 5, FER, i, us=.3).bouge(euler(90), (s * (.55 + i * 1.18), -.09, z)))
@@ -130,13 +131,13 @@ def porte_hel():
     P = [p.copie().bouge(None, e=1.0) for p in P]; finit("porte_hel", [fonds(p) for p in P], col=[cb((-6.3, 0, 6.6), (2.8, 2.6, 13.2)), cb((6.3, 0, 6.6), (2.8, 2.6, 13.2)), cb((0, .15, 7), (10.2, .5, 14)), cb((0, 0, 15.2), (9, 2.2, 2.6))], pv=0, metal=True, us=.5, budget=4500, portee=1.8)
 
 def _st(brise):
-    coupe = (lambda X, Y, Z: Z - 1.25 + .5 * X - .2 * fbm(X, Y, Z, .8, 5)) if brise else None; c, p = asgard._stele(1.35, 3.5, .42, 23, coupe, cible=300 if not brise else 250); p.c[p.c == ROCHE] = CENDRE; P = [p]; f = asgard._pose(c); g = (lambda x, z: z < 1.05 - .5 * x) if brise else (lambda x, z: z < 3.1)
+    coupe = (lambda X, Y, Z: Z - 1.25 + .5 * X - .2 * fbm(X, Y, Z, .8, 5)) if brise else None; c, p = asgard._stele(1.5, 3.5, .72, 27, coupe, cible=300 if not brise else 250); p.c[p.c == ROCHE] = CENDRE; P = [p]; f = asgard._pose(c); g = (lambda x, z: z < 1.05 - .5 * x) if brise else (lambda x, z: z < 3.1)
     for i, ch in enumerate("helramnatu"): x, z = (-.21 if i % 2 else .21), 2.85 - (i // 2) * .44; P += rune(ch, lambda u, v: f(x + (u - .5) * .26, z + (v - .5) * .32), LISSE, .16, .035, .2, .015) if g(x, z + .2) else []
-    for x in (-.46, .46):
+    for x in (-.42, .42):
         Z = [z for z in np.linspace(.35, 2.7, 6) if g(x, z + .1)]
         if len(Z) > 1: Q = [f(x * (1 - .06 * z), z) for z in Z]; P.append(ruban([q[0] for q in Q], [q[1] for q in Q], .07, .04, LISSE, .02, .3))
-    P.append(crane(96, machoire=False).bouge(None, e=.34).bouge(euler(-14, 9, 12), (.42, -.42, -.03)))
-    if brise: d, q = asgard._stele(1.35, 3.5, .42, 23, lambda X, Y, Z: -(Z - 1.35 + .5 * X - .2 * fbm(X, Y, Z, .8, 5)), cible=200); q.c[:] = CENDRE; P.append(q.bouge(None, (0, 0, -1.3)).bouge(euler(-86, 0, 0)).bouge(euler(3, 5, 24), (.35, .45, .22)))
+    P.append(crane(96, machoire=False).bouge(None, e=.34).bouge(euler(-14, 9, 12), (.42, -.56, -.03)))
+    if brise: d, q = asgard._stele(1.5, 3.5, .72, 27, lambda X, Y, Z: -(Z - 1.35 + .5 * X - .2 * fbm(X, Y, Z, .8, 5)), cible=200); q.c[:] = CENDRE; P.append(q.bouge(None, (0, 0, -1.3)).bouge(euler(-86, 0, 0)).bouge(euler(3, 5, 24), (.35, .45, .22)))
     return P + gravats(3 if not brise else 5, lambda r: (r.normal(0, .5), -.45 + r.normal(0, .25)), (.16, .36), 9, (CENDRE, ROCHE))
 @element
 def stele(): finit("stele", [fonds(p) for p in _st(0)], col=[cb((0, 0, 1.6), (1.2, .45, 3.2))], pv=3, brise="stele_b", budget=700, portee=.6)

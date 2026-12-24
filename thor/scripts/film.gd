@@ -69,7 +69,7 @@ func boss_tombe(g: String) -> void:
 		"serpent": await dire("t06"); await dire("e04"); fin(); j.donner_armure("hel"); j.suite("ygg")
 		"nidhogg": await _forme(4, "t08"); fin(); j.debloquer(4); j.donner_armure("racine"); j.suite("echos"); await _passage("vide")
 		"imitateur": await dire("t10"); await _forme(5, ""); fin(); j.debloquer(5); j.suite("etincelle"); await _passage("sanctuaire")
-		"regard": fin()
+		"regard": await epilogue()
 func _forme(f: int, id: String) -> void: # première venue d'une forme : elle prend son temps
 	var t := T(); if id != "": await dire(id)
 	t.corps.jouer("genoux", 0.3); plan(dev(4.6, 0.8, -0.4), t.global_position + Vector3.UP * 1.2, 1.4, 48.0); await att(1.2); Etat.s.formes = maxi(Etat.s.formes, f); t.etat = Thor.SOL; t.transformer(f); insaut = true; plan(dev(6.5, 0.9, 0.3), t.global_position + Vector3.UP * 1.7, 2.2, 54.0); _saut = false; await att(3.0); insaut = false; t.etat = Thor.CINE; t.act = {}; t.corps.jouer("idle_combat", 0.3)
@@ -102,10 +102,10 @@ func dernier_tonnerre() -> void:
 		K.r = 7.0 + k * 3.6; if k % 4 == 0: Fx.i.onde(gr, K.r + 10.0, c, 0.9, 14.0, 1.6); m.decor.frapper(gr, K.r, 99.0)
 		if k % 3 == 0: for x in 5: var a := randf() * TAU; Fx.i.gerbe("poussiere", t.sol_sous(gr + Vector3(cos(a), 0, sin(a)) * K.r), Vector3(cos(a), 0.6, sin(a)), 4.0, {"n": 0})
 		for e in j.ennemis.duplicate():
-			if not e.mort and e.global_position.distance_to(gr) < K.r and not e.has_meta("dt"):
-				e.set_meta("dt", 1); if e is Boss and e.final_: e.final_ = false; e.degats(1e9, gr, {"type": "fin"})
-			elif e is Boss: e.degats(e.vie_max * 0.45, gr, {"type": "fin"})
-			else: e.effacer()
+			if not e.mort and e.global_position.distance_to(gr) < K.r and not K.has(e):
+				K[e] = 1
+				if e is Boss: e.degats(1e9 if e.final_ or Etat.s.libre else e.vie_max * 0.3, gr, {"type": "fin"})
+				else: e.effacer()
 		await att(0.055)
 	var w3 := create_tween(); w3.tween_method(func(x): m.ciel.set_shader_parameter("rune", Vector4(c.r, c.g * 0.86, c.b * 0.6, x)), 1.6, 0.0, 1.5); w3.parallel().tween_method(func(x): m.ciel.set_shader_parameter("ouverture", Vector3(x, x, 0)), 1.0, 0.0, 9.0)
 	Fx.i.gerbe("fumee", gr, Vector3.UP, 6.0, {"n": 2, "rayon": 12.0}); await att(1.8); t.global_position = Vector3(p.x, maxf(m.hp(p), p.y if t.au_sol == false and p.y > m.hp(p) + 3.0 else -999.0), p.z); m.am.co = 0.35; j.ciel_ouvert = true; insaut = false; var fin_: bool = j.boss == null and Etat.s.etape == "boss_regard"; if fin_: await epilogue()

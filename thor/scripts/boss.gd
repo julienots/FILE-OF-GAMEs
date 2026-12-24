@@ -47,15 +47,15 @@ func centre() -> Vector3:
 func cache() -> bool: return _prof > 6.0
 func degats(d: float, src: Vector3, o := {}) -> void:
 	if not pret or mort or _prof > 8.0: return
-	if final_ and o.get("type", "") != "fin": d = minf(d, maxf(0.0, vie - vie_max * 0.02))
+	plancher = vie_max * 0.02 if genre == "regard" and not Etat.s.libre and not (final_ and o.get("type", "") == "fin") else -1e9
 	if genre == "hrungnir" and o.get("p", src).y > global_position.y + hauteur * 0.62: d *= 1.6
 	if genre == "serpent" and o.get("type", "") == "foudre": d *= 1.35
 	if phase < D.ph and vie - d < vie_max * (1.0 - float(phase) / D.ph): vie = vie_max * (1.0 - float(phase) / D.ph); d = 0.01; _changer_phase()
 	super(d, src, o)
 func _reagir(d: float, _s: Vector3, o: Dictionary) -> void:
-	faible += d / vie_max * 9.0 + float(o.get("etourdi", 0.0)) * 0.05; if faible > 1.0 and etat != ETOURDI and _prof < 1.0: faible = 0.0; _f.clear(); act = {}; etat = ETOURDI; t = 0.0; etd = 2.2; _jouer("touche", 0.1, 0.8, true); Son.jouer(D.cri, centre(), 0.0, 1.15)
-func etourdir(x: float) -> void: if x > 0.9: faible += 0.22
-func pare(_d: float) -> void: faible += 0.45; if faible > 1.0: _reagir(0.0, Vector3.ZERO, {})
+	faible += (d / vie_max * 4.5 + float(o.get("etourdi", 0.0)) * 0.03) if etat != ETOURDI else 0.0; if faible > 1.0 and etat != ETOURDI and _prof < 1.0: faible = -0.7; _f.clear(); act = {}; etat = ETOURDI; t = 0.0; etd = 2.2; _jouer("touche", 0.1, 0.8, true); Son.jouer(D.cri, centre(), 0.0, 1.15)
+func etourdir(x: float) -> void: if x > 0.9: faible += 0.12
+func pare(_d: float) -> void: faible = maxf(faible, 0.0) + 0.45; if faible > 1.0: _reagir(0.0, Vector3.ZERO, {})
 func petrifier(x: float) -> void: lent = x
 func projeter(_v: Vector3, d: float) -> void: degats(d, centre(), {})
 func leviter(_y: float, _dt: float) -> void: lent = 0.5
@@ -75,7 +75,7 @@ func _penser(dt: float) -> void:
 		var q := _f[k]; q.t -= dt; if q.t <= 0.0: _f.erase(q); q.f.call()
 	if not pret: _vers(Vector3.ZERO, 40, dt); if anim_libre(): _jouer("observe" if genre == "regard" and mod.a("observe") else "idle", 0.4)
 	if not pret: return
-	var v := th().global_position - global_position; var l := Vector2(v.x, v.z).length() - rayon
+	var v := th().global_position - global_position; var l := maxf(0.0, Vector2(v.x, v.z).length() - rayon)
 	match etat:
 		APPARAIT: _vers(Vector3.ZERO, 40, dt); if t > act.get("d", 1.5): etat = TRAQUE; act = {}; att_t = 0.5
 		ETOURDI: _vers(Vector3.ZERO, 30, dt); etd -= dt; if etd <= 0.0: etat = TRAQUE; att_t = 0.3
@@ -85,6 +85,7 @@ func _penser(dt: float) -> void:
 				_vers(act.fonce, 200, dt); if not act.f and proche(th().centre()) < 1.2: act.f = true; th().degats(D.deg * 1.1, global_position, {"lourd": true, "recul": 16.0})
 			else: _vers(Vector3.ZERO, 40, dt)
 			if not act.fait and t >= act.ti: act.fait = true; call("m_" + act.m)
+			if etat != ATTAQUE or not act.has("td"): return # paré ou changé de phase pendant son propre coup
 			if t > act.td: etat = TRAQUE; act = {}; att_t = randf_range(0.7, 1.5) * (1.15 - phase * 0.15) * [1.5, 1.0, 0.8, 0.6][int(Etat.s.diff)]; t = 0.0
 		_:
 			if D.vm > 0.0 and l > D.po * 0.75: _marcher(v, D.vc if l > D.po * 1.8 else D.vm, dt)

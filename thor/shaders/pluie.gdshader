@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode fog_disabled, unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 // Rideau de gouttes, de neige ou de cendres autour de la caméra
 #include "res://shaders/commun.gdshaderinc"
 uniform float genre = 0.0; uniform vec3 couleur = vec3(0.35, 0.42, 0.5); uniform float dens = 1.0; varying float al; varying vec2 u;

@@ -3,18 +3,18 @@ from formes import *
 from foret import chemin, esquilles; GENS.clear()
 R_ = np.random.default_rng
 
-def toron(c, P, R, n, tours, seed, k=.25, mat=None):
+def toron(c, P, R, n, tours, seed, k=.09, mat=None):
     """Faisceau de brins vrillés autour d'un axe : le corps d'une racine géante."""
     r = R_(seed); t = np.linspace(0, 1, len(P)); m = max(14, len(P) * 3); u = np.linspace(0, 1, m); C = np.stack([np.interp(u, t, np.asarray(P)[:, i]) for i in range(3)], 1)
     for _ in range(2): C[1:-1] = (C[:-2] + 2 * C[1:-1] + C[2:]) / 4
     W = np.interp(u, t, R); T = nor(np.gradient(C, axis=0)); a = np.array(repere(T[0])[0])
     for b in range(n):
-        ph = b / n * 6.283 + r.normal(0, .2); w = r.uniform(.42, .62); Q, q = [], []; v = a.copy()
+        ph = b / n * 6.283 + r.normal(0, .2); w = r.uniform(.36, .56); Q, q = [], []; v = a.copy()
         for i in range(m):
-            v = nor(v - T[i] * (v @ T[i])); z = np.cross(T[i], v); g = ph + tours * 6.283 * u[i] + .5 * B1(u[i] * 4 + b, 2); e = .52 + .22 * B1(u[i] * 5 + b * 2.7, 4); Q.append(C[i] + (v * math.cos(g) + z * math.sin(g)) * W[i] * e); q.append(W[i] * w * (1 + .18 * B1(u[i] * 9 + b, 6)))
+            v = nor(v - T[i] * (v @ T[i])); z = np.cross(T[i], v); g = ph + tours * 6.283 * u[i] + .5 * B1(u[i] * 4 + b, 2); e = .60 + .20 * B1(u[i] * 5 + b * 2.7, 4); Q.append(C[i] + (v * math.cos(g) + z * math.sin(g)) * W[i] * e); q.append(W[i] * w * (1 + .18 * B1(u[i] * 9 + b, 6)))
         c.chaine(Q, q, k * W.min(), mat)
     c.chaine(C, W * .55, k * W.min(), mat); return C, W
-def ecorce(c, f=.5, a=.06, seed=3): c.bosse(lambda X, Y, Z: a * (np.abs(bruit(X, Y, Z, f, seed)) * -2 + .6) + a * .5 * fbm(X, Y, Z, f * 2.2, seed + 2)); return c
+def ecorce(c, f=.5, a=.10, seed=3): c.bosse(lambda X, Y, Z: a * (np.abs(bruit(X, Y, Z, f, seed)) * -2 + .6) + a * .5 * fbm(X, Y, Z, f * 2.2, seed + 2)); return c
 def radicelles(P, C, W, n, seed, L=(1.5, 3.2), chute=-.35, us=.6):
     r = R_(seed)
     for i in range(n): j = r.integers(2, len(C) - 2); d = nor(r.normal(size=3) * A(1, 1, .6) - A(0, 0, .5)); q = C[j] + d * W[j] * .7; l = r.uniform(*L); P.append(tube(chemin(q, d, l, 5, r, .35, chute), np.array([.13, .10, .075, .05, .01]) * (1 + W[j] * .35), 4, ECORCE, .15, "pointe", "ouvert", seed + i, 70, us=us))
@@ -30,7 +30,7 @@ def racine_pilier():
     c = Champ((-4.6, -4.6, -.8), (4.6, 4.6, 20.6), .14, ECORCE); Z = np.linspace(-.6, 20.4, 9); C, W = toron(c, [(.55 * math.sin(z * .4), .45 * math.cos(z * .33) - .3, z) for z in Z], [1.9, 1.35, 1.0, .85, .80, .85, 1.0, 1.35, 1.95], 6, 1.5, 8); r = R_(4)
     for k in range(2):
         for i in range(7):
-            a = i / 7 * 6.283 + r.normal(0, .2); L = r.uniform(2.6, 4.2); d = A(math.cos(a), math.sin(a), 0); g = (lambda z: z) if k == 0 else (lambda z: 19.9 - z); o = C[0 if k == 0 else -1] * A(1, 1, 0); c.chaine([o + d * .9 + A(0, 0, g(3.6)), o + d * 1.5 + A(0, 0, g(1.5)), o + d * L * .75 + A(0, 0, g(.35)), o + d * L + A(0, 0, g(-.5))], [.42, .55, .40, .16], .4)
+            a = i / 7 * 6.283 + r.normal(0, .2); L = r.uniform(3.2, 4.3); d = A(math.cos(a), math.sin(a), 0); g = (lambda z: z) if k == 0 else (lambda z: 19.9 - z); o = C[0 if k == 0 else -1] * A(1, 1, 0); c.chaine([o + d * .9 + A(0, 0, g(3.8)), o + d * 1.6 + A(0, 0, g(1.7)), o + d * L * .68 + A(0, 0, g(.55)), o + d * L + A(0, 0, g(-.35))], [.42, .55, .40, .16], .4)
     ecorce(c); P = [c.maille(1880, angle=58, sans_bas=-.35).vire(lambda c, n: c[:, 2] > 20.35)]; radicelles(P, C[6:-3], W[6:-3], 8, 15); finit("racine_pilier", P, col=[cc((0, 0, 1.3), 2.0, 2.6), cc((.2, -.2, 10), 1.15, 15), cc((0, 0, 18.8), 2.0, 2.6)], pv=8, budget=2200, us=.8, portee=2.2)
 @element
 def racine_murale():
@@ -38,7 +38,7 @@ def racine_murale():
     c = Champ((-6.4, -1.9, -.7), (6.4, .5, 9.6), .10, ECORCE); r = R_(12); C, W = toron(c, [(-1.0, -.2, 9.4), (-.6, -.55, 7.6), (.2, -.7, 5.8), (-.1, -.6, 4.0), (-.6, -.75, 2.0), (-.9, -.6, -.4)], [.95, .85, .80, .72, .70, .85], 4, .9, 9)
     B = [([(.1, -.6, 6.2), (1.6, -.7, 5.6), (3.2, -.45, 5.4), (4.8, -.5, 4.4), (6.1, -.15, 4.5)], [.55, .48, .38, .28, .10]), ([(0, -.6, 4.6), (1.4, -.8, 3.4), (2.6, -.6, 1.7), (4.2, -.65, .9), (5.4, -.5, -.4)], [.55, .50, .42, .36, .25]), ([(-.6, -.5, 7.4), (-2.2, -.6, 6.7), (-3.6, -.4, 5.4), (-5.0, -.45, 5.2), (-6.2, -.15, 4.1)], [.5, .44, .36, .27, .1]), ([(-.4, -.6, 3.6), (-1.9, -.75, 3.0), (-3.2, -.5, 1.5), (-4.4, -.6, .7), (-5.2, -.4, -.4)], [.5, .45, .38, .32, .2]), ([(3.0, -.45, 5.4), (3.7, -.4, 6.7), (4.9, -.2, 7.6)], [.3, .2, .07]), ([(-3.4, -.4, 5.5), (-3.6, -.35, 7.0), (-4.8, -.15, 8.2)], [.3, .2, .07]), ([(2.5, -.6, 1.9), (2.0, -.7, .8), (1.6, -.6, -.4)], [.32, .27, .2])]
     for Q, w in B: c.chaine(Q, w, .22)
-    ecorce(c, .7, .05); c.et(lambda X, Y, Z: Y - .28); P = [c.maille(1290, angle=58, sans_bas=-.35).vire(lambda c, n: (c[:, 1] > .12) & (n[:, 1] > .5))]
+    ecorce(c, .7, .08); c.et(lambda X, Y, Z: Y - .28); P = [c.maille(1290, angle=58, sans_bas=-.35).vire(lambda c, n: (c[:, 1] > .12) & (n[:, 1] > .5))]
     for Q, w in B[:4]: radicelles(P, np.repeat(np.array(Q), 2, 0), np.repeat(w, 2), 2, int(Q[1][0] * 10) + 40, (.9, 1.9), -.3)
     finit("racine_murale", P, col=[cb((-.4, -.3, 4.6), (2.2, 1.6, 9.2)), cb((3.3, -.3, 3.2), (4.6, 1.2, 5.2)), cb((-3.5, -.3, 3.6), (4.4, 1.2, 6.2))], pv=5, budget=1500, us=.8, portee=1.6)
 
@@ -62,21 +62,20 @@ def oeufs():
 def champignons():
     r = R_(19); P = []
     for i, (x, y, h, ra) in enumerate(((0, 0, 1.15, .42), (.42, .18, .75, .30), (-.40, .12, .85, .33), (.12, -.42, .55, .25), (-.28, -.34, .40, .19), (.50, -.26, .34, .16), (-.62, -.18, .28, .13))):
-        inc = A(x * .25 + r.normal(0, .05), y * .25 + r.normal(0, .05), 0); T = [A(x, y, -.05), A(x, y, 0) + inc * .4 + A(0, 0, h * .5), A(x, y, 0) + inc + A(0, 0, h * .92)]; P.append(tube(T, [ra * .30, ra * .17, ra * .20], 5, OS, .1, "ouvert", "ouvert", i, 60, us=.1)); n = 9 if i < 3 else 7; k = P[-1]; P.append(tour([(ra * .16, -.02), (ra * .85, -.10 * ra - .02), (ra * 1.04, -.02), (ra * .92, ra * .28), (ra * .48, ra * .62), (0, ra * .74)][0 if i < 4 else 1:], n, GLACE, i, .05, angle=62, us=.1).bouge(euler(r.normal(0, 8) - inc[1] * 60, r.normal(0, 8) + inc[0] * 60), T[2])); P[-1].ao = .5
-    P.append(eclat((.05, .05, .0), .42, 4, ROCHE, 8, (1.5, 1.2, .4), np.eye(3))); finit("champignons", P, col=[], pv=1, us=.3, budget=700, portee=.4)
+        inc = A(x * .25 + r.normal(0, .05), y * .25 + r.normal(0, .05), 0); T = [A(x, y, -.05), A(x, y, 0) + inc * .4 + A(0, 0, h * .5), A(x, y, 0) + inc + A(0, 0, h * .92)]; P.append(tube(T, [ra * .30, ra * .17, ra * .20], 5, OS, .1, "ouvert", "ouvert", i, 60, us=.1)); n = 9 if i < 3 else 6; k = P[-1]; P.append(tour([(ra * .16, -.02), (ra * .85, -.10 * ra - .02), (ra * 1.04, -.02), (ra * .92, ra * .28), (ra * .48, ra * .62), (0, ra * .74)][0 if i < 4 else 1:], n, GLACE, i, .05, angle=62, us=.1).bouge(euler(r.normal(0, 8) - inc[1] * 60, r.normal(0, 8) + inc[0] * 60), T[2])); P[-1].ao = .5
+    P += [eclat((.05, .05, .0), .50, 4, ROCHE, 11, (1.35, 1.2, .34), np.eye(3)), eclat((.55, .35, .02), .24, 5, ROCHE, 10), eclat((-.5, -.42, .0), .22, 6, MOUSSE, 10)]; finit("champignons", P, col=[], pv=1, us=.3, budget=700, portee=.4)
 
-def lunette(c, cx, cy, cz, r, h): pass
 @element
 def ile_roche():
     c = Champ((-16.5, -15.5, -24), (16.5, 15.5, 3.4), .30, ROCHE); r = R_(23)
     def f(X, Y, Z):
-        th = np.arctan2(Y, X); q = np.hypot(X, Y * 1.08); R = 13.6 + 1.7 * np.sin(th * 2 + .6) + .9 * np.sin(th * 5 + 2) + 1.1 * bruit(X, Y, X * 0, .10, 2); haut = Z - .55 - .45 * bruit(X, Y, X * 0, .09, 5) - 1.3 * np.exp(-((X - 8) ** 2 + (Y - 7) ** 2) / 12); k = np.clip(-Z / 22, 0, 1.2); lat = q - R * (1 - k ** .62 * .97) + 2.2 * bruit(X, Y, Z * .3, .16, 6) * np.clip(-Z / 3, 0, 1); return np.maximum(haut, lat * .72)
+        th = np.arctan2(Y, X); q = np.hypot(X, Y * 1.08); R = 13.6 + 1.7 * np.sin(th * 2 + .6) + .9 * np.sin(th * 5 + 2) + 1.1 * bruit(X, Y, X * 0, .10, 2); haut = Z - .55 - .45 * bruit(X, Y, X * 0, .09, 5) - 1.3 * np.exp(-((X - 8) ** 2 + (Y - 7) ** 2) / 12); k = np.clip(-Z / 22, 0, 1.2); lat = q - R * (1 - k ** .95 * .97) + 1.1 * np.abs((Z * .42 + .25 * bruit(X, Y, Z, .1, 11)) % 1 - .5) * np.clip(-Z / 2, 0, 1) + 2.8 * bruit(X, Y, Z * .3, .16, 6) * np.clip(-Z / 3, 0, 1); return np.maximum(haut, lat * .72)
     c.plus(f)
     for x, y, h, ra in ((-6, 3, 15, 3.6), (5.5, -4.5, 17.5, 3.4), (7, 4.5, 11, 3.0), (-4.5, -6.5, 12, 2.8), (-9, -2, 8, 2.2)): c.chaine([(x, y, -2), (x * .92, y * .92, -h * .55), (x * .85, y * .85, -h)], [ra, ra * .55, .2], 1.6)
-    c.bosse(lambda X, Y, Z: np.clip(-Z * .8, .06, 1) * (.75 * (.32 - cellule(X * 1.5, Y * 1.5, Z * .55, .16, 2)) + .30 * fbm(X, Y, Z, .22, 7))); c.peint(lambda X, Y, Z: (Z > -.35) & (bruit(X, Y, X * 0, .13, 9) > .05), CENDRE); finit("ile_roche", [c.maille(2490, angle=42)], sol=False, col=[cc((0, 0, -1.1), 9.5, 3.3), cb((0, 0, -1.1), (22, 12, 3.3), 0), cb((0, 0, -1.1), (12, 21, 3.3), 0), cb((0, 0, -1.1), (21, 12, 3.3), 45), cb((0, 0, -1.1), (21, 12, 3.3), -45), cc((0, 0, -7), 7.5, 9)], pv=0, budget=2500, portee=6)
+    c.bosse(lambda X, Y, Z: np.clip(-Z * .8, .06, 1) * (1.9 * (.32 - cellule(X * 1.5, Y * 1.5, Z * .45, .13, 2)) + .55 * fbm(X, Y, Z, .22, 7))); c.peint(lambda X, Y, Z: (Z > -.35) & (bruit(X, Y, X * 0, .13, 9) > .05), CENDRE); finit("ile_roche", [c.maille(2490, angle=34)], sol=False, col=[cc((0, 0, -1.1), 9.5, 3.3), cb((0, 0, -1.1), (22, 12, 3.3), 0), cb((0, 0, -1.1), (12, 21, 3.3), 0), cb((0, 0, -1.1), (21, 12, 3.3), 45), cb((0, 0, -1.1), (21, 12, 3.3), -45), cc((0, 0, -7), 7.5, 9)], pv=0, budget=2500, portee=6)
 @element
 def fragment_temple():
-    r = R_(27); P = []; c = Champ((-7.4, -6.2, -7.6), (7.4, 6.2, .5), .14, ROCHE); c.plus(lambda X, Y, Z: np.maximum(Z + .22, (np.hypot(X, Y * 1.18) - (6.0 + .7 * np.sin(np.arctan2(Y, X) * 3 + 1)) * (1 - np.clip(-Z / 6.6, 0, 1.2) ** .75 * .95) + .9 * bruit(X, Y, Z, .3, 3)) * .7)); c.bosse(lambda X, Y, Z: .45 * (.32 - cellule(X, Y, Z * .6, .32, 1)) + .15 * fbm(X, Y, Z, .5, 5)); P.append(c.maille(760, angle=40))
+    r = R_(27); P = []; c = Champ((-7.4, -6.2, -7.6), (7.4, 6.2, .5), .14, ROCHE); c.plus(lambda X, Y, Z: np.maximum(Z + .22, (np.hypot(X, Y * 1.18) - (6.0 + .7 * np.sin(np.arctan2(Y, X) * 3 + 1)) * (1 - np.clip(-Z / 6.6, 0, 1.2) ** .75 * .95) + .9 * bruit(X, Y, Z, .3, 3)) * .7)); c.bosse(lambda X, Y, Z: .85 * (.32 - cellule(X, Y, Z * .5, .30, 1)) + .25 * fbm(X, Y, Z, .5, 5)); P.append(c.maille(700, angle=36))
     ys = np.linspace(-5.2, 5.2, 7)
     for i in range(6):
         x = -6.6
@@ -85,10 +84,10 @@ def fragment_temple():
             if math.hypot(cx, cy * 1.18) > 6.5 + .5 * math.sin(math.atan2(cy, cx) * 3 + 1): continue
             P.append(bloc((cx, cy, -.12 + r.normal(0, .03)), (w - .04, 1.70, .5), euler(r.normal(0, 1.1), r.normal(0, 1.1), r.normal(0, .8)), 1200 + len(P), LISSE, 4, .14, 1.0).vire(lambda c, n: n[:, 2] < -.6))
     for x, y, h, inc in ((-4.0, 2.7, 5.6, 1), (-1.1, 3.6, 3.1, -3), (2.0, 3.5, 6.4, 2), (4.4, 2.0, 1.5, 0)):  # colonnade brisée
-        k = Champ((-1.0, -1.0, -.2), (1.0, 1.0, h + 1.2), .06, LISSE); k.plus(s_boite((0, 0, .15), (1.7, 1.7, .4), None, .04)); k.plus(s_cyl((0, 0, h / 2), .60, h, None, .52)); [k.moins(lambda X, Y, Z, z=z: np.maximum(np.abs(Z - z) - .035, .53 - np.hypot(X, Y))) for z in (1.6, 3.2, 4.8)]; k.et(lambda X, Y, Z: Z - h + .4 - .35 * X - .5 * fbm(X, Y, Z, .9, int(h * 3)), 0, ROCHE); k.bosse(lambda X, Y, Z: .02 * fbm(X, Y, Z, 1.4, 3) + np.clip(fbm(X, Y, Z, .7, 8 + int(h)) - .45, 0, .2)); P.append(k.maille(210, angle=45, sans_bas=.0).bouge(euler(inc, -inc, 0), (x, y, .1)))
-    _m = appareil(4.6, 3.4, .8, 29, None, lambda x: 1.2 + 2.2 * max(0, (x + 2.3) / 4.6), ecl=4, lb=(.9, 1.7)); P += [q.bouge(rot("z", 96), (-5.0, -.9, .05)) for q in _m]; P.append(bloc((.5, 3.6, 5.15), (3.9, 1.0, .7), euler(0, 21, 2), 1300, LISSE, 6, .14))
+        k = Champ((-1.0, -1.0, -.2), (1.0, 1.0, h + 1.2), .06, LISSE); k.plus(s_boite((0, 0, .15), (1.7, 1.7, .4), None, .04)); k.plus(s_cyl((0, 0, h / 2), .60, h, None, .52)); [k.moins(lambda X, Y, Z, z=z: np.maximum(np.abs(Z - z) - .035, .53 - np.hypot(X, Y))) for z in (1.6, 3.2, 4.8)]; k.et(lambda X, Y, Z: Z - h + .4 - .35 * X - .5 * fbm(X, Y, Z, .9, int(h * 3)), 0, ROCHE); k.bosse(lambda X, Y, Z: .02 * fbm(X, Y, Z, 1.4, 3) + np.clip(fbm(X, Y, Z, .7, 8 + int(h)) - .45, 0, .2)); P.append(k.maille(175, angle=45, sans_bas=.0).bouge(euler(inc, -inc, 0), (x, y, .1)))
+    _m = appareil(4.6, 3.4, .8, 29, None, lambda x: 1.2 + 2.2 * max(0, (x + 2.3) / 4.6), ecl=4, lb=(.9, 1.7)); P += [q.bouge(rot("z", 96), (-5.0, -.9, .05)) for q in _m]; P.append(bloc((.35, 3.55, 5.15), (5.0, 1.0, .75), euler(0, -46, 2), 1300, LISSE, 6, .14))
     for i in range(7): a = i * .9; P.append(eclat((math.cos(a) * r.uniform(6.6, 7.6), math.sin(a) * r.uniform(5.2, 6), r.uniform(-3.5, .8)), r.uniform(.3, .85), 1310 + i, (LISSE, ROCHE)[i % 2], 8))
-    P += [q.bouge(None, (0, 0, .1)) for q in gravats(5, lambda r: (r.normal(1, 2), -1 + r.normal(0, 1.6)), (.3, .8), 31)]; S = lambda s, t: (A(math.cos(6.283 * s) * (1.9 + .28 * t), -1.2 + math.sin(6.283 * s) * (1.9 + .28 * t), .16), A(0, 0, 1)); P += tresse(S, 0, 1, 6, 36, .16, .06, OR, ferme=True, enf=.06, us=.2)
+    P += [q.bouge(None, (0, 0, .1)) for q in gravats(5, lambda r: (r.normal(1, 2), -1 + r.normal(0, 1.6)), (.3, .8), 31)]; S = lambda s, t: (A(math.cos(6.283 * s) * (1.9 + .28 * t), -1.2 + math.sin(6.283 * s) * (1.9 + .28 * t), .16), A(0, 0, 1)); P += tresse(S, 0, 1, 6, 24, .16, .06, OR, ferme=True, enf=.06, us=.2)
     finit("fragment_temple", P, sol=False, col=[cc((0, 0, -.4), 5.4, 1.0), cb((0, 0, -.4), (11.6, 5.6, 1.0)), cc((0, 0, -2.3), 4.0, 3.2), cc((-4.0, 2.7, 2.6), .6, 5.2), cc((-1.1, 3.6, 1.3), .6, 2.6), cc((2.0, 3.5, 3.0), .6, 6.0), cc((4.4, 2.0, .6), .6, 1.2), cb((-5.0, -.9, 1.2), (.9, 4.6, 2.4), 6)], pv=0, budget=3000, portee=2.2)
 
 @element
@@ -124,14 +123,14 @@ def cristal_noir():
 def pilier_lumiere():
     """Obélisque élancé fendu : l'âme de glace claire court dans la faille."""
     r = R_(39); P = [bloc((0, 0, .30), (3.6, 3.6, .75), rot("z", 2), 1530, LISSE, 6, .12), bloc((0, 0, .92), (2.7, 2.7, .65), rot("z", -3), 1531, LISSE, 6, .12)]
-    P.append(tube([(0, 0, 1.0), (.03, 0, 6), (-.02, 0, 11), (0, 0, 15.4)], [.34, .30, .24, .02], 6, GLACE, .06, "pointe", "ouvert", 2, 40, us=.1)); P[-1].ao = .9
+    P.append(tube([(0, 0, 1.0), (.03, 0, 6), (-.02, 0, 11), (0, 0, 15.4)], [.62, .56, .44, .02], 6, GLACE, .06, "pointe", "ouvert", 2, 40, us=.1)); P[-1].ao = .9
     for s in range(3):
         a = 120 * s + 30; d = A(math.cos(math.radians(a)), math.sin(math.radians(a)), 0); z = 1.15
         for k, h in enumerate((3.0, 3.4, 3.2, 2.6)):
-            H = h * (1.0 if not (s == 1 and k == 3) else .55); w = 1.0 - .17 * k; P.append(bloc(d * (.80 - .13 * k + r.normal(0, .02)) + A(0, 0, z + H / 2), (.62 * w + .12, 1.05 * w + .1, H - .05), rot("z", a + r.normal(0, 1)) @ rot("y", -1.6), 1540 + k + 5 * s, LISSE, 6, .14)); n = d; t = A(-d[1], d[0], 0); zc = z + H / 2; 
-            if k < 3: P += tresse(lambda u, v: (d * (1.17 - .195 * k) + t * v * .24 * w + A(0, 0, z + .35 + (H - .7) * u), n), 0, 1, 2, 14, .13 * w, .06, OR, enf=.09, us=.15)
+            H = h * (1.0 if not (s == 1 and k == 3) else .55); w = 1.0 - .17 * k; P.append(bloc(d * (.80 - .13 * k + r.normal(0, .02)) + A(0, 0, z + H / 2), (.62 * w + .12, 1.05 * w + .1, H - .05), rot("z", a + r.normal(0, 1)) @ rot("y", -1.6), 1540 + k + 5 * s, LISSE, 7, .20)); n = d; t = A(-d[1], d[0], 0); zc = z + H / 2; 
+            if k < 3: P += tresse(lambda u, v: (d * (1.17 - .195 * k) + t * v * .24 * w + A(0, 0, z + .35 + (H - .7) * u), n), 0, 1, 2, 9, .13 * w, .06, OR, enf=.09, us=.15)
             z += h
-    for i in range(5): a = i * 1.26; P.append(eclat((math.cos(a) * r.uniform(.6, 1.1), math.sin(a) * r.uniform(.6, 1.1), 13.8 + i * .5), .22 + .06 * (i % 3), 1560 + i, (LISSE, GLACE)[i % 2], 8, (.8, .8, 1.4)))
+    for i in range(4): a = i * 1.26; P.append(eclat((math.cos(a) * r.uniform(.6, 1.1), math.sin(a) * r.uniform(.6, 1.1), 13.8 + i * .5), .22 + .06 * (i % 3), 1560 + i, (LISSE, GLACE)[i % 2], 8, (.8, .8, 1.4)))
     P += [q for i in range(4) for q in [tour([(.30, 0), (.26, .5), (.10, 1.0), (0, 1.5)], 5, LISSE, i, .05).bouge(euler(math.sin(1.57 * i + .8) * 14, -math.cos(1.57 * i + .8) * -14), (math.cos(1.57 * i + .8) * 1.75, math.sin(1.57 * i + .8) * 1.75, .55))]]; finit("pilier_lumiere", [fonds(p) for p in P], col=[cb((0, 0, .6), (3.4, 3.4, 1.2)), cc((0, 0, 7.5), 1.15, 13)], pv=6, us=.35, budget=1500, portee=1.4)
 @element
 def oeil_pierre():
@@ -157,24 +156,23 @@ def ygg_tronc():
         a = -90 + 24 + i * 31.2 + r.normal(0, 4); a = math.radians(a); d = A(math.cos(a), math.sin(a), 0); s = A(-d[1], d[0], 0) * r.normal(0, 5); L = r.uniform(27, 31); c.chaine([d * 11 + A(0, 0, 30), d * 14.5 + A(0, 0, 15), d * 19 + s * .4 + A(0, 0, 6.5), d * 25 + s * .8 + A(0, 0, 2.2), d * L + s + A(0, 0, -2)], [2.6, 3.9, 3.8, 2.7, 1.2], 2.6)
     salle = s_ell((0, 0, 5), (11.5, 11.5, 17)); c.moins(lambda X, Y, Z: salle(X, Y, Z) + 1.2 * bruit(X, Y, Z, .08, 5), (-15, -15, -3), (15, 15, 26), .8, BOIS)
     porte = lambda X, Y, Z: np.maximum(np.hypot(X + .8 * np.sin(Z * .25), np.maximum(Z - 7.5, 0) * .62) - 6.3 - .5 * bruit(X, Y, Z, .12, 3), Y - 2); c.moins(porte, (-12, -33, -3), (12, 3, 24), .6)
-    c.moins(lambda X, Y, Z: .35 - Z, (-13, -33, -3), (13, 13, .4)) if 0 else None
     for x, z, R0 in ((9, 74, 5.0), (-10, 104, 4.5), (6, 128, 3.8)):  # moignons de branches
         s = 1 if x > 0 else -1; c.chaine([(s * 4, 0, z - 9), (s * 12, 1, z - 2), (s * 20, 2, z + 4)], [R0 * 1.25, R0, R0 * .75], 2.5)
-    c.moins(lambda X, Y, Z: -(19.0 + 2.0 * cellule(X, Y * 1.5, Z * 1.5, .18, 1) * 2 - np.abs(X)), None, None, .0, BOIS)
-    c.moins(lambda X, Y, Z: -(Z - 138 - 24 * cellule(X * 1.0, Y * 1.0, Z * .12, .085, 2) - .55 * X + 6 * bruit(X, Y, X * 0, .05, 7)), (-33, -33, 110), (33, 33, 166), 0, BOIS) if 0 else c.moins(lambda X, Y, Z: 138 + 26 * cellule(X, Y, Z * .10, .085, 2) + .5 * X + 6 * bruit(X, Y, X * 0, .05, 7) - Z, (-33, -33, 110), (33, 33, 166), 0, BOIS)
+    c.moins(lambda X, Y, Z: 18.0 + 4.0 * cellule(X, Y * 1.5, Z * 1.5, .18, 1) - np.abs(X), (-33, -33, 45), (33, 33, 150), .0, BOIS)
+    c.moins(lambda X, Y, Z: 138 + 26 * cellule(X, Y, Z * .10, .085, 2) + .5 * X + 6 * bruit(X, Y, X * 0, .05, 7) - Z, (-33, -33, 110), (33, 33, 166), 0, BOIS)
     c.moins(lambda X, Y, Z: np.hypot(X - 3, (Y + 1) * 1.1) - 7.5 + .8 * bruit(X, Y, Z, .1, 2) + np.clip(128 - Z, 0, 99), (-20, -20, 120), (20, 20, 166), .5, BOIS); c.moins(lambda X, Y, Z: np.hypot((X + 7) * .9, (Z - 52) * .32) - 3.2 + np.where(Y < 0, 0, 9), (-14, -22, 38), (0, 0, 66), 1.0, BOIS)
     c.bosse(lambda X, Y, Z: .9 * fbm(X, Y, Z * .4, .06, 8) + .35 * bruit(X, Y, Z * .5, .22, 3)); q = c.maille(8900, angle=62, sans_bas=-1.6, garde=.05); q.per = 4.0; col = []
     for i in range(12):
         a = -90 + 30 * i
         if i == 0: continue
-        w = 6.6 if i not in (1, 11) else 6.0; ra = 14.8; a2 = a + (4 if i == 1 else (-4 if i == 11 else 0)); col.append(cb((ra * math.cos(math.radians(a2)), ra * math.sin(math.radians(a2)), 10), (w, w + 1.4, 20), a2))
+        w = 6.6 if i not in (1, 11) else 6.0; ra = 14.8; a2 = a + (10 if i == 1 else (-10 if i == 11 else 0)); col.append(cb((ra * math.cos(math.radians(a2)), ra * math.sin(math.radians(a2)), 10), (w, w + 1.4 if 1 < i < 11 else 4.5, 20), a2))
     col += [cc((0, 0, 60), 13, 84), cc((3, 1, 125), 12, 46), cb((0, -15, 24), (14, 7, 10))]
     for i in range(11): a = math.radians(-90 + 24 + i * 31.2); col.append(cb((23.5 * math.cos(a), 23.5 * math.sin(a), 2.4), (9, 5, 4.8), math.degrees(a)))
     finit("ygg_tronc", [q], col=col, pv=0, budget=9000, us=.8, portee=9)
 @element
 def ygg_branche():
     """Origine à l'attache, s'étend sur 90 m vers -y (+Z dans Godot) en se relevant."""
-    c = Champ((-21, -92, -8), (21, 4, 26), .52, ECORCE); r = R_(47); M = [(0, 3, -2), (1, -14, 1), (-1.5, -30, 2), (2, -47, 6), (.5, -63, 9.5), (-2, -77, 15), (0, -90, 19)]; C, W = toron(c, M, [5.2, 4.2, 3.5, 2.8, 2.1, 1.3, .55], 5, 1.2, 6, .3)
+    c = Champ((-21, -92, -8), (21, 4, 26), .52, ECORCE); r = R_(47); M = [(0, 3, -2), (1, -14, 1), (-1.5, -30, 2), (2, -47, 6), (.5, -63, 9.5), (-2, -77, 15), (0, -90, 19)]; C, W = toron(c, M, [5.2, 4.2, 3.5, 2.8, 2.1, 1.3, .55], 5, 1.2, 6)
     for Q, w in (([(1.0, -26, 2), (8, -36, 5), (13, -47, 5), (19, -57, 9)], [2.2, 1.7, 1.2, .5]), ([(-1, -40, 4), (-8, -50, 9), (-12, -62, 11), (-18, -70, 17)], [2.0, 1.5, 1.0, .45]), ([(1, -60, 9), (7, -69, 10), (10, -79, 14)], [1.3, .9, .4]), ([(1, -20, 0), (-6, -27, -3), (-12, -30, -2)], [1.8, 1.1, .5])): c.chaine(Q, w, 1.0)
     c.bosse(lambda X, Y, Z: .30 * (np.abs(bruit(X, Y * .4, Z, .14, 3)) * -2 + .6) + .22 * fbm(X, Y, Z, .12, 5)); P = [c.maille(1830, angle=60)]
     for q, d, L, ra in (((19, -57, 9), (.8, -.6, .3), 9, .45), ((-18, -70, 17), (-.7, -.6, .5), 9, .42), ((10, -79, 14), (.5, -.8, .4), 9, .38), ((-12, -30, -2), (-1, -.1, .2), 8, .45), ((13, -47, 5), (.6, -.2, -.8), 9, .5), ((-8, -50, 9), (-.4, -.1, -.9), 10, .55), ((0, -47, 4), (.2, .1, -1), 9, .6), ((2, -30, 0), (.3, -.1, -1), 11, .7), ((-1, -88, 18.5), (-.4, -.9, .2), 7, .4), ((-2, -76, 15), (-.8, -.4, .2), 8, .42), ((7, -69, 10), (.9, .1, .1), 7, .4)): P.append(tube(chemin(q, d, L, 6, r, .22, -.10), np.array([1.5, 1.05, .8, .55, .35, .03]) * ra, 5, ECORCE, .14, "pointe", "ouvert", int(L * 7 + ra * 100), 70, per=4.0))

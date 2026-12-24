@@ -24,7 +24,7 @@ func suivre(dt: float) -> void:
 	var p := global_position
 	if etat == VOLE:
 		if guide and is_instance_valid(guide) and not guide.get("mort"): var w: Vector3 = (guide.centre() - p).normalized(); v = v.slerp(w * v.length(), 1.0 - exp(-dt * (3.0 + 9.0 * Etat.r.visee))) if v.normalized().dot(w) > 0.1 else v
-		v.y -= 2.5 * dt; var n := p + v * dt; _frapper(p, n, 1.0); _rot += dt * 26.0; global_transform = Transform3D(Basis.looking_at(v.normalized(), Vector3.UP) * Basis(Vector3.RIGHT, -_rot), n); _trainee(p, n)
+		v.y -= 2.5 * dt; var n := p + v * dt; _frapper(p, n, 1.0); _rot += dt * 26.0; global_transform = Transform3D(Basis.looking_at(v.normalized() if v.length() > 0.01 else Vector3.FORWARD, Vector3.UP if absf(v.normalized().y) < 0.99 else Vector3.RIGHT) * Basis(Vector3.RIGHT, -_rot), n); _trainee(p, n)
 		var q := PhysicsRayQueryParameters3D.create(p, n, 2); var h := get_world_3d().direct_space_state.intersect_ray(q)
 		if not h.is_empty(): _choc(h.position, h.normal, Monde.i.decor.objet(h.rid)); return
 		if Monde.i.plein(n): _choc(n, Monde.i.normale(n), -1); return

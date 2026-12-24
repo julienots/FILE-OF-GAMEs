@@ -19,6 +19,12 @@ IMPACTS = "marteau_attrape marteau_coup marteau_pierre poing parade parade_parfa
 def raccord(x):
     """Rapport entre le saut au raccord et la pente habituelle (99,9e centile) ; et écart de niveau en dB autour du raccord."""
     d = np.abs(np.diff(x, axis=1)); s = np.abs(x[:, 0] - x[:, -1]).max(); k = N(.25); a, b = x[:, -k:].std(), x[:, :k].std(); return s / (np.quantile(d, .999) + 1e-9), 20 * np.log10((b + 1e-6) / (a + 1e-6))
+def clic(x):
+    """Dépassement (dB) du raccord sur son voisinage au-dessus de 3 kHz ; 0 si le résidu reste sous -60 dBFS."""
+    w = 0.; L = x.shape[1]
+    for c in x:
+        h = np.abs(F(np.concatenate([c, c]), 3000)); a = h[L - 150:L + 150].max(); b = max(np.quantile(h[max(0, L - 9000):L - 300], .999), np.quantile(h[L + 300:L + 9000], .999)); w = max(w, 20 * np.log10(a / (b + 1e-9))) if a > .001 else w
+    return w
 if __name__ == "__main__":
     fautes = []; J = {}; tot = 0; det = {}
     for nom, (n, cib, por, bcl) in CIBLES.items():
@@ -30,7 +36,7 @@ if __name__ == "__main__":
             if nom in IMPACTS and att > .010: fautes.append(f"ATTAQUE {b} {att*1000:.0f} ms")
             if (nom.startswith(("amb_", "mus_"))) != (ms == 2): fautes.append(f"VOIES {b} {ms}")
             r = (0, 0)
-            if bcl: r = raccord(x); (r[0] > 1.6 or (abs(r[1]) > 6 and nom[:4] != "mus_")) and fautes.append(f"RACCORD {b} saut {r[0]:.2f} niveau {r[1]:.1f} dB")
+            if bcl: r = raccord(x); k = clic(x); k > 6 and fautes.append(f"CLIC {b} +{k:.1f} dB au raccord"); (r[0] > 1.6 or (abs(r[1]) > 6 and nom[:4] != "mus_")) and fautes.append(f"RACCORD {b} saut {r[0]:.2f} niveau {r[1]:.1f} dB")
             if abs(x.mean()) > .003: fautes.append(f"CONTINU {b}")
             det[b] = [round(dt, 2), round(20 * np.log10(pic), 2), round(s, 1), round(att * 1000, 1), round(r[0], 2), round(r[1], 1)]
         if so_: J[nom] = {"n": n, "db": round(min(0., cib - float(np.mean(so_))), 1), "boucle": bcl, "portee": por}
