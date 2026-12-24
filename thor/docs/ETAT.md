@@ -15,7 +15,7 @@ Les fichiers Blender sont dans `outils/thor/blend`, `outils/decor` et `outils/be
 ## Vérifié, et comment
 | Quoi | Comment |
 |---|---|
-| Histoire du réveil à l'épilogue, d'une seule traite, règles normales | un robot la joue par les commandes : environ 30 minutes en allant tout droit, 15 défaites, dont 10 contre l'Imitateur, adouci depuis |
+| Histoire du réveil à l'épilogue, d'une seule traite, règles normales | un robot la joue par les commandes : deux parties complètes, 28 à 30 minutes en allant tout droit ; 13 défaites dans la seconde, 2 à 4 par grand boss |
 | 35 pouvoirs, gestes des 6 formes, saisie en vol, chute en éclair, exécutions | banc sans image |
 | 8 genres d'ennemis, 7 boss : ils attaquent, changent de phase, meurent | banc sans image |
 | Tactile à plusieurs doigts, roue des formes, déplacement et taille des boutons, sauvegarde et reprise, tous les menus | 32 contrôles avec de vrais évènements d'écran, rejoués sur le contenu extrait de l'APK |

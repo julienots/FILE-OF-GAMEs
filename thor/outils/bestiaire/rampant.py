@@ -13,7 +13,12 @@ def sphere(n1, n2, g=1.):
     la, lo = np.meshgrid(np.linspace(0, 2 * np.pi, n2, endpoint=False), np.linspace(-np.pi / 2, np.pi / 2, n1)); dd = np.stack([np.sin(la) * np.cos(lo), np.sin(lo), np.cos(la) * np.cos(lo)], -1).reshape(-1, 3); T = [(j * n2 + i, j * n2 + (i + 1) % n2, (j + 1) * n2 + (i + 1) % n2) for j in range(n1 - 1) for i in range(n2)] + [(j * n2 + i, (j + 1) * n2 + (i + 1) % n2, (j + 1) * n2 + i) for j in range(n1 - 1) for i in range(n2)]; return orienter(Mail(*souder(surf(dd, g), np.array(T), 1e-6)))
 crane = sphere(90, 110); crane.V += crane.normales() * ((fbm(crane.V, 16, 3, 3) - .5) * .010 + .0045 * np.exp(-((np.abs(crane.V[:, 0]) - .012) / .007) ** 2) * sm(-.02, .05, crane.V[:, 2] - CT[2]))[:, None]
 stalk = tube(lisse_courbe([A["cou"] * .3 + A["tete"] * .7, A["tete"] + [0, .02, 0], CT + [0, -.05, -.02]], 8), np.linspace(.040, .050, 8) * K, 18)
-hc = voxel(unir([boucher(Mail(cou.V, cou.T)), Mail(crane.V, crane.T), stalk]), .0046, 2); hc.lisser(40, .5, np.exp(-(np.linalg.norm((hc.V - A["tete"] - [0, .01, -.01]) / [1.2, 1, 1.2], axis=1) / (.062 * K)) ** 4)) # le cou se fond dans la tête
+hc = voxel(unir([boucher(Mail(cou.V, cou.T)), Mail(crane.V, crane.T), stalk]), .0046, 2)
+def fondre(m, n):
+    """Lissage franc de l'anneau où le cou coupé rejoint la tige : aucun ressaut."""
+    e = m.aretes(); N_ = len(m.V); G_ = sparse.coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (N_, N_)).tocsr(); dg_ = np.maximum(np.asarray(G_.sum(1)).ravel(), 1)[:, None]; bd = cou.V[np.abs(w_cou) < .02]; y0, y1 = bd[:, 1].min(), bd[:, 1].max(); y = m.V[:, 1]; print("  raccord du cou", y0.round(3), y1.round(3), "tete", A["tete"].round(3)); w_ = (sm(y0 - .055, y0 - .015, y) * sm(y1 + .045, y1 + .010, y) * (np.linalg.norm(m.V[:, [0, 2]] - A["tete"][[0, 2]], axis=1) < .16))[:, None]
+    for _ in range(n): m.V = m.V + w_ * .6 * (G_ @ m.V / dg_ - m.V)
+hdv = attributs(cou.V, Mail(hi.V, hi.T, None, hd=hd_.astype(np.float32)), ["hd"])[0]; w_cou = hdv; fondre(hc, 160)
 # fente verticale : lame dentelée + poche intérieure
 ZF = CT[2] - .035 * K
 def lame():
@@ -29,7 +34,7 @@ def moins(m, L):
     o = de_bpy(a); [bpy.data.objects.remove(x, do_unlink=True) for x in [a] + bs]; return o
 poche = sphere(30, 40, 1.); poche.V = CT + [0, .0, .012 * K] + (poche.V - CT) * [.70, .84, .78]; hc2 = moins(hc, [lame(), poche]); at = attributs(hc2.V, hi, ["W", "rib", "ver"]); q = hc2.V; print("corps", len(hc), "->", len(hc2), q.min(0).round(2), q.max(0).round(2))
 dans = np.linalg.norm((q - CT - [0, 0, .012 * K]) / (R3 * [.70, .84, .78]), axis=1); ouv = sm(1.10, 1.02, dans) * sm(-.10, -.02, (q[:, 2] - ZF) + .1) * (np.linalg.norm(q - CT, axis=1) < .25)
-tt = sm(A["tete"][1] - .05, A["tete"][1] + .02, q[:, 1]) * (np.linalg.norm(q[:, [0, 2]] - CT[[0, 2]], axis=1) < .24); W0 = at[0] * (1 - tt[:, None]); W0[:, ix["tete"]] += tt + W0[:, ix["machoire"]]; W0[:, ix["machoire"]] = 0; W0 /= W0.sum(1, keepdims=True)
+tt = sm(A["tete"][1] - .07, A["tete"][1] + .02, q[:, 1]) * (np.linalg.norm(q[:, [0, 2]] - CT[[0, 2]], axis=1) < .24); W0 = at[0].copy(); W0[:, ix["cou"]] += W0[:, ix["tete"]] + W0[:, ix["machoire"]]; W0[:, [ix["tete"], ix["machoire"]]] = 0; W0 *= 1 - tt[:, None]; W0[:, ix["tete"]] += tt; W0 /= W0.sum(1, keepdims=True)
 mi = .006 * np.sin(q[:, 1] * 37); pav = sm(ZF - .010, ZF + .055, q[:, 2] + .25 * np.abs(q[:, 0])) * tt * sm(CT[1] - .158 * K, CT[1] - .105 * K, q[:, 1]) * sm(CT[1] + .178 * K, CT[1] + .125 * K, q[:, 1] - .3 * (q[:, 2] - CT[2])); hc2.at = dict(W=W0.astype(np.float32), rib=at[1], ver=at[2], ouv=ouv.astype(np.float32), pav=pav.astype(np.float32), tt=tt.astype(np.float32))
 # --- dents aiguilles, langue, griffes
 dents, qd = [], []; sel = hc2.V
@@ -46,9 +51,9 @@ def charniere(V, wl, inverse=False):
     V = np.asarray(V, float).copy(); wl = np.asarray(wl, float)
     for sg in (1, -1): k = wl * sg > 1e-5; w_ = np.abs(wl[k])[:, None, None]; a = OUV * sg; R_ = np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]]); M_ = np.eye(3) * (1 - w_) + R_ * w_; h_ = HZ * [sg, 1, 1]; V[k] = h_ + np.einsum("nij,nj->ni", np.linalg.inv(M_) if inverse else M_, V[k] - h_)
     return V
-hc2.at["wl"] = (pav * W0[:, ix["tete"]] * np.where(q[:, 0] > mi, 1, -1)).astype(np.float32); hco = Mail(charniere(hc2.V, hc2.at["wl"]), hc2.T, None, **hc2.at)
+hc2.at["wl"] = (pav * W0[:, ix["tete"]] * np.where(q[:, 0] > mi + .003 * np.sin(q[:, 1] * 91 + 1), 1, -1)).astype(np.float32); hco = Mail(charniere(hc2.V, hc2.at["wl"]), hc2.T, None, **hc2.at)
 wd = np.concatenate([np.full(len(g.V), sg) for g, sg in zip(dents, qd)]).astype(np.float32); dn_ = unir(dents); dn_o = Mail(charniere(dn_.V, wd), dn_.T, None, wl=wd)
-pavG = decimer_l(Mail(hco.V, hco.T), 8450, [(CT, .21 * K, 1.9), (Q["main_g"], .16, 1.45), (Q["main_d"], .16, 1.45)])
+pavG = decimer_l(Mail(hco.V, hco.T), 8450, [(CT, .21 * K, 1.8), (A["cou"] * .35 + A["tete"] * .65, .10 * K, 1.5), (Q["main_g"], .16, 1.45), (Q["main_d"], .16, 1.45)])
 P = [("corps", pavG, Mail(hco.V, hco.T)), ("dents", dn_o, None), ("langue", lang, None)]; print({n: len(b) for n, b, _ in P}, sum(len(b) for _, b, _ in P))
 def gros(V): k = np.exp(-(np.linalg.norm(V - CT, axis=1) / (.20 * K)) ** 4); return V + (V - CT) * (k * 1.1)[:, None]
 t = assembler(P, S, gros, .014, .35, 3); PO, VO = t.P.copy(), t.m.V.copy() # positions ouvertes
@@ -69,7 +74,7 @@ t.pose(te * c1 * .5, "a09a8e", .34); t.pose(te * c1 * sm(.5, .7, b2) * .5, "7d72
 t.pose(ov, "3a0d10", .14); t.pose(ov * sm(.45, .7, b3) * .8, "5b2222", .12); pz = np.linalg.norm((p - CT - [0, 0, .012 * K]) / (R3 * [.70, .84, .78]), axis=1); t.pose(ov * sm(.115 * K, .02 * K, p[:, 2] - CT[2] + .02) * .95, "080102", .25); t.h += ov * np.sin(p[:, 1] * 120 + b2 * 14 + p[:, 2] * 40) * .0012 * sm(.3, .7, b1); t.pose(ov * craquelures(p, 40, .06, 23, .5) * .6, "120305", .15)
 dn = t.est("dents"); t.pose(dn, "8d8262", .25); t.pose(dn * sm(.4, .7, b3) * .7, "3c2c18", .3); la = t.est("langue"); t.pose(la, "4a1c22", .12); t.pose(la * sm(.4, .7, b3) * .6, "1d090d", .12)
 t.pose(sm(.65, .2, t.ao) * .7 * (1 - ov), "120f12", .6); cv = np.clip(t.courbure(2), -1, 1); t.pose(sm(.15, .6, cv) * .25 * c1 * (1 - ext), "b0a898", .36); t.pose(sm(.15, .6, -cv) * .35 * c1, "2a2328"); t.ru = np.clip(t.ru - .14 * sm(.5, .7, fbm(p, 6, 3, 25)), .06, .9)
-t.runes = ve * c1 * (1 - ext) * .28 + ov * sm(.09, .0, p[:, 2] - ZF) * .35; t.fiss = np.clip(c1 * craquelures(p, 11, .05, 31, .5) * sm(.45, .6, b1), 0, 1); t.yeux = np.zeros_like(b1); t.al *= (.92 - .50 * c1 * (1 - ov) * (1 - ext * .5))[:, None]; t.al[:] = np.where((c1 * (1 - ov) > .5)[:, None], t.al * np.array([1.0, .98, .93], np.float32), t.al); t.ecrire("rampant", None, None, 1024, 1024)
+t.runes = ve * c1 * (1 - ext) * .28 + ov * sm(.05, .0, p[:, 2] - ZF) * .10; t.fiss = np.clip(c1 * craquelures(p, 11, .05, 31, .5) * sm(.45, .6, b1), 0, 1); t.yeux = np.zeros_like(b1); t.al *= (.92 - .50 * c1 * (1 - ov) * (1 - ext * .5))[:, None]; t.al[:] = np.where((c1 * (1 - ov) > .5)[:, None], t.al * np.array([1.0, .98, .93], np.float32), t.al); t.ecrire("rampant", None, None, 1024, 1024)
 # --- squelette
 o = Os()
 for x in c["noms"]:
