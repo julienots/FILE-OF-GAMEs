@@ -98,6 +98,7 @@ var _cible := Vector3.INF
 var _pt := 0.0; var _pd := 1e9; var _det := Vector3.INF; var _dt := 0.0
 func _contourne(p: Vector3, dt: float) -> Vector3:
 	var o: Vector3 = jeu.joueuse.global_position; var d := Vector2(p.x - o.x, p.z - o.z).length(); _dt -= dt
+	if jeu.ici == "ferme" and Rect2(14, -44, 15, 11).has_point(Vector2(o.x, o.z)) and not Rect2(14, -44, 15, 11).has_point(Vector2(p.x, p.z)): return Vector3(20.5, 0, -30)      # la grange : on sort par la porte
 	if _dt > 0.0 and _det.is_finite(): return _det
 	_det = Vector3.INF; _pt += dt
 	if _pt > 7.0:
