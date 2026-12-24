@@ -1,0 +1,89 @@
+config_version=5
+
+[application]
+config/name="THOR — Le Dernier Tonnerre"
+config/description="Le Ragnarök a eu lieu. Quelque chose regarde encore."
+config/version="1.0.0"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.5", "GL Compatibility")
+config/icon="res://icon.png"
+config/quit_on_go_back=false
+boot_splash/bg_color=Color(0.01, 0.012, 0.018, 1)
+boot_splash/show_image=false
+
+[autoload]
+Etat="*res://scripts/etat.gd"
+Son="*res://scripts/son.gd"
+
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+pointing/emulate_touch_from_mouse=true
+pointing/android/enable_long_press_as_right_click=false
+
+[layer_names]
+3d_physics/layer_1="sol"
+3d_physics/layer_2="decor"
+3d_physics/layer_3="ennemis"
+3d_physics/layer_4="thor"
+
+[physics]
+3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=60
+common/max_physics_steps_per_frame=4
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+textures/default_filters/anisotropic_filtering_level=2
+limits/opengl/max_lights_per_object=6
+limits/opengl/max_renderable_lights=24
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/size.mobile=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=1
+environment/defaults/default_clear_color=Color(0.008, 0.01, 0.016, 1)
+mesh_lod/lod_change/threshold_pixels=1.5
+
+[shader_globals]
+flash_dir={
+"type": "vec3",
+"value": Vector3(0.2, 0.9, 0.3)
+}
+flash_col={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+mouille={
+"type": "float",
+"value": 0.7
+}
+temps={
+"type": "float",
+"value": 0.0
+}
+vent={
+"type": "vec4",
+"value": Vector4(0.8, 0, 0.5, 1)
+}
+aura_pos={
+"type": "vec4",
+"value": Vector4(0, -999, 0, 1)
+}
+aura_col={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+neige_alt={
+"type": "float",
+"value": 165.0
+}
+lum={
+"type": "float",
+"value": 1.0
+}

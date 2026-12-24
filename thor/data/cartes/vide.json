@@ -1,0 +1,237 @@
+{
+"nom": "vide",
+"cell": 1.75,
+"noms": [
+"anneau_runique",
+"arche_monument",
+"autel",
+"cage_thoracique",
+"coffre",
+"colonne",
+"colonne_b",
+"cristal_noir",
+"dieu_mort",
+"fragment_temple",
+"geant_mort",
+"ile_roche",
+"main_geante",
+"maison_longue",
+"oeil_pierre",
+"pierre_runique",
+"pilier_lumiere",
+"rocher_a",
+"rocher_b",
+"rocher_c",
+"statue_tete",
+"stele",
+"totem"
+],
+"points": {
+"entree": {
+"genre": "depart",
+"p": [
+0.0,
+-1.22,
+372.0
+],
+"yaw": 180
+},
+"sortie_monde": {
+"genre": "passage",
+"p": [
+0.0,
+0.07,
+386.0
+],
+"vers": "monde"
+},
+"echo0": {
+"genre": "objectif",
+"p": [
+-190.0,
+22.77,
+190.0
+],
+"etape": "echos"
+},
+"echo1": {
+"genre": "objectif",
+"p": [
+260.0,
+-21.39,
+20.0
+],
+"etape": "echos"
+},
+"echo2": {
+"genre": "objectif",
+"p": [
+-130.0,
+41.49,
+-90.0
+],
+"etape": "echos"
+},
+"boss_imitateur": {
+"genre": "boss",
+"p": [
+0.0,
+44.24,
+-300.0
+],
+"r": 60,
+"boss": "imitateur"
+},
+"camp0": {
+"genre": "camp",
+"p": [
+70.0,
+3.92,
+240.0
+],
+"zone": "vide",
+"n": 4
+},
+"camp1": {
+"genre": "camp",
+"p": [
+-60.0,
+14.49,
+120.0
+],
+"zone": "vide",
+"n": 4
+},
+"camp2": {
+"genre": "camp",
+"p": [
+110.0,
+7.31,
+60.0
+],
+"zone": "vide",
+"n": 4
+},
+"camp3": {
+"genre": "camp",
+"p": [
+20.0,
+23.99,
+-30.0
+],
+"zone": "vide",
+"n": 4
+},
+"camp4": {
+"genre": "camp",
+"p": [
+150.0,
+1.2,
+-110.0
+],
+"zone": "vide",
+"n": 4
+},
+"camp5": {
+"genre": "camp",
+"p": [
+-10.0,
+34.06,
+-160.0
+],
+"zone": "vide",
+"n": 4
+},
+"autel0": {
+"genre": "autel",
+"p": [
+8.0,
+1.02,
+360.0
+]
+},
+"autel1": {
+"genre": "autel",
+"p": [
+-52.0,
+13.44,
+120.0
+]
+},
+"autel2": {
+"genre": "autel",
+"p": [
+28.0,
+23.47,
+-30.0
+]
+},
+"autel3": {
+"genre": "autel",
+"p": [
+-2.0,
+34.12,
+-160.0
+]
+},
+"coffre60": {
+"genre": "coffre",
+"p": [
+-239.0,
+34.02,
+49.0
+]
+},
+"tombe61": {
+"genre": "tombe",
+"p": [
+-245.0,
+53.57,
+-181.0
+]
+},
+"coffre62": {
+"genre": "coffre",
+"p": [
+259.0,
+-7.89,
+-201.0
+]
+},
+"corbeau63": {
+"genre": "corbeau",
+"p": [
+173.0,
+-10.18,
+179.0
+]
+},
+"forge64": {
+"genre": "forge",
+"p": [
+-233.0,
+54.56,
+-181.0
+]
+}
+},
+"eau": null,
+"mat": [
+15,
+21,
+2,
+3,
+15,
+15
+],
+"plafond_mat": 15,
+"dessous": true,
+"ciel": "vide",
+"zones": {
+"vide": [
+0,
+0,
+900
+]
+}
+}

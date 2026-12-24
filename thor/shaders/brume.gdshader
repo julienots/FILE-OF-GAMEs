@@ -1,0 +1,8 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
+// Nappes de brume autour du joueur, douces au ras du relief (hauteur lue dans la carte)
+#include "res://shaders/commun.gdshaderinc"
+uniform sampler2D haut : filter_nearest; uniform sampler2D bruit : repeat_enable, filter_linear_mipmap; uniform float cell = 2.5; uniform float N = 1024.0; uniform vec3 couleur = vec3(0.12, 0.14, 0.17); uniform float dens = 0.5; varying vec3 wp; varying float al; varying vec2 u;
+float H(vec2 x) { vec2 p = x / cell + N * 0.5; vec2 f = floor(clamp(p, vec2(0.0), vec2(N - 2.0))); vec2 a = clamp(p - f, 0.0, 1.0); ivec2 i = ivec2(f); return mix(mix(texelFetch(haut, i, 0).r, texelFetch(haut, i + ivec2(1, 0), 0).r, a.x), mix(texelFetch(haut, i + ivec2(0, 1), 0).r, texelFetch(haut, i + ivec2(1, 1), 0).r, a.x), a.y); }
+void vertex() { vec3 o = MODEL_MATRIX[3].xyz; vec3 c = CAMERA_POSITION_WORLD; float P = 110.0; vec2 q = c.xz + mod(o.xz + vent.xz * temps * 0.9 - c.xz, P) - P * 0.5; float h = max(H(q), 0.0); vec2 v = UV * 2.0 - 1.0; float s = 9.0 + COLOR.a * 9.0; vec3 R = INV_VIEW_MATRIX[0].xyz; wp = vec3(q.x, h + 1.6 + COLOR.g * 1.6, q.y) + R * v.x * s + vec3(0.0, v.y * s * 0.30, 0.0); float d = distance(c.xz, q); al = smoothstep(5.0, 18.0, d) * smoothstep(P * 0.5, P * 0.32, d) * step(-400.0, H(q)); u = v; VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz; }
+void fragment() { float n = texture(bruit, wp.xz * 0.018 + wp.y * 0.05 + temps * 0.006).r; float m = (1.0 - smoothstep(0.2, 1.0, length(u))) * smoothstep(0.25, 0.8, n); float b = smoothstep(0.0, 1.5, wp.y - H(wp.xz)); ALBEDO = couleur * lum + flash_col * 0.14 + aura_col * 0.05; ALPHA = m * al * dens * b * 0.6; }

@@ -1,0 +1,4 @@
+import sys, time; from tenue import *; from apercu import *
+t0 = time.time(); L = toutes(); S = "/tmp/claude-0/s/447737256512/scratchpad/voir/"; C = dict(tete=(.7,.5,.4), torse=(.7,.5,.4), mains=(.7,.5,.4), yeux=(.9,.9,.9), dents=(.9,.9,.8), col=(.45,.4,.35), pantalon=(.4,.36,.32), tige=(.35,.22,.14), chausson=(.35,.22,.14), ceinture=(.4,.25,.15), lanieres=(.4,.25,.15), manchon=(.3,.18,.1), sangles=(.3,.18,.1))
+print({p.nom: len(p.T) for p in L}); L2 = [allege(p, p.tris) if "bas" in sys.argv else p for p in L]; print(sum(len(p.T) for p in L2), {p.nom: len(p.T) for p in L2}, time.time() - t0); Q = [(p.V, p.T, C.get(p.nom, (.4, .42, .46))) for p in L2]
+planche(Q, S + "t1.png", [(0, 3, (0, 1.05, 0), 2.2), (40, 3, (0, 1.05, 0), 2.2), (90, 3, (0, 1.05, 0), 2.2), (180, 3, (0, 1.05, 0), 2.2)], l=430, h=800); planche(Q, S + "t2.png", [(20, 0, (0, 1.5, 0), .9), (-60, 5, (0, 1.5, 0), .9)], l=800, h=800)

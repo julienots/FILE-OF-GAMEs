@@ -1,0 +1,52 @@
+"""Mjöllnir : tête massive à flancs asymétriques, entrelacs, runes, manche court gainé de cuir, pommeau à anneau. Textures 1024.
+Origine au centre de la poignée, manche le long de Y, tête vers +Y ; longueur 0,75 m, tête 0,42 m de large (axe X)."""
+import pickle, sys; from tenue import *; from assemble import cuire_groupe, PERSOS, TMP, VITE
+Y0, Y1 = -.330, .420; YT = .318; # centre de la tête
+def section(fr, ch):
+    """Rectangle unité à pans coupés ; fr : positions le long de chaque côté (0 = arête)."""
+    q = 1 - ch; C = np.array([(1, -q), (1, q), (q, 1), (-q, 1), (-1, q), (-1, -q), (-q, -1), (q, -1)]); return np.array([C[i] * (1 - f) + C[(i + 1) % 8] * f for i in range(8) for f in fr])
+def tete(fin=True):
+    """Bloc forgé à pans coupés : flanc gauche long, tombant et évasé, flanc droit court et haut ; crête au sommet, faces de frappe bombées."""
+    # x, haut, bas, demi-profondeur, pan coupé
+    P = [(-.2155, .0002, .0002, .0002, .3), (-.2150, .050, .062, .046, .3), (-.2110, .066, .083, .063, .28), (-.2020, .0735, .0935, .0715, .26), (-.1720, .0745, .0940, .0725, .25), (-.1670, .0690, .0880, .0670, .25), (-.1600, .0685, .0870, .0665, .25), (-.1550, .0730, .0905, .0705, .25), (-.1120, .0725, .0800, .0690, .27), (-.0800, .0725, .0740, .0660, .29), (-.0620, .0735, .0715, .0650, .30), (-.0560, .0800, .0770, .0715, .28), (-.0500, .0830, .0790, .0740, .27), (0, .0960, .0800, .0750, .27), (.0500, .0830, .0790, .0740, .27), (.0560, .0800, .0770, .0715, .28), (.0620, .0745, .0720, .0655, .30), (.0850, .0790, .0740, .0680, .29), (.1200, .0900, .0790, .0750, .26), (.1450, .0960, .0820, .0790, .25), (.1500, .0910, .0770, .0740, .25), (.1570, .0910, .0770, .0740, .25), (.1620, .0970, .0830, .0800, .25), (.1900, .0965, .0825, .0795, .26), (.1980, .0860, .0725, .0700, .28), (.2030, .064, .053, .050, .3), (.2045, .0002, .0002, .0002, .3)]
+    P = np.array(P); d = np.r_[0, np.cumsum(np.hypot(np.diff(P[:, 0]), np.diff(P[:, 1]) + np.diff(P[:, 2])))]; fr = np.arange(16) / 16 if fin else (0, .09, .91); x = np.unique(np.r_[d, np.linspace(0, d[-1], 130)]) if fin else np.unique(np.r_[d, (d[8] + d[9]) / 2, (d[12] + d[13]) / 2, (d[13] + d[14]) / 2, (d[17] + d[18]) / 2, (d[4] + d[3]) / 2, (d[22] + d[23]) / 2]); X = np.stack([np.interp(x, d, P[:, i]) for i in range(5)], 1); G = []
+    for q_, h, b_, z, c in X: q = section(fr, c); G.append(np.stack([np.full(len(q), q_), YT + np.where(q[:, 1] > 0, q[:, 1] * h, q[:, 1] * b_), q[:, 0] * z], 1))
+    n, m = len(G), len(fr) * 8; V, T, U = grille(np.array(G), (0, 0), (1, 1), True); i = np.tile(np.repeat(np.arange(n - 1), m), 2); j = np.tile(np.arange(m), (n - 1) * 2); cote = j // len(fr); xm = (x[i] + x[i + 1]) / 2; f = np.where(cote == 0, 0, np.where(cote == 4, 1, np.where(cote < 4, 2, 3))); f = np.where(xm < d[2], 5, np.where(xm > d[25], 4, f)); A = V[T] - [0, YT, 0]; U = np.empty((len(T), 3, 2))
+    for k, (u, v, su, cx, cy) in enumerate(((0, 1, 1, .25, .87), (0, 1, -1, .75, .87), (0, 2, 1, .25, .62), (0, 2, -1, .75, .62), (2, 1, -1, .12, .38), (2, 1, 1, .37, .38))): z = f == k; U[z] = np.stack([A[z][..., u] * su * 1.08 + cx, A[z][..., v] * 1.08 + cy], -1)
+    return oriente(V, T, U)
+def pieces():
+    L = []; V, T, _ = tete(); p = Piece("tete", V, T, _, poids_un(len(V), "pelvis")); subdivise(p, 1); base = p.V.copy(); p.V = lisse(p.V, p.T, 3)
+    q = p.V.astype(np.float32); N = normales(p.V, p.T); rel = q - np.array([0, YT, 0], np.float32); ar = np.abs(rel) / np.array([.21, .083, .073]); bord = np.sort(ar, 1)[:, 1]; coups = sm(.60, .78, fbm(q, 16., 3, 4)) * sm(.80, .97, bord); p.V = p.V - N * (coups * .0050 + (fbm(q, 22., 3, 8) - .5) * .0022 + sm(.62, .8, fbm(q, 34., 2, 6)) * .0014)[:, None]; p.R = 2048; p.texel = 1.0
+    def peint(t):
+        P = t.P; x, y, z = P[..., 0], P[..., 1] - YT, P[..., 2]; N = t.N; fer(t, 1., "3b3d42", .44, 1.2, .30); gz, gy, gx = np.abs(N[..., 2]) > .8, np.abs(N[..., 1]) > .8, np.abs(N[..., 0]) > .8
+        # bandes de tresse près des faces de frappe, médaillon au centre, runes au-dessus et au-dessous
+        for x0, x1, im, rep in ((-.1480, -.1120, "tresse", 1.25), (.1060, .1420, "double", 1.25)):
+            Hm, Km, Em = motif(im); lat = np.where(gz, y / .170, z / .150); v = (x - x0) / (x1 - x0); m = (v > 0) * (v < 1) * (gz | gy) * 1.; grave(t, m, bande(Hm, lat * rep, v), bande(Km, lat * rep, v), bande(Em, lat * rep, v), .0026, .6)
+            [t.rainure(np.where(gz | gy, x - q_, 1.), .0011, .0016) for q_ in (x0 - .003, x1 + .003)]
+        Hm, Km, Em = motif("dragons"); s = np.where(z > 0, 1., -1.); u, v = s * x / .148 + .5 + .012, y / .142 + .5; m = gz * (np.abs(u - .5) < .5) * (np.abs(v - .5) < .5); dev = z > 0; Hd, Kd, Ed = motif("medaillon"); um, vm = x / .128 + .5, y / .128 + .5; mm = gz * (np.hypot(um - .5, vm - .5) < .47)
+        m1 = m * dev; grave(t, m1, plan(Hm, u, v), plan(Km, u, v), plan(Em, u, v), .0030, .6); m2 = mm * ~dev; grave(t, m2, plan(Hd, um, vm), plan(Kd, um, vm), plan(Ed, um, vm), .0030, .6)
+        k = np.zeros(t.h.shape, np.float32); S, Lr = mo.segments_runes(mo.MELDUNJAZ, .030, .34); q = gy & (np.abs(z) < .03) & (np.abs(x) < .1); d = np.full(k.shape, 9., np.float32); d[q] = mo.dist_segs(x[q] * np.sign(N[..., 1][q]) + Lr / 2, z[q] + .015, S); k = np.maximum(k, sm(.0030, .0014, d))
+        S, Lr = mo.segments_runes(mo.THUNRAZ, .024, .30, True); q = ~dev & gz & (np.abs(np.abs(x) - .085) < .02); d = np.full(k.shape, 9., np.float32); d[q] = mo.dist_segs((-(np.abs(x[q]) - .085)) * 1.0 - .006, -(y[q] - .062), S); k = np.maximum(k, sm(.0028, .0013, d) * (np.abs(y) < .07))
+        ra = np.hypot(y, z); q = gx & (ra < .062); d = np.full(k.shape, 9., np.float32); S, Lr = mo.segments_runes(["th"], .072, .3); d[q] = mo.dist_segs(-np.sign(x[q]) * z[q] + .014, y[q] + .036, S); k = np.maximum(k, sm(.0050, .0026, d) * .9); t.h -= k * .0024; t.al *= (1 - .6 * k)[..., None]; t.ma[..., 0] = np.maximum(t.ma[..., 0], k); t.ao *= 1 - .4 * k
+        t.rainure(np.where(gx, ra - .058, 1.), .0014, .0018); gr = np.exp(-(((fbm(P, 26., 2, 9) - .5) / .016) ** 2)) * sm(.52, .66, fbm(P, 11., 3, 31)); t.h -= gr * .0012; t.al *= (1 - .45 * gr)[..., None]
+        a_ = np.stack([np.abs(x) / .21, np.abs(y) / .089, np.abs(z) / .077], -1); bo = np.sort(a_, -1)[..., 1]; us = sm(.93, 1.0, bo + .05 * (fbm(P, 60., 3, 5) - .5)) * (.55 + .45 * fbm(P, 24., 3, 6)); t.pose(us * .8, "a2a6ac", .26, 1.); fr = gx * sm(.42, .62, fbm(P, 34., 4, 15)) * .45; t.pose(fr, "9a9da3", .30, 1.); t.h -= gx * sm(.55, .75, fbm(P, 30., 3, 16)) * .0010; t.cavites(.003, .55); t.salir(.40, "15110d")
+    p.peint = peint; v2, t2, u2 = tete(False); from scipy.spatial import cKDTree; dd, jj = cKDTree(base).query(v2, 6); bas = Piece("tete", v2 + (p.V - base)[jj].mean(1), t2, u2, poids_un(len(v2), "pelvis")); p.bas = bas; L.append(p)
+    # Virole, manche, garde, pommeau
+    prof = [(-.268, .0245), (-.262, .0262), (-.250, .0225), (-.170, .0205), (-.08, .0200), (.02, .0198), (.12, .0202), (.170, .0215), (.186, .0232), (.190, .0305), (.204, .0320), (.216, .0310), (.224, .0275)]; y = np.linspace(-.262, .186, 40); C = np.stack([np.zeros(40), y, np.zeros(40)], 1); r = np.interp(y, [p_[0] for p_ in prof], [p_[1] for p_ in prof])
+    V, T, U = tube(C, r, 48, uv0=(0, 0), uv1=(1, 1), bouts=False); V, T, U = oriente(V, T, U); p = Piece("manche", V, T, U, poids_un(len(V), "pelvis")); subdivise(p, 1); a = np.arctan2(p.V[:, 0], p.V[:, 2]); pas = .026; f = ((p.V[:, 1] + .262) / pas + a / (2 * np.pi)) % 1; p.V = p.V + norm(p.V * [1, 0, 1]) * (.0016 * np.sin(f * np.pi) ** .5 - .0014 * np.exp(-(np.minimum(f, 1 - f) / .06) ** 2))[:, None]
+    def pm(t):
+        P = t.P; an = np.arctan2(P[..., 0], P[..., 2]); f = ((P[..., 1] + .262) / pas + an / (2 * np.pi)) % 1; cuir(t, 1., "20130b", "5a3a22", .50, .05); e = np.minimum(f, 1 - f) * pas; t.rainure(e, .0013, .0018, .75); q = np.hypot((an * .021 / .0065 % 1) * .0065 - .00325, e - .0032); t.pose(sm(.0017, .0009, q) * .5, "8a7350"); us = sm(-.09, 0, P[..., 1]) * sm(.1, .0, P[..., 1]) * .35; t.pose(us, "6b4a30", .36); t.cavites(.002, .5); t.salir(.35)
+    p.peint = pm; p.tris = 640; p.R = 1024; p.texel = .9; L.append(p)
+    def met(nom, pr, n, axeu, tris, tx, peintre):
+        G = np.array([np.stack([ra * np.sin(np.arange(n) / n * 2 * np.pi), np.full(n, yy), ra * np.cos(np.arange(n) / n * 2 * np.pi)], 1) for yy, ra in pr]); V, T, U = grille(G, (0, 0), (1, 1), True); V, T, U = oriente(V, T, U); L.append(Piece(nom, V, T, U, poids_un(len(V), "pelvis"), peintre, tris, 512, tx))
+    def pfer(t): fer(t, 1., "3e4046", .40, .8, .3); Hm, Km, Em = motif("double"); u, v = t.uv[..., 0], t.uv[..., 1]; w = (v - .34) / .32; m = (w > 0) * (w < 1) * 1.; grave(t, m, bande(Hm, u, w), bande(Km, u, w), bande(Em, u, w), .0014, .55); t.usure(np.minimum(np.abs(v - .26), np.abs(v - .74)) * .05, .002, "a4a8ae", .9); t.cavites(.0016, .5); t.salir(.3)
+    met("virole", [(.178, .020), (.180, .0275), (.186, .0300), (.190, .0285), (.202, .0285), (.206, .0310), (.214, .0320), (.226, .0320)], 28, 0, None, 1., pfer); met("pommeau", [(-.254, .021), (-.256, .0285), (-.262, .0315), (-.267, .0300), (-.279, .0300), (-.283, .0315), (-.289, .0290), (-.294, .020), (-.296, .0)], 28, 0, None, 1., pfer)
+    # oreille et anneau
+    def pann(t): fer(t, 1., "44464c", .36, .6, .3); t.usure(t.h * 0 + .001, .004, "a4a8ae", .5); t.cavites(.002, .4)
+    a = np.linspace(0, 2 * np.pi, 27)[:-1]; R_ = .0215; C = np.stack([R_ * np.sin(a) * .92, -.3085 + R_ * np.cos(a) - .0005, R_ * np.sin(a) * .25], 1); m = 8; G = []
+    for i in range(26): c = C[i]; o = norm(c - C.mean(0)); t_ = norm(C[(i + 1) % 26] - C[i - 1]); b2 = np.cross(t_, o); G.append([c + .0052 * (np.cos(q) * o + np.sin(q) * b2) for q in np.arange(m) / m * 2 * np.pi])
+    G.append(G[0]); V, T, U = grille(np.array(G), (0, 0), (.25, 1), True); V, T, U = oriente(V, T, U); L.append(Piece("anneau", V, T, U, poids_un(len(V), "pelvis"), pann, None, 256, .8))
+    return L
+if __name__ == "__main__":
+    from glb_thor import *
+    L = pieces(); G, Q = cuire_groupe(L, 1024, TMP + "mjolnir", fiss=False, n=48, dist=.12); lo, hi = G["P"].min(0), G["P"].max(0); print("mjolnir", len(G["T"]), "triangles ; boîte", lo.round(3), hi.round(3)); g = Glb(); g.ecrit(TMP + "mjolnir.glb", dict(scene=0, scenes=[dict(nodes=[0])], nodes=[dict(name="mjolnir", mesh=0)], meshes=[dict(name="mjolnir", primitives=[g.maillage(G, 0, False)])], materials=[dict(name="mjolnir", pbrMetallicRoughness=dict(roughnessFactor=.6, metallicFactor=0.))])); pickle.dump(G, open(TMP + "mjolnir.pkl", "wb"))

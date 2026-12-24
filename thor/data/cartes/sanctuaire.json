@@ -1,0 +1,104 @@
+{
+"nom": "sanctuaire",
+"cell": 2.0,
+"noms": [
+"anneau_runique",
+"coffre",
+"colonne",
+"colonne_b",
+"crane_geant",
+"cristal_noir",
+"dieu_mort",
+"fragment_temple",
+"ile_roche",
+"oeil_pierre",
+"pierre_runique",
+"pilier_lumiere",
+"rocher_b",
+"statue_dieu"
+],
+"points": {
+"entree": {
+"genre": "depart",
+"p": [
+0.0,
+5.09,
+150.0
+],
+"yaw": 180
+},
+"sortie_monde": {
+"genre": "passage",
+"p": [
+0.0,
+5.34,
+166.0
+],
+"vers": "monde"
+},
+"etincelle": {
+"genre": "objectif",
+"p": [
+0.0,
+0.0,
+0.0
+],
+"etape": "etincelle"
+},
+"boss_regard": {
+"genre": "boss",
+"p": [
+0.0,
+0.0,
+0.0
+],
+"r": 64,
+"boss": "regard"
+},
+"autel0": {
+"genre": "autel",
+"p": [
+10.0,
+4.33,
+140.0
+]
+},
+"camp0": {
+"genre": "camp",
+"p": [
+0.0,
+1.48,
+100.0
+],
+"zone": "sanctuaire",
+"n": 4
+},
+"coffre70": {
+"genre": "coffre",
+"p": [
+-120.0,
+3.94,
+60.0
+]
+}
+},
+"eau": null,
+"mat": [
+3,
+0,
+20,
+14,
+11,
+2
+],
+"plafond_mat": 15,
+"dessous": true,
+"ciel": "creation",
+"zones": {
+"sanctuaire": [
+0,
+0,
+900
+]
+}
+}

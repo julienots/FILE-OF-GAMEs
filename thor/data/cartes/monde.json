@@ -1,0 +1,852 @@
+{
+"nom": "monde",
+"cell": 2.5,
+"noms": [
+"aiguille",
+"arbre_mort_a",
+"arbre_mort_b",
+"arbre_pendu",
+"arche_monument",
+"autel",
+"bouclier_geant",
+"brasero",
+"cabane_brulee",
+"cage_thoracique",
+"chaine_geante",
+"charrette",
+"coffre",
+"colonne",
+"colonne_b",
+"colonne_couchee",
+"corne_runique",
+"crane_geant",
+"dalle_temple",
+"dieu_mort",
+"drakkar",
+"drakkar_epave",
+"epee_geante",
+"escalier",
+"fougere_morte",
+"geant_mort",
+"glace_pic",
+"main_geante",
+"maison_longue",
+"mur_temple",
+"mur_temple_b",
+"mur_temple_fenetre",
+"mur_temple_fenetre_b",
+"os_tas",
+"palissade",
+"palissade_b",
+"pendu",
+"pierre_runique",
+"pont_bifrost",
+"porte_hel",
+"puits",
+"racine_arc",
+"racines_sol",
+"rocher_a",
+"rocher_b",
+"rocher_c",
+"sapin_mort",
+"souche",
+"statue_dieu",
+"statue_dieu_b",
+"statue_tete",
+"stele",
+"totem",
+"trone",
+"ygg_branche",
+"ygg_tronc"
+],
+"points": {
+"reveil": {
+"genre": "depart",
+"p": [
+0.0,
+145.55,
+902.0
+],
+"yaw": 180
+},
+"marteau": {
+"genre": "marteau",
+"p": [
+2.0,
+145.43,
+889.0
+]
+},
+"braise0": {
+"genre": "objectif",
+"p": [
+-150.0,
+141.64,
+770.0
+],
+"etape": "braises"
+},
+"braise1": {
+"genre": "objectif",
+"p": [
+150.0,
+142.5,
+690.0
+],
+"etape": "braises"
+},
+"braise2": {
+"genre": "objectif",
+"p": [
+10.0,
+141.58,
+620.0
+],
+"etape": "braises"
+},
+"boss_heimdall": {
+"genre": "boss",
+"p": [
+0.0,
+136.15,
+500.0
+],
+"r": 44,
+"boss": "heimdall"
+},
+"coeur0": {
+"genre": "objectif",
+"p": [
+-760.0,
+16.8,
+325.0
+],
+"etape": "coeurs"
+},
+"coeur1": {
+"genre": "objectif",
+"p": [
+-480.0,
+15.12,
+120.0
+],
+"etape": "coeurs"
+},
+"coeur2": {
+"genre": "objectif",
+"p": [
+-815.0,
+14.91,
+45.0
+],
+"etape": "coeurs"
+},
+"boss_mere": {
+"genre": "boss",
+"p": [
+-640.0,
+17.46,
+175.0
+],
+"r": 40,
+"boss": "mere"
+},
+"corne0": {
+"genre": "objectif",
+"p": [
+380.0,
+197.65,
+-200.0
+],
+"etape": "cornes"
+},
+"corne1": {
+"genre": "objectif",
+"p": [
+430.0,
+271.64,
+-620.0
+],
+"etape": "cornes"
+},
+"corne2": {
+"genre": "objectif",
+"p": [
+560.0,
+169.51,
+-300.0
+],
+"etape": "cornes"
+},
+"boss_hrungnir": {
+"genre": "boss",
+"p": [
+660.0,
+225.23,
+-470.0
+],
+"r": 86,
+"boss": "hrungnir"
+},
+"tombe_odin": {
+"genre": "tombe_odin",
+"p": [
+765.0,
+258.0,
+-640.0
+]
+},
+"bateau0": {
+"genre": "objectif",
+"p": [
+-430.0,
+5.42,
+-705.0
+],
+"etape": "bateaux"
+},
+"bateau1": {
+"genre": "objectif",
+"p": [
+-640.0,
+1.52,
+-745.0
+],
+"etape": "bateaux"
+},
+"bateau2": {
+"genre": "objectif",
+"p": [
+-800.0,
+-12.62,
+-660.0
+],
+"etape": "bateaux"
+},
+"boss_serpent": {
+"genre": "boss",
+"p": [
+-600.0,
+2.69,
+-808.0
+],
+"r": 56,
+"boss": "serpent"
+},
+"ygg": {
+"genre": "passage",
+"p": [
+-40.0,
+46.93,
+16.0
+],
+"vers": "racines"
+},
+"camp0": {
+"genre": "camp",
+"p": [
+0.0,
+143.67,
+770.0
+],
+"zone": "asgard",
+"n": 3
+},
+"camp1": {
+"genre": "camp",
+"p": [
+0.0,
+143.74,
+660.0
+],
+"zone": "asgard",
+"n": 4
+},
+"camp2": {
+"genre": "camp",
+"p": [
+-90.0,
+141.54,
+752.0
+],
+"zone": "asgard",
+"n": 3
+},
+"camp3": {
+"genre": "camp",
+"p": [
+90.0,
+142.84,
+702.0
+],
+"zone": "asgard",
+"n": 3
+},
+"camp4": {
+"genre": "camp",
+"p": [
+-200.0,
+136.76,
+690.0
+],
+"zone": "asgard",
+"n": 4
+},
+"camp5": {
+"genre": "camp",
+"p": [
+200.0,
+142.13,
+780.0
+],
+"zone": "asgard",
+"n": 4
+},
+"camp6": {
+"genre": "camp",
+"p": [
+-150.0,
+121.07,
+490.0
+],
+"zone": "asgard",
+"n": 3
+},
+"camp7": {
+"genre": "camp",
+"p": [
+-250.0,
+24.38,
+330.0
+],
+"zone": "foret",
+"n": 4
+},
+"camp8": {
+"genre": "camp",
+"p": [
+-380.0,
+19.5,
+335.0
+],
+"zone": "foret",
+"n": 5
+},
+"camp9": {
+"genre": "camp",
+"p": [
+-560.0,
+14.92,
+300.0
+],
+"zone": "foret",
+"n": 4
+},
+"camp10": {
+"genre": "camp",
+"p": [
+-700.0,
+17.13,
+250.0
+],
+"zone": "foret",
+"n": 4
+},
+"camp11": {
+"genre": "camp",
+"p": [
+-560.0,
+16.48,
+90.0
+],
+"zone": "foret",
+"n": 4
+},
+"camp12": {
+"genre": "camp",
+"p": [
+-720.0,
+12.66,
+90.0
+],
+"zone": "foret",
+"n": 4
+},
+"camp13": {
+"genre": "camp",
+"p": [
+-900.0,
+20.24,
+200.0
+],
+"zone": "foret",
+"n": 4
+},
+"camp14": {
+"genre": "camp",
+"p": [
+-250.0,
+17.65,
+120.0
+],
+"zone": "foret",
+"n": 3
+},
+"camp15": {
+"genre": "camp",
+"p": [
+250.0,
+32.23,
+60.0
+],
+"zone": "lande",
+"n": 5
+},
+"camp16": {
+"genre": "camp",
+"p": [
+330.0,
+25.67,
+360.0
+],
+"zone": "lande",
+"n": 5
+},
+"camp17": {
+"genre": "camp",
+"p": [
+-150.0,
+41.28,
+-250.0
+],
+"zone": "lande",
+"n": 4
+},
+"camp18": {
+"genre": "camp",
+"p": [
+130.0,
+43.22,
+-90.0
+],
+"zone": "lande",
+"n": 3
+},
+"camp19": {
+"genre": "camp",
+"p": [
+260.0,
+87.16,
+-170.0
+],
+"zone": "montagne",
+"n": 3
+},
+"camp20": {
+"genre": "camp",
+"p": [
+450.0,
+242.73,
+-420.0
+],
+"zone": "montagne",
+"n": 3
+},
+"camp21": {
+"genre": "camp",
+"p": [
+520.0,
+145.8,
+-250.0
+],
+"zone": "montagne",
+"n": 3
+},
+"camp22": {
+"genre": "camp",
+"p": [
+430.0,
+252.09,
+-560.0
+],
+"zone": "montagne",
+"n": 3
+},
+"camp23": {
+"genre": "camp",
+"p": [
+600.0,
+218.05,
+-620.0
+],
+"zone": "montagne",
+"n": 3
+},
+"camp24": {
+"genre": "camp",
+"p": [
+840.0,
+143.64,
+-430.0
+],
+"zone": "montagne",
+"n": 3
+},
+"camp25": {
+"genre": "camp",
+"p": [
+-190.0,
+43.78,
+-330.0
+],
+"zone": "mort",
+"n": 4
+},
+"camp26": {
+"genre": "camp",
+"p": [
+-330.0,
+11.84,
+-600.0
+],
+"zone": "mort",
+"n": 4
+},
+"camp27": {
+"genre": "camp",
+"p": [
+-520.0,
+6.33,
+-690.0
+],
+"zone": "mort",
+"n": 5
+},
+"camp28": {
+"genre": "camp",
+"p": [
+-720.0,
+-9.09,
+-700.0
+],
+"zone": "mort",
+"n": 5
+},
+"camp29": {
+"genre": "camp",
+"p": [
+-880.0,
+-31.27,
+-560.0
+],
+"zone": "mort",
+"n": 4
+},
+"autel0": {
+"genre": "autel",
+"p": [
+0.0,
+145.14,
+868.0
+]
+},
+"autel1": {
+"genre": "autel",
+"p": [
+0.0,
+137.6,
+575.0
+]
+},
+"autel2": {
+"genre": "autel",
+"p": [
+-300.0,
+20.4,
+300.0
+]
+},
+"autel3": {
+"genre": "autel",
+"p": [
+-590.0,
+17.74,
+215.0
+]
+},
+"autel4": {
+"genre": "autel",
+"p": [
+-60.0,
+45.55,
+40.0
+]
+},
+"autel5": {
+"genre": "autel",
+"p": [
+330.0,
+131.79,
+-190.0
+]
+},
+"autel6": {
+"genre": "autel",
+"p": [
+600.0,
+224.86,
+-390.0
+]
+},
+"autel7": {
+"genre": "autel",
+"p": [
+-300.0,
+23.5,
+-500.0
+]
+},
+"autel8": {
+"genre": "autel",
+"p": [
+-560.0,
+3.75,
+-740.0
+]
+},
+"coffre0": {
+"genre": "coffre",
+"p": [
+-31.0,
+145.81,
+905.0
+]
+},
+"corbeau1": {
+"genre": "corbeau",
+"p": [
+225.0,
+135.31,
+745.0
+]
+},
+"tombe2": {
+"genre": "tombe",
+"p": [
+-215.0,
+132.81,
+640.0
+]
+},
+"coffre3": {
+"genre": "coffre",
+"p": [
+120.0,
+134.1,
+560.0
+]
+},
+"corbeau4": {
+"genre": "corbeau",
+"p": [
+-385.0,
+19.18,
+350.0
+]
+},
+"forge5": {
+"genre": "forge",
+"p": [
+-905.0,
+16.8,
+120.0
+]
+},
+"tombe6": {
+"genre": "tombe",
+"p": [
+-700.0,
+12.39,
+420.0
+]
+},
+"corbeau7": {
+"genre": "corbeau",
+"p": [
+-460.0,
+18.65,
+-20.0
+]
+},
+"coffre8": {
+"genre": "coffre",
+"p": [
+250.0,
+31.95,
+75.0
+]
+},
+"corbeau9": {
+"genre": "corbeau",
+"p": [
+335.0,
+25.81,
+372.0
+]
+},
+"tombe10": {
+"genre": "tombe",
+"p": [
+-150.0,
+41.29,
+-262.0
+]
+},
+"coffre11": {
+"genre": "coffre",
+"p": [
+120.0,
+78.42,
+-250.0
+]
+},
+"corbeau12": {
+"genre": "corbeau",
+"p": [
+560.0,
+186.23,
+-120.0
+]
+},
+"forge13": {
+"genre": "forge",
+"p": [
+860.0,
+232.52,
+-560.0
+]
+},
+"tombe14": {
+"genre": "tombe",
+"p": [
+500.0,
+152.52,
+-700.0
+]
+},
+"corbeau15": {
+"genre": "corbeau",
+"p": [
+900.0,
+256.79,
+-300.0
+]
+},
+"coffre16": {
+"genre": "coffre",
+"p": [
+-250.0,
+32.46,
+-420.0
+]
+},
+"corbeau17": {
+"genre": "corbeau",
+"p": [
+-900.0,
+-45.0,
+-600.0
+]
+},
+"tombe18": {
+"genre": "tombe",
+"p": [
+-480.0,
+2.87,
+-800.0
+]
+},
+"coffre19": {
+"genre": "coffre",
+"p": [
+620.0,
+118.74,
+120.0
+]
+},
+"corbeau20": {
+"genre": "corbeau",
+"p": [
+700.0,
+37.81,
+300.0
+]
+},
+"forge21": {
+"genre": "forge",
+"p": [
+120.0,
+29.22,
+260.0
+]
+},
+"tombe22": {
+"genre": "tombe",
+"p": [
+-100.0,
+44.84,
+330.0
+]
+},
+"corbeau23": {
+"genre": "corbeau",
+"p": [
+380.0,
+137.58,
+-40.0
+]
+}
+},
+"eau": 0.0,
+"mat": [
+21,
+20,
+18,
+14,
+23,
+2
+],
+"ciel": "orage",
+"zones": {
+"asgard": [
+0,
+715,
+400
+],
+"foret": [
+-620,
+210,
+470
+],
+"montagnes": [
+690,
+-430,
+560
+],
+"helheim": [
+-560,
+-760,
+420
+],
+"yggdrasil": [
+-40,
+-60,
+150
+],
+"lande": [
+200,
+180,
+320
+]
+}
+}

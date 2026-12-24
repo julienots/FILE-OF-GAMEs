@@ -1,0 +1,259 @@
+{
+"nom": "racines",
+"cell": 1.25,
+"noms": [
+"autel",
+"champignons",
+"cocon",
+"coffre",
+"crane_geant",
+"main_geante",
+"oeufs",
+"os_tas",
+"pierre_runique",
+"racine_arc",
+"racine_murale",
+"racine_pilier",
+"racines_sol",
+"rocher_c",
+"stalactite",
+"stele",
+"totem"
+],
+"points": {
+"entree": {
+"genre": "depart",
+"p": [
+0.0,
+-0.65,
+252.0
+],
+"yaw": 180
+},
+"sortie_monde": {
+"genre": "passage",
+"p": [
+0.0,
+-0.53,
+262.0
+],
+"vers": "monde"
+},
+"rune0": {
+"genre": "objectif",
+"p": [
+-190.0,
+-12.19,
+150.0
+],
+"etape": "runes"
+},
+"rune1": {
+"genre": "objectif",
+"p": [
+200.0,
+-2.16,
+160.0
+],
+"etape": "runes"
+},
+"rune2": {
+"genre": "objectif",
+"p": [
+-200.0,
+-32.85,
+-130.0
+],
+"etape": "runes"
+},
+"rune3": {
+"genre": "objectif",
+"p": [
+180.0,
+-27.39,
+-130.0
+],
+"etape": "runes"
+},
+"boss_nidhogg": {
+"genre": "boss",
+"p": [
+0.0,
+-45.4,
+-225.0
+],
+"r": 48,
+"boss": "nidhogg"
+},
+"camp0": {
+"genre": "camp",
+"p": [
+-70.0,
+-4.49,
+170.0
+],
+"zone": "racines",
+"n": 3
+},
+"camp1": {
+"genre": "camp",
+"p": [
+-210.0,
+-18.38,
+20.0
+],
+"zone": "racines",
+"n": 3
+},
+"camp2": {
+"genre": "camp",
+"p": [
+-60.0,
+-9.98,
+70.0
+],
+"zone": "racines",
+"n": 3
+},
+"camp3": {
+"genre": "camp",
+"p": [
+80.0,
+-7.94,
+130.0
+],
+"zone": "racines",
+"n": 3
+},
+"camp4": {
+"genre": "camp",
+"p": [
+210.0,
+-13.96,
+20.0
+],
+"zone": "racines",
+"n": 3
+},
+"camp5": {
+"genre": "camp",
+"p": [
+90.0,
+-23.31,
+-10.0
+],
+"zone": "racines",
+"n": 5
+},
+"camp6": {
+"genre": "camp",
+"p": [
+-90.0,
+-25.67,
+-70.0
+],
+"zone": "racines",
+"n": 3
+},
+"camp7": {
+"genre": "camp",
+"p": [
+40.0,
+-28.87,
+-120.0
+],
+"zone": "racines",
+"n": 3
+},
+"autel0": {
+"genre": "autel",
+"p": [
+7.0,
+-0.4,
+250.0
+]
+},
+"autel1": {
+"genre": "autel",
+"p": [
+-53.0,
+-10.87,
+70.0
+]
+},
+"autel2": {
+"genre": "autel",
+"p": [
+97.0,
+-23.18,
+-10.0
+]
+},
+"autel3": {
+"genre": "autel",
+"p": [
+47.0,
+-29.13,
+-120.0
+]
+},
+"coffre50": {
+"genre": "coffre",
+"p": [
+-219.0,
+-19.0,
+27.0
+]
+},
+"tombe51": {
+"genre": "tombe",
+"p": [
+201.0,
+-14.11,
+27.0
+]
+},
+"coffre52": {
+"genre": "coffre",
+"p": [
+-99.0,
+-25.54,
+-63.0
+]
+},
+"corbeau53": {
+"genre": "corbeau",
+"p": [
+71.0,
+-8.0,
+137.0
+]
+},
+"forge54": {
+"genre": "forge",
+"p": [
+171.0,
+-26.48,
+-123.0
+]
+}
+},
+"eau": null,
+"mat": [
+16,
+19,
+18,
+4,
+13,
+4
+],
+"plafond_mat": 4,
+"ciel": "noir",
+"zones": {
+"racines": [
+0,
+0,
+900
+]
+}
+}

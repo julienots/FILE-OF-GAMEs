@@ -1,0 +1,710 @@
+{
+"marteau_lancer": {
+"n": 3,
+"db": -4.4,
+"boucle": false,
+"portee": 60
+},
+"marteau_vol": {
+"n": 1,
+"db": -6.4,
+"boucle": true,
+"portee": 60
+},
+"marteau_retour": {
+"n": 1,
+"db": -7.7,
+"boucle": true,
+"portee": 80
+},
+"marteau_attrape": {
+"n": 3,
+"db": 0.0,
+"boucle": false,
+"portee": 90
+},
+"marteau_coup": {
+"n": 4,
+"db": 0.0,
+"boucle": false,
+"portee": 70
+},
+"marteau_pierre": {
+"n": 4,
+"db": -1.3,
+"boucle": false,
+"portee": 80
+},
+"marteau_souffle": {
+"n": 4,
+"db": -5.7,
+"boucle": false,
+"portee": 30
+},
+"poing": {
+"n": 4,
+"db": -0.4,
+"boucle": false,
+"portee": 50
+},
+"parade": {
+"n": 2,
+"db": -0.3,
+"boucle": false,
+"portee": 60
+},
+"parade_parfaite": {
+"n": 2,
+"db": -2.7,
+"boucle": false,
+"portee": 70
+},
+"execution": {
+"n": 2,
+"db": -0.9,
+"boucle": false,
+"portee": 70
+},
+"os_brise": {
+"n": 3,
+"db": -2.5,
+"boucle": false,
+"portee": 40
+},
+"chair": {
+"n": 4,
+"db": -2.7,
+"boucle": false,
+"portee": 40
+},
+"saisir": {
+"n": 2,
+"db": -2.1,
+"boucle": false,
+"portee": 40
+},
+"esquive": {
+"n": 2,
+"db": -6.6,
+"boucle": false,
+"portee": 25
+},
+"eclair": {
+"n": 5,
+"db": 0.0,
+"boucle": false,
+"portee": 220
+},
+"eclair_loin": {
+"n": 3,
+"db": -5.7,
+"boucle": false,
+"portee": 0
+},
+"tonnerre_proche": {
+"n": 3,
+"db": -2.0,
+"boucle": false,
+"portee": 0
+},
+"tonnerre_loin": {
+"n": 5,
+"db": -9.1,
+"boucle": false,
+"portee": 0
+},
+"arc": {
+"n": 5,
+"db": -13.2,
+"boucle": false,
+"portee": 25
+},
+"arc_boucle": {
+"n": 1,
+"db": -15.1,
+"boucle": true,
+"portee": 25
+},
+"orage_boucle": {
+"n": 1,
+"db": -9.7,
+"boucle": true,
+"portee": 0
+},
+"tornade_boucle": {
+"n": 1,
+"db": -2.6,
+"boucle": true,
+"portee": 120
+},
+"impact_sol": {
+"n": 3,
+"db": -0.2,
+"boucle": false,
+"portee": 150
+},
+"onde": {
+"n": 3,
+"db": -1.0,
+"boucle": false,
+"portee": 140
+},
+"explosion": {
+"n": 3,
+"db": -0.4,
+"boucle": false,
+"portee": 220
+},
+"gravats": {
+"n": 4,
+"db": -5.8,
+"boucle": false,
+"portee": 50
+},
+"bois_casse": {
+"n": 3,
+"db": -3.9,
+"boucle": false,
+"portee": 80
+},
+"pierre_casse": {
+"n": 3,
+"db": -2.6,
+"boucle": false,
+"portee": 90
+},
+"pilier_tombe": {
+"n": 2,
+"db": -0.8,
+"boucle": false,
+"portee": 150
+},
+"teleport": {
+"n": 2,
+"db": -0.3,
+"boucle": false,
+"portee": 80
+},
+"gravite": {
+"n": 1,
+"db": -2.7,
+"boucle": false,
+"portee": 90
+},
+"telekinesie": {
+"n": 1,
+"db": -8.2,
+"boucle": false,
+"portee": 60
+},
+"rocher_leve": {
+"n": 1,
+"db": -3.6,
+"boucle": false,
+"portee": 80
+},
+"temps_lent": {
+"n": 1,
+"db": -3.4,
+"boucle": false,
+"portee": 0
+},
+"temps_stop": {
+"n": 1,
+"db": -2.8,
+"boucle": false,
+"portee": 0
+},
+"temps_reprise": {
+"n": 1,
+"db": -0.6,
+"boucle": false,
+"portee": 0
+},
+"lance": {
+"n": 3,
+"db": 0.0,
+"boucle": false,
+"portee": 100
+},
+"einherjar": {
+"n": 1,
+"db": -3.4,
+"boucle": false,
+"portee": 120
+},
+"bouclier": {
+"n": 1,
+"db": -4.3,
+"boucle": false,
+"portee": 60
+},
+"jugement": {
+"n": 1,
+"db": -0.5,
+"boucle": false,
+"portee": 250
+},
+"matiere": {
+"n": 1,
+"db": -2.1,
+"boucle": false,
+"portee": 70
+},
+"faille_ouvre": {
+"n": 1,
+"db": -3.3,
+"boucle": false,
+"portee": 120
+},
+"faille_boucle": {
+"n": 1,
+"db": -8.3,
+"boucle": true,
+"portee": 50
+},
+"doubles": {
+"n": 1,
+"db": -2.8,
+"boucle": false,
+"portee": 80
+},
+"desintegre": {
+"n": 1,
+"db": -1.9,
+"boucle": false,
+"portee": 80
+},
+"chaines": {
+"n": 2,
+"db": 0.0,
+"boucle": false,
+"portee": 80
+},
+"prescience": {
+"n": 1,
+"db": -7.4,
+"boucle": false,
+"portee": 0
+},
+"muraille": {
+"n": 1,
+"db": -2.7,
+"boucle": false,
+"portee": 120
+},
+"trou_noir": {
+"n": 1,
+"db": -3.4,
+"boucle": true,
+"portee": 150
+},
+"trou_noir_fin": {
+"n": 1,
+"db": -0.6,
+"boucle": false,
+"portee": 250
+},
+"absorbe": {
+"n": 1,
+"db": -2.8,
+"boucle": false,
+"portee": 80
+},
+"meteore_chute": {
+"n": 1,
+"db": -3.1,
+"boucle": false,
+"portee": 250
+},
+"distorsion": {
+"n": 1,
+"db": -4.6,
+"boucle": false,
+"portee": 90
+},
+"ciel": {
+"n": 1,
+"db": -0.7,
+"boucle": false,
+"portee": 0
+},
+"efface": {
+"n": 1,
+"db": -5.2,
+"boucle": false,
+"portee": 120
+},
+"reconstruit": {
+"n": 1,
+"db": -2.8,
+"boucle": false,
+"portee": 120
+},
+"colosse": {
+"n": 1,
+"db": -0.4,
+"boucle": false,
+"portee": 200
+},
+"arme_cosmique": {
+"n": 1,
+"db": -3.3,
+"boucle": false,
+"portee": 150
+},
+"ultime_silence": {
+"n": 1,
+"db": -5.2,
+"boucle": false,
+"portee": 0
+},
+"ultime_impact": {
+"n": 1,
+"db": 0.0,
+"boucle": false,
+"portee": 0
+},
+"pas_pierre": {
+"n": 5,
+"db": -9.2,
+"boucle": false,
+"portee": 30
+},
+"pas_boue": {
+"n": 5,
+"db": -8.4,
+"boucle": false,
+"portee": 30
+},
+"pas_neige": {
+"n": 5,
+"db": -9.2,
+"boucle": false,
+"portee": 30
+},
+"pas_eau": {
+"n": 4,
+"db": -8.8,
+"boucle": false,
+"portee": 30
+},
+"saut": {
+"n": 2,
+"db": -5.3,
+"boucle": false,
+"portee": 35
+},
+"atterrit": {
+"n": 3,
+"db": -4.8,
+"boucle": false,
+"portee": 45
+},
+"atterrit_lourd": {
+"n": 2,
+"db": -1.5,
+"boucle": false,
+"portee": 100
+},
+"vol_boucle": {
+"n": 1,
+"db": -8.3,
+"boucle": true,
+"portee": 0
+},
+"supersonique": {
+"n": 1,
+"db": 0.0,
+"boucle": false,
+"portee": 250
+},
+"effort": {
+"n": 5,
+"db": -9.3,
+"boucle": false,
+"portee": 35
+},
+"cri_guerre": {
+"n": 3,
+"db": -4.6,
+"boucle": false,
+"portee": 120
+},
+"douleur": {
+"n": 3,
+"db": -7.2,
+"boucle": false,
+"portee": 40
+},
+"souffle_heros": {
+"n": 1,
+"db": -15.4,
+"boucle": true,
+"portee": 12
+},
+"draugr_idle": {
+"n": 4,
+"db": -9.4,
+"boucle": false,
+"portee": 28
+},
+"draugr_attaque": {
+"n": 3,
+"db": -6.1,
+"boucle": false,
+"portee": 50
+},
+"draugr_mort": {
+"n": 3,
+"db": -6.3,
+"boucle": false,
+"portee": 50
+},
+"spectre_murmure": {
+"n": 4,
+"db": -9.7,
+"boucle": false,
+"portee": 25
+},
+"spectre_attaque": {
+"n": 2,
+"db": -4.6,
+"boucle": false,
+"portee": 50
+},
+"spectre_mort": {
+"n": 2,
+"db": -6.0,
+"boucle": false,
+"portee": 50
+},
+"jotunn_pas": {
+"n": 3,
+"db": -3.3,
+"boucle": false,
+"portee": 140
+},
+"jotunn_cri": {
+"n": 3,
+"db": -1.6,
+"boucle": false,
+"portee": 220
+},
+"jotunn_mort": {
+"n": 2,
+"db": -2.0,
+"boucle": false,
+"portee": 200
+},
+"varg_grogne": {
+"n": 3,
+"db": -7.7,
+"boucle": false,
+"portee": 40
+},
+"varg_attaque": {
+"n": 3,
+"db": -6.2,
+"boucle": false,
+"portee": 50
+},
+"varg_mort": {
+"n": 2,
+"db": -6.8,
+"boucle": false,
+"portee": 50
+},
+"varg_hurle": {
+"n": 2,
+"db": -8.5,
+"boucle": false,
+"portee": 300
+},
+"rampant_clic": {
+"n": 4,
+"db": -3.9,
+"boucle": false,
+"portee": 25
+},
+"rampant_cri": {
+"n": 2,
+"db": -5.6,
+"boucle": false,
+"portee": 55
+},
+"rampant_mort": {
+"n": 2,
+"db": -6.2,
+"boucle": false,
+"portee": 50
+},
+"heimdall_cri": {
+"n": 3,
+"db": -2.4,
+"boucle": false,
+"portee": 160
+},
+"heimdall_cor": {
+"n": 1,
+"db": -2.9,
+"boucle": false,
+"portee": 300
+},
+"mere_cri": {
+"n": 3,
+"db": -1.5,
+"boucle": false,
+"portee": 160
+},
+"mere_corde": {
+"n": 3,
+"db": -8.5,
+"boucle": false,
+"portee": 60
+},
+"hrungnir_cri": {
+"n": 3,
+"db": -0.9,
+"boucle": false,
+"portee": 300
+},
+"hrungnir_pas": {
+"n": 2,
+"db": -0.4,
+"boucle": false,
+"portee": 250
+},
+"serpent_cri": {
+"n": 3,
+"db": -2.4,
+"boucle": false,
+"portee": 400
+},
+"serpent_eau": {
+"n": 2,
+"db": -1.5,
+"boucle": false,
+"portee": 250
+},
+"nidhogg_cri": {
+"n": 3,
+"db": -1.6,
+"boucle": false,
+"portee": 300
+},
+"nidhogg_souffle": {
+"n": 2,
+"db": -2.1,
+"boucle": false,
+"portee": 160
+},
+"amb_pluie": {
+"n": 1,
+"db": -17.0,
+"boucle": true,
+"portee": 0
+},
+"amb_vent": {
+"n": 1,
+"db": -19.0,
+"boucle": true,
+"portee": 0
+},
+"amb_foret": {
+"n": 1,
+"db": -17.2,
+"boucle": true,
+"portee": 0
+},
+"amb_blizzard": {
+"n": 1,
+"db": -15.1,
+"boucle": true,
+"portee": 0
+},
+"amb_ocean": {
+"n": 1,
+"db": -15.5,
+"boucle": true,
+"portee": 0
+},
+"amb_racines": {
+"n": 1,
+"db": -20.1,
+"boucle": true,
+"portee": 0
+},
+"amb_vide": {
+"n": 1,
+"db": -18.3,
+"boucle": true,
+"portee": 0
+},
+"amb_sanctuaire": {
+"n": 1,
+"db": -21.8,
+"boucle": true,
+"portee": 0
+},
+"amb_grondement": {
+"n": 1,
+"db": -18.2,
+"boucle": true,
+"portee": 0
+},
+"ui_valide": {
+"n": 1,
+"db": -3.1,
+"boucle": false,
+"portee": 0
+},
+"ui_retour": {
+"n": 1,
+"db": -2.5,
+"boucle": false,
+"portee": 0
+},
+"ui_glisse": {
+"n": 1,
+"db": -3.6,
+"boucle": false,
+"portee": 0
+},
+"ui_choix": {
+"n": 1,
+"db": -9.6,
+"boucle": false,
+"portee": 0
+},
+"ui_niveau": {
+"n": 1,
+"db": -5.7,
+"boucle": false,
+"portee": 0
+},
+"ui_quete": {
+"n": 1,
+"db": -9.1,
+"boucle": false,
+"portee": 0
+},
+"ui_mort": {
+"n": 1,
+"db": -1.4,
+"boucle": false,
+"portee": 0
+},
+"ui_secret": {
+"n": 1,
+"db": -10.4,
+"boucle": false,
+"portee": 0
+},
+"ui_sauve": {
+"n": 1,
+"db": -13.1,
+"boucle": false,
+"portee": 0
+}
+}

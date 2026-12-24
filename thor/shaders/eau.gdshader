@@ -1,0 +1,15 @@
+shader_type spatial;
+render_mode cull_back, shadows_disabled;
+#include "res://shaders/commun.gdshaderinc"
+uniform sampler2D haut : filter_nearest, repeat_disable; uniform sampler2D bruit : filter_linear_mipmap, repeat_enable; uniform float cell = 2.5; uniform float N = 1024.0; uniform vec3 ciel_h = vec3(0.10, 0.13, 0.17); uniform vec3 ciel_z = vec3(0.03, 0.04, 0.06); uniform float houle = 1.0; uniform vec4 elec = vec4(0.0, 0.0, 0.0, -1.0);
+varying vec3 wp; varying float cr;
+float H(vec2 x) { vec2 p = x / cell + N * 0.5; if (p.x < 0.0 || p.y < 0.0 || p.x > N - 2.0 || p.y > N - 2.0) return -45.0; vec2 f = floor(p); vec2 a = p - f; ivec2 i = ivec2(f); return mix(mix(texelFetch(haut, i, 0).r, texelFetch(haut, i + ivec2(1, 0), 0).r, a.x), mix(texelFetch(haut, i + ivec2(0, 1), 0).r, texelFetch(haut, i + ivec2(1, 1), 0).r, a.x), a.y); }
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vec2 q = wp.xz; float pr = clamp(-H(q) / 14.0, 0.0, 1.0); float k = houle * (0.15 + 0.85 * pr); float t = temps; vec3 d = vec3(0.0); cr = 0.0;
+	vec4 W[4] = {vec4(0.8, 0.6, 61.0, 1.5), vec4(-0.4, 0.92, 37.0, 0.95), vec4(0.98, -0.2, 21.0, 0.5), vec4(0.3, 0.95, 11.0, 0.22)}; for (int i = 0; i < 4; i++) { float w = 6.2832 / W[i].z; float f = w * (dot(W[i].xy, q)) - t * sqrt(9.8 * w); d.xz -= W[i].xy * sin(f) * W[i].w * 0.8; d.y += cos(f) * W[i].w; cr += cos(f) * W[i].w; } wp += d * k; cr *= k; VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz; }
+void fragment() {
+	float h = H(wp.xz); float pr = wp.y - h; vec2 u = wp.xz; float t = temps; vec3 g = normalize(cross(dFdy(wp), dFdx(wp))); if (g.y < 0.0) g = -g; vec2 b = texture(bruit, u * 0.031 + t * vec2(0.012, 0.008)).rg + texture(bruit, u.yx * 0.083 - t * vec2(0.02, 0.013)).gr * 0.6 - 0.8; float di = length(wp - CAMERA_POSITION_WORLD); vec3 n = normalize(g + vec3(b.x, 0.0, b.y) * mix(0.55, 0.12, smoothstep(20.0, 500.0, di)));
+	vec3 v = normalize(CAMERA_POSITION_WORLD - wp); float fr = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0); vec3 r = reflect(-v, n); vec3 ci = mix(ciel_h, ciel_z, sqrt(clamp(r.y, 0.0, 1.0))); vec3 fo = mix(vec3(0.035, 0.05, 0.05), vec3(0.004, 0.010, 0.015), smoothstep(0.0, 6.0, pr)); vec3 c = mix(fo, ci, fr);
+	float ec = texture(bruit, u * 0.10 + b * 0.15 + t * 0.02).a; float riv = smoothstep(2.6 + sin(t * 0.8 + u.x * 0.07) * 0.9, 0.0, pr); float ecu = smoothstep(0.62, 0.25, ec) * max(riv, smoothstep(1.4, 2.8, cr + b.x)); c = mix(c, vec3(0.36, 0.40, 0.43) * lum, ecu * 0.75); c += flash_col * (0.05 + fr * 0.5 + ecu * 0.3);
+	if (elec.w > 0.0) { float d = distance(u, elec.xy) / elec.z; float s = floor(t * 16.0); float l = texture(bruit, u * 0.09 + h12(s)).b * 0.6 + texture(bruit, u * 0.21 + h12(s + 3.0)).b * 0.4; c += vec3(0.35, 0.7, 1.0) * smoothstep(0.80, 0.98, l) * smoothstep(1.0, 0.5, d) * 6.0 * elec.w; }
+	vec3 av = aura_pos.xyz - wp; float ad = length(av); c += aura_col * pow(max(dot(reflect(-v, n), av / max(ad, 0.1)), 0.0), 60.0) * 2.0 / (1.0 + ad * 0.05); ALBEDO = vec3(0.0); EMISSION = c; ROUGHNESS = 0.12; SPECULAR = 0.35; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ALPHA = clamp(smoothstep(0.0, 1.1, pr) * 0.93 + ecu, 0.0, 1.0);
+}

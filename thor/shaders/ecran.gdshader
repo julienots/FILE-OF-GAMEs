@@ -1,0 +1,4 @@
+shader_type canvas_item;
+// Voile d'image : vignette, grain, désaturation, flou radial, aberration. L'image n'est relue que si nécessaire.
+uniform sampler2D ecran : hint_screen_texture, repeat_disable, filter_linear; uniform float radial = 0.0; uniform float gris = 0.0; uniform float aber = 0.0; uniform float negatif = 0.0; uniform vec3 teinte = vec3(1.0); uniform vec2 centre = vec2(0.5);
+void fragment() { vec2 u = SCREEN_UV; vec2 d = u - centre; vec3 c = vec3(0.0); if (radial > 0.001) { for (int i = 0; i < 6; i++) c += textureLod(ecran, u - d * radial * float(i) / 6.0, 0.0).rgb; c /= 6.0; } else c = textureLod(ecran, u, 0.0).rgb; if (aber > 0.001) { c.r = textureLod(ecran, u + d * aber, 0.0).r; c.b = textureLod(ecran, u - d * aber, 0.0).b; } float g = dot(c, vec3(0.3, 0.55, 0.15)); c = mix(c, vec3(g) * teinte, gris); c = mix(c, vec3(1.0) - c, negatif); COLOR = vec4(c, 1.0); }

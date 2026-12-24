@@ -1,0 +1,230 @@
+{
+ "v01": {
+  "qui": "VOLVA",
+  "texte": "Le Ragnarök a eu lieu. Tu l'as perdu, toi aussi."
+ },
+ "v02": {
+  "qui": "THOR",
+  "texte": "Où sont-ils ?"
+ },
+ "v03": {
+  "qui": "VOLVA",
+  "texte": "Morts. Tous. Quelque chose les mange encore."
+ },
+ "v04": {
+  "qui": "THOR",
+  "texte": "Mjöllnir. À moi."
+ },
+ "v05": {
+  "qui": "VOLVA",
+  "texte": "Tu l'as vu, derrière la montagne. Ne me dis pas ce que c'était."
+ },
+ "v06": {
+  "qui": "VOLVA",
+  "texte": "Trois braises divines brûlent encore dans ces ruines. Prends-les avant que les morts ne les éteignent."
+ },
+ "v07": {
+  "qui": "THOR",
+  "texte": "Les morts se relèvent. Qu'ils essaient."
+ },
+ "v08": {
+  "qui": "VOLVA",
+  "texte": "Le Veilleur est dans la grande salle. Il n'a plus d'yeux. Il surveille quand même."
+ },
+ "h01": {
+  "qui": "HEIMDALL",
+  "texte": "Qui entre ? Je ne vois plus rien. Je ne vois plus que lui."
+ },
+ "h02": {
+  "qui": "HEIMDALL",
+  "texte": "J'ai sonné du cor. Personne n'est venu. Personne, Thor."
+ },
+ "h03": {
+  "qui": "HEIMDALL",
+  "texte": "Il me regarde par mes propres orbites."
+ },
+ "h04": {
+  "qui": "THOR",
+  "texte": "Dors, gardien. Je prends la garde."
+ },
+ "v09": {
+  "qui": "VOLVA",
+  "texte": "Sa colère est entrée en toi. Laisse-la sortir."
+ },
+ "v10": {
+  "qui": "VOLVA",
+  "texte": "La forêt des pendus. Odin s'y est pendu neuf nuits. D'autres l'ont imité. Ils ne savaient pas redescendre."
+ },
+ "v11": {
+  "qui": "VOLVA",
+  "texte": "Des choses marchent entre les troncs. L'œil ne les voit pas. La foudre, si."
+ },
+ "t03": {
+  "qui": "THOR",
+  "texte": "Ils respirent encore."
+ },
+ "v12": {
+  "qui": "VOLVA",
+  "texte": "Trois cœurs battent dans les arbres. Arrête-les."
+ },
+ "m01": {
+  "qui": "MERE",
+  "texte": "Reste. Il fait doux, au bout de la corde."
+ },
+ "m02": {
+  "qui": "MERE",
+  "texte": "Mes enfants pèsent si lourd."
+ },
+ "v13": {
+  "qui": "VOLVA",
+  "texte": "Regarde ce qu'elle gardait dans son ventre. L'œil de ton père."
+ },
+ "r01": {
+  "qui": "REGARD",
+  "texte": "Thor."
+ },
+ "t04": {
+  "qui": "THOR",
+  "texte": "C'était ma voix."
+ },
+ "v14": {
+  "qui": "VOLVA",
+  "texte": "Les montagnes des géants. Ton père est enterré sous leurs pieds."
+ },
+ "v15": {
+  "qui": "VOLVA",
+  "texte": "Compte les sommets, Thor. Hier, il y en avait un de moins."
+ },
+ "t05": {
+  "qui": "THOR",
+  "texte": "La montagne a respiré."
+ },
+ "g01": {
+  "qui": "HRUNGNIR",
+  "texte": "Petit dieu."
+ },
+ "g02": {
+  "qui": "HRUNGNIR",
+  "texte": "Ton père criait moins fort."
+ },
+ "o01": {
+  "qui": "ODIN",
+  "texte": "Mon fils. J'ai échangé un œil contre la sagesse. J'aurais dû échanger les deux."
+ },
+ "o02": {
+  "qui": "ODIN",
+  "texte": "Prends ce qu'il me reste. Et ne le laisse pas te voir prier."
+ },
+ "v16": {
+  "qui": "VOLVA",
+  "texte": "Le rivage des morts. Ici, l'eau est faite de ceux qui n'ont pas eu de tombe."
+ },
+ "v17": {
+  "qui": "VOLVA",
+  "texte": "L'eau porte ta foudre. Elle porte aussi leur faim."
+ },
+ "e01": {
+  "qui": "HEL",
+  "texte": "Mon oncle. Tu as mille morts de retard."
+ },
+ "e02": {
+  "qui": "HEL",
+  "texte": "Allume les trois bateaux. Qu'ils sachent où aller."
+ },
+ "e03": {
+  "qui": "HEL",
+  "texte": "Le serpent est mort en te tuant. Il n'a pas compris."
+ },
+ "t06": {
+  "qui": "THOR",
+  "texte": "Alors j'étais mort, moi aussi."
+ },
+ "e04": {
+  "qui": "HEL",
+  "texte": "Demande-toi qui t'a réveillé."
+ },
+ "v18": {
+  "qui": "VOLVA",
+  "texte": "Les racines. Il fait noir, ici, même pour les morts."
+ },
+ "v19": {
+  "qui": "VOLVA",
+  "texte": "Quatre runes. N'en lis aucune à voix haute."
+ },
+ "r02": {
+  "qui": "REGARD",
+  "texte": "N'en lis aucune à voix haute."
+ },
+ "t07": {
+  "qui": "THOR",
+  "texte": "Völva ?"
+ },
+ "r03": {
+  "qui": "REGARD",
+  "texte": "Elle n'est jamais venue, Thor. C'est moi qui te parlais."
+ },
+ "r04": {
+  "qui": "REGARD",
+  "texte": "Depuis le temple. Depuis le marteau."
+ },
+ "t08": {
+  "qui": "THOR",
+  "texte": "J'ai lu les runes. Je sais ce que tu crains. Tu as peur d'être vu."
+ },
+ "r05": {
+  "qui": "REGARD",
+  "texte": "Le vide. C'est ici que je t'ai appris."
+ },
+ "r06": {
+  "qui": "REGARD",
+  "texte": "Je t'ai réveillé parce que je ne savais pas finir. Montre-moi encore."
+ },
+ "t09": {
+  "qui": "THOR",
+  "texte": "Tu imites. Tu ne comprends pas."
+ },
+ "r07": {
+  "qui": "REGARD",
+  "texte": "Alors je vais comprendre."
+ },
+ "t10": {
+  "qui": "THOR",
+  "texte": "Il frappait comme moi. Il n'avait pas mal comme moi."
+ },
+ "o03": {
+  "qui": "ODIN",
+  "texte": "Voilà d'où tout est sorti. Une étincelle, et un cri."
+ },
+ "r08": {
+  "qui": "REGARD",
+  "texte": "Avant l'étincelle, il y avait moi. Je regardais le rien. C'était calme."
+ },
+ "r09": {
+  "qui": "REGARD",
+  "texte": "Éteins-la avec moi."
+ },
+ "t11": {
+  "qui": "THOR",
+  "texte": "Non."
+ },
+ "r10": {
+  "qui": "REGARD",
+  "texte": "Je te vois."
+ },
+ "t12": {
+  "qui": "THOR",
+  "texte": "Alors regarde."
+ },
+ "t13": {
+  "qui": "THOR",
+  "texte": "Le dernier tonnerre."
+ },
+ "o04": {
+  "qui": "ODIN",
+  "texte": "Qu'est-ce qu'il reste, mon fils ?"
+ },
+ "t14": {
+  "qui": "THOR",
+  "texte": "Moi. Et le bruit de la pluie."
+ }
+}
