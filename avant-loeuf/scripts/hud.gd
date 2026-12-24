@@ -29,6 +29,7 @@ const LORE := ["Les villes ne savent pas qu’elles sont comestibles.", "On se d
 var _lore := 0
 
 func _ready() -> void:
+	process_priority = 50
 	layer = 10; gras.base_font = load("res://polices/Figtree.ttf"); gras.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 740}
 	for n in ["machoire", "bec", "gratte", "aile", "cri", "nid", "dodo", "poussiere", "graine", "pause", "but", "oeil", "coeur", "serre", "souffle"]: _ic[n] = load("res://ui/%s.svg" % n)
 	pad = Control.new(); pad.set_anchors_preset(Control.PRESET_FULL_RECT); pad.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(pad); pad.draw.connect(_dessine)

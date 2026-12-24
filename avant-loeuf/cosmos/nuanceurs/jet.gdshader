@@ -1,0 +1,7 @@
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
+// L'éruption : un fût de plasma qui part du Soleil (+Y local), s'évase et se défait. avance : longueur parcourue ; vie : 1 vif, 0 éteint.
+uniform sampler2D bruit : repeat_enable, filter_linear_mipmap; uniform float avance = 0.0; uniform float vie = 1.0; uniform float longueur = 700.0; uniform float base = 20.0; uniform float evase = .035;
+varying vec2 v_u; varying vec3 v_n; varying vec3 v_v; varying float v_y;
+void vertex() { float y = UV.y * longueur; float r = base + y * evase; float an = UV.x * 6.28318; float o = textureLod(bruit, vec2(UV.x * 2.0, UV.y * 2.0 - TIME * .7), 2.0).r - .5; r *= .55 + .9 * o + .35 * smoothstep(0.0, .1, UV.y); vec3 n = vec3(cos(an), 0.0, sin(an)); VERTEX = n * r + vec3(0, y, 0); v_n = normalize(mat3(MODEL_MATRIX) * n); v_v = CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_u = UV; v_y = y; }
+void fragment() { float f = abs(dot(normalize(v_n), normalize(v_v))); float q = clamp((avance - v_y) / 60.0, 0.0, 1.0); float n = texture(bruit, vec2(v_u.x * 2.0, v_y * .0042 - TIME * .85)).g, m = texture(bruit, vec2(v_u.x * 3.0 + .4, v_y * .009 - TIME * 1.5)).r; float a = pow(f, 1.6) * q * vie * smoothstep(1.0, .75, v_u.y); float fi = clamp(n * 1.1 + m * .5 - .45 + .5 * (1.0 - q), 0.0, 1.0); ALBEDO = (vec3(1.0, .26, .04) * 1.1 + vec3(1.0, .75, .40) * pow(fi, 2.0) * 2.0) * fi * a * 1.25; ALPHA = 1.0; }

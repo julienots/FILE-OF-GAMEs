@@ -22,7 +22,7 @@ var _haut := 0.0; var _sonde := 0.0      # géante : elle prend de la hauteur qu
 var tenu := false; var tenue := Transform3D.IDENTITY     # la conduite astrale impose le cadre
 var solide := 6.0                     # au-delà de cette échelle, seul le sol arrête la caméra
 
-func _ready() -> void: near = .02; far = 1400.0; fov = champ; _r.frequency = 1.7
+func _ready() -> void: process_priority = 40; near = .02; far = 1400.0; fov = champ; _r.frequency = 1.7
 func tourne(d: Vector2) -> void: lacet -= d.x * .0052 * Etat.reglages["sensibilite"]; tangage = clampf(tangage - d.y * .0040 * Etat.reglages["sensibilite"], -.95, .42); _libre = 2.2
 func secoue(f: float) -> void: _tr = maxf(_tr, f)
 func derriere(c: float) -> void: lacet = c; tangage = -.20; _libre = 0.0

@@ -1,0 +1,29 @@
+[remap]
+
+importer="cubemap_texture"
+type="CompressedCubemap"
+uid="uid://dd1a5t7t0irn"
+path.bptc="res://.godot/imported/bruits.webp-57db71eeb5755814c24fde4111a42196.bptc.ccube"
+path.astc="res://.godot/imported/bruits.webp-57db71eeb5755814c24fde4111a42196.astc.ccube"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://matieres_cosmos/bruits.webp"
+dest_files=["res://.godot/imported/bruits.webp-57db71eeb5755814c24fde4111a42196.bptc.ccube", "res://.godot/imported/bruits.webp-57db71eeb5755814c24fde4111a42196.astc.ccube"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=1
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/arrangement=2

@@ -1,0 +1,29 @@
+[remap]
+
+importer="cubemap_texture"
+type="CompressedCubemap"
+uid="uid://cg2ffv3hjs76i"
+path.s3tc="res://.godot/imported/lune_c.webp-8369451bb2f0c3875f2012aa72316998.s3tc.ccube"
+path.etc2="res://.godot/imported/lune_c.webp-8369451bb2f0c3875f2012aa72316998.etc2.ccube"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://matieres_cosmos/lune_c.webp"
+dest_files=["res://.godot/imported/lune_c.webp-8369451bb2f0c3875f2012aa72316998.s3tc.ccube", "res://.godot/imported/lune_c.webp-8369451bb2f0c3875f2012aa72316998.etc2.ccube"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=1
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/arrangement=2

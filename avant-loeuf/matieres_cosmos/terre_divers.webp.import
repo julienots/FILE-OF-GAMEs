@@ -1,0 +1,29 @@
+[remap]
+
+importer="cubemap_texture"
+type="CompressedCubemap"
+uid="uid://dyu76b7gfwesb"
+path.bptc="res://.godot/imported/terre_divers.webp-0872d73c58ff278d71eed91438acac2d.bptc.ccube"
+path.astc="res://.godot/imported/terre_divers.webp-0872d73c58ff278d71eed91438acac2d.astc.ccube"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://matieres_cosmos/terre_divers.webp"
+dest_files=["res://.godot/imported/terre_divers.webp-0872d73c58ff278d71eed91438acac2d.bptc.ccube", "res://.godot/imported/terre_divers.webp-0872d73c58ff278d71eed91438acac2d.astc.ccube"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=1
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/arrangement=2

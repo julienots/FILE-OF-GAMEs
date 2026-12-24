@@ -1,0 +1,29 @@
+[remap]
+
+importer="cubemap_texture"
+type="CompressedCubemap"
+uid="uid://da0a23740yd7t"
+path.bptc="res://.godot/imported/voie.webp-9dd22fd49b0621d558aab8a31678619f.bptc.ccube"
+path.astc="res://.godot/imported/voie.webp-9dd22fd49b0621d558aab8a31678619f.astc.ccube"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://matieres_cosmos/voie.webp"
+dest_files=["res://.godot/imported/voie.webp-9dd22fd49b0621d558aab8a31678619f.bptc.ccube", "res://.godot/imported/voie.webp-9dd22fd49b0621d558aab8a31678619f.astc.ccube"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=1
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/arrangement=2

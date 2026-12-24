@@ -1,0 +1,29 @@
+[remap]
+
+importer="cubemap_texture"
+type="CompressedCubemap"
+uid="uid://c085erxxlqd6e"
+path.bptc="res://.godot/imported/mars_r.webp-d554281157a5fd5c6e136b5f7ea5dc8d.bptc.ccube"
+path.astc="res://.godot/imported/mars_r.webp-d554281157a5fd5c6e136b5f7ea5dc8d.astc.ccube"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://matieres_cosmos/mars_r.webp"
+dest_files=["res://.godot/imported/mars_r.webp-d554281157a5fd5c6e136b5f7ea5dc8d.bptc.ccube", "res://.godot/imported/mars_r.webp-d554281157a5fd5c6e136b5f7ea5dc8d.astc.ccube"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=1
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/arrangement=2

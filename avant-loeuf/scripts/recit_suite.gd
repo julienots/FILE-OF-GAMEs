@@ -185,7 +185,7 @@ func _astral(monde: String, mode: String, h: float) -> Node:
 	jeu.gloutonne = false; j.ailes = 0.0; j.pose_toi()
 	if jeu.ici != monde: await noir(1.0, .4); await jeu.va_au(monde)
 	j.devient("poule"); j.visible = true; var a := preload("res://scripts/astrale.gd").new(); a.jeu = jeu; a.j = j; a.monde = jeu.cosmos; a.hud = hud; a.vue = vue; a.mode = mode; a.h = h; _n.append(a); boutons(true); return a
-func _entre(a: Node) -> void: jeu.add_child(a); jeu.cosmos.eclaire(j)
+func _entre(a: Node) -> void: jeu.add_child(a); vue.far = 1800.0 if jeu.ici == "terre" else 9000.0; jeu.cosmos.eclaire(j)
 func la_coquille() -> void:
 	var a := await _astral("terre", "globe", 34.0); _monstre(1.0, Color(1.0, .30, .22), 5.0); _entre(a); var t = jeu.cosmos; hud.taille = 9e6; Son.ambiance({"a_orbite": .8, "m_terre": .8}); hud.bouton("gratte", "gratte", "Gratter"); hud.bouton("saut", "aile", "", false); await hud.carton("La Terre", "Ronde. Tiède. Fermée.", 2.6); jeu.chantier = a; a.icone = "bec"; a.mot = "Toquer"; noir(0.0, 1.4)
 	hud.dit("", "C’est une coquille. Tu sais t’y prendre."); var fissure := func(d: Vector3):

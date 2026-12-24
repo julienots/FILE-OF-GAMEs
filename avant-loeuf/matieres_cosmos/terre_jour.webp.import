@@ -1,0 +1,29 @@
+[remap]
+
+importer="cubemap_texture"
+type="CompressedCubemap"
+uid="uid://bscjcrvg3ib8w"
+path.bptc="res://.godot/imported/terre_jour.webp-7d16cc6f684b4070c259a94e3f183347.bptc.ccube"
+path.astc="res://.godot/imported/terre_jour.webp-7d16cc6f684b4070c259a94e3f183347.astc.ccube"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://matieres_cosmos/terre_jour.webp"
+dest_files=["res://.godot/imported/terre_jour.webp-7d16cc6f684b4070c259a94e3f183347.bptc.ccube", "res://.godot/imported/terre_jour.webp-7d16cc6f684b4070c259a94e3f183347.astc.ccube"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=1
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/arrangement=2
