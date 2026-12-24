@@ -30,6 +30,12 @@ func derriere(c: float) -> void: lacet = c; tangage = -.20; _libre = 0.0
 ## Plan de film : de a vers b en t secondes, en regardant cible (point ou noeud).
 func plan(a: Vector3, b: Vector3, cible, t: float, f := 42.0, dec := Vector3.ZERO) -> void:
 	film = true; tenu = false; _efface(0.0)
+	# Plan serré sur la poule : si un mur s'interpose, le plan tourne autour d'elle jusqu'à la voir.
+	if cible is Node3D and cible == jeu.joueuse and cible.ech < 1.5 and a.distance_to(cible.global_position) < 2.8:
+		var o: Vector3 = cible.global_position; var vu := o + (dec if dec != Vector3.ZERO else Vector3.UP * .25)
+		for i in 12:
+			var r := Basis(Vector3.UP, (i + 1) / 2 * (1 if i % 2 else -1) * PI / 6.0); var a2 := o + r * (a - o); var b2 := o + r * (b - o)
+			if jeu.libre(vu, a2 + (a2 - vu).normalized() * .15) and jeu.libre(vu, b2 + (b2 - vu).normalized() * .15): a = a2; b = b2; break
 	if _tw: _tw.kill()
 	regarde = cible if cible is Node3D else null; decal = dec; global_position = a; fov = f
 	var p: Vector3 = (cible.global_position if cible is Node3D else cible) + dec
