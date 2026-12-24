@@ -32,6 +32,6 @@ func _ready() -> void:
 	fin()
 func mesure(n: String) -> void: var V := get_viewport().get_viewport_rid(); await get_tree().process_frame; print(n, "  dessins ", RenderingServer.viewport_get_render_info(V, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), " +ombres ", RenderingServer.viewport_get_render_info(V, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), "  ktri ", RenderingServer.viewport_get_render_info(V, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000, " +ombres ", RenderingServer.viewport_get_render_info(V, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000, "  img/s ", Engine.get_frames_per_second())
 func vue(n: String, d: float) -> void:
-	if d > 0.0: await get_tree().create_timer(d, true).timeout
+	if d > 0.0: await get_tree().create_timer(d, true, false, true).timeout
 	await RenderingServer.frame_post_draw; DirAccess.make_dir_recursive_absolute("res://build/vues"); get_viewport().get_texture().get_image().save_png("res://build/vues/%s.png" % n)
 func fin() -> void: get_tree().quit()

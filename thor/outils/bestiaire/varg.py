@@ -31,7 +31,7 @@ for i in rng.permutation(cand):
     if len(L) >= 74: break
     p = cp.V[i]
     if pris and np.min(np.linalg.norm(np.array(pris) - p, axis=1)) < .021: continue
-    pris.append(p); n = Nb[i]; lo = rng.uniform(.030, .055) * (1.25 if p[1] < .33 and p[2] > 0 else 1); d = norm(n * .22 + [0, -.30 if p[1] < .33 else -.02, -.9] + rng.normal(size=3) * .22); r = rng.uniform(.0070, .0115); L.append(meche([p - n * .004 - d * .010, p + d * lo * .5 + n * .0035, p + norm(d + [0, -.30, 0]) * lo - n * .003], [r * .8, r, 0], .38, 3, n))
+    pris.append(p); n = Nb[i]; lo = rng.uniform(.030, .055) * (1.25 if p[1] < .33 and p[2] > 0 else 1); d = norm(n * .22 + [0, -.30 if p[1] < .33 else -.02, -.9] + rng.normal(size=3) * .22); r = rng.uniform(.0070, .0115); L.append(meche([p - n * .004 - d * .010, p + d * lo * .5 + n * .0015, p + norm(d + [0, -.12, 0]) * lo - n * .003], [r * .8, r, 0], .38, 3, n))
 mech = unir(L)
 for m_ in (bas, hs, mech): m_.V = m_.V * K
 P = [("corps", bas, None), ("meches", mech, None)]; print({n: len(b) for n, b, _ in P}, sum(len(b) for _, b, _ in P))

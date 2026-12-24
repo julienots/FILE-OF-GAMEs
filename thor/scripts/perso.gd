@@ -5,17 +5,23 @@ signal pas(n: int)
 signal fini(a: String)
 static var _sc := {}; static var _inf := {}
 var nom := ""; var info := {}; var sk: Skeleton3D; var ap: AnimationPlayer; var mats: Array[ShaderMaterial] = []; var mailles := {}; var anim := ""; var _pt := 0.0; var vit := 1.0; var _os := {}; var _saut := 1; var _ac := 0.0; var fige := false; var _rac := Node3D.new(); var regle := {}
+static var _pr := {}
+static func pret(n: String) -> bool: # modèle livré avec ses gestes ; sinon le draugr prend sa place
+	if _pr.has(n): return _pr[n]
+	var ok := ResourceLoader.exists("res://modeles/persos/%s.glb" % n)
+	if ok and n not in ["thor", "mjolnir"]: var J = JSON.parse_string(FileAccess.get_file_as_string("res://data/persos/%s.json" % n)); ok = J != null and J.get("anims", {}).has("attaque1")
+	_pr[n] = ok; return ok
 static func infos(n: String) -> Dictionary:
-	if not ResourceLoader.exists("res://modeles/persos/%s.glb" % n): n = "draugr"
+	if not pret(n): n = "draugr"
 	if not _inf.has(n): var f := "res://data/persos/%s.json" % n; _inf[n] = JSON.parse_string(FileAccess.get_file_as_string(f)) if FileAccess.file_exists(f) else {}
 	return _inf[n]
 static func scene(n: String) -> PackedScene:
-	if not ResourceLoader.exists("res://modeles/persos/%s.glb" % n): n = "draugr" if n != "mjolnir" else "vide"
+	if not pret(n): n = "draugr" if n != "mjolnir" else "vide"
 	if n == "vide": var pk := PackedScene.new(); pk.pack(Node3D.new()); return pk
 	if not _sc.has(n): _sc[n] = load("res://modeles/persos/%s.glb" % n)
 	return _sc[n]
 func charger(n: String, bruit: Texture2D) -> Perso:
-	nom = n; if not ResourceLoader.exists("res://modeles/persos/%s.glb" % n): n = "draugr"
+	nom = n; if not pret(n): n = "draugr"
 	info = infos(n); add_child(_rac); var g: Node3D = scene(n).instantiate(); _rac.add_child(g); sk = g.find_children("*", "Skeleton3D", true, false)[0]; var aps := g.find_children("*", "AnimationPlayer", true, false); ap = aps[0]; ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	for a in ap.get_animation_list(): if info.get("anims", {}).has(a): ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR if info.anims[a].get("boucle", false) else Animation.LOOP_NONE
 	var T := {}

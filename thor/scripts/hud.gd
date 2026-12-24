@@ -188,11 +188,12 @@ func _jauge(p: Vector2, w: float, h: float, v: float, vr: float, col: Color) -> 
 	if w * v > h * 1.6: var g: PackedVector2Array = f.call(clampf(v, 0.02, 1.0)); c.draw_polygon(g, PackedColorArray([col.darkened(0.35), col, col.darkened(0.15), col.darkened(0.5)])); c.draw_line(g[0] + Vector2(1, 1.5), g[1] + Vector2(-2, 1.5), Color(1, 1, 1, 0.28), 1.5)
 func _jeu(s: Vector2) -> void:
 	var t := j.thor; var fc := t.couleur(); var x := marge.x + 18; var y := marge.y + 18
-	_jauge(Vector2(x, y), 330, 15, t.vie / Etat.vie_max(), _vr, Color(0.72, 0.13, 0.11)); _jauge(Vector2(x + 6, y + 25), 258, 9, t.foudre / Etat.foudre_max(), 0.0, fc.lerp(Color(0.3, 0.6, 1.0), 0.25)); _tx(titre_f, Vector2(x + 6, y + 60), "%s    %d" % [Etat.NOMS_F[t.forme], Etat.s.niv], 21, Color(fc.lerp(Color.WHITE, 0.62), 0.95))
+	_jauge(Vector2(x, y), 330, 15, t.vie / Etat.vie_max(), _vr, Color(0.72, 0.13, 0.11)); _jauge(Vector2(x + 6, y + 25), 258, 9, t.foudre / Etat.foudre_max(), 0.0, fc.lerp(Color(0.3, 0.6, 1.0), 0.25)); _tx(texte_f, Vector2(x + 6, y + 58), "%s   ·   niveau %d" % [Etat.NOMS_F[t.forme], Etat.s.niv], 18, Color(fc.lerp(Color.WHITE, 0.62), 0.95))
 	if _od > 0.0 or j._combat < 0.0: var a := 1.0 if _od > 0.0 else 0.62; _tx(texte_f, Vector2(x + 6, y + 84), _obj, 19, Color(0.93, 0.92, 0.88, a))
 	if _cd > 0.0 and _con.size(): _tx(texte_f, Vector2(x + 6, y + 112), _con[1], 18, Color(0.65, 0.82, 1.0, clampf(_cd, 0, 1)))
-	_boussole(s); _ennemis(s)
-	if _boss and is_instance_valid(_boss): var w := minf(720.0, s.x * 0.5); var p := Vector2(s.x * 0.5 - w * 0.5, marge.y + 74); _tx(titre_f, Vector2(s.x * 0.5, p.y - 9), _boss.D.nom, 21, Color(0.94, 0.90, 0.84), HORIZONTAL_ALIGNMENT_CENTER); _jauge(p, w, 11, _boss.vie / _boss.vie_max, _bv, Color(0.78, 0.16, 0.12)); for k in range(1, int(_boss.D.ph)): var q := p.x + w * k / float(_boss.D.ph); c.draw_line(Vector2(q, p.y - 4), Vector2(q - 6, p.y + 15), Color(0, 0, 0, 0.8), 3.0)
+	if not (_boss and is_instance_valid(_boss)): _boussole(s)
+	_ennemis(s)
+	if _boss and is_instance_valid(_boss): var w := minf(720.0, s.x * 0.5); var p := Vector2(s.x * 0.5 - w * 0.5, marge.y + 52); _tx(titre_f, Vector2(s.x * 0.5, p.y - 9), _boss.D.nom, 21, Color(0.94, 0.90, 0.84), HORIZONTAL_ALIGNMENT_CENTER); _jauge(p, w, 11, _boss.vie / _boss.vie_max, _bv, Color(0.78, 0.16, 0.12)); for k in range(1, int(_boss.D.ph)): var q := p.x + w * k / float(_boss.D.ph); c.draw_line(Vector2(q, p.y - 4), Vector2(q - 6, p.y + 15), Color(0, 0, 0, 0.8), 3.0)
 	for k in _toasts.size(): var q := _toasts[k]; var a := clampf(minf(q.v * 5.0, (3.6 - q.v) * 2.0), 0.0, 1.0); _tx(texte_f, Vector2(s.x * 0.5, s.y * 0.235 + k * 30), q.t, 21, Color(0.95, 0.93, 0.86, a), HORIZONTAL_ALIGNMENT_CENTER)
 	if not _msg.is_empty() and _chd <= 0.0: var a := clampf(minf(_msg.v * 2.5, (5.0 - _msg.v) * 1.6), 0.0, 1.0); _tx(titre_f, Vector2(s.x * 0.5, s.y * 0.355), _msg.a, 40, Color(1.0, 0.95, 0.85, a), HORIZONTAL_ALIGNMENT_CENTER); _filet(Vector2(s.x * 0.5, s.y * 0.38), 240, Color(fc, a)); _multi(texte_f, Vector2(s.x * 0.5, s.y * 0.425), _msg.b, 760, 21, Color(0.86, 0.87, 0.88, a))
 	if _ld > 0.0 and _chd <= 0.0 and _msg.is_empty(): _tx(titre_f, Vector2(s.x * 0.5, s.y * 0.21), _lieu, 30, Color(0.9, 0.9, 0.88, clampf(minf(_ld, (4.5 - _ld) * 1.5), 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
@@ -213,7 +214,7 @@ func _btn(id: String, q: Vector3, o: float) -> void:
 		"inter": on = true
 		"vol": on = t and t.etat == Thor.VOL
 		"pa", "pb": if t: var P: String = t.pv.choix[0 if id == "pa" else 1]; ch = t.pv.reste(P); if t.foudre < t.pv.cout(P): fe = 0.4
-	c.draw_circle(p, r2, Color(0.02, 0.025, 0.035, (0.42 + 0.2 * pr) * o)); if on: c.draw_circle(p, r2, Color(fc, 0.20 * o))
+	c.draw_circle(p, r2, Color(0.02, 0.025, 0.035, (0.60 + 0.2 * pr) * o)); if on: c.draw_circle(p, r2, Color(fc, 0.20 * o))
 	c.draw_arc(p, r2, 0, TAU, 56, Color(fc.lerp(Color.WHITE, 0.55 - 0.4 * float(on)), (0.42 + 0.5 * maxf(pr, float(on))) * o), 2.0 + 1.5 * pr + float(on), true)
 	if id == "ulti" and t: c.draw_arc(p, r2 + 5, -PI * 0.5, -PI * 0.5 + TAU * t.ulti / 100.0, 56, Color(fc, (0.9 + 0.1 * sin(_t * 8.0)) * o), 4.0, true)
 	var w := Color(0.95, 0.96, 0.98, 0.92 * o * fe)

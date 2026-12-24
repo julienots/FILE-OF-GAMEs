@@ -42,7 +42,7 @@ func fichier(n: int) -> String: return "user://partie_%d.json" % n
 func voir(n: int) -> Dictionary: var d = _lire(fichier(n)); return d if d is Dictionary else {}
 func nouvelle(n: int, diff: int, libre := false) -> void:
 	place = n; s = S0.duplicate(true); s.diff = diff; s.libre = libre
-	if libre: s.formes = 6; s.etape = "libre"; s.chap = 0; s.points = 20; s.uru = 30; s.armures = ARMURES.keys(); s.arte = ARTE.keys()
+	if libre: s.formes = 6; s.etape = "libre"; s.chap = 0; s.points = 99; s.uru = 99; s.niv = 20; s.armures = ARMURES.keys(); s.arte = ARTE.keys()
 	sauver()
 func charger(n: int) -> bool:
 	var d := voir(n)

@@ -29,7 +29,7 @@ func T() -> Thor: return j.thor
 func dev(l: float, h := 1.6, a := 0.0) -> Vector3: var d := T().av().rotated(Vector3.UP, a); return T().global_position + d * l + Vector3.UP * h
 # --- réveil ---
 func intro() -> void:
-	var t := T(); debut(); j.hud.noir(1.0, 0.0); t.corps.jouer("reveil", 0.0, 1.0, true); t.corps.fige = true; t.act = {"fige": false}; Son.ambiance("amb_pluie"); Son.silence(0.0); var p := t.global_position; j.monde.orage = 0.0
+	var t := T(); debut(); j.hud.noir(1.0, 0.0); t.corps.jouer("reveil", 0.0, 1.0, true); t.corps.ap.advance(0.03); t.corps.fige = true; t.act = {"fige": false}; Son.ambiance("amb_pluie"); Son.silence(0.0); var p := t.global_position; j.monde.orage = 0.0
 	plan(p + Vector3(-2.6, 0.5, 1.6), p + Vector3(0.2, 0.35, 0.0), 0.0, 38.0); await att(1.6); j.hud.texte_noir("Le Ragnarök a eu lieu."); await att(2.8); j.hud.texte_noir("Les dieux ont perdu."); await att(2.8); j.hud.texte_noir("")
 	j.hud.noir(0.0, 3.0); plan(p + Vector3(-1.9, 0.75, 2.0), p + Vector3(0.1, 0.5, 0.0), 6.0, 40.0); await att(2.2); _loin(1.0); await att(1.6); await dire("v01"); plan(p + Vector3(3.6, 2.6, 9.5), p + Vector3(0.0, 3.0, -12.0), 6.0, 58.0); await att(1.5); _loin(1.4); await att(2.5)
 	t.corps.fige = false; plan(p + Vector3(1.4, 0.8, -2.6), p + Vector3(0.0, 0.9, 0.0), 3.6, 42.0); Son.jouer("effort", p, 0.0, 0.8); await att(2.6); Son.jouer("souffle_heros", p, 2.0); await att(1.0); await dire("v02"); await dire("v03")
@@ -39,7 +39,7 @@ func eveil() -> void: # le marteau est revenu : le ciel se déchire, quelque cho
 	var t := T(); debut(); t.corps.jouer("attrape", 0.05, 1.0, true); var p := t.global_position; plan(dev(3.4, 0.9, 0.5), p + Vector3.UP * 1.5, 0.0, 46.0); j.ralenti(0.35, 1.1); await att(0.8); t.corps.jouer("sort_ciel", 0.2, 0.8, true); plan(dev(5.0, 0.6, 0.35), p + Vector3.UP * 2.4, 1.2, 56.0); await att(1.0)
 	for k in 3: Fx.i.foudroie(t.mj.global_position if k == 0 else t.sol_sous(p + Vector3(randf_range(-7, 7), 0, randf_range(-7, 7))), t.couleur(), 1.3, k > 0); await att(0.22)
 	j.monde.tempete = 1.6; await dire("v04"); t.corps.jouer("idle_combat", 0.3); var d := Vector3(0.45, 0, -1).normalized(); plan(p - d * 5.5 + Vector3(1.0, 2.6, 0.0), p + d * 60.0 + Vector3.UP * 9.0, 2.2, 52.0); await att(2.6)
-	var q := p + d * 1500.0; q.y = -40.0; j.monde.eclairer(d + Vector3.UP * 0.35, Vector3(0.85, 0.92, 1.0), 3.0); j.regard.silhouette(q, 52.0, 0.5); Son.jouer("tonnerre_proche", null, 3.0); Son.jouer("regard_present", null, 3.0); Etat.vib(500, 1.0); await att(1.9); await dire("v05"); await dire("v06"); fin(); j.suite("braises"); j.hud.titre_chapitre(1); j.hud.conseil("combat", "Attaque légère, attaque lourde. Leur ordre change la fin du combo.")
+	var q := p + d * 1500.0; q.y = 20.0; j.monde.eclairer(d + Vector3.UP * 0.35, Vector3(0.85, 0.92, 1.0), 3.0); j.regard.silhouette(q, 52.0, 0.5); Son.jouer("tonnerre_proche", null, 3.0); Son.jouer("regard_present", null, 3.0); Etat.vib(500, 1.0); await att(1.9); await dire("v05"); await dire("v06"); fin(); j.suite("braises"); j.hud.titre_chapitre(1); j.hud.conseil("combat", "Attaque légère, attaque lourde. Leur ordre change la fin du combo.")
 # --- rencontres ---
 const ENTREE := {"heimdall": ["h01", "h02"], "mere": ["m01"], "hrungnir": ["g01"], "serpent": ["e02"], "nidhogg": [], "imitateur": ["r06"], "regard": ["r08"]}
 func boss_entre(b: Boss) -> void:
@@ -92,13 +92,16 @@ func dernier_tonnerre() -> void:
 	plan(dev(4.2, 0.7, 0.35), p + Vector3.UP * 2.0, 0.0, 48.0); plan(dev(6.8, 0.5, 0.15), p + Vector3.UP * 3.6, 3.4, 60.0); t.corps.jouer("ultime", 0.15, 1.0, true); t.corps.vit = 2.2; var o := {"v": 0.0}
 	for k in 46: Fx.i.morceau(randi() % 3, gr + Vector3(randf_range(-16, 16), 0.3, randf_range(-16, 16)), Vector3(0, randf_range(10, 20), 0), randf_range(0.4, 2.2))
 	var w := create_tween().set_ignore_time_scale(true); w.tween_method(func(x): m.ciel.set_shader_parameter("ouverture", Vector3(x, x, 0)), 0.0, 1.0, 3.0).set_trans(Tween.TRANS_SINE); await att(2.6)
-	Fx.i.sceau(gr, 26.0, 1, c, 12.0, 1.2); plan(p + t.av() * -11.0 + Vector3.UP * 1.2, p + t.av() * 6.0 + Vector3.UP * 34.0, 1.6, 74.0); var w2 := create_tween().set_ignore_time_scale(true); w2.tween_method(func(x): m.ciel.set_shader_parameter("rune", Vector4(c.r, c.g * 0.86, c.b * 0.6, x)), 0.0, 1.6, 1.8); Son.silence(0.75); Son.jouer("aura_6", null, 0.0); await att(2.6); Son.silence(1.0)
+	Fx.i.sceau(gr, 26.0, 1, c, 9.0, 1.2); plan(p + t.av() * -11.0 + Vector3.UP * 1.2, p + t.av() * 6.0 + Vector3.UP * 34.0, 1.6, 74.0); var w2 := create_tween().set_ignore_time_scale(true); w2.tween_method(func(x): m.ciel.set_shader_parameter("rune", Vector4(c.r, c.g * 0.86, c.b * 0.6, x)), 0.0, 1.6, 1.8); Son.silence(0.75); Son.jouer("aura_6", null, 0.0); await att(2.6); Son.silence(1.0)
 	t.corps.vit = 0.35; plan(dev(2.6, 1.2, 0.55), p + Vector3.UP * 2.3, 0.0, 40.0); plan(dev(2.1, 1.3, 0.5), p + Vector3.UP * 2.4, 2.4, 38.0); Son.silence(0.35); await dire("t13", 0.5); Son.silence(1.0); await att(0.7)
 	# la colonne
 	Son.silence(0.0); Engine.time_scale = 1.0; j.tps = 1.0; t.corps.vit = 1.4; Son.jouer("ultime_impact", null, 5.0); j.flash(Color.WHITE, 1.1); Etat.vib(1600, 1.0); plan(p - t.av() * 34.0 + Vector3(9, 13, 0), p + Vector3.UP * 12.0, 0.0, 66.0); plan(p - t.av() * 62.0 + Vector3(14, 26, 0), p + Vector3.UP * 14.0, 5.2, 72.0)
 	m.cratere(gr, 17.0, 6.0, c, 1.6); var K := {"r": 0.0}
+	for k in 7: var a := k * TAU / 7.0 + 0.3; var q := gr + Vector3(cos(a), 0, sin(a)) * randf_range(21.0, 34.0); q.y = m.hp(q); m.cratere(q, randf_range(5.0, 9.0), randf_range(0.8, 2.0), c, 1.5)
+	var cy := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 6.0; cm.bottom_radius = 5.0; cm.height = 420.0; cm.radial_segments = 24; cm.rings = 40; cm.cap_top = false; cm.cap_bottom = false; cy.mesh = cm; var cs := ShaderMaterial.new(); cs.shader = load("res://shaders/colonne.gdshader"); cs.set_shader_parameter("bruit", m.bruit); cs.set_shader_parameter("couleur", Fx.v3(c)); cy.material_override = cs; add_child(cy); cy.global_position = gr + Vector3.UP * 205.0
+	var wc := create_tween(); wc.tween_method(func(x): cs.set_shader_parameter("t", x); cs.set_shader_parameter("force", clampf(x * 12.0, 0.0, 1.0) * (1.0 - smoothstep(2.1, 3.0, x)) * 1.5); cy.scale = Vector3(1.0 - 0.75 * smoothstep(1.9, 3.0, x), 1.0, 1.0 - 0.75 * smoothstep(1.9, 3.0, x)), 0.0, 3.0, 3.0); wc.tween_callback(cy.queue_free)
 	for k in 60:
-		if k < 34: Fx.i.eclair(p + Vector3.UP * 240.0, gr, c, 9.0 - k * 0.2, 0.12, 5, 0.25); Fx.i.eclair(p + Vector3.UP * 240.0, gr, Color.WHITE, 3.6, 0.12, 0, 0.1); m.eclairer(Vector3.UP, Vector3(1.0, 0.94, 0.8), 2.6); Fx.i.secouer(1.4); if k % 3 == 0: Fx.i.foudroie(t.sol_sous(gr + Vector3(randf_range(-60, 60), 0, randf_range(-60, 60))), c, 1.8, k % 6 == 0, false)
+		if k < 34: Fx.i.eclair(p + Vector3.UP * 240.0, gr, c, 9.0 - k * 0.2, 0.2, 5, 0.25); Fx.i.eclair(p + Vector3.UP * 240.0, gr, Color.WHITE, 3.6, 0.12, 0, 0.1); m.eclairer(Vector3.UP, Vector3(1.0, 0.94, 0.8), 2.6); Fx.i.secouer(1.4); if k % 3 == 0: Fx.i.foudroie(t.sol_sous(gr + Vector3(randf_range(-60, 60), 0, randf_range(-60, 60))), c, 1.8, false, false)
 		K.r = 7.0 + k * 3.6; if k % 4 == 0: Fx.i.onde(gr, K.r + 10.0, c, 0.9, 14.0, 1.6); m.decor.frapper(gr, K.r, 99.0)
 		if k % 3 == 0: for x in 5: var a := randf() * TAU; Fx.i.gerbe("poussiere", t.sol_sous(gr + Vector3(cos(a), 0, sin(a)) * K.r), Vector3(cos(a), 0.6, sin(a)), 4.0, {"n": 0})
 		for e in j.ennemis.duplicate():
@@ -107,8 +110,8 @@ func dernier_tonnerre() -> void:
 				if e is Boss: e.degats(1e9 if e.final_ or Etat.s.libre else e.vie_max * 0.3, gr, {"type": "fin"})
 				else: e.effacer()
 		await att(0.055)
-	var w3 := create_tween(); w3.tween_method(func(x): m.ciel.set_shader_parameter("rune", Vector4(c.r, c.g * 0.86, c.b * 0.6, x)), 1.6, 0.0, 1.5); w3.parallel().tween_method(func(x): m.ciel.set_shader_parameter("ouverture", Vector3(x, x, 0)), 1.0, 0.0, 9.0)
-	Fx.i.gerbe("fumee", gr, Vector3.UP, 6.0, {"n": 2, "rayon": 12.0}); await att(1.8); t.global_position = Vector3(p.x, maxf(m.hp(p), p.y if t.au_sol == false and p.y > m.hp(p) + 3.0 else -999.0), p.z); m.am.co = 0.35; j.ciel_ouvert = true; insaut = false; var fin_: bool = j.boss == null and Etat.s.etape == "boss_regard"; if fin_: await epilogue()
+	var w3 := create_tween(); w3.tween_method(func(x): m.ciel.set_shader_parameter("rune", Vector4(c.r, c.g * 0.86, c.b * 0.6, x)), 1.6, 0.0, 1.5); w3.parallel().tween_method(func(x): m.ciel.set_shader_parameter("ouverture", Vector3(x, x, 0)), 1.0, 0.55, 9.0)
+	Fx.i.gerbe("poussiere", gr, Vector3.UP, 5.0, {"n": 2, "rayon": 14.0}); Fx.i.gerbe("braises", gr, Vector3.UP, 5.0, {"n": 2, "rayon": 16.0}); await att(1.8); t.global_position = Vector3(p.x, maxf(m.hp(p), p.y if t.au_sol == false and p.y > m.hp(p) + 3.0 else -999.0), p.z); m.am.co = 0.35; j.ciel_ouvert = true; insaut = false; var fin_: bool = j.boss == null and Etat.s.etape == "boss_regard"; if fin_: await epilogue()
 	else: fin()
 func epilogue() -> void:
 	var t := T(); var m := j.monde; Son.tout_arreter(); Son.ambiance("amb_pluie"); Son.musique("mus_fin"); m.am_v = m.am_v.duplicate(); m.am_v.pl = 0.0; m.am_v.pd = 0.8; m.am.pl = 0.0; t.global_position.y = m.hp(t.global_position); t.corps.jouer("genoux", 0.3); plan(dev(3.6, 0.9, 0.5), t.global_position + Vector3.UP * 1.1, 0.0, 42.0); plan(dev(4.8, 1.6, 0.2), t.global_position + Vector3.UP * 1.4, 12.0, 44.0); await att(3.0); await dire("o04", 1.2); t.corps.jouer("idle", 0.6); await dire("t14", 1.5)

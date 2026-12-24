@@ -269,5 +269,5 @@ class Toile:
             a = np.asarray(a, np.float32); z = np.zeros((S, S, 3), np.float32); z[s.C] = a; z = dilater(z, s.C); i = Image.fromarray((np.clip(z, 0, 1)[::-1] * 255 + .5).astype(np.uint8)); T = T or S
             if T != S: i = i.resize((T, T), Image.LANCZOS)
             i.save(d + nom + f, method=5, **k)
-        im(srgb(s.al), Sc, "_col.webp", quality=90); im(s.normale() * .5 + .5, Sn, "_nor.webp", quality=92); im(np.stack([s.ao, np.clip(s.ru, .04, 1), s.me], -1), So or S // 2, "_orm.webp", quality=88); im(np.stack([s.runes, s.fiss, s.yeux], -1), Sm or S // 2, "_mas.webp", quality=88)
+        im(srgb(s.al), Sc, "_col.webp", quality=90); im(s.normale() * .5 + .5, Sn, "_nor.webp", quality=92); im(np.stack([s.ao, np.clip(s.ru, .04, 1), s.me], -1), So or S // 2, "_orm.webp", quality=88); im(np.stack([s.runes, s.fiss, s.yeux], -1), Sm or S // 2, "_mas.webp", lossless=True)
         print("  textures %s : %s" % (nom, ", ".join("%s %d Ko" % (f, os.path.getsize(d + nom + "_" + f + ".webp") // 1024) for f in ("col", "nor", "orm", "mas"))))
