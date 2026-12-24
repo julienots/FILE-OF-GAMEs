@@ -3,7 +3,8 @@ from noyau import *
 import struct, glob
 RACINE = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.."))
 ORDRE = "colonne colonne_b colonne_couchee mur_temple mur_temple_b mur_temple_fenetre mur_temple_fenetre_b arche_monument dalle_temple escalier statue_dieu statue_dieu_b statue_tete trone brasero coffre pierre_runique pierre_runique_b bouclier_geant epee_geante chaine_geante dieu_mort geant_mort pont_bifrost arbre_pendu arbre_pendu_b arbre_mort_a arbre_mort_a_b arbre_mort_b arbre_mort_b_b pendu souche racines_sol maison_longue maison_longue_b cabane_brulee cabane_brulee_b palissade palissade_b charrette puits totem rocher_a rocher_a_b rocher_b rocher_b_b rocher_c rocher_c_b aiguille glace_pic glace_pic_b stalactite crane_geant cage_thoracique sapin_mort corne_runique autel drakkar_epave drakkar os_tas main_geante porte_hel stele stele_b racine_arc racine_pilier racine_murale cocon oeufs champignons ile_roche fragment_temple anneau_runique cristal_noir pilier_lumiere oeil_pierre ygg_tronc ygg_branche eclat_a eclat_b eclat_c planche_eclat os_eclat herbe_seche fougere_morte".split()
-def charge(n): d = np.load(f"{CACHE}/{n}.npz"); return {k: d[k] for k in d.files}
+LOD = ""
+def charge(n): d = np.load(f"{CACHE}/{n}{LOD}.npz"); return {k: d[k] for k in d.files}
 def coins(d):
     F = d["F"]; f = F.reshape(-1); P = d["V"][f]; P = np.stack([P[:, 0], P[:, 2], -P[:, 1]], 1); N = d["N"].reshape(-1, 3); N = np.stack([N[:, 0], N[:, 2], -N[:, 1]], 1); U = d["UV"].reshape(-1, 2); U = np.stack([U[:, 0], 1 - U[:, 1]], 1)
     C = np.stack([np.round(d["R"][f] * 255), np.repeat(d["C"].astype(int) * 8, 3), np.round(d["B"][f] * 255), np.full(len(f), 255)], 1).astype(np.uint8)
@@ -40,7 +41,12 @@ def blend(noms, dest):
 if __name__ == "__main__":
     noms = [n for n in ORDRE if os.path.exists(f"{CACHE}/{n}.npz")]; manque = [n for n in ORDRE if n not in noms]; print("manquants :", " ".join(manque) or "aucun")
     assert noms, "cache vide : " + CACHE
-    dest = os.path.join(RACINE, "modeles/decor/decor.glb") if "--essai" not in sys.argv else f"{CACHE}/essai.glb"; ecrit(noms, dest); tot = verifie(dest, noms); J = {n: json.load(open(f"{CACHE}/{n}.json")) for n in noms}
+    dest = os.path.join(RACINE, "modeles/decor/decor.glb") if "--essai" not in sys.argv else f"{CACHE}/essai.glb"; ecrit(noms, dest); tot = verifie(dest, noms)
+    if "--sans-lod" not in sys.argv:
+        import lods; [lods.fait(n) for n in noms]
+        for i in (1, 2, 3): LOD = f".lod{i}"; q = dest.replace(".glb", f"_lod{i}.glb"); ecrit(noms, q); verifie(q, noms)
+        LOD = ""
+    J = {n: json.load(open(f"{CACHE}/{n}.json")) for n in noms}
     for n, q in J.items():
         if q["brise"] and q["brise"] not in J: print("  brise absente", n, q["brise"]); q["brise"] = ""
     t = os.path.join(RACINE, "data/decor.json") if "--essai" not in sys.argv else f"{CACHE}/essai.json"; open(t + ".tmp", "w").write("{\n" + ",\n".join(f'"{n}": ' + json.dumps(q, separators=(",", ":")) for n, q in J.items()) + "\n}\n"); os.replace(t + ".tmp", t)

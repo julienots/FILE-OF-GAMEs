@@ -24,7 +24,7 @@ def eboulis(d, n, s, tau=.5, r=(.35, .95), gros=5, f=(90, 420)):
         for k in range(4): mets(o, pierre(fr * (1 + .1 * k), (s, i, k), .3, .03) + .0, t, g * .55 * .55 ** k); t += .16 * .72 ** k * q.uniform(.7, 1.3)
     return o
 def sub(d=1.2, f0=105, f1=36, tau=.33, g=.55): return corps_tel(coup_grave(d, f0, f1, tau * .62), g) * .8
-DUREES = {"tonnerre": 10, "eclair_loin": 8, "eclair": 5.5, "ultime_impact": 9.4, "ultime_silence": 5, "transfo_6": 7.5, "transfo": 6.5, "ciel": 9, "jugement": 8, "jotunn_mort": 7.5, "heimdall_cor": 9, "varg_hurle": 8, "pilier": 7, "colosse": 8, "arme": 7.5, "trou_noir_fin": 7.5, "nidhogg": 5.5, "serpent": 6, "regard_cri": 7, "ui_mort": 7, "onde": 4.5, "impact_sol": 4.5, "einherjar": 7, "explosion": 5, "supersonique": 5, "pas_": 1.4, "poing": .9, "chair": .8, "ui_choix": 2., "ui_valide": .8, "ui_retour": .8, "marteau_coup": 1.8, "marteau_lancer": 1.8, "marteau_souffle": .9}
+DUREES = {"tonnerre": 10, "eclair_loin": 8, "eclair": 5.5, "ultime_impact": 9.4, "ultime_silence": 5, "transfo_6": 7.5, "transfo": 6.5, "ciel": 9, "jugement": 8, "jotunn_mort": 7.5, "heimdall_cor": 9, "varg_hurle": 8, "pilier": 7, "colosse": 8, "arme": 7.5, "trou_noir_fin": 7.5, "nidhogg": 5.5, "serpent": 6, "regard_cri": 7, "ui_mort": 7, "onde": 4.5, "impact_sol": 4.5, "einherjar": 7, "explosion": 5, "supersonique": 5, "pas_": 1.4, "poing": .9, "chair": .8, "ui_choix": 2., "ui_valide": .8, "ui_retour": .8, "ui_ouvre": 1.3, "ui_ferme": .9, "marteau_coup": 1.8, "marteau_lancer": 1.8, "marteau_souffle": .9}
 def ec(nom, x, i=None, **k):
     """Durée plafonnée avec un fondu : une queue qui traîne occupe une voix du mélangeur pour rien."""
     dm = next((v for c, v in DUREES.items() if nom.startswith(c)), 4.8)

@@ -1,0 +1,462 @@
+{
+ "taille": 2.1,
+ "tris": 38904,
+ "mailles": {
+  "corps": 29650,
+  "poils": 9254,
+  "f3_armure": 4779,
+  "f4_runes": 2480,
+  "f5_vide": 3560,
+  "f6_origine": 3778
+ },
+ "os": {
+  "main_d": "arme_r",
+  "main_g": "arme_l",
+  "tete": "head",
+  "dos": "spine_03",
+  "fingers_b_l": "middle_02_l",
+  "fingers_b_r": "middle_02_r"
+ },
+ "cape": {
+  "os": "spine_03",
+  "gauche": [
+   0.175,
+   0.3789,
+   0.0119
+  ],
+  "droite": [
+   -0.175,
+   0.3789,
+   0.0119
+  ]
+ },
+ "anims": {
+  "idle": {
+   "duree": 4.0,
+   "boucle": true,
+   "impacts": [],
+   "pas": []
+  },
+  "idle_combat": {
+   "duree": 2.0,
+   "boucle": true,
+   "impacts": [],
+   "pas": []
+  },
+  "marche": {
+   "duree": 1.0,
+   "boucle": true,
+   "impacts": [],
+   "pas": [
+    0.0,
+    0.5
+   ],
+   "vitesse": 1.9
+  },
+  "course": {
+   "duree": 0.66,
+   "boucle": true,
+   "impacts": [],
+   "pas": [
+    0.0,
+    0.33
+   ],
+   "vitesse": 6.4
+  },
+  "sprint": {
+   "duree": 0.52,
+   "boucle": true,
+   "impacts": [],
+   "pas": [
+    0.0,
+    0.26
+   ],
+   "vitesse": 12.5
+  },
+  "saut": {
+   "duree": 0.6,
+   "boucle": false,
+   "impacts": [],
+   "pas": [
+    0.22
+   ]
+  },
+  "chute": {
+   "duree": 1.0,
+   "boucle": true,
+   "impacts": [],
+   "pas": []
+  },
+  "atterrit": {
+   "duree": 0.5,
+   "boucle": false,
+   "impacts": [
+    0.04
+   ],
+   "pas": [
+    0.04
+   ]
+  },
+  "atterrit_lourd": {
+   "duree": 1.1,
+   "boucle": false,
+   "impacts": [
+    0.12
+   ],
+   "pas": [
+    0.1
+   ]
+  },
+  "esquive_av": {
+   "duree": 0.55,
+   "boucle": false,
+   "impacts": [],
+   "pas": [
+    0.06,
+    0.32
+   ]
+  },
+  "esquive_ar": {
+   "duree": 0.55,
+   "boucle": false,
+   "impacts": [],
+   "pas": [
+    0.06,
+    0.32
+   ]
+  },
+  "esquive_g": {
+   "duree": 0.55,
+   "boucle": false,
+   "impacts": [],
+   "pas": [
+    0.06,
+    0.32
+   ]
+  },
+  "esquive_d": {
+   "duree": 0.55,
+   "boucle": false,
+   "impacts": [],
+   "pas": [
+    0.06,
+    0.32
+   ]
+  },
+  "leg1": {
+   "duree": 0.55,
+   "boucle": false,
+   "impacts": [
+    0.2
+   ],
+   "pas": []
+  },
+  "leg2": {
+   "duree": 0.55,
+   "boucle": false,
+   "impacts": [
+    0.21
+   ],
+   "pas": []
+  },
+  "leg3": {
+   "duree": 0.6,
+   "boucle": false,
+   "impacts": [
+    0.24
+   ],
+   "pas": []
+  },
+  "leg4": {
+   "duree": 0.7,
+   "boucle": false,
+   "impacts": [
+    0.29
+   ],
+   "pas": []
+  },
+  "lourd1": {
+   "duree": 1.05,
+   "boucle": false,
+   "impacts": [
+    0.56
+   ],
+   "pas": []
+  },
+  "lourd2": {
+   "duree": 1.1,
+   "boucle": false,
+   "impacts": [
+    0.57
+   ],
+   "pas": [
+    0.56
+   ]
+  },
+  "lourd_charge": {
+   "duree": 1.2,
+   "boucle": true,
+   "impacts": [],
+   "pas": []
+  },
+  "air1": {
+   "duree": 0.5,
+   "boucle": false,
+   "impacts": [
+    0.2
+   ],
+   "pas": []
+  },
+  "air2": {
+   "duree": 0.5,
+   "boucle": false,
+   "impacts": [
+    0.2
+   ],
+   "pas": []
+  },
+  "air_slam": {
+   "duree": 0.7,
+   "boucle": false,
+   "impacts": [
+    0.5
+   ],
+   "pas": []
+  },
+  "lancer": {
+   "duree": 0.7,
+   "boucle": false,
+   "impacts": [
+    0.3
+   ],
+   "pas": []
+  },
+  "rappel": {
+   "duree": 0.8,
+   "boucle": false,
+   "impacts": [],
+   "pas": []
+  },
+  "attrape": {
+   "duree": 0.55,
+   "boucle": false,
+   "impacts": [
+    0.09
+   ],
+   "pas": []
+  },
+  "parade": {
+   "duree": 0.8,
+   "boucle": false,
+   "impacts": [
+    0.12
+   ],
+   "pas": []
+  },
+  "parade_ok": {
+   "duree": 0.5,
+   "boucle": false,
+   "impacts": [
+    0.05
+   ],
+   "pas": []
+  },
+  "touche": {
+   "duree": 0.4,
+   "boucle": false,
+   "impacts": [
+    0.03
+   ],
+   "pas": []
+  },
+  "touche_fort": {
+   "duree": 0.85,
+   "boucle": false,
+   "impacts": [
+    0.03
+   ],
+   "pas": []
+  },
+  "chute_sol": {
+   "duree": 1.0,
+   "boucle": false,
+   "impacts": [
+    0.48
+   ],
+   "pas": []
+  },
+  "releve": {
+   "duree": 1.2,
+   "boucle": false,
+   "impacts": [],
+   "pas": [
+    0.6,
+    1.0
+   ]
+  },
+  "mort": {
+   "duree": 2.2,
+   "boucle": false,
+   "impacts": [
+    1.8
+   ],
+   "pas": [
+    0.72
+   ]
+  },
+  "vol_statique": {
+   "duree": 3.0,
+   "boucle": true,
+   "impacts": [],
+   "pas": []
+  },
+  "vol_avant": {
+   "duree": 1.6,
+   "boucle": true,
+   "impacts": [],
+   "pas": []
+  },
+  "vol_rapide": {
+   "duree": 0.8,
+   "boucle": true,
+   "impacts": [],
+   "pas": []
+  },
+  "decollage": {
+   "duree": 0.9,
+   "boucle": false,
+   "impacts": [
+    0.44
+   ],
+   "pas": [
+    0.44
+   ]
+  },
+  "saisir": {
+   "duree": 0.55,
+   "boucle": false,
+   "impacts": [
+    0.27
+   ],
+   "pas": []
+  },
+  "tenir": {
+   "duree": 1.2,
+   "boucle": true,
+   "impacts": [],
+   "pas": []
+  },
+  "projeter": {
+   "duree": 0.75,
+   "boucle": false,
+   "impacts": [
+    0.34
+   ],
+   "pas": []
+  },
+  "execution1": {
+   "duree": 1.9,
+   "boucle": false,
+   "impacts": [
+    0.38,
+    1.12
+   ],
+   "pas": []
+  },
+  "execution2": {
+   "duree": 2.2,
+   "boucle": false,
+   "impacts": [
+    0.36,
+    1.34
+   ],
+   "pas": []
+  },
+  "poing1": {
+   "duree": 0.45,
+   "boucle": false,
+   "impacts": [
+    0.17
+   ],
+   "pas": []
+  },
+  "poing2": {
+   "duree": 0.48,
+   "boucle": false,
+   "impacts": [
+    0.19
+   ],
+   "pas": []
+  },
+  "poing3": {
+   "duree": 0.62,
+   "boucle": false,
+   "impacts": [
+    0.25
+   ],
+   "pas": []
+  },
+  "sort_bras": {
+   "duree": 0.65,
+   "boucle": false,
+   "impacts": [
+    0.26
+   ],
+   "pas": []
+  },
+  "sort_sol": {
+   "duree": 1.0,
+   "boucle": false,
+   "impacts": [
+    0.38
+   ],
+   "pas": [
+    0.36
+   ]
+  },
+  "sort_ciel": {
+   "duree": 1.2,
+   "boucle": false,
+   "impacts": [
+    0.5
+   ],
+   "pas": []
+  },
+  "sort_canal": {
+   "duree": 1.0,
+   "boucle": true,
+   "impacts": [],
+   "pas": []
+  },
+  "transfo": {
+   "duree": 2.2,
+   "boucle": false,
+   "impacts": [
+    0.88
+   ],
+   "pas": []
+  },
+  "ultime": {
+   "duree": 4.0,
+   "boucle": false,
+   "impacts": [
+    3.03
+   ],
+   "pas": []
+  },
+  "reveil": {
+   "duree": 4.0,
+   "boucle": false,
+   "impacts": [],
+   "pas": [
+    2.62
+   ]
+  },
+  "genoux": {
+   "duree": 3.0,
+   "boucle": true,
+   "impacts": [],
+   "pas": []
+  }
+ }
+}

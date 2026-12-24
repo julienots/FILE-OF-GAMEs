@@ -204,12 +204,13 @@ def encode(x, p, q):
     x = np.atleast_2d(x); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", str(x.shape[0]), "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", str(q), p], input=x.T.astype("<f4").tobytes(), check=True)
 def decode(p):
     ch = int(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=channels", "-of", "csv=p=0", p], capture_output=True, text=True).stdout.strip() or 1); return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", p, "-f", "f32le", "-"], capture_output=True).stdout, "<f4").reshape(-1, ch).T.astype(float)
-def ecrit(nom, x, gain=3., q=3, impact=False, loop=False, fin=.12, seuil=-47, dossier="", bas=26, crete=.86, verbeux=True, grave=-1., aigu=-9.):
+def ecrit(nom, x, gain=3., q=3, impact=False, loop=False, fin=.12, seuil=-47, dossier="", bas=26, crete=.86, verbeux=True, grave=-1., aigu=-9., cible=None):
     """Coupe, limite, encode, relit et garantit la crête sous -1 dBFS après décodage."""
     x = np.asarray(x, float); st = x.ndim == 2
     if grave is not None: x = equilibre(x, grave, aigu, loop=loop)
     if loop: X = np.fft.rfft(x); f = np.fft.rfftfreq(x.shape[-1], 1 / SR); x = np.fft.irfft(X * (1 / np.sqrt(1 + (bas / np.maximum(f, .01)) ** 6)), x.shape[-1])
     else: x = signal.sosfilt(signal.butter(2, bas, "high", fs=SR, output="sos"), x)
+    if cible is not None: gain = cible - sonie(x / np.abs(x).max()) - 20 * np.log10(crete)          # niveau voulu en jeu, inscrit dans le fichier (musiques, ambiances)
     if loop: # limite sur trois tours pour rester périodique
         n = x.shape[-1]; y = limite(np.concatenate([x[..., -N(.5) if n > N(.5) else 0:], x, x[..., :N(.5)]], -1), gain, crete); a = y.shape[-1] - n - min(n, N(.5)); x = y[..., a:a + n]
     else:

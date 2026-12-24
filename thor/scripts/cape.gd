@@ -33,9 +33,9 @@ static func _fab() -> ArrayMesh:
 func replacer() -> void: _pret = false
 func _attache(i: int) -> Vector3:
 	# Arc d'une épaule à l'autre, passant derrière la nuque.
-	var u := float(i) / (C - 1) * 2.0 - 1.0; var l := p.sk.get_bone_global_pose(p.os("upperarm_l")).origin; var r := p.sk.get_bone_global_pose(p.os("upperarm_r")).origin; var n := p.sk.get_bone_global_pose(p.os("neck_01")); var s3 := p.sk.get_bone_global_pose(p.os("spine_03")).basis; var m := l.lerp(r, u * 0.36 * large / 0.40 + 0.5); return p.sk.global_transform * (m + s3 * Vector3(0, 0.055 + 0.035 * (1.0 - u * u), 0.085 + 0.045 * (1.0 - u * u)))
+	var u := float(i) / (C - 1) * 2.0 - 1.0; var l := p.sk.get_bone_global_pose(p.os("upperarm_l")).origin; var r := p.sk.get_bone_global_pose(p.os("upperarm_r")).origin; var n := p.sk.get_bone_global_pose(p.os("neck_01")); var s3 := p.sk.get_bone_global_pose(p.os("spine_03")).basis; var m := l.lerp(r, u * 0.36 * large / 0.40 + 0.5); return p.sk.global_transform * (m + s3 * Vector3(0, 0.055 + 0.035 * (1.0 - u * u), -0.085 - 0.045 * (1.0 - u * u)))
 ## Volumes du corps et de l'armure, mesurés sur le maillage. Dernier champ : premier et dernier rang de la nappe concernés.
-const VOL := [["neck_01", "spine_02", 0.185, 1, 5], ["spine_02", "pelvis", 0.192, 2, 8], ["upperarm_l", "lowerarm_l", 0.128, 1, 6], ["upperarm_r", "lowerarm_r", 0.150, 1, 6], ["lowerarm_l", "hand_l", 0.082, 2, 8], ["lowerarm_r", "hand_r", 0.082, 2, 8], ["hand_l", "fingers_b_l", 0.085, 2, 9], ["hand_r", "fingers_b_r", 0.085, 2, 9], ["thigh_l", "calf_l", 0.120, 4, 10], ["thigh_r", "calf_r", 0.120, 4, 10], ["calf_l", "foot_l", 0.118, 6, 10], ["calf_r", "foot_r", 0.118, 6, 10], ["foot_l", "ball_l", 0.112, 7, 10], ["foot_r", "ball_r", 0.112, 7, 10]]
+const VOL := [["neck_01", "spine_02", 0.185, 1, 5], ["spine_02", "pelvis", 0.192, 2, 8], ["upperarm_l", "lowerarm_l", 0.128, 1, 6], ["upperarm_r", "lowerarm_r", 0.150, 1, 6], ["lowerarm_l", "hand_l", 0.082, 2, 8], ["lowerarm_r", "hand_r", 0.082, 2, 8], ["hand_l", "middle_02_l", 0.085, 2, 9], ["hand_r", "middle_02_r", 0.085, 2, 9], ["thigh_l", "calf_l", 0.120, 4, 10], ["thigh_r", "calf_r", 0.120, 4, 10], ["calf_l", "foot_l", 0.118, 6, 10], ["calf_r", "foot_r", 0.118, 6, 10], ["foot_l", "ball_l", 0.112, 7, 10], ["foot_r", "ball_r", 0.112, 7, 10]]
 var _hp := 0.016
 var _ks := PackedVector3Array()
 var _kd := PackedVector3Array()
@@ -43,7 +43,7 @@ var _ar := Vector3.BACK
 func simuler(dt: float) -> void:
 	if not visible: return
 	_t += dt; var vole := th.etat == Thor.VOL; _ouv = lerpf(_ouv, 0.95 if vole else 0.80, 1 - exp(-3 * dt)); var h := clampf(dt, 0.006, 0.033); var att := PackedVector3Array(); for i in C: att.append(_attache(i))
-	var sk := p.sk; var G := sk.global_transform; var ms := 1.08; _ar = (G.basis * (sk.get_bone_global_pose(p.os("spine_02")).basis * Vector3.BACK)).normalized(); var dr := p.global_basis.x.normalized()
+	var sk := p.sk; var G := sk.global_transform; var ms := 1.08; _ar = (G.basis * (sk.get_bone_global_pose(p.os("spine_02")).basis * Vector3.FORWARD)).normalized(); var dr := p.global_basis.x.normalized()
 	if not _pret or att[4].distance_to(_x[4]) > 4.0:
 		for j in R: for i in C: var q := att[i] + Vector3.DOWN * _ly * j + _ar * (0.05 + 0.022 * j) + (att[i] - att[4]) * (0.09 * j); _x[j * C + i] = q; _o[j * C + i] = q
 		_pret = true

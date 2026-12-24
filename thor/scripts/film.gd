@@ -102,7 +102,8 @@ func dernier_tonnerre() -> void:
 		K.r = 7.0 + k * 3.6; if k % 4 == 0: Fx.i.onde(gr, K.r + 10.0, c, 0.9, 14.0, 1.6); m.decor.frapper(gr, K.r, 99.0)
 		if k % 3 == 0: for x in 5: var a := randf() * TAU; Fx.i.gerbe("poussiere", t.sol_sous(gr + Vector3(cos(a), 0, sin(a)) * K.r), Vector3(cos(a), 0.6, sin(a)), 4.0, {"n": 0})
 		for e in j.ennemis.duplicate():
-			if not e.mort and e.global_position.distance_to(gr) < K.r and not e.has_meta("dt"): e.set_meta("dt", 1); if e is Boss and e.final_: e.final_ = false; e.degats(1e9, gr, {"type": "fin"})
+			if not e.mort and e.global_position.distance_to(gr) < K.r and not e.has_meta("dt"):
+				e.set_meta("dt", 1); if e is Boss and e.final_: e.final_ = false; e.degats(1e9, gr, {"type": "fin"})
 			elif e is Boss: e.degats(e.vie_max * 0.45, gr, {"type": "fin"})
 			else: e.effacer()
 		await att(0.055)

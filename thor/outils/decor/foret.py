@@ -136,8 +136,8 @@ def _maison(brise):
             if sx > 0 and t < .35: h *= r.uniform(.35, .75)
             P.append(planche((sx * 6.85, yc, .1), (sx * 6.88, yc + r.normal(0, .02), h), w * .96, .09, (sx, 0, 0), BOIS, 2 if h > 3 else 1, (0, .3 if t < .35 else .02), len(P), .01))
         for s in (-1, 1):  # planches de rive croisées, têtes de dragon
-            a, b = A(sx * 7.12, s * 3.35, hm - .55), A(sx * 7.12, -s * .62, hf + .95); P.append(planche(a, b, .10, .42, nor(np.cross(b - a, (1, 0, 0))), BOIS, 3, (.05, .02), 180 + s, .02, courbe=(0, 0, -.12))); P.append(tete_dragon(230, BOIS).bouge(A(0, 0, -.35), (0, 0, 0)).bouge(None, e=.72).bouge(rot("z", 90 if s > 0 else -90), (0, 0, 0)).bouge(rot("x", s * 28), b + A(0, 0, .0)))
-        P += tresse(lambda a, t: (A(sx * 7.18, 0, 0) + (A(0, 3.1, hm - .2) * (1 - a) + A(0, .1, hf + .15) * a) + A(0, 0, .13 * t), A(sx, 0, 0)), 0, 1, 3, 12, .07, .05, BOIS, enf=.03)
+            a, b = A(sx * 7.12, s * 3.35, hm - .55), A(sx * 7.12, -s * .62, hf + .95); P.append(planche(a, b, .10, .42, nor(np.cross(b - a, (1, 0, 0))), BOIS, 3, (.05, .02), 180 + s, .02, courbe=(0, 0, -.12))); P.append(tete_dragon(165, BOIS).bouge(None, (0, 0, -.35)).bouge(None, e=.72).bouge(rot("z", 90 if s > 0 else -90), (0, 0, 0)).bouge(rot("x", s * 28), b))
+        P += tresse(lambda a, t: (A(sx * 7.18, 0, 0) + (A(0, 3.1, hm - .2) * (1 - a) + A(0, .1, hf + .15) * a) + A(0, 0, .13 * t), A(sx, 0, 0)), 0, 1, 2, 8, .09, .05, BOIS, enf=.03)
     # charpente
     for i, x in enumerate(X):
         for s in (-1, 1):
@@ -147,14 +147,14 @@ def _maison(brise):
             P.append(planche((x, s * 3.3, hm - .42), (x, -s * .1, hf + .05), .17, .22, (1, 0, 0), BOIS, 2, (.05, 0), 200 + i + 20 * s, .03))
     if brise: P.append(rondin((-7.3, 0, hf), (-2.0, .1, hf - .35), .17, 230, casse=(0, 1), k=4)); P.append(rondin((-1.2, .5, 2.6), (3.6, -.6, .3), .17, 231, casse=(1, 0), k=3)); P.append(rondin((1.5, 1.4, .25), (6.2, .8, .3), .17, 232, casse=(1, 1), k=3))
     else: P.append(rondin((-7.3, 0, hf), (.9, .05, hf - .28), .17, 230, casse=(0, 1), k=5)); P.append(rondin((7.3, 0, hf), (3.7, -.05, hf - .15), .17, 231, casse=(0, 1), k=3)); P.append(rondin((.2, .3, 3.9), (3.9, .9, .25), .17, 232, casse=(1, 1), k=3))
-    for s in (-1, 1): P.append(rondin((-7.1, s * 2.0, 3.62), (-2.0 if brise else (1.2 if s > 0 else 7.1), s * 2.0, 3.58), .11, 240 + s, casse=(0, 1), n=5, k=4))
+    for s in (-1, 1): P.append(rondin((-7.1, s * 2.0, 3.0), (-2.0 if brise else (1.2 if s > 0 else 7.1), s * 2.0, 2.96), .11, 240 + s, casse=(0, 1), n=5, k=4))
     # toiture
     for i in range(7):
         a, b = X[i] - (.45 if i == 0 else .02), X[i + 1] + (.45 if i == 6 else .02)
         for s in (-1, 1):
             if not debout(b): continue
             if s > 0 and i in (3, 4, 5) or (s < 0 and i == 4): continue
-            tr = {(1, -1): [(1, 1)], (2, 1): [(1, 0), (1, 1)], (5, -1): [(0, 2)], (3, -1): [(1, 2), (1, 1)], (6, 1): [(0, 0)]}.get((i, s), [])
+            tr = {(1, -1): [(1, 1), (0, 2), (1, 2)], (2, 1): [(1, 0), (1, 1)], (5, -1): [(0, 2)], (3, -1): [(1, 2), (1, 1)], (6, 1): [(0, 0)]}.get((i, s), [])
             e = lambda x_: .10 * math.sin(x_ * .8); P.append(pan((a, s * .02, hf + .22 - e(a)), (b, s * .02, hf + .22 - e(b)), (b, s * 3.62, hm - .60 + e(b) * .5), (a, s * 3.62, hm - .60 + e(a) * .5), 2, 3, .11, 260 + i + 30 * s, .10, .5 if tr else .22, manque=tr, gondole=.035))
     if brise:
         P.append(pan((-1.5, 1.8, 1.0), (2.2, 2.2, 1.5), (2.4, -.9, .35), (-1.3, -1.3, .2), 3, 3, .11, 300, .1, .6)); P.append(pan((2.6, -2.6, 1.3), (6.4, -2.4, 1.2), (6.2, .6, .2), (2.7, .3, .25), 3, 3, .11, 301, -.1, .7)); P.append(pan((3.2, 3.6, .15), (6.0, 3.9, .1), (5.9, 2.0, 1.1), (3.3, 1.8, 1.0), 2, 2, .11, 302, 0, .6))
@@ -203,7 +203,7 @@ def palissade():
         ra = r.uniform(.13, .20); x += ra; h = r.uniform(2.6, 3.4); an = r.normal(0, .035); P.append(tube([(x, r.normal(0, .03), -.1), (x + an * h * .5, .03, h * .55), (x + an * h, r.normal(0, .04), h), (x + an * h, 0, h + r.uniform(.4, .65))], [ra, ra * .97, ra * .90, .01], 6, ECORCE if i % 3 else BOIS, .09, "pointe", "ouvert", i, 45, us=.7)); x += ra + .015; i += 1
     for z in (.95, 2.25): P.append(rondin((-3.05, .24, z), (3.05, .22, z + r.normal(0, .06)), .085, 40 + int(z), BOIS, (1, 1), 5, 3))
     a = np.linspace(0, 6.283, 6)
-    for x, z in ((-2.2, .95), (-.4, .96), (1.5, .95), (-1.3, 2.25), (.6, 2.26), (2.4, 2.24)): P.append(tube(np.stack([x + .05 * np.sin(a) + .06 * a / 6, .05 + np.cos(a) * .32, z + .14 * np.sin(a)], 1), .028, 3, FIBRE, .1, "ouvert", "ouvert", int(x * 9), us=.2))
+    for x, z in ((-2.2, .95), (.5, .96), (-1.3, 2.25), (1.6, 2.24)): P.append(tube(np.stack([x + .05 * np.sin(a) + .06 * a / 6, .05 + np.cos(a) * .32, z + .14 * np.sin(a)], 1), .028, 3, FIBRE, .1, "ouvert", "ouvert", int(x * 9), us=.2))
     P.append(crane(150, seed=2).bouge(None, e=.27).bouge(euler(0, 8, -8), (.05, -.02, 3.05))); P.append(rondin((-1.2, 2.0, 0), (-1.0, .3, 2.0), .10, 60, BOIS, (0, 0), 5, 2)); finit("palissade", P, col=[cb((0, .05, 1.6), (6, .5, 3.3))], pv=3, brise="palissade_b", budget=900, portee=.9)
 @element
 def palissade_b():
@@ -252,17 +252,17 @@ def puits():
 
 @element
 def totem():
-    r = R_(97); P = []; P.append(tube([(0, 0, -.2), (.04, .02, 1.2), (-.03, 0, 2.6), (.03, .02, 3.9), (0, 0, 4.35)], [.21, .18, .165, .15, .11], 8, BOIS, .10, "casse", "ouvert", 1, 50)); P.append(crane_bete(420).bouge(None, e=1.25).bouge(euler(8), (0, -.10, 3.75)))
+    r = R_(97); P = []; P.append(tube([(0, 0, -.2), (.04, .02, 1.2), (-.03, 0, 2.6), (.03, .02, 3.9), (0, 0, 4.35)], [.21, .18, .165, .15, .11], 8, BOIS, .10, "casse", "ouvert", 1, 50)); P.append(crane_bete(330).bouge(None, e=1.25).bouge(euler(8), (0, -.10, 3.75)))
     P.append(rondin((-1.25, -.05, 3.15), (1.2, .0, 3.28), .065, 2, BOIS, (1, 1), 5, 3)); P.append(rondin((-.8, -.05, 2.15), (.85, .0, 2.05), .055, 3, BOIS, (1, 1), 5, 2)); a = np.linspace(0, 6.283, 7)
     for z in (3.2, 2.1, 1.2, .6): P.append(tube(np.stack([np.cos(a) * .22, np.sin(a) * .22, z + .07 * np.sin(a * 1 + z)], 1), .035, 3, FIBRE, .1, "ouvert", "ouvert", int(z * 9), us=.2))
-    for i, (x, y, z, an) in enumerate(((-.02, -.24, 2.42, 0), (.05, -.25, 1.45, 12), (-.05, -.26, .85, -14))): P.append(crane(170, seed=i, machoire=i == 0).bouge(None, e=.36).bouge(euler(-6, an * .6, an), (x, y, z)))
+    for i, (x, y, z, an) in enumerate(((-.02, -.24, 2.42, 0), (.05, -.25, 1.45, 12), (-.05, -.26, .85, -14))): P.append(crane(120, seed=i, machoire=False).bouge(None, e=.36).bouge(euler(-6, an * .6, an), (x, y, z)))
     for i, (x, z0, L) in enumerate(((-1.12, 3.15, .7), (-.62, 3.18, 1.0), (.55, 3.24, .8), (1.08, 3.26, .55), (.75, 2.06, .5), (-.72, 2.14, .6))):
         P.append(tube([(x, -.02, z0), (x + .02, -.03, z0 - L)], .014, 3, FIBRE, .1, "plat", "plat", i, us=.2)); q = A(x + .02, -.03, z0 - L)
-        if i in (0, 2): P.append(crane(130, seed=i + 4, machoire=False).bouge(None, e=.27).bouge(euler(0, r.normal(0, 8), r.normal(0, 40)), q - A(0, 0, .26)))
-        else: [P.append(os_long(q + A(k * .04 - .02, 0, .04), q + A(k * .10 - .05, .02, -.38), .022, OS, 4, i + k)) for k in range(2)]
+        if i in (0, 2): P.append(crane(84, seed=i + 4, machoire=False).bouge(None, e=.27).bouge(euler(0, r.normal(0, 8), r.normal(0, 40)), q - A(0, 0, .26)))
+        else: [P.append(tube([q + A(k * .04 - .02, 0, .05), q + A(k * .05 - .025, 0, .0), q + A(k * .09 - .045, .02, -.32), q + A(k * .10 - .05, .02, -.38)], [.036, .02, .02, .034], 4, OS, .1, 'plat', 'plat', i + k, us=.3)) for k in range(2)]
     for i, (x, z, w) in enumerate(((-.30, 3.12, .22), (.28, 3.18, .26), (.10, 2.0, .2))): P.append(ruban([(x, -.10, z), (x + .03, -.17, z - .5), (x - .04, -.10, z - 1.0 - .2 * i)], [(0, -1, .1)] * 3, [w, w * 1.2, w * .3], .03, FIBRE, .01, .4)); P.append(ruban([(x - .04, -.095, z - 1.0 - .2 * i), (x + .03, -.165, z - .5), (x, -.095, z)], [(0, 1, 0)] * 3, [w * .3, w * 1.2, w], .0, FIBRE, .01, .4))
     for i in range(6): t = i * 1.05; P.append(eclat((math.cos(t) * .42, math.sin(t) * .42, .08), r.uniform(.18, .3), 720 + i, ROCHE, 6)); 
-    for i in range(3): t = i * 2.1 + .5; P.append(crane(110, seed=i + 8, machoire=False).bouge(None, e=.27).bouge(euler(r.normal(0, 25), r.normal(0, 25), i * 110), (math.cos(t) * .62, math.sin(t) * .62, -.02)))
+    for i in range(2): t = i * 2.6 + .5; P.append(crane(84, seed=i + 8, machoire=False).bouge(None, e=.27).bouge(euler(r.normal(0, 25), r.normal(0, 25), i * 110), (math.cos(t) * .62, math.sin(t) * .62, -.02)))
     finit("totem", P, col=[cc((0, 0, 2.2), .28, 4.4)], pv=2, budget=1500, portee=.6)
 
 if __name__ == "__main__": lance(sys.argv[1:])

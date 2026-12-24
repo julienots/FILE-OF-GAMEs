@@ -137,7 +137,8 @@ func _penser(dt: float) -> void:
 		PATROUILLE:
 			if (_attente - dt < 0.0) and alerte > 0.0 or (Engine.get_physics_frames() + get_index()) % 14 == 0 and _voit(c): _alerter(); return
 			_attente -= dt; var w := but - global_position; w.y = 0.0
-			if w.length() < 1.2: _vers(Vector3.ZERO, 8, dt); _jouer("idle", 0.3); if _attente < -randf_range(2.0, 6.0): but = maison + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9)); _attente = 0.0
+			if w.length() < 1.2:
+				_vers(Vector3.ZERO, 8, dt); _jouer("idle", 0.3); if _attente < -randf_range(2.0, 6.0): but = maison + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9)); _attente = 0.0
 			else: _marcher(w, D.vm, dt)
 		TRAQUE:
 			if l > 75.0 or (l > 42.0 and alerte < 0.0): etat = PATROUILLE; but = maison; return
@@ -157,7 +158,8 @@ func _penser(dt: float) -> void:
 			var rd: float = D.po + 2.2 + 1.8 * absf(sin(get_index() * 1.7)); var tg := v.normalized().rotated(Vector3.UP, cote * PI * 0.5); var w := tg + v.normalized() * clampf((l - rd) * 0.6, -1.0, 1.0); _face(v, 6.0, dt); _vers(w.normalized() * D.vm * 1.35, 10, dt); _jouer("marche", 0.25, 1.1)
 			if t > 1.0 and randf() < dt * 0.5: cote = -cote
 			if l > rd + 7.0: etat = TRAQUE
-			elif att_t < 0.0 and t > 0.35 and Jeu.i.jeton(self): etat = TRAQUE; att_t = -1.0; if l > D.po: _elan(v, l)
+			elif att_t < 0.0 and t > 0.35 and Jeu.i.jeton(self):
+				etat = TRAQUE; att_t = -1.0; if l > D.po: _elan(v, l)
 			elif vie < vie_max * 0.28 and not grand and fache < 0.95 and randf() < dt * 0.35: etat = RETRAITE; t = 0.0
 		EMBUSCADE:
 			_vers(Vector3.ZERO, 20, dt); _jouer("idle", 0.4); if l < 7.5 or alerte > 0.0 and l < 14.0: _surgir()
@@ -185,8 +187,8 @@ func _marcher(v: Vector3, vit: float, dt: float) -> void:
 	for e in Jeu.i.ennemis: if e != self and not e.mort: var q: Vector3 = global_position - e.global_position; q.y = 0; var l := q.length(); var m: float = rayon + e.rayon + 0.5; if l < m and l > 0.01: d += q / l * (m - l) * 1.4
 	if mo.dessous and mo.hp(global_position + d * 2.5) < -900.0: _vers(Vector3.ZERO, 40, dt); _jouer("idle"); return
 	_face(d, 7.0 if not grand else 2.6, dt); _vers(d * vit, 24.0, dt); var h := Vector2(velocity.x, velocity.z).length(); if h < 0.4: _jouer("idle", 0.25)
-	elif vit < D.vc * 0.6: _jouer("marche", 0.25); mod.vit = clampf(h / (D.vm * 1.05), 0.5, 1.8)
-	else: _jouer("course", 0.2); mod.vit = clampf(h / D.vc, 0.6, 1.6)
+	elif vit < D.vc * 0.6: _jouer("marche", 0.25); mod.vit = clampf(h / _allure("marche", D.vm * 1.05), 0.5, 1.9)
+	else: _jouer("course", 0.2); mod.vit = clampf(h / _allure("course", D.vc), 0.6, 1.7)
 func _elan(v: Vector3, l: float) -> void: velocity = v.normalized() * minf(l * 2.4, D.vc * 1.7)
 func _attaquer() -> void:
 	etat = ATTAQUE; t = 0.0; var a := "attaque1" if randf() < 0.55 else "attaque2"; act = {"a": a, "vus": {}, "f": false}; _jouer(a, 0.12, 1.0 + fache * 0.12 + (0.1 if Etat.s.diff > 1 else 0.0), true); act["ti"] = (float(mod.impacts(a)[0]) if mod.impacts(a).size() else mod.duree(a) * 0.45) / mod.vit; act["td"] = mod.duree(a) / mod.vit; if not grand: act.ti = maxf(act.ti, 0.38)
@@ -239,7 +241,11 @@ func _bouger(dt: float) -> void:
 	if etat == VOLE_ and _jet > 0.0: for e in Jeu.i.ennemis: if e != self and not e.mort and e.proche(centre()) < rayon + 0.5: var d := _jet; _jet = 0.0; e.degats(d, global_position - v0, {"type": "coup", "recul": v0.normalized() * 11.0, "leve": 5.0, "etourdi": 1.2}); degats(d * 0.8, e.global_position, {"type": "chute", "etourdi": 1.0}); velocity *= 0.3; Son.jouer("os_brise", centre()); Fx.i.secouer(0.3, centre()); break
 	var p := global_position; var y := mo.hp(p); var e := mo.eau - hauteur * 0.6; if y > -900.0 and y < e: y = e
 	var fl := is_on_floor() and velocity.y < 0.5 and not loin
-	if y > -900.0 and (p.y <= y + 0.02 or au_sol and velocity.y <= 0.5 and p.y < y + 0.7 and not fl): p.y = y; au_sol = true; if velocity.y < 0.0: velocity.y = 0.0
+	if y > -900.0 and (p.y <= y + 0.02 or au_sol and velocity.y <= 0.5 and p.y < y + 0.7 and not fl):
+		p.y = y; au_sol = true; if velocity.y < 0.0: velocity.y = 0.0
 	else: au_sol = fl
 	if mo.plaf and not mo.dessous: var h := mo.haut(p); if p.y + hauteur > h and h > y + hauteur: p.y = h - hauteur; velocity.y = minf(velocity.y, 0.0)
 	global_position = p; if p.y < -150.0 and mo.dessous and not mort: effacer()
+
+func _allure(a: String, d: float) -> float: # vitesse au sol du geste : les pieds ne glissent pas
+	return maxf(0.3, float(mod.info.get("anims", {}).get(a, {}).get("vitesse", d / ech_)) * ech_)

@@ -35,7 +35,14 @@ class Rig:
         Rc = R["spine_03"]; c0 = P["spine_03"] + Rc @ (s.C0 - H["spine_03"]); ch = lambda v, w=0.: (c0 + Rc @ (np.asarray(v, float) - s.C0)) * (1 - w) + np.asarray(v, float) * w; cd = lambda v, w=0.: n_(n_(Rc @ np.asarray(v, float)) * (1 - w) + n_(np.asarray(v, float)) * w)
         Rh = E(*q["h"]); m = Ro.from_matrix(np.stack([Rc, Rh])); a = m[0].inv() * m[1]; v = a.as_rotvec(); an = np.linalg.norm(v); v = v * min(1, 1.15 / max(an, 1e-6)); R["neck_01"] = Rc @ Ro.from_rotvec(v * .42).as_matrix(); fk("neck_01"); R["head"] = Rc @ Ro.from_rotvec(v).as_matrix(); fk("head"); R["jaw"] = R["head"] @ E(0, q["m"] * 24, 0); fk("jaw"); R["lids"] = R["head"] @ E(0, q["pa"] * 34, 0); fk("lids")
         # Bras
-        gd = ch(q["md"], q["mm"]); dd = cd(q["dm"], q["mm"]); sg = {}
+        gd = ch(q["md"], q["mm"]); dd = cd(q["dm"], q["mm"]); sg = {}; gd[1] += q.get("leve", 0.)
+        def ras(d, g, m=.105, l=.32):
+            """La tête du marteau s'arrête au sol : le manche se redresse."""
+            y = max(-1., min(1., (m - g[1]) / l))
+            if d[1] >= y: return d
+            h = np.array([d[0], 0, d[2]]); h = n_(h if np.linalg.norm(h) > .05 else np.array([0, 0, 1.])); return h * math.sqrt(1 - y * y) + np.array([0, y, 0])
+        if q["libre"] < .5 and not q["pb"] > .5 and abs(q["tour"] % 360) < 1: gd[1] = max(gd[1], .14); dd = ras(dd, gd); au_sol_ = True
+        else: au_sol_ = False
         for k in "rl":
             g = 1 if k == "l" else -1; F, K, N, _ = s.pa[k]; sgn = 1. if np.cross(F, K) @ N > 0 else -1.; off = H["arme_" + k] - H["hand_" + k]; tient = 1. - q["libre"] if k == "r" else q["deux"]
             pole = cd(q["cd" if k == "r" else "cg"], q["mm" if k == "r" else "gm"]); A0 = np.stack([F, K, N], 1); vis = ch(q["mg"], q["gm"]) if k == "l" else gd; vm = gd - dd * .145 if k == "l" else gd; d = dd
@@ -45,7 +52,7 @@ class Rig:
             for it in range(5):
                 # orientation de la main d'après l'avant-bras
                 if tient > .001:
-                    an = math.acos(np.clip(fo @ d, -1, 1)); lim = np.clip(an, math.radians(62), math.radians(122)); dk = d if abs(lim - an) < 1e-4 else n_(fo * math.cos(lim) + n_(d - fo * (fo @ d) + 1e-6 * np.array([.2, .3, 1.])) * math.sin(lim)); f = n_(fo - dk * (fo @ dk)); Rt = np.stack([f, dk, sgn * np.cross(f, dk)], 1) @ A0.T
+                    an = math.acos(np.clip(fo @ d, -1, 1)); lim = np.clip(an, math.radians(62), math.radians(122)); dk = d if abs(lim - an) < 1e-4 else n_(fo * math.cos(lim) + n_(d - fo * (fo @ d) + 1e-6 * np.array([.2, .3, 1.])) * math.sin(lim)); dk = ras(dk, gd) if au_sol_ else dk; f = n_(fo - dk * (fo @ dk)); Rt = np.stack([f, dk, sgn * np.cross(f, dk)], 1) @ A0.T
                 w = 1 - tient
                 if w > .001:
                     fv = np.asarray(q["dfd" if k == "r" else "dfg"], float); kf = min(1, np.linalg.norm(fv)); f = n_(fo * (1 - kf) + (cd(fv, q["gm"] if k == "l" else q["mm"]) * kf if kf > 1e-3 else 0)); nn = cd(q["nd" if k == "r" else "ng"], q["gm"] if k == "l" else q["mm"]); nn = n_(nn - f * (nn @ f)); Rl = np.stack([f, sgn * np.cross(nn, f), nn], 1) @ A0.T
@@ -84,7 +91,7 @@ class Rig:
                     for sub in range(SUB if not (amorce and tour == 0) else 160):
                         w = (sub + 1) / SUB if not (amorce and tour == 0) else 1.; mix = lambda p: an(pr, p) * (1 - w) + an(b_, p) * w if not (amorce and tour == 0) else an(0, p); X[0] = mix(pts[0]); X0[0] = X[0].copy(); O = PP[b_][BI["spine_03"]]; Rc = RR[b_][BI["spine_03"]]
                         for i in range(1, len(X)):
-                            rp = mix(pts[i]); v = (X[i] - X0[i]) * (1 - amort * dt * 60 / 4); X0[i] = X[i].copy(); X[i] = X[i] + np.clip(v, -.05, .05) + (np.array([0, -9.81 * g, 0]) + vent + (rp - X[i]) * k * raideur) * dt * dt
+                            rp = mix(pts[i]); v = (X[i] - X0[i]) * (1 - amort); X0[i] = X[i].copy(); X[i] = X[i] + np.clip(v, -.05, .05) + (np.array([0, -9.81 * g, 0]) + vent + (rp - X[i]) * k * raideur) * dt * dt
                         for _ in range(3):
                             for i in range(1, len(X)):
                                 d = X[i] - X[i - 1]; X[i] = X[i - 1] + d / max(1e-6, np.linalg.norm(d)) * L[i - 1]; l = Rc.T @ (X[i] - O) + H["spine_03"]
@@ -97,13 +104,13 @@ class Rig:
             for a in range(n):
                 p = PP[a][ip] + RR[a][ip] @ (H[os_[0]] - H[par])
                 for i, o in enumerate(os_): RR[a][BI[o]] = Rs[a, i]; PP[a][BI[o]] = p; p = p + Rs[a, i] @ (pts[i + 1] - pts[i])
-        chaine(["barbe_01", "barbe_02", "barbe_03"], np.array([0, 1.50, .19]), "jaw", .9, 60., .10, lambda l: np.interp(l[1], [1.4, 1.60, 1.72, 1.8], [.215, .205, .165, .12]), 1); chaine(["natte_01", "natte_02", "natte_03"], np.array([0, 1.56, -.20]), "head", 1., 16., .06, lambda l: np.interp(l[1], [1.2, 1.5, 1.74, 1.86], [.20, .215, .20, .13]), -1)
+        chaine(["barbe_01", "barbe_02", "barbe_03"], np.array([0, 1.50, .19]), "jaw", .9, 210., .13, lambda l: np.interp(l[1], [1.4, 1.60, 1.72, 1.8], [.215, .205, .165, .12]), 1); chaine(["natte_01", "natte_02", "natte_03"], np.array([0, 1.56, -.20]), "head", 1., 75., .11, lambda l: np.interp(l[1], [1.2, 1.5, 1.74, 1.86], [.20, .215, .20, .13]), -1)
         # Jupe : chaque pan suit la cuisse qui le pousse, avec retard et ballant
         an = np.zeros((n, 4))
         for a in range(n):
             Rp = RR[a][0]; g = Rp.T @ np.array([0, -1., 0]); av, ar = [], []
             for k in "lr": u = Rp.T @ (PP[a][BI["calf_" + k]] - PP[a][BI["thigh_" + k]]); av.append(math.atan2(u[2], max(.05, -u[1]))); u2 = u[0] * (1 if k == "l" else -1); (ar if 1 else 0).append(math.atan2(u2, max(.05, -u[1])))
-            gx, gz = math.atan2(g[0], -g[1] + 1e-6) if g[1] < 0 else 0, math.atan2(g[2], -g[1] + 1e-6) if g[1] < 0 else 0; an[a] = max(max(av) * .92 - .03, gz * .5), min(min(av) * .92 + .03, gz * .5), max(ar[0] - .06, gx * .4), min(-(ar[1] - .06), gx * .4)
+            dr = max(0., Rp[1, 1]); gx, gz = math.atan2(g[0], -g[1] + 1e-6) if g[1] < 0 else 0, math.atan2(g[2], -g[1] + 1e-6) if g[1] < 0 else 0; an[a] = max(max(av) * .92 - .03, gz * .5 * dr), min(min(av) * .92 + .03, gz * .5 * dr), max(ar[0] - .06, gx * .4), min(-(ar[1] - .06), gx * .4)
         x = an[0].copy(); v = np.zeros(4); o = an.copy(); vz = math.atan2(vent[2], 9.81) * .35
         for t in range(tours):
             for a in range(n):

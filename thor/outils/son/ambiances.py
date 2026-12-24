@@ -1,6 +1,7 @@
 """Ambiances stéréo en boucle parfaite (tout est posé sur un cercle : les queues de réverbération reviennent au début). python ambiances.py [préfixes]"""
 import sys
 from effets_2 import *
+from verifier import CIBLES
 class Tour:
     def __init__(s, d): s.d = d; s.n = N(d); s.x = np.zeros((2, s.n))
     def pose(s, x, t, g=1., pan=0.):
@@ -17,7 +18,7 @@ class Tour:
         k = max(1, int(np.ceil((s.n + N(1.5)) / len(x)))); y = np.tile(boucle(x, min(1., len(x) / SR / 4)), k + 1)[:s.n + N(2)]; y = u(boucle(y, 2.)[:s.n])
         for c in (0, 1): s.x[c] += np.roll(y, int(c * dec_ * s.n * .37)) * g * (1 if mod is None else lfo(s.d, mod, (seed, c), .1))
     def salle(s, nom, wet, sec=1.): s.x = salle_boucle(s.x, nom, wet, sec)
-    def sort(s, nom, q=2, gain=3, **k): ecrit(nom, s.x, loop=True, q=q, gain=gain, **{"grave": 0, "aigu": -18, **k})
+    def sort(s, nom, q=2, gain=3, **k): ecrit(nom, s.x, loop=True, q=q, gain=gain, **{"grave": 0, "aigu": -18, "cible": CIBLES[nom][1], **k})
 def bande(lo, hi, p=2): return lambda f: 1 / np.sqrt(1 + (lo / f) ** (2 * p)) / np.sqrt(1 + (f / hi) ** (2 * p))
 def rose(lo, hi): b = bande(lo, hi); return lambda f: b(f) / np.sqrt(f)
 def goutte(q, f=(900, 4200)): d = .07; t = T(d); f0 = np.exp(q.uniform(*np.log(f))); return np.sin(PI2 * np.cumsum(f0 * (1 + 1.6 * t / d * q.random())) / SR) * np.exp(-t / q.uniform(.004, .018)) * np.minimum(1, t / .0008) + F(q.standard_normal(len(t)), 1500, 9000) * np.exp(-t / .0025) * .7

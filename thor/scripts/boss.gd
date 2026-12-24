@@ -81,7 +81,8 @@ func _penser(dt: float) -> void:
 		ETOURDI: _vers(Vector3.ZERO, 30, dt); etd -= dt; if etd <= 0.0: etat = TRAQUE; att_t = 0.3
 		ATTAQUE:
 			if act.get("tourne", 0.0) > 0.0 and t < act.ti: _face(v, act.tourne, dt)
-			if act.has("fonce") and t > act.ti: _vers(act.fonce, 200, dt); if not act.f and proche(th().centre()) < 1.2: act.f = true; th().degats(D.deg * 1.1, global_position, {"lourd": true, "recul": 16.0})
+			if act.has("fonce") and t > act.ti:
+				_vers(act.fonce, 200, dt); if not act.f and proche(th().centre()) < 1.2: act.f = true; th().degats(D.deg * 1.1, global_position, {"lourd": true, "recul": 16.0})
 			else: _vers(Vector3.ZERO, 40, dt)
 			if not act.fait and t >= act.ti: act.fait = true; call("m_" + act.m)
 			if t > act.td: etat = TRAQUE; act = {}; att_t = randf_range(0.7, 1.5) * (1.15 - phase * 0.15) * [1.5, 1.0, 0.8, 0.6][int(Etat.s.diff)]; t = 0.0

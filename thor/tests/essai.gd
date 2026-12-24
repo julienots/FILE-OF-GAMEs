@@ -25,6 +25,8 @@ func _ready() -> void:
 			"dt": j.dernier_tonnerre()
 			"film": j.film.call(q[1])
 			"roue": m.hud._rc = Vector2(800, 360); m.hud.montre["r"] = q[1]; m.hud._ro = 9; m.hud._ouvrir_roue(q[1]); m.hud._rs = 1
+			"x": var ex := Expression.new(); if ex.parse(a[k].substr(2)) == OK: ex.execute([], j)
+			"stop": j.set_process(false); j.set_physics_process(false); t.set_physics_process(false)
 			"mes": await mesure(q[1])
 		k += 1
 	fin()

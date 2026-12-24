@@ -110,13 +110,13 @@ def nidhogg_souffle():
 # --- CELUI QUI REGARDE
 def nappe_regard(P, s):
     """Matière commune à tout ce qui le concerne : peau de grosse caisse frottée, étirée, et verre."""
-    x = etire(E("peau:Bass Drum 2/bassdrum_rub10", 0, 5, r=.6), 6, s=s); y = etire(E("perc:susCymb1-bow-1", 1, 6, r=.35), 5, s=s + 1); n = N(P); f = lambda a: u(np.tile(a, int(n / len(a)) + 2)[N(.5):N(.5) + n]); return f(x) + .35 * f(y)
+    x = etire(E("peau:Bass Drum 2/bassdrum_rub10", 0, 5, r=.6), 6, s=s); y = etire(E("perc:susCymb1-bow-1", 1, 6, r=.35), 5, s=(s, 1)); n = N(P); f = lambda a: u(np.tile(a, int(n / len(a)) + 2)[N(.5):N(.5) + n]); return f(x) + .35 * f(y)
 def regard_respire():
     P, f = 14., 1.5; d = P + f; o = nappe_regard(d, "rr"); t = T(d); ph = (t % (P / 2)) / (P / 2); a = np.where(ph < .42, np.sin(np.pi * ph / .84) ** 2, np.where(ph < .5, 1 - (ph - .42) * 9, np.maximum(0, .28 - (ph - .5) * .1) * 0 + .8 * np.exp(-(ph - .5) * 5) + .03)); fc = np.where(ph < .5, 180 + 900 * ph, 620 * np.exp(-(ph - .5) * 3) + 100)
     x = u(vent(d, gaussian_filter1d(fc, 900), .9, gaussian_filter1d(a, 600), "rr")) + .55 * o * (.25 + .75 * a) + .5 * u(corps_tel(F(bruit(d, "rs"), 26, 60), .5)) * a; th = chuchote(voixde("v09"), 3, .7); th = np.pad(th, (0, N(d)))[:N(d)]; ec("regard_respire", boucle(salle(x + .07 * th * a, "gouffre", .5, queue=False), f), loop=True, gain=3, grave=0, aigu=-16)
 def regard_present():
     # très discrets et faux : un marteau tinte à l'envers, un pas de trop, une respiration de Thor à côté de la note
-    a = E(ANV[0], b=2, r=.5)[::-1]; a = somme((F(a, 300, 5000), 0, .8), (E("vcsl:Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass1_D#4_Slow_1_Main", 1, 5, r=.47), 1., .10)); ec("regard_present", salle(a, "gouffre", .5, sec=.4), 0, gain=0, grave=-6)
+    a = E(ANV[0], b=2, r=.5)[::-1]; a = somme((F(a, 300, 5000), 0, .8), (E("vcsl:Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass1_D#4_Slow_1_Main", 1, 5, r=.47)[:N(4)] * C(4, (0, 0), (2.4, 1), (4, 0)), 0., .16)); ec("regard_present", salle(a, "gouffre", .5, sec=.4), 0, gain=0, grave=-6)
     b = somme((F(E(GRAV[0], r=.52), None, 1800), 0, .6), (F(E(GRAV[0], r=.52), None, 1500), .62, .5), (F(E(GRAV[0], r=.50), None, 1300), 1.31, .42), (sub(.5, 70, 42, .1), 1.31, .3)); ec("regard_present", salle(b, "crypte", .5, sec=.5), 1, gain=0, grave=-4)
     v = voixde("t03"); y = vite(chuchote(v, 1, .8), np.linspace(.9, .62, int(len(v) * 1.35))); c = somme((y, 0, .7), (F(vite(v, .7), 100, 900), .06, .10)); ec("regard_present", salle(c, "crypte", .4, sec=.6), 2, gain=0, grave=-8)
 def regard_cri():

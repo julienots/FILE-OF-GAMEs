@@ -33,7 +33,8 @@ func _notification(q: int) -> void:
 func _input(e: InputEvent) -> void:
 	if page == "" or hud.edition or charge >= 0.0: return
 	if e is InputEventScreenTouch:
-		if e.pressed and _d < 0: _d = e.index; _dp = e.position; _glisse = false; _dz = _zone(e.position); if _dz.has("g"): _dz.g.call(clampf((e.position.x - _dz.r.position.x) / _dz.r.size.x, 0, 1))
+		if e.pressed and _d < 0:
+			_d = e.index; _dp = e.position; _glisse = false; _dz = _zone(e.position); if _dz.has("g"): _dz.g.call(clampf((e.position.x - _dz.r.position.x) / _dz.r.size.x, 0, 1))
 		elif not e.pressed and e.index == _d:
 			_d = -1; var z := _zone(e.position); if not _glisse and z.has("a") and _dz.get("r") == z.r: Son.jouer(z.get("s", "ui_choix")); Etat.vib(14, 0.25); z.a.call()
 			_dz = {}
@@ -76,7 +77,7 @@ func dessiner() -> void:
 	_larg = Rect2(0, 96, s.x, s.y - 96); call("p_" + page, s); if _hmax > 4.0: var h := s.y - 130.0; var k := h / (h + _hmax); var y := 110.0 + (h * (1.0 - k)) * defil / _hmax; c.draw_line(Vector2(s.x - 8, y), Vector2(s.x - 8, y + h * k), Color(0.7, 0.8, 0.95, 0.5), 3.0, true)
 	if _conf.size(): _z.clear(); voile_fond(s, 0.8); var o := s * 0.5; T(tf, o + Vector2(0, -50), _conf.t, 30, Color(0.95, 0.93, 0.88), 1); bouton(Rect2(o.x - 300, o.y, 270, 70), _conf.oui, func(): var a: Callable = _conf.a; _conf = {}; a.call()); bouton(Rect2(o.x + 30, o.y, 270, 70), "Annuler", func(): _conf = {})
 func _chargement(s: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, s), Color(0.008, 0.010, 0.016)); var o := Vector2(s.x * 0.5, s.y * 0.42); for k in 24: var a := k * TAU / 24.0 + _t * 0.05; var on := k / 24.0 < _cv; hud._rune(o + Vector2.from_angle(a - PI * 0.5) * 150.0, 13, k, Color(0.5, 0.78, 1.0, (0.65 + 0.35 * sin(_t * 5.0 + k)) if on else 0.13), 2.2)
+	c.draw_rect(Rect2(Vector2.ZERO, s), Color(0.008, 0.010, 0.016)); var o := Vector2(s.x * 0.5, s.y * 0.42); for k in 24: var a := k * TAU / 24.0 + _t * 0.05; var on := k / 24.0 < _cv; hud._rune(o + Vector2.from_angle(a - PI * 0.5) * 150.0, 13, k, Color(0.5, 0.78, 1.0, (0.65 + 0.35 * sin(_t * 5.0 + k)) if on else 0.13), 2.2, c)
 	T(tf, o + Vector2(0, 14), "THOR", 46, Color(0.9, 0.89, 0.86), 1); T(xf, Vector2(s.x * 0.5, s.y * 0.80), ASTUCES[_astuce % ASTUCES.size()], 22, Color(0.72, 0.76, 0.82), 1)
 func p_titre(s: Vector2) -> void:
 	_hmax = 0.0; var g := PackedColorArray([Color(0, 0, 0, 0.78), Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0.78)]); c.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x * 0.58, 0), Vector2(s.x * 0.58, s.y), Vector2(0, s.y)]), g); var x := hud.marge.x + 70; T(tf, Vector2(x - 5, 158), "THOR", 118, Color(0.96, 0.94, 0.90)); T(tf, Vector2(x, 206), "LE DERNIER TONNERRE", 31, Color(0.55, 0.80, 1.0)); filet(Vector2(x, 226), 440, Color(0.5, 0.78, 1.0))
@@ -129,7 +130,7 @@ func p_comp(s: Vector2) -> void:
 	for k in Etat.COMP: var d: Array = Etat.COMP[k]; if d[6] != "": var a: Vector2 = pos.call(Etat.COMP[d[6]]); var b: Vector2 = pos.call(d); c.draw_line(a + (b - a).normalized() * 36, b - (b - a).normalized() * 36, Color(0.5, 0.7, 0.95, (0.8 if int(Etat.s.comp.get(d[6], 0)) > 0 else 0.2) * _a), 2.5, true)
 	var i := 0; for k in Etat.COMP:
 		var d: Array = Etat.COMP[k]; var p: Vector2 = pos.call(d); var n := int(Etat.s.comp.get(k, 0)); var ouv: bool = d[6] == "" or int(Etat.s.comp.get(d[6], 0)) > 0; var col: Color = [Color(1.0, 0.5, 0.38), Color(0.4, 0.7, 1.0), Color(0.35, 0.95, 0.68)][d[0]]; c.draw_circle(p, 34, Color(0.03, 0.036, 0.05, 0.95 * _a)); if n > 0: c.draw_circle(p, 34, Color(col, 0.28 * _a))
-		c.draw_arc(p, 34, 0, TAU, 48, Color(col, (1.0 if _sel == k else (0.75 if ouv else 0.2)) * _a), 4.0 if _sel == k else 2.0, true); hud._rune(p, 16, 20 + i, Color(col.lerp(Color.WHITE, 0.5), (1.0 if ouv else 0.3) * _a), 2.6); for q in int(d[5]): c.draw_circle(p + Vector2((q - (d[5] - 1) * 0.5) * 15, 46), 4.5, Color(col, _a) if q < n else Color(0.3, 0.33, 0.38, _a)); zone(Rect2(p - Vector2(44, 40), Vector2(88, 94)), func(): _sel = k); i += 1
+		c.draw_arc(p, 34, 0, TAU, 48, Color(col, (1.0 if _sel == k else (0.75 if ouv else 0.2)) * _a), 4.0 if _sel == k else 2.0, true); hud._rune(p, 16, 20 + i, Color(col.lerp(Color.WHITE, 0.5), (1.0 if ouv else 0.3) * _a), 2.6, c); for q in int(d[5]): c.draw_circle(p + Vector2((q - (d[5] - 1) * 0.5) * 15, 46), 4.5, Color(col, _a) if q < n else Color(0.3, 0.33, 0.38, _a)); zone(Rect2(p - Vector2(44, 40), Vector2(88, 94)), func(): _sel = k); i += 1
 	plaque(Rect2(hud.marge.x + 24, s.y - 128, s.x - hud.marge.x - hud.marge.z - 48, 108)); var x := hud.marge.x + 54; if _sel != "": var d: Array = Etat.COMP[_sel]; var n := int(Etat.s.comp.get(_sel, 0)); T(tf, Vector2(x, s.y - 84), "%s   %d/%d" % [d[3], n, d[5]], 26, Color(0.95, 0.93, 0.88)); T(xf, Vector2(x, s.y - 48), d[4], 20, Color(0.76, 0.8, 0.85)); var ok: bool = Etat.s.points > 0 and n < d[5] and (d[6] == "" or int(Etat.s.comp.get(d[6], 0)) > 0); bouton(Rect2(s.x - hud.marge.z - 270, s.y - 108, 220, 68), "Apprendre" if n < d[5] else "Complet", func(): if Etat.apprendre(_sel): Son.jouer("ui_niveau"), ok)
 	else: T(xf, Vector2(x, s.y - 66), "Touche une rune pour la lire.", 21, Color(0.7, 0.74, 0.8))
 func p_tenue(s: Vector2) -> void:
@@ -149,7 +150,7 @@ func _porter(a: String) -> void:
 	Etat.recalc()
 func p_forge(s: Vector2) -> void:
 	_hmax = 0.0; voile_fond(s, 0.85); entete("Forge", s); _reste(s, "Éclats d'uru : %d" % Etat.s.uru); var y := 150.0; for q in [["poids", "Poids", "Coups de marteau +8 % par rang."], ["foudre", "Foudre", "Pouvoirs +6 % par rang."], ["retour", "Mémoire", "Il revient plus vite et frappe plus fort au retour."]]:
-		var n := int(Etat.s.marteau[q[0]]); var r := Rect2(hud.marge.x + 104, y, s.x - 208 - hud.marge.x - hud.marge.z, 120); plaque(r); T(tf, r.position + Vector2(30, 48), q[1], 29, Color(0.95, 0.93, 0.88)); T(xf, r.position + Vector2(30, 84), q[2], 20, Color(0.74, 0.78, 0.84)); for k in 5: hud._rune(Vector2(r.end.x - 560 + k * 42, y + 60), 14, k + 3, Color(1.0, 0.78, 0.42, _a) if k < n else Color(0.33, 0.36, 0.4, _a), 2.6)
+		var n := int(Etat.s.marteau[q[0]]); var r := Rect2(hud.marge.x + 104, y, s.x - 208 - hud.marge.x - hud.marge.z, 120); plaque(r); T(tf, r.position + Vector2(30, 48), q[1], 29, Color(0.95, 0.93, 0.88)); T(xf, r.position + Vector2(30, 84), q[2], 20, Color(0.74, 0.78, 0.84)); for k in 5: hud._rune(Vector2(r.end.x - 560 + k * 42, y + 60), 14, k + 3, Color(1.0, 0.78, 0.42, _a) if k < n else Color(0.33, 0.36, 0.4, _a), 2.6, c)
 		bouton(Rect2(r.end.x - 290, y + 26, 262, 68), "Complet" if n >= 5 else "Forger   %d uru" % (2 + n * 2), func(): if Etat.forger(q[0]): Son.jouer("matiere"); Etat.sauver(), n < 5 and Etat.s.uru >= 2 + n * 2, 21); y += 142.0
 func p_combos(s: Vector2) -> void:
 	_hmax = 0.0; voile_fond(s, 0.85); entete("Combos", s); T(xf, Vector2(hud.marge.x + 104, 122), "Choisis ce que déclenche l'attaque lourde, selon ce qui la précède.", 20, Color(0.72, 0.76, 0.82)); var K: Array = Thor.COMBOS.keys(); for q in [[2, "Légère, lourde"], [1, "Légère, légère, lourde"], [0, "Trois légères, lourde"], [3, "Lourde, lourde"]]:

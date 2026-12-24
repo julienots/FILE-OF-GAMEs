@@ -365,6 +365,72 @@
 "boucle": false,
 "portee": 0
 },
+"transfo_1": {
+"n": 1,
+"db": 0.0,
+"boucle": false,
+"portee": 0
+},
+"transfo_2": {
+"n": 1,
+"db": -0.1,
+"boucle": false,
+"portee": 0
+},
+"transfo_3": {
+"n": 1,
+"db": 0.0,
+"boucle": false,
+"portee": 0
+},
+"transfo_4": {
+"n": 1,
+"db": -0.3,
+"boucle": false,
+"portee": 0
+},
+"transfo_5": {
+"n": 1,
+"db": -0.6,
+"boucle": false,
+"portee": 0
+},
+"transfo_6": {
+"n": 1,
+"db": 0.0,
+"boucle": false,
+"portee": 0
+},
+"aura_2": {
+"n": 1,
+"db": -11.6,
+"boucle": true,
+"portee": 30
+},
+"aura_3": {
+"n": 1,
+"db": -13.7,
+"boucle": true,
+"portee": 30
+},
+"aura_4": {
+"n": 1,
+"db": -13.5,
+"boucle": true,
+"portee": 30
+},
+"aura_5": {
+"n": 1,
+"db": -13.3,
+"boucle": true,
+"portee": 30
+},
+"aura_6": {
+"n": 1,
+"db": -12.8,
+"boucle": true,
+"portee": 30
+},
 "pas_pierre": {
 "n": 5,
 "db": -9.2,
@@ -599,6 +665,30 @@
 "boucle": false,
 "portee": 160
 },
+"regard_respire": {
+"n": 1,
+"db": -14.4,
+"boucle": true,
+"portee": 0
+},
+"regard_present": {
+"n": 3,
+"db": -18.8,
+"boucle": false,
+"portee": 0
+},
+"regard_cri": {
+"n": 3,
+"db": -0.3,
+"boucle": false,
+"portee": 0
+},
+"regard_oeil": {
+"n": 3,
+"db": -5.4,
+"boucle": false,
+"portee": 0
+},
 "amb_pluie": {
 "n": 1,
 "db": -17.0,
@@ -665,6 +755,18 @@
 "boucle": false,
 "portee": 0
 },
+"ui_ouvre": {
+"n": 1,
+"db": -8.2,
+"boucle": false,
+"portee": 0
+},
+"ui_ferme": {
+"n": 1,
+"db": -3.2,
+"boucle": false,
+"portee": 0
+},
 "ui_glisse": {
 "n": 1,
 "db": -3.6,
@@ -704,6 +806,42 @@
 "ui_sauve": {
 "n": 1,
 "db": -13.1,
+"boucle": false,
+"portee": 0
+},
+"mus_titre": {
+"n": 1,
+"db": 0.0,
+"boucle": true,
+"portee": 0
+},
+"mus_asgard": {
+"n": 1,
+"db": -0.0,
+"boucle": true,
+"portee": 0
+},
+"mus_foret": {
+"n": 1,
+"db": -0.0,
+"boucle": true,
+"portee": 0
+},
+"mus_montagnes": {
+"n": 1,
+"db": -0.0,
+"boucle": true,
+"portee": 0
+},
+"mus_combat": {
+"n": 1,
+"db": 0.0,
+"boucle": true,
+"portee": 0
+},
+"mus_mort": {
+"n": 1,
+"db": 0.0,
 "boucle": false,
 "portee": 0
 }

@@ -195,3 +195,20 @@ def tuile(t, P, N, m):
         if i == 1: a, b = 0, 2
         v = ndimage.map_coordinates(t, [P[:, b] / m * h % h, P[:, a] / m * l % l], order=1, mode="grid-wrap"); o = o + v * w[:, i]
     return o
+def etirer(c, spec, defaut=(1., 1.)):
+    """Change les proportions os par os. spec : os (avec ou sans _g/_d) -> (allongement, épaisseur[, direction pour la gauche ou matrice]). Renvoie fonction (V, W) -> V' et os -> (tête, queue)."""
+    A, Q, M = {}, {}, {}; H_, T_ = c["head"], c["tail"]
+    for n in c["noms"]:
+        z = spec.get(n) or spec.get(n[:-2] if n[-2:] in ("_g", "_d") else n) or defaut; u = norm(T_[n] - H_[n]); uu = np.outer(u, u); m = z[1] * (np.eye(3) - uu) + z[0] * uu
+        if len(z) > 2 and z[2] is not None:
+            if np.shape(z[2]) == (3, 3): m = z[2] @ m
+            else: d = np.asarray(z[2], float) * ([-1, 1, 1] if n.endswith("_d") else [1, 1, 1]); m = entre(u, d) @ m
+        p = c["par"][n]; A[n] = A[p] + M[p] @ (H_[n] - H_[p]) if p else H_[n].copy(); M[n] = m; Q[n] = A[n] + m @ (T_[n] - H_[n])
+    def f(V, W): return sum(W[:, i:i + 1] * (A[n] + (V - H_[n]) @ M[n].T) for i, n in enumerate(c["noms"]))
+    return f, A, Q
+def sculpter(c, V0, N, Wh, cote_=1., ventre=.040, muscle=1.):
+    """Relief d'un corps décharné (unités du corps de 1,95 m) : côtes, vertèbres, ventre avalé, membres creusés, tendons. Renvoie D, masque des côtes."""
+    hd = c["head"]; ix = {n: i for i, n in enumerate(c["noms"])}; w = lambda *n: Wh[:, [ix[x] for x in n if x in ix]].sum(1); x, y, z = V0.T; ax = np.abs(x); D = np.zeros(len(V0)); tronc = w("dos1", "dos2", "dos3", "bassin"); BR = [hd["bras_g"], hd["avant_g"], hd["main_g"], hd["d3a_g" if "d3a_g" in hd else "doigtsa_g"]]; JA = [hd["cuisse_g"], hd["tibia_g"], hd["pied_g"]]
+    ang = np.arctan2(ax, z - .02); q = ((y - 1.10) + .085 * np.cos(ang) + .02) / .034; zr = sm(1.12, 1.18, y) * sm(1.47, 1.40, y) * sm(.012, .035, ax) * tronc * sm(3.0, 2.5, ang); rib = np.cos(q * 2 * np.pi); D += cote_ * zr * (.0062 * np.sign(rib) * np.abs(rib) ** .6 - .0035)
+    D -= ventre * np.exp(-((y - 1.13) / .085) ** 2) * sm(.02, .09, z) * tronc * sm(.17, .05, ax); ver = np.exp(-(x / .012) ** 2) * (.5 + .5 * np.cos(y / .036 * 2 * np.pi)) * sm(0, -.04, z) * sm(1.0, 1.05, y) * sm(1.66, 1.6, y) * (tronc + w("cou")); D += .008 * cote_ * ver
+    D += (fbm(V0, 26, 4, 2) - .5) * .010 + (fbm(V0, 90, 3, 5) - .5) * .003; tb, _ = abscisse(c, V0, BR); tj, _ = abscisse(c, V0, JA); D -= muscle * (.006 * (np.exp(-((tb - .5) / .22) ** 2) + np.exp(-((tb - 1.45) / .25) ** 2)) * w("bras_g", "bras_d", "avant_g", "avant_d") + .012 * (np.exp(-((tj - .5) / .28) ** 2) + np.exp(-((tj - 1.35) / .25) ** 2)) * w("cuisse_g", "cuisse_d", "tibia_g", "tibia_d")); D += np.sin(np.arctan2(z, ax) * 9 + y * 30) * .0016 * w("avant_g", "avant_d", "main_g", "main_d", "cou"); return D, zr * np.clip(rib, 0, 1), ver

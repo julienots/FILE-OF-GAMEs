@@ -26,7 +26,7 @@ S = lambda x: math.sin(2 * math.pi * x); U = lambda a, b, x: (lambda t: t * t * 
 # --- Repos ------------------------------------------------------------------------------------------------------------------------------
 K("idle", 4.0, [(0, I), (1.0, dict(p=(.012, -.028, .0), t=(-2, .5, -1), h=(5, 1, 0), md=(-.462, 1.112, .145), mg=(.475, 1.085, .10), ep=(2, 2))), (2.0, dict(p=(.016, -.020, 0), t=(-1, 3.5, -1), h=(9, 2, 0), md=(-.46, 1.098, .14), mg=(.47, 1.068, .10), ep=(0, 0), fg=.45)), (3.0, dict(p=(-.004, -.028, 0), t=(-3, .5, 0), h=(-4, 1, 0), md=(-.462, 1.112, .15), mg=(.475, 1.085, .11), ep=(2, 2), fg=.3)), (4.0, I)], boucle=True)
 K("idle_combat", 2.0, [(0, C), (.5, dict(p=(.012, -.128, .015), t=(7, 11, 2), md=(-.425, 1.19, .31), mg=(.36, 1.385, .37))), (1.0, dict(p=(.016, -.122, .02), t=(5, 8, 1), md=(-.42, 1.215, .30), dm=(.08, .82, .52), mg=(.35, 1.41, .36), ep=(1, 1))), (1.5, dict(p=(.006, -.112, .012), t=(6, 7, 2), md=(-.415, 1.205, .295), mg=(.36, 1.405, .355))), (2.0, C)], boucle=True)
-K("genoux", 3.0, [(0, dict(C, p=(0, -.60, -.05), pr=(-4, 14, 0), t=(0, 24, 0), h=(0, 30, 0), pg=(.19, .30, 0, 8, 0), pd=(-.20, -.42, 0, -8, 62), md=(-.40, .62, .30), dm=(.1, -.45, .9), mm=1., cd=(-.9, .2, -.5), mg=(.20, .70, .36), gm=1., ng=(0, -1, .1), cg=(.9, .2, -.3), fg=.5, dfg=(-.3, -.35, .8))), (1.5, dict(p=(0, -.612, -.05), t=(0, 19, 0), h=(0, 26, 0), ep=(3, 3))), (3.0, dict(p=(0, -.60, -.05), t=(0, 24, 0), h=(0, 30, 0), ep=(0, 0)))], boucle=True)
+K("genoux", 3.0, [(0, dict(C, p=(0, -.60, -.05), pr=(-4, 14, 0), t=(0, 24, 0), h=(0, 30, 0), pg=(.19, .30, 0, 8, 0), pd=(-.20, -.42, 0, -8, 62), md=(-.36, .28, .44), dm=(.05, -.5, .85), mm=1., cd=(-1, .3, -.4), mg=(.20, .70, .36), gm=1., ng=(0, -1, .1), cg=(.9, .2, -.3), fg=.5, dfg=(-.3, -.35, .8))), (1.5, dict(p=(0, -.612, -.05), t=(0, 19, 0), h=(0, 26, 0), ep=(3, 3))), (3.0, dict(p=(0, -.60, -.05), t=(0, 24, 0), h=(0, 30, 0), ep=(0, 0)))], boucle=True)
 # --- Déplacements ---------------------------------------------------------------------------------------------------------------------------
 def loco(nom, T, v, duty, lift, bas, bob, avance_, pench, epd, epg, z0, pas_l, talon, mod=None, kick=60, roulis=4, tw=9, poing=.6):
     """Cycle de marche ou de course : appui à vitesse constante (aucun glissement à v m/s), balancier, bassin et épaules opposés."""
@@ -43,13 +43,13 @@ def loco(nom, T, v, duty, lift, bas, bob, avance_, pench, epd, epg, z0, pas_l, t
     AN[nom] = dict(nom=nom, duree=T, f=f, boucle=True, impacts=[], pas=[0., T / 2], vitesse=v)
 def brd_m(q, a): q.update(md=(-.455, 1.105 + .02 * a, .13 + .10 * a), dm=(.05, -.32, .95), cd=(-.8, -.2, -.9))
 def brg_m(q, a): q.update(mg=(.45, 1.10 + .045 * max(0, -a), .10 - .24 * a), ng=(-1, 0, 0), cg=(.6, -.1, -1), fg=.42)
-loco("marche", 1.10, 1.50, .62, .085, -.045, .018, 0, 5, brd_m, brg_m, .02, .155, 18, kick=46, roulis=4, tw=7)
+loco("marche", 1.00, 1.90, .58, .085, -.045, .018, 0, 5, brd_m, brg_m, .02, .155, 18, kick=46, roulis=4, tw=7)
 def brd_c(q, a): q.update(md=(-.43 + .03 * a, 1.22 + .05 * a, .16 + .17 * a), dm=(.02, .30, .95), cd=(-.7, -.2, -1.))
 def brg_c(q, a): q.update(mg=(.36 + .03 * a - .10 * max(0, -a), 1.33 + .10 * max(0, -a) - .06 * max(0, a), .16 - .32 * a), ng=(-1, -.1, 0), cg=(.6, -.2, -1), fg=.85)
-loco("course", .70, 5.0, .33, .20, -.10, .042, 0, 16, brd_c, brg_c, -.10, .125, 10, kick=82, roulis=5, tw=12)
+loco("course", .66, 6.4, .29, .20, -.10, .042, 0, 16, brd_c, brg_c, -.10, .125, 10, kick=82, roulis=5, tw=12)
 def brd_s(q, a): q.update(md=(-.45 + .02 * a, 1.24 + .04 * a, -.02 + .20 * a), dm=(-.15, -.05, -.98), cd=(-.8, .2, -1.))
 def brg_s(q, a): q.update(mg=(.33 + .03 * a - .12 * max(0, -a), 1.36 + .16 * max(0, -a) - .08 * max(0, a), .18 - .40 * a), ng=(-1, -.1, 0), cg=(.5, -.2, -1), fg=.95)
-loco("sprint", .56, 8.5, .26, .27, -.15, .050, 0, 30, brd_s, brg_s, -.20, .115, 4, kick=96, roulis=5, tw=15)
+loco("sprint", .52, 12.5, .195, .27, -.15, .050, 0, 30, brd_s, brg_s, -.20, .115, 4, kick=96, roulis=5, tw=15)
 # --- Sauts et esquives ------------------------------------------------------------------------------------------------------------------------------------
 K("saut", .60, [(0, C), (.14, dict(p=(0, -.36, -.02), pr=(-16, 28, 0), t=(4, 22, 0), h=(0, -6, 0), md=(-.52, 1.12, -.12), dm=(-.2, .1, .95), mg=(.52, 1.15, -.10), pg=(.18, .12, 0, 8, 0), pd=(-.21, -.12, 0, -20, 0))), (.26, dict(p=(0, .03, .03), pr=(-8, -2, 0), t=(2, -12, 0), h=(0, -22, 0), md=(-.36, 1.95, .25), dm=(-.1, .75, .65), mg=(.42, 1.75, .35), pg=(.17, .10, 0, 8, 52), pd=(-.19, -.12, 0, -16, 56), fg=.8)), (.40, AIR, dict(p=(0, .02, .02), t=(4, -6, 0), h=(0, -12, 0), md=(-.42, 1.70, .20), dm=(-.1, .95, .3), mg=(.46, 1.55, .25), pg=(.15, .20, .30, 5, 28), pd=(-.17, -.14, .12, -8, 60))), (.60, AIR, dict(md=(-.50, 1.50, .12), dm=(-.15, .95, .3), mg=(.55, 1.48, .12), t=(4, 6, 0), ng=(-.2, -1, 0), fg=.4))], impacts=[], pas=[.22])
 chu = dict(AIR, md=(-.55, 1.62, .06), dm=(-.2, .95, .2), mg=(.60, 1.58, .05), ng=(0, -1, .1), fg=.25, ec=.5, t=(3, 10, 0), h=(0, 16, 0), pg=(.18, .12, .16, 6, 32), pd=(-.21, -.10, .05, -10, 48))
@@ -76,7 +76,7 @@ K("lourd_charge", 1.2, [(0, C, ch0), (.15, dict(md=(-.156, 2.086, -.094), p=(-.0
 # --- Coups aériens ----------------------------------------------------------------------------------------------------------------------------------------------------
 K("air1", .50, [(0, AIR), (.11, dict(pr=(-34, 0, 4), t=(-26, -6, 3), md=(-.58, 1.80, -.12), dm=(-.4, .7, -.6), mg=(.36, 1.45, .42), pg=(.16, .24, .30, 5, 25), pd=(-.18, -.22, .16, -10, 55))), (.20, dict(pr=(6, 18, -2), t=(18, 18, -3), md=(-.24, 1.36, .57), dm=(-.1, .05, .99), cd=(-1, -.4, -.1), mg=(.52, 1.30, -.05), pg=(.16, .02, .24, 5, 35), pd=(-.18, -.02, .20, -10, 50))), (.28, dict(pr=(20, 18, -3), t=(32, 18, -4), md=(.10, 1.20, .50), dm=(.8, -.2, .5))), (.50, AIR, dict(md=(-.15, 1.30, .42), dm=(.6, .6, .4), t=(16, 9, 0)))], impacts=[.20])
 K("air2", .50, [(0, AIR, dict(md=(-.15, 1.30, .42), dm=(.6, .6, .4), t=(16, 9, 0))), (.11, dict(pr=(16, 4, -3), t=(38, 2, -3), md=(.16, 1.62, .32), dm=(.7, .65, -.2), cd=(-.6, -.6, .3), mg=(.54, 1.30, .0))), (.20, dict(pr=(-16, 14, 2), t=(0, 12, 3), md=(-.24, 1.45, .58), dm=(.0, .1, .99), cd=(-1, -.4, 0), mg=(.44, 1.32, .22), pg=(.16, .20, .28, 5, 28), pd=(-.18, -.20, .12, -10, 55))), (.27, dict(pr=(-36, 12, 4), t=(-26, 10, 4), md=(-.60, 1.44, .26), dm=(-.9, .1, .2), mg=(.40, 1.42, .38))), (.50, AIR)], impacts=[.20])
-K("air_slam", .70, [(0, AIR), (.20, dict(haut, p=(0, .08, -.02), pb=1., pr=(-8, -16, 0), t=(-4, -24, 0), h=(0, 14, 0), pg=(.17, .05, .34, 6, 60), pd=(-.19, -.02, .38, -10, 70))), (.30, dict(t=(-4, -28, 0), m=.6)), (.40, dict(p=(0, -.05, .04), pr=(0, 26, 0), t=(0, 30, 0), h=(0, 26, 0), md=(-.08, 1.70, .62), dm=(0, .3, .95), pg=(.18, .20, .30, 6, 20), pd=(-.20, .10, .22, -10, 30), m=.8)), (.50, dict(p=(0, -.50, .10), pr=(0, 36, 0), t=(0, 44, 0), h=(0, 30, 0), pb=0., md=(-.06, 1.26, .60), dm=(0, -.15, .98), cd=(-1, 0, .1), cg=(1, 0, .1), pg=(.22, .22, 0, 12, 0), pd=(-.24, -.18, 0, -18, 30), ep=(0, 0), m=.6)), (.58, dict(p=(0, -.54, .10), t=(0, 47, 0))), (.70, dict(p=(0, -.52, .10), t=(0, 45, 0), h=(0, 18, 0), m=.2))], impacts=[.50])
+K("air_slam", .70, [(0, AIR), (.20, dict(haut, p=(0, .08, -.02), pb=1., pr=(-8, -16, 0), t=(-4, -24, 0), h=(0, 14, 0), pg=(.17, .05, .34, 6, 60), pd=(-.19, -.02, .38, -10, 70))), (.30, dict(t=(-4, -28, 0), m=.6)), (.40, dict(pb=0., p=(0, -.05, .04), pr=(0, 26, 0), t=(0, 30, 0), h=(0, 26, 0), md=(-.08, 1.70, .62), dm=(0, .3, .95), pg=(.18, .20, .30, 6, 20), pd=(-.20, .10, .22, -10, 30), m=.8)), (.50, dict(p=(0, -.50, .10), pr=(0, 36, 0), t=(0, 44, 0), h=(0, 30, 0), pb=0., md=(-.06, 1.26, .60), dm=(0, -.15, .98), cd=(-1, 0, .1), cg=(1, 0, .1), pg=(.22, .22, 0, 12, 0), pd=(-.24, -.18, 0, -18, 30), ep=(0, 0), m=.6)), (.58, dict(p=(0, -.54, .10), t=(0, 47, 0))), (.70, dict(p=(0, -.52, .10), t=(0, 45, 0), h=(0, 18, 0), m=.2))], impacts=[.50])
 # --- Marteau lancé -----------------------------------------------------------------------------------------------------------------------------------------------------
 K("lancer", .70, [(0, C), (.16, dict(p=(-.06, -.17, -.12), pr=(-50, -2, 3), t=(-32, -6, 5), h=(-4, 2, 0), md=(-.62, 1.82, -.28), dm=(-.2, .75, -.62), cd=(-1, 0, -.3), mg=(.26, 1.52, .52), pd=(-.25, -.25, 0, -50, 0), pg=(.17, .30, 0, 4, -8), fg=.3)), (.24, dict(p=(.02, -.16, .06), pr=(-18, 8, 0), t=(-6, 10, 0), md=(-.44, 1.92, .22), dm=(-.15, .85, .45), mg=(.44, 1.35, .22), pg=(.17, .29, 0, 4, 0))), (.30, dict(p=(.06, -.19, .16), pr=(10, 16, -3), t=(18, 20, -4), h=(0, 4, 0), md=(-.20, 1.66, .64), dm=(-.05, .15, .98), mg=(.54, 1.25, -.08), pd=(-.24, -.26, 0, -26, 40), fg=.7)), (.33, dict(libre=.3, fd=.5)), (.38, dict(p=(.07, -.21, .17), pr=(20, 18, -3), t=(30, 26, -4), md=(.02, 1.40, .64), libre=1., nd=(.1, -1, .1), dfd=(.15, -.1, 1), fd=.15)), (.48, dict(t=(28, 24, -3), md=(.02, 1.36, .60))), (.70, C, dict(libre=1., fd=.3, dfd=(0, 0, 0), nd=(1, -.2, 0), md=(-.42, 1.12, .28)))], impacts=[.30])
 rap = dict(C, p=(.0, -.12, -.02), pr=(-6, 2, 0), t=(6, -2, -2), h=(-6, 0, 0), libre=1., md=(-.42, 1.72, .60), nd=(.0, -.05, 1), dfd=(-.05, 1, .15), fd=.05, ec=.7, cd=(-1, -.6, -.1), mg=(.44, 1.16, .10), pd=(-.24, -.22, 0, -34, 0))
@@ -125,13 +125,22 @@ cou = dict(C, **dos); cou.update(p=(0, -.985, 0), libre=1., md=(-.50, 1.10, .06)
 K("reveil", 4.00, [(0, cou), (.6, dict(t=(0, 1, 0), m=.1)), (.95, dict(t=(0, 6, 0), h=(6, -66, 0), pa=.9, fd=.6)), (1.15, dict(pa=.1, m=.6, t=(0, -4, 0), h=(0, -84, 0), fd=.2)), (1.45, dict(pa=.5, m=.3, t=(0, 6, 0), h=(-14, -66, 0))), (1.75, dict(p=(0, -.98, 0), pr=(0, -78, 4), t=(6, 22, 4), h=(-10, -34, 0), pa=.1, md=(-.50, 1.10, -.10), nd=(0, -.6, -.8), mg=(.58, 1.16, -.16), pg=(.22, .10, .30, 14, 0), pd=(-.24, .02, .06, -22, 20))), (2.20, dict(p=(-.02, -.88, -.02), pr=(-22, -30, -10), t=(-10, 30, -8), h=(-4, 4, 0), pb=.4, pg=(.21, .32, .05, 12, 0), pd=(-.24, -.04, .04, -34, 20), md=(-.56, 1.0, -.06), nd=(0, -1, 0), dfd=(-.4, -.2, .3), mg=(.40, 1.12, .26), ng=(0, -1, .2), m=.5)), (2.70, gen1, dict(libre=1., p=(0, -.64, -.02), t=(2, 40, 0), h=(0, 48, 0), mm=1., md=(-.34, .115, .30), nd=(0, -1, 0), dfd=(.1, -.05, 1), fd=.12, cd=(-1, .2, -.4), gm=1., mg=(.20, .72, .40), ng=(0, -1, .1), dfg=(-.3, -.4, .8), fg=.45, m=.5, pa=.4)), (3.15, dict(p=(0, -.65, -.02), t=(2, 42, 0), h=(0, 50, 0), m=.2)), (3.45, dict(t=(2, 36, 0), h=(0, 30, 0), pa=.1)), (4.00, dict(t=(2, 30, 0), h=(0, 2, 0), pa=0., m=0., p=(0, -.62, -.02)))], pas=[2.62], sol=True)
 LISTE = "idle idle_combat marche course sprint saut chute atterrit atterrit_lourd esquive_av esquive_ar esquive_g esquive_d leg1 leg2 leg3 leg4 lourd1 lourd2 lourd_charge air1 air2 air_slam lancer rappel attrape parade parade_ok touche touche_fort chute_sol releve mort vol_statique vol_avant vol_rapide decollage saisir tenir projeter execution1 execution2 poing1 poing2 poing3 sort_bras sort_sol sort_ciel sort_canal transfo ultime reveil genoux".split()
 def resous(rig, a, sec=True):
-    Q = echantillonne(a); L = [rig.pose(q) for q in Q]; RR, PP = np.stack([x[0] for x in L]), np.stack([x[1] for x in L])
+    Q = echantillonne(a); L = [rig.pose(q) for q in Q]; 
+    if not a["nom"].startswith(("vol", "air1", "air2")): # la tête du marteau s'arrête au sol
+        i = BI["arme_r"]; bas = lambda R, P: min((P[i] + R[i] @ np.array([x, h, z]))[1] for x in (-.21, .2) for h in (.23, .41) for z in (-.07, .07))
+        for j, q in enumerate(Q):
+            if q["libre"] > .5: continue
+            for _ in range(4):
+                y = bas(L[j][0], L[j][1])
+                if y > -.012: break
+                q = dict(q, leve=q.get("leve", 0.) - y * 1.1); L[j] = rig.pose(q)
+    RR, PP = np.stack([x[0] for x in L]), np.stack([x[1] for x in L])
     if a.get("sol"): # rien ne passe sous le sol
         i = np.arange(0, rig.V.shape[0], 9); V = rig.V[i]; W = rig.W[i]; H = np.stack([rig.H[b] for b in BONES]); y = np.array([np.einsum("vn,nv->v", W, np.einsum("nj,nvj->nv", R[:, 1], V[None] - H[:, None]) + P[:, 1:2]).min() for R, P in zip(RR, PP)]); d = np.maximum(0, .015 - y); d = np.maximum(d, np.convolve(np.pad(d, 2, "edge"), np.ones(5) / 5, "valid")); PP[..., 1] += d[:, None]
     if a["boucle"]: RR[-1], PP[-1] = RR[0], PP[0]
     n = len(RR) - 1 if a["boucle"] else len(RR); v = a.get("vitesse", 0.)
     if sec:
-        r, p = rig.secondaire(RR[:n], PP[:n], FPS, a["boucle"], a.get("vent", (0, 0, -min(30, 1.6 * v ** 1.3)))); RR[:n], PP[:n] = r, p
+        r, p = rig.secondaire(RR[:n], PP[:n], FPS, a["boucle"], a.get("vent", (0, 0, -min(16, 1.3 * v)))); RR[:n], PP[:n] = r, p
         if a["boucle"]: RR[-1], PP[-1] = RR[0], PP[0]
     return dict(nom=a["nom"], RR=RR, PP=PP, fps=FPS)
 def rig_(): b = corps_thor(); r = Rig(b); r.W = b.W[:b.nb]; return r
@@ -141,8 +150,13 @@ if __name__ == "__main__":
         manque = [n for n in LISTE if n not in AN]; print("manquent :", manque, "hors liste :", [n for n in AN if n not in LISTE]); O = {}; J = {}; t0 = time.time()
         for n in LISTE:
             a = AN[n]; g = resous(r, a); root, q = r.locales(g["RR"], g["PP"]); O[n] = dict(root=root, rot=q, fps=FPS); J[n] = dict(duree=round(a["duree"], 3), boucle=a["boucle"], impacts=a["impacts"], pas=[round(x, 3) for x in a["pas"]], **({"vitesse": a["vitesse"]} if "vitesse" in a else {}))
+            i = BI["arme_r"]; y = min((P[i] + R[i] @ np.array([x, h, 0]))[1] for R, P in zip(g["RR"], g["PP"]) for x in (-.21, .2) for h in (.22, .41)); pb = [BI["foot_l"], BI["foot_r"]]
+            if y < -.03 and not n.startswith(("vol", "air1", "air2")): print("  marteau sous le sol", n, round(y, 2))
         pickle.dump(O, open(TMP + "cuisson/anims.pkl", "wb")); json.dump(J, open(TMP + "cuisson/anims.json", "w")); print(len(O), "animations", round(time.time() - t0), "s")
     else:
-        from vue_gestes import Vue; v = Vue(r)
-        for n in sys.argv[1:]:
-            n, *o = n.split(":"); a = AN[n]; g = resous(r, a); v.planche(g, TMP + "voir/an_%s.png" % n, az=[float(x) for x in o[0].split(",")] if o else (40,), n=int(o[1]) if len(o) > 1 else 8)
+        from vue_gestes import Vue; v = Vue(r); L = LISTE if sys.argv[1] == "planches" else sys.argv[1:]; from PIL import Image; O = []
+        for n in L: n, *o = n.split(":"); a = AN[n]; g = resous(r, a); f = TMP + "voir/an_%s.png" % n; v.planche(g, f, az=[float(x) for x in o[0].split(",")] if o else (45,), n=int(o[1]) if len(o) > 1 else 9, h=2.9, l=205, H_=250, instants=sorted(set([0, a["duree"] * .5] + [a["duree"] * i / 8 for i in range(1, 8)] + a["impacts"]))[:9] if a["impacts"] and len(o) < 2 else None); O.append(Image.open(f))
+        for k in range(0, len(O), 7):
+            G = O[k:k + 7]; w = max(i.width for i in G); im = Image.new("RGB", (w, sum(i.height for i in G))); y = 0
+            for i in G: im.paste(i, (0, y)); y += i.height
+            im.save(TMP + "voir/pl%d.png" % (k // 7)); print(TMP + "voir/pl%d.png" % (k // 7))

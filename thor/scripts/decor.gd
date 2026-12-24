@@ -32,7 +32,7 @@ func matiere(n: String) -> ShaderMaterial:
 		if EMI.has(n): s.set_shader_parameter("emi", EMI[n][0]); s.set_shader_parameter("veines", EMI[n][1])
 		mats[cle] = s
 	mats[n] = mats[cle]; return mats[cle]
-func qualite(q: int) -> void: portee = [230.0, 300.0, 420.0, 560.0, 800.0][q]; kl = [0.55, 0.75, 1.0, 1.35, 1.9][q]; ombre = [0.0, 35.0, 50.0, 70.0, 100.0][q]; _cp = Vector3(1e9, 0, 0); _cc = Vector2i(99999, 0)
+func qualite(q: int) -> void: portee = [230.0, 300.0, 420.0, 560.0, 800.0][q]; kl = [0.55, 0.75, 1.0, 1.35, 1.9][q]; ombre = [0.0, 20.0, 28.0, 60.0, 95.0][q]; _cp = Vector3(1e9, 0, 0); _cc = Vector2i(99999, 0)
 func suivre(cam: Camera3D, _dt: float) -> void:
 	var c := cam.global_position; var d := -cam.global_basis.z; if c.distance_squared_to(_cp) < 6.0 and d.dot(_cd) > 0.985: return
 	_cp = c; _cd = d; var cc := Vector2i(floori(c.x / PAS), floori(c.z / PAS))
@@ -47,7 +47,7 @@ func suivre(cam: Camera3D, _dt: float) -> void:
 		if vis[k] == 0: continue
 		var p := po[k]; var v := p - c; var r := ra[k]; var di := v.length() - r; if di > portee * (0.22 + r * 0.11): continue
 		if di > 6.0 and (di > ombre or v.x * f.x + v.z * f.y < 0.0 and di > 22.0): var w := Vector2(v.x, v.z); var wl := w.length(); if w.dot(f) < wl * co - r * 1.4: continue
-		var e := maxf(di, 0.5) / (minf(r, 14.0) * 0.6 + 2.2) / kl; var l := 0 if e < 5.5 else (1 if e < 15.0 else (2 if e < 40.0 else 3)); var cle := ty[k] * 4 + l; if not B.has(cle): B[cle] = PackedFloat32Array()
+		var e := maxf(di, 0.5) / (minf(r, 14.0) * 0.6 + 2.2) / kl; var l := 0 if e < 7.5 else (1 if e < 15.0 else (2 if e < 40.0 else 3)); var cle := ty[k] * 4 + l; if not B.has(cle): B[cle] = PackedFloat32Array()
 		B[cle].append_array(bu[k])
 	for cle in _mm: if not B.has(cle): _mm[cle].visible = false
 	for cle in B:

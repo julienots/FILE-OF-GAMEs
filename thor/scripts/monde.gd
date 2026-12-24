@@ -147,17 +147,17 @@ func _meteo() -> void:
 func _herbe() -> void:
 	herbe = MultiMeshInstance3D.new(); m_herbe = ShaderMaterial.new(); m_herbe.shader = load("res://shaders/herbe.gdshader"); m_herbe.set_shader_parameter("haut", th); m_herbe.set_shader_parameter("carte_n", tn); m_herbe.set_shader_parameter("cell", cell); m_herbe.set_shader_parameter("N", float(N)); herbe.material_override = m_herbe; herbe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; herbe.extra_cull_margin = 16384.0; add_child(herbe)
 	var g := RandomNumberGenerator.new(); g.seed = 5; var v := PackedVector3Array(); var ix := PackedInt32Array() # touffe : brins courbes à trois segments
-	for b in 9:
-		var a := g.randf() * TAU; var o := Vector3(g.randf_range(-0.22, 0.22), 0, g.randf_range(-0.22, 0.22)); var d := Vector3(cos(a), 0, sin(a)); var l := g.randf_range(0.35, 0.85); var w := Vector3(-d.z, 0, d.x) * g.randf_range(0.012, 0.022); var k := v.size(); var co := g.randf_range(0.15, 0.55)
-		for s in 3: var t := s / 3.0; var p := o + d * co * t * t * l + Vector3(0, l * t, 0); v.append(p - w * (1.0 - t * 0.6)); v.append(p + w * (1.0 - t * 0.6))
-		v.append(o + d * co * l + Vector3(0, l * 0.92, 0)); ix.append_array([k, k + 1, k + 3, k, k + 3, k + 2, k + 2, k + 3, k + 5, k + 2, k + 5, k + 4, k + 4, k + 5, k + 6])
+	for b in 6:
+		var a := g.randf() * TAU; var o := Vector3(g.randf_range(-0.22, 0.22), 0, g.randf_range(-0.22, 0.22)); var d := Vector3(cos(a), 0, sin(a)); var l := g.randf_range(0.35, 0.85); var w := Vector3(-d.z, 0, d.x) * g.randf_range(0.015, 0.027); var k := v.size(); var co := g.randf_range(0.15, 0.55)
+		for s in 2: var t := s / 2.0; var p := o + d * co * t * t * l + Vector3(0, l * t, 0); v.append(p - w * (1.0 - t * 0.6)); v.append(p + w * (1.0 - t * 0.6))
+		v.append(o + d * co * l + Vector3(0, l * 0.92, 0)); ix.append_array([k, k + 1, k + 3, k, k + 3, k + 2, k + 2, k + 3, k + 4])
 	var t_ := []; t_.resize(Mesh.ARRAY_MAX); t_[Mesh.ARRAY_VERTEX] = v; t_[Mesh.ARRAY_INDEX] = ix; var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t_); herbe.set_meta("m", me)
 func qualite() -> void:
-	var q := int(Etat.r.qualite); pl.mesh = nuee([350, 600, 900, 1300, 1800][q], 3); lune.shadow_enabled = q > 0; lune.directional_shadow_max_distance = [40, 45, 65, 90, 130][q]; lune.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; RenderingServer.directional_shadow_atlas_set_size([1024, 1536, 2048, 3072, 4096][q], true)
+	var q := int(Etat.r.qualite); pl.mesh = nuee([350, 600, 900, 1300, 1800][q], 3); lune.shadow_enabled = q > 0; lune.directional_shadow_max_distance = [30, 30, 40, 80, 120][q]; lune.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q < 3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; RenderingServer.directional_shadow_atlas_set_size([1024, 1536, 2048, 3072, 4096][q], true)
 	if brume: brume.visible = q > 0
 	env.glow_enabled = q >= 2; env.glow_intensity = 0.55; env.glow_strength = 1.0; env.glow_bloom = 0.02; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE; env.glow_hdr_threshold = 1.05
 	if herbe:
-		var n: int = [0, 2200, 5200, 9000, 15000][q]; var r: float = [20.0, 24.0, 32.0, 40.0, 50.0][q]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = herbe.get_meta("m"); mm.instance_count = n; var g := RandomNumberGenerator.new(); g.seed = 9
+		var n: int = [0, 2400, 5000, 9000, 15000][q]; var r: float = [20.0, 24.0, 32.0, 40.0, 50.0][q]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = herbe.get_meta("m"); mm.instance_count = n; var g := RandomNumberGenerator.new(); g.seed = 9
 		for k in n: mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, g.randf() * TAU).scaled(Vector3.ONE * g.randf_range(0.8, 1.25)), Vector3(g.randf_range(-r, r), 0, g.randf_range(-r, r))))
 		herbe.multimesh = mm; m_herbe.set_shader_parameter("rayon", r); herbe.visible = n > 0
 	if decor: decor.qualite(q)
@@ -185,9 +185,9 @@ func suivre(cam: Camera3D, dt: float) -> void:
 	_foudroyer(c, dt); flash *= exp(-dt * 7.5); if flash.x < 0.004: flash = Vector3.ZERO
 	var l: float = Etat.r.lumi; RenderingServer.global_shader_parameter_set("temps", fmod(temps, 3600.0)); RenderingServer.global_shader_parameter_set("flash_col", flash); RenderingServer.global_shader_parameter_set("flash_dir", _fd); RenderingServer.global_shader_parameter_set("mouille", am.mo); RenderingServer.global_shader_parameter_set("lum", l)
 	var v: float = am.ve * (1.0 + tempete); var a := 0.6 + sin(temps * 0.05) * 0.5; RenderingServer.global_shader_parameter_set("vent", Vector4(cos(a), 0, sin(a), v * (0.8 + 0.25 * sin(temps * 0.31) + 0.15 * sin(temps * 0.83))))
-	var t: float = 1.0 - tempete * 0.35; var f: Vector3 = am.fog * l * t + flash * 0.05; env.fog_light_color = Color(f.x, f.y, f.z).linear_to_srgb(); env.fog_density = am.fd * (1.0 + tempete * 0.6); env.fog_light_energy = 1.0; var am_: Vector3 = (am.hor * 0.75 + am.zen * 0.3 + Vector3(0.02, 0.022, 0.026)); var mx := maxf(am_.x, maxf(am_.y, am_.z)); am_ /= mx; env.ambient_light_color = Color(am_.x, am_.y, am_.z).linear_to_srgb(); env.ambient_light_energy = am.amb * l * (0.32 + mx) * 1.15
+	var t: float = 1.0 - tempete * 0.35; var f: Vector3 = am.fog * 0.72 * l * t + flash * 0.05; env.fog_light_color = Color(f.x, f.y, f.z).linear_to_srgb(); env.fog_density = am.fd * 0.7 * (1.0 + tempete * 0.6); env.fog_light_energy = 1.0; var am_: Vector3 = (am.hor * 0.75 + am.zen * 0.3 + Vector3(0.02, 0.022, 0.026)); var mx := maxf(am_.x, maxf(am_.y, am_.z)); am_ /= mx; env.ambient_light_color = Color(am_.x, am_.y, am_.z).linear_to_srgb(); env.ambient_light_energy = am.amb * l * (0.32 + mx) * 1.15
 	lune.light_color = Color(am.lune.x, am.lune.y, am.lune.z); lune.light_energy = am.lf * l * t
-	ciel.set_shader_parameter("zenith", am.zen); ciel.set_shader_parameter("horizon", am.hor.lerp(am.fog, 0.55)); ciel.set_shader_parameter("nuage", am.nua * t); ciel.set_shader_parameter("couvert", minf(1.0, am.co + tempete * 0.15)); ciel.set_shader_parameter("aurore", am.au)
+	ciel.set_shader_parameter("zenith", am.zen); ciel.set_shader_parameter("horizon", am.hor.lerp(am.fog, 0.6) * 0.8); ciel.set_shader_parameter("nuage", am.nua * t); ciel.set_shader_parameter("couvert", minf(1.0, am.co + tempete * 0.15)); ciel.set_shader_parameter("aurore", am.au)
 	m_pluie.set_shader_parameter("genre", roundf(am.pl)); m_pluie.set_shader_parameter("dens", clampf(am.pd * (1.0 if am.pl > 0.5 else 1.0) + tempete * 0.4, 0.0, 1.0)); m_pluie.set_shader_parameter("couleur", Vector3(0.42, 0.50, 0.62) if am.pl < 0.5 else (Vector3(0.62, 0.68, 0.78) if am.pl < 1.5 else Vector3(0.55, 0.42, 0.30) if nom != "vide" else Vector3(0.6, 0.3, 0.75)))
 	if m_brume: m_brume.set_shader_parameter("dens", am.br * 0.75); m_brume.set_shader_parameter("couleur", am.fog * 1.35)
 	if mm_eau: mm_eau.set_shader_parameter("ciel_h", am.hor * 0.9 * l); mm_eau.set_shader_parameter("ciel_z", am.nua * 0.7 * l); mm_eau.set_shader_parameter("houle", 0.8 + tempete)
