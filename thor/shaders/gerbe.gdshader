@@ -15,5 +15,6 @@ void fragment() {
 	else if (genre < 1.5) { float n = texture(bruit, uv * 0.42 + rn * 7.0 + vi * 0.05).r; float n2 = texture(bruit, uv * 1.1 + rn * 3.0).r; m = smoothstep(0.0, 0.55, (1.0 - r) * (0.55 + n) - vi * 0.30 - n2 * 0.16); c.rgb *= 0.65 + n * 0.7; } 
 	else if (genre < 2.5) { float a = rn * 6.28; vec2 p = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * q; m = step(abs(p.x) * (1.0 + rn) + abs(p.y), 0.62 + 0.25 * sin(atan(p.y, p.x) * 3.0 + rn * 20.0)); c.rgb *= 0.55 + 0.45 * uv.y; } 
 	else m = smoothstep(1.0, 0.7, r) * smoothstep(0.55, 0.8, r);
-	float a = m * c.a * al * force; vec3 l = c.rgb * (1.0 + eclaire); ALBEDO = l * a; ALPHA = a * (1.0 - additif);
+	float a = m * c.a * al * force; a = max(0.0, a - 0.012) * 1.012; // sous ce seuil la couleur s'arrondit à zéro et des dizaines de voiles noircissent l'image
+	 vec3 l = c.rgb * (1.0 + eclaire); ALBEDO = l * a; ALPHA = a * (1.0 - additif);
 }

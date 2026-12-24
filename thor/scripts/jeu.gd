@@ -134,7 +134,7 @@ func projectile(p: Vector3, v: Vector3, r: float, d: float, o := {}) -> void:
 	elif o.has("mj"):
 		var m: Node3D = Perso.scene("mjolnir").instantiate(); for x in m.find_children("*", "MeshInstance3D", true, false): x.material_override = o.mj.mod.mats[0]
 		n.add_child(m); q["m"] = m; fx.gerbe("foudre", p, Vector3.UP, 0.9, {"boucle": true, "tenue": 4.0, "suit": n, "col": c, "vit": 3.0})
-	else: fx.gerbe("foudre" if o.get("t", "") == "foudre" else ("vide" if o.get("t", "") == "vide" else "etincelles"), p, -v, r * 1.4, {"boucle": true, "tenue": q.vie, "suit": n, "col": c, "vit": 3.0, "duree": 0.5, "grav": 0.0}); if fmod(_t, 0.2) < 0.1: fx.lumiere(p, c, 3.0, 8.0, 0.4)
+	else: fx.gerbe("foudre" if o.get("t", "") == "foudre" else ("vide" if o.get("t", "") == "vide" else "etincelles"), p, -v, r * 1.4, {"boucle": true, "tenue": q.vie, "suit": n, "col": c, "vit": 3.0, "duree": 0.5, "grav": 0.0, "n": 0}); if fmod(_t, 0.2) < 0.1: fx.lumiere(p, c, 3.0, 8.0, 0.4)
 	_proj.append(q)
 func _projectiles(dt0: float) -> void:
 	var dt := dt0 * tps; if fige_: return
