@@ -41,21 +41,30 @@ func eveil() -> void: # le marteau est revenu : le ciel se déchire, quelque cho
 	j.monde.tempete = 1.6; await dire("v04"); t.corps.jouer("idle_combat", 0.3); var d := Vector3(0.45, 0, -1).normalized(); plan(p - d * 5.5 + Vector3(1.0, 2.6, 0.0), p + d * 60.0 + Vector3.UP * 9.0, 2.2, 52.0); await att(2.6)
 	var q := p + d * 1500.0; q.y = 20.0; j.monde.eclairer(d + Vector3.UP * 0.35, Vector3(0.85, 0.92, 1.0), 3.0); j.regard.silhouette(q, 52.0, 0.5); Son.jouer("tonnerre_proche", null, 3.0); Son.jouer("regard_present", null, 3.0); Etat.vib(500, 1.0); await att(1.9); await dire("v05"); await dire("v06"); fin(); j.suite("braises"); j.hud.titre_chapitre(1); j.hud.conseil("combat", "Attaque légère, attaque lourde. Leur ordre change la fin du combo.")
 # --- rencontres ---
-const ENTREE := {"heimdall": ["h01", "h02"], "mere": ["m01"], "hrungnir": ["g01"], "serpent": ["e02"], "nidhogg": [], "imitateur": ["r06"], "regard": ["r08"]}
+const ENTREE := {"heimdall": ["h01", "h02"], "mere": ["m01"], "hrungnir": ["g01"], "serpent": ["e03"], "nidhogg": [], "imitateur": ["r06"], "regard": ["r08"]}
 func boss_entre(b: Boss) -> void:
 	debut(); var t := T(); var h := b.hauteur; Son.musique(""); t.corps.jouer("idle_combat", 0.2); if t.global_position.y > j.monde.hp(t.global_position) + 1.0: t.global_position.y = j.monde.hp(t.global_position)
-	var d := (t.global_position - b.global_position); d.y = 0.0; d = d.normalized(); if d.length() < 0.1: d = Vector3.BACK
-	b.lac = atan2(d.x, d.z); t.lac = atan2(-d.x, -d.z); var l := h * 1.15 + 5.0; if b.genre == "serpent": l = 34.0
+	var d := (t.global_position - b.global_position); d.y = 0.0; var ec := d.length(); d = d.normalized() if ec > 0.1 else Vector3.BACK
+	var mini := b.rayon + 9.0 # jamais dans le corps d'un grand : on recule jusqu'à le voir en entier
+	if ec < mini and b.genre != "serpent":
+		var q := b.global_position + d * mini; q.y = j.monde.hp(q); t.global_position = q; t.velocity = Vector3.ZERO; t.cape.replacer()
+	if b.genre == "serpent": # sur la grève, au bord de l'eau
+		d = Vector3.BACK; var q := b.global_position + d * 34.0; q.y = j.monde.hp(q); t.global_position = q; t.velocity = Vector3.ZERO; t.cape.replacer()
+	b.lac = atan2(d.x, d.z); t.lac = atan2(-d.x, -d.z); var l := h * 1.15 + 5.0; if b.genre == "serpent": l = 58.0
 	if b.genre == "hrungnir": b.global_position.y -= 26.0; plan(b.arene + d * 52.0 + Vector3.UP * 4.0, b.arene + Vector3.UP * 6.0, 0.0, 56.0); Fx.i.secouer(0.8); Son.jouer("hrungnir_pas", null, 4.0); await att(0.9)
 	b._jouer("apparait", 0.0, 1.0, true); Son.jouer(b.D.cri, null, 2.0, 0.9); b.mod.basis = Basis(Vector3.UP, b.lac).scaled(Vector3.ONE * b.ech_)
 	if b.genre == "hrungnir": var w := create_tween(); w.tween_property(b, "global_position:y", j.monde.hp(b.global_position), 3.2).set_trans(Tween.TRANS_SINE); for k in 6: Fx.i.gerbe("neige", b.global_position + Vector3(randf_range(-9, 9), 26, randf_range(-9, 9)), Vector3.UP, 5.0)
-	if b.genre == "serpent": Fx.i.gerbe("eau", Vector3(b.global_position.x, j.monde.eau, b.global_position.z), Vector3.UP, 7.0); b._prof = 26.0; var w := create_tween(); w.tween_property(b, "_prof", 0.0, 1.8)
-	plan(b.global_position + d * l + d.cross(Vector3.UP) * h * 0.45 + Vector3.UP * h * 0.16, b.global_position + Vector3.UP * h * 0.55, 0.0, 52.0); plan(b.global_position + d * l * 0.86 - d.cross(Vector3.UP) * h * 0.35 + Vector3.UP * h * 0.30, b.global_position + Vector3.UP * h * 0.68, 4.6, 46.0); await att(1.1); j.hud.titre_boss(b.D.nom); Fx.i.secouer(0.6); await att(1.5)
+	if b.genre == "serpent": Fx.i.gerbe("eau", Vector3(b.global_position.x, j.monde.eau, b.global_position.z), Vector3.UP, 7.0); b._prof = 44.0; var w := create_tween(); w.tween_property(b, "_prof", 0.0, 1.8)
+	if b.genre == "serpent": # vu d'en bas, derrière Thor : la tête passe au-dessus des nuages bas
+		var o := t.global_position; var te := b.global_position + Vector3.UP * (Boss.FOND + 17.0); plan(o + d * 5.2 + d.cross(Vector3.UP) * 2.6 + Vector3.UP * 0.7, b.global_position + Vector3.UP * (Boss.FOND + 9.0), 0.0, 62.0); plan(o + d * 3.6 + d.cross(Vector3.UP) * 1.6 + Vector3.UP * 1.0, te, 4.2, 56.0)
+	else:
+		plan(b.global_position + d * l + d.cross(Vector3.UP) * h * 0.45 + Vector3.UP * h * 0.16, b.global_position + Vector3.UP * h * 0.55, 0.0, 52.0); plan(b.global_position + d * l * 0.86 - d.cross(Vector3.UP) * h * 0.35 + Vector3.UP * h * 0.30, b.global_position + Vector3.UP * h * 0.68, 4.6, 46.0)
+	await att(1.1); j.hud.titre_boss(b.D.nom); Fx.i.secouer(0.6); await att(1.5)
 	for id in ENTREE.get(b.genre, []): await dire(id)
 	if b.genre == "imitateur": await dire("t09")
 	await att(0.6); if b.genre == "hrungnir": b.global_position.y = j.monde.hp(b.global_position)
 	fin(); if b.genre == "serpent": b._prof = 0.0
-	b.commencer(); j.hud.boss(b); j._combat = 20.0; if b.D.get("grand", true): j.cam.tan_ = 0.02
+	b.commencer(); j.hud.boss(b); j._combat = 20.0; if b.D.get("grand", true): j.cam.tan_ = 0.24 if b.genre == "serpent" else 0.02
 	if b.genre == "imitateur": j.hud.conseil("parade", "Pare au dernier instant : il ne sait pas faire ça.")
 func boss_tombe(g: String) -> void:
 	await get_tree().create_timer(2.6, true, false, true).timeout; if not is_inside_tree() or j.thor == null or j.thor.etat == Thor.MORT: return

@@ -1,0 +1,14 @@
+{
+ "taille": 4.5,
+ "tris": 18830,
+ "sommets": 20256,
+ "os": {},
+ "anims": {
+  "idle": {
+   "duree": 0.033,
+   "boucle": true,
+   "impacts": [],
+   "pas": []
+  }
+ }
+}

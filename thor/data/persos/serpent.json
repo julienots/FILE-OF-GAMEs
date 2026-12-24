@@ -1,0 +1,97 @@
+{
+ "taille": 16.0,
+ "tris": 16171,
+ "sommets": 12282,
+ "os": {
+  "tete": "tete",
+  "dos": "corps_20",
+  "gueule": "machoire"
+ },
+ "anims": {
+  "idle": {
+   "duree": 8.0,
+   "boucle": true,
+   "impacts": [],
+   "pas": []
+  },
+  "marche": {
+   "duree": 4.8,
+   "boucle": true,
+   "impacts": [],
+   "pas": [],
+   "vitesse": 2.0
+  },
+  "course": {
+   "duree": 2.8,
+   "boucle": true,
+   "impacts": [],
+   "pas": [],
+   "vitesse": 5.0
+  },
+  "attaque1": {
+   "duree": 3.4,
+   "boucle": false,
+   "impacts": [
+    1.33
+   ],
+   "pas": []
+  },
+  "attaque2": {
+   "duree": 3.4,
+   "boucle": false,
+   "impacts": [
+    1.34
+   ],
+   "pas": []
+  },
+  "attaque3": {
+   "duree": 3.3,
+   "boucle": false,
+   "impacts": [
+    1.14
+   ],
+   "pas": []
+  },
+  "attaque4": {
+   "duree": 4.8,
+   "boucle": false,
+   "impacts": [
+    1.08
+   ],
+   "pas": []
+  },
+  "touche": {
+   "duree": 1.2,
+   "boucle": false,
+   "impacts": [],
+   "pas": []
+  },
+  "rage": {
+   "duree": 4.0,
+   "boucle": false,
+   "impacts": [
+    1.25
+   ],
+   "pas": []
+  },
+  "mort": {
+   "duree": 6.5,
+   "boucle": false,
+   "impacts": [
+    3.0
+   ],
+   "pas": []
+  },
+  "apparait": {
+   "duree": 5.6,
+   "boucle": false,
+   "impacts": [
+    2.95
+   ],
+   "pas": []
+  }
+ },
+ "cadre": 1.2,
+ "corps": 60.0,
+ "eau": 5.5
+}

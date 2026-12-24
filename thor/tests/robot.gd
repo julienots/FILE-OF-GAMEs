@@ -20,7 +20,7 @@ func _physics_process(dt: float) -> void:
 	var t := j.thor; n += 1; if j.monde.nom != carte: carte = j.monde.nom; dire("carte " + carte); vexp = t.vie
 	if Etat.s.etape != et or (n % 1200 == 0): dire("étape %s | %s | forme %d/%d niv %d vie %.0f pris %.0f défaites %d ennemis %d etat %d %s film %s marques %d pos %s" % [Etat.s.etape, j.but_texte(), t.forme, Etat.s.formes, Etat.s.niv, t.vie, pris, Etat.s.morts, j.ennemis.size(), t.etat, t.act.keys(), j.film.actif, j.marques.size(), t.global_position.round()]); et = Etat.s.etape
 	if et == "fin" and not j.film.actif: dire("HISTOIRE TERMINÉE"); get_tree().quit(); set_physics_process(false); return
-	if t.vie < vexp: pris += vexp - t.vie
+	if t.vie < vexp: pris += vexp - t.vie; _coup = T
 	if not mortel: t.vie = Etat.vie_max()
 	vexp = t.vie; if t.global_position.y < -500 or is_nan(t.global_position.x): trou += 1; if trou == 1: dire("!! hors du monde " + str(t.global_position))
 	if j.film.actif: if not films and j.film._tenue > 0.7: j.film.passer()
@@ -33,7 +33,9 @@ func _physics_process(dt: float) -> void:
 	var L := j.proches(t.global_position, 34.0); L = L.filter(func(e): return not e.cache() and e.etat != Ennemi.EMBUSCADE)
 	if j.boss and is_instance_valid(j.boss) and not j.boss.mort: L = [j.boss]
 	if L.size() > 0 and (j.boss or L[0].global_position.distance_to(t.global_position) < 26.0): _combat(t, L[0]); return
+	if L.is_empty() and T - _coup < 4.0 and j.ennemis.size() > 0 and randf() < 0.3: t.pv.lancer(randi() % 2); return # frappé par ce qu'il ne voit pas
 	_aller(t)
+var _coup := -99.0
 func _app(k: String) -> void: j.thor.appui(k); get_tree().create_timer(0.07).timeout.connect(func(): if j.thor: j.thor.relache(k))
 func _vers(t: Thor, p: Vector3) -> void: var d := p - t.global_position; j.cam.lac = lerp_angle(j.cam.lac, atan2(d.x, d.z), 0.5); t.stick = Vector2(0, -1)
 func _combat(t: Thor, e: Ennemi) -> void:

@@ -37,7 +37,7 @@ func sol() -> Vector3: return sol_sous_()
 # --- coups reçus ---
 func degats(d: float, src: Vector3, o := {}) -> void:
 	if mort or etat == APPARAIT and chef: return
-	var ty: String = o.get("type", "coup"); if ty == "foudre": vu = maxf(vu, 5.0)
+	var ty: String = o.get("type", "coup"); vu = maxf(vu, 5.0 if ty == "foudre" else 2.4)
 	if Jeu.i.fige_ and ty != "execution": _diff.append([d, src, o]); _choc = 0.6; Fx.i.gerbe("etincelles", o.get("p", centre()), Vector3.UP, 0.4, {"n": 0}); return
 	if pierre_ > 0.0: d *= 1.8; if d > 12.0 or vie - d < vie_max * 0.25: d *= 2.0; pierre_ = 0.0; Fx.i.debris(centre(), rayon * 2.0, centre() - src, false, "pierre")
 	if etat in [ETOURDI, VOLE_] or chaine_ > 0.0: d *= 1.2
@@ -212,7 +212,10 @@ func _agir(dt: float, c: Node3D, v: Vector3, l: float) -> void:
 func _finir_attaque() -> void: etat = TRAQUE if randf() < 0.5 else ENCERCLE; t = 0.0; att_t = D.at * randf_range(0.7, 1.4) * [1.5, 1.0, 0.75, 0.55][int(Etat.s.diff)]; act = {}; Jeu.i.rendre_jeton(self)
 func _toucher(c: Node3D, d: float, lourd: bool) -> void:
 	if c is Ennemi: c.degats(d * (2.2 if allie_ else 0.6), global_position, {"type": "coup", "recul": 4.0, "etourdi": 0.4})
-	elif not allie_: c.degats(d, global_position, {"lourd": lourd, "recul": 9.0 if not grand else 15.0})
+	elif not allie_:
+		if voile_ > 0.6: # le sang le trahit
+			vu = maxf(vu, 2.6); Jeu.i.hud.conseil("voile", "Certains morts ne se voient pas. La foudre les révèle : lance un pouvoir.")
+		c.degats(d, global_position, {"lourd": lourd, "recul": 9.0 if not grand else 15.0})
 func _impact(_k: int) -> void:
 	if etat != ATTAQUE or mort or act.has("bond"): return
 	act.f = true; var o: Vector3 = global_position + av() * D.po * 0.55 + Vector3.UP * 1.0; if grand: var g: Vector3 = sol_sous_() + av() * D.po * 0.65; Fx.i.onde(g, 6.0, Color(0.5, 0.55, 0.6), 0.5, 1.0, 0.5); Fx.i.gerbe("poussiere", g, Vector3.UP, 1.6); Fx.i.gravats(g, 6); Fx.i.secouer(0.5, g); Son.jouer("impact_sol", g); mo.cratere(g, 2.4, 0.5, Color.BLACK, 0.0); mo.decor.frapper(g, 3.0, 4.0, av())

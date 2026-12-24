@@ -183,12 +183,26 @@ func sauver_ici() -> void:
 	if boss or titre: return
 	var p := thor.global_position; Etat.s.pos = [p.x, p.y, p.z]; Etat.s.vie = thor.vie; Etat.s.carte = monde.nom; if Etat.sauver(): hud.sauve()
 func _vaincu() -> void:
+	if boss: _echecs[boss.genre] = int(_echecs.get(boss.genre, 0)) + 1
 	Etat.s.morts += 1; Son.musique("mus_mort"); ralenti(0.25, 1.6); hud.defaite(); await get_tree().create_timer(3.4, true, false, true).timeout; if not is_inside_tree() or thor == null: return
 	reprendre()
+var _echecs := {}
+func pitie() -> float: # vaincu plusieurs fois par le même : ses coups pèsent un peu moins (jamais en difficulté haute)
+	return 1.0 if boss == null or int(Etat.s.diff) > 1 else 1.0 - 0.09 * clampf(float(_echecs.get(boss.genre, 0)) - 1.0, 0.0, 4.0)
+var _seuil := Vector3.INF # d'où il est entré dans l'arène
+func _reprise() -> Vector3: # vaincu par un grand : devant son arène ; sinon l'autel le plus proche
+	if boss and _seuil != Vector3.INF: return _seuil
+	var m := thor.global_position; var r := _p(pts.get("reveil", pts.get("entree"))); var bd := 1e9
+	if pts.has(Etat.s.autel): r = _p(pts[Etat.s.autel]) + Vector3(1.8, 0, 1.8)
+	for id in pts:
+		if pts[id].genre != "autel": continue
+		var q := _p(pts[id]); var d := q.distance_to(m); if d < bd: bd = d; r = q + Vector3(1.8, 0, 1.8)
+	return r
 func reprendre() -> void:
+	var ou := _reprise(); var vers := boss.arene if boss else Vector3.INF
 	for e in ennemis: e.queue_free()
 	ennemis.clear(); _camps.clear(); _jet.clear(); vagues.clear(); for q in _proj: q.n.queue_free()
-	_proj.clear(); boss = null; hud.boss(null); arene(false); tps = 1.0; fige_ = false; Son.silence(0.0); var a: String = Etat.s.autel; var p := _p(pts[a]) if pts.has(a) else _p(pts.get("reveil", pts.get("entree"))); thor.relever(p + Vector3(1.8, 0, 1.8), PI); thor.global_position.y = monde.hp(thor.global_position); cam.placer(); _combat = 0.0; hud.noir(0.0, 0.8); Etat.sauver(); _marquer()
+	_proj.clear(); boss = null; hud.boss(null); arene(false); tps = 1.0; fige_ = false; Son.silence(0.0); _tp = 2.0; thor.relever(ou, atan2(vers.x - ou.x, vers.z - ou.z) if vers != Vector3.INF else PI); thor.global_position.y = monde.hp(thor.global_position); cam.placer(); _combat = 0.0; hud.noir(0.0, 0.8); Etat.sauver(); _marquer()
 
 # --- lieux, quêtes ---
 func _pris(id: String) -> bool: return Etat.fait(monde.nom + id)
@@ -287,7 +301,7 @@ func _objectif(id: String) -> void:
 		"braises": V = [["draugr", "draugr", "draugr"], ["draugr", "draugr", "draugr", "draugr_chef"], ["draugr", "draugr_chef", "draugr", "draugr"]][mini(n - 1, 2)]; Son.jouer("absorbe", p); if n == 1: replique("v07", 0.0)
 		"coeurs": V = ["pendu_", "pendu_", "varg"] if n < 3 else ["pendu_", "pendu_", "pendu_", "varg", "varg"]; Son.jouer("chair", p, 6.0, 0.6); if n == 1: replique("t03", 0.0)
 		"cornes": V = ["jotunn", "varg", "varg"] if n < 3 else ["jotunn", "jotunn"]; Son.jouer("heimdall_cor", p, 6.0, 0.8); if n == 2: film.montagne()
-		"bateaux": V = ["draugr", "spectre", "spectre", "draugr_chef"]; Son.jouer("eclair", p); fx.gerbe("feu", p, Vector3.UP, 5.0, {"boucle": true, "tenue": 60.0, "col": c, "n": 1, "rayon": 3.0}); if n < 4: replique(["e01", "e03", "t06"][n - 1], 0.0)
+		"bateaux": V = ["draugr", "spectre", "spectre", "draugr_chef"]; Son.jouer("eclair", p); fx.gerbe("feu", p, Vector3.UP, 5.0, {"boucle": true, "tenue": 60.0, "col": c, "n": 1, "rayon": 3.0}); if n < 3: replique(["e01", "e02"][n - 1], 0.0)
 		"runes": V = ["rampant", "rampant", "rampant"]; Son.jouer("matiere", p); if n == 2: replique("r02", 0.0)
 		"echos": V = ["ombre", "ombre"] if n < 3 else ["ombre", "ombre", "ombre"]; Son.jouer("regard_present", p, 5.0); if n == 1: replique("r05", 0.0)
 	if et == "runes" and n >= int(ETAPES[et][2]): film.revelation(); return
@@ -314,11 +328,13 @@ func _entrer_boss() -> void:
 func _physics_process(_dt: float) -> void: if pret and not titre and monde.nom != "monde": _seuils()
 func lancer_boss(id: String) -> void:
 	var c: Dictionary = pts[id]; for e in ennemis: e.queue_free()
-	ennemis.clear(); _camps.clear(); _jet.clear(); var p := _p(c); if c.boss == "serpent": p = p + Vector3(0, 0, -46.0)
+	var dq := thor.global_position - _p(c); dq.y = 0.0; dq = dq.normalized() if dq.length() > 1.0 else Vector3.BACK; _seuil = _p(c) + dq * float(c.r) * 0.70
+	if monde.hp(_seuil) < -900.0 or not monde.dans(_seuil) or monde.eau > monde.hp(_seuil): _seuil = thor.global_position
+	ennemis.clear(); _camps.clear(); _jet.clear(); var p := _p(c); if c.boss == "serpent": p = p + Vector3(0, 0, -62.0)
 	elif c.boss == "mere": pass
 	elif c.boss != "hrungnir": p += Vector3(0, 0, -float(c.r) * 0.35)
 	else: p += Vector3(0, 0, -30.0)
-	p.y = maxf(monde.hp(p), monde.eau - 5.5) if c.boss == "serpent" else monde.hp(p); boss = Boss.new(); add_child(boss); boss.naitre_boss(c.boss, p, monde, float(c.r)); boss.arene = _p(c); if c.boss == "serpent": boss.ar = 200.0; boss.global_position.y = monde.eau - 5.5
+	p.y = monde.eau - Boss.FOND if c.boss == "serpent" else monde.hp(p); boss = Boss.new(); add_child(boss); boss.naitre_boss(c.boss, p, monde, float(c.r)); boss.arene = _p(c); if c.boss == "serpent": boss.ar = 200.0; boss.global_position.y = monde.eau - Boss.FOND
 	ennemis.append(boss); boss.tombe.connect(_tombe); boss.set_meta("id", id); arene(true, _p(c), float(c.r)); film.boss_entre(boss)
 func arene(oui: bool, p := Vector3.ZERO, r := 0.0) -> void:
 	for n in _arene: n.queue_free()

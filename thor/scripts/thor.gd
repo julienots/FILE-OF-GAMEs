@@ -256,19 +256,20 @@ func degats(d: float, src: Vector3, o := {}) -> bool:
 		if _te < 0.24 * (1.0 + Etat.bonus("parade")): _parfaite(src, d, o); return false
 		d *= 0.22; foudre = maxf(0.0, foudre - d * 0.5); Son.jouer("parade", centre()); Fx.i.gerbe("etincelles", centre() + av() * 0.8, v.normalized(), 0.9); Fx.i.secouer(0.22); velocity = -v.normalized() * (7.0 if o.get("lourd", false) else 3.0); Etat.vib(40, 0.6); vie -= d; if vie <= 0.0: vie = 1.0
 		return false
-	d *= Etat.diff_degats() * maxf(0.25, 1.0 - Etat.bonus("armure") - armure_b) * (0.6 if etat == SAISIE else 1.0) / (0.85 + forme * 0.15); vie -= d; touche_t = 1.0; Son.jouer("chair", centre()); if d > 9.0 or randf() < 0.4: Son.jouer("douleur", centre())
+	d *= Jeu.i.pitie() * Etat.diff_degats() * maxf(0.25, 1.0 - Etat.bonus("armure") - armure_b) * (0.6 if etat == SAISIE else 1.0) / (0.85 + forme * 0.15); vie -= d; touche_t = 1.0; Son.jouer("chair", centre()); if d > 9.0 or randf() < 0.4: Son.jouer("douleur", centre())
 	Fx.i.gerbe("sang", centre(), -v.normalized() + Vector3.UP * 0.4, 0.7); Fx.i.secouer(clampf(d * 0.022, 0.15, 0.7)); Etat.vib(int(40 + d * 3), clampf(d * 0.04, 0.3, 1.0)); Jeu.i.blesse(d)
 	if vie <= 0.0:
 		if Etat.bonus("refus") > 0.0 and refus: refus = false; vie = Etat.vie_max() * 0.33; inv = 2.0; Fx.i.foudroie(global_position, couleur(), 1.6); Jeu.i.degats_zone(global_position, 9.0, 30.0 * sort(), {"type": "foudre", "recul": 14.0, "leve": 6.0, "etourdi": 1.5}); return true
 		_mourir(); return true
 	if saisi and o.get("lourd", false): saisi.lacher(Vector3.UP * 3.0); saisi = null
 	if etat == SAISIE and saisi: return true
-	if o.get("lourd", false): _encaisse(-v.normalized(), true, float(o.get("recul", 9.0)))
+	if o.get("lourd", false) and _solide <= 0.0: _encaisse(-v.normalized(), true, float(o.get("recul", 9.0)))
 	elif not (etat == ACTION and act.get("att", [0])[0] > 20) and d > 5.0: _encaisse(-v.normalized(), false, 3.0)
 	return true
+var _solide := 0.0
 func _encaisse(d: Vector3, fort: bool, r: float) -> void:
 	corps.fige = false; var vol: bool = etat == VOL; etat = TOUCHE; _te = 0.0; act = {"fort": fort, "vol": vol}; velocity = d * r + Vector3.UP * (5.0 if fort else 0.0)
-	if fort: au_sol = false; inv = 0.9
+	if fort: au_sol = false; inv = 2.0; _solide = 4.5 # à terre on ne le frappe plus, relevé on ne le renverse pas aussitôt
 	corps.jouer("touche_fort" if fort else "touche", 0.05, 1.0, true)
 	if fort: _tourner(-d)
 func _parfaite(src: Vector3, d: float, _o: Dictionary) -> void:
@@ -306,7 +307,7 @@ func _pas(_n: int) -> void:
 	Son.jouer(s, p, -6.0 + minf(v, 14.0) * 0.4); if v > 11.0: Fx.i.gerbe("poussiere", p, -velocity, 0.45, {"n": 0}); Fx.i.secouer(0.05)
 func _physics_process(dt: float) -> void:
 	if mo == null: return
-	dt = minf(dt, 0.05); _te += dt; _ts -= dt; _tb -= dt; inv = maxf(0.0, inv - dt); prec -= dt; combat -= dt; touche_t = maxf(0.0, touche_t - dt * 2.5); if _ts < 0.0 and etat != ACTION: seq = ""
+	dt = minf(dt, 0.05); _te += dt; _ts -= dt; _tb -= dt; inv = maxf(0.0, inv - dt); prec -= dt; _solide -= dt; combat -= dt; touche_t = maxf(0.0, touche_t - dt * 2.5); if _ts < 0.0 and etat != ACTION: seq = ""
 	_ressources(dt); var d := dir_monde(); var g := 25.0 * pesanteur
 	match etat:
 		SOL: _au_sol(d, dt)
