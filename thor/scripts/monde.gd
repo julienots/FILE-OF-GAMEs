@@ -26,7 +26,7 @@ func charger(n: String) -> void:
 	_ciel(); _eau(); _meteo(); decor = Decor.new(); add_child(decor); decor.construire(self); qualite()
 func _mat(p: bool) -> ShaderMaterial:
 	var s := ShaderMaterial.new(); s.shader = load("res://shaders/terrain.gdshader"); s.set_shader_parameter("haut", tc if p else th); s.set_shader_parameter("autre", th if p else tc); s.set_shader_parameter("carte_n", tn); s.set_shader_parameter("carte_s", ts); s.set_shader_parameter("mats", mats); s.set_shader_parameter("rels", rels); s.set_shader_parameter("bruit", bruit)
-	s.set_shader_parameter("cell", cell); s.set_shader_parameter("N", float(N)); s.set_shader_parameter("portee", 40.0 * cell); s.set_shader_parameter("plafond", 1.0 if p else 0.0); s.set_shader_parameter("dessous", 1.0 if dessous else 0.0); s.set_shader_parameter("eau_y", eau)
+	s.set_shader_parameter("cell", cell); s.set_shader_parameter("N", float(N)); s.set_shader_parameter("portee", 40.0 * cell); s.set_shader_parameter("plafond", 1.0 if p else 0.0); s.set_shader_parameter("dessous", 1.0 if dessous else 0.0); s.set_shader_parameter("eau_y", eau); s.set_shader_parameter("grotte", 1.0 if plaf and not dessous else 0.0)
 	var c := PackedInt32Array(); for k in 6: c.append(int(J.plafond_mat) if p else int(J.mat[k])); 
 	s.set_shader_parameter("couches", c); return s
 func _grille(inv: bool) -> ArrayMesh:

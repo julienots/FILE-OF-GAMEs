@@ -1,6 +1,6 @@
 class_name Cam extends Camera3D
 ## Caméra d'épaule. Elle ne tourne jamais seule, sauf verrouillage demandé.
-var th: Thor; var lac := PI; var tan_ := -0.12; var dist := 4.3; var _d := 4.3; var _p := Vector3.ZERO; var cible: Ennemi = null; var film := false; var _f := 62.0; var _t := 0.0; var recul := 0.0; var _rl := 0.0; var pousse := 0.0
+var th: Thor; var lac := PI; var tan_ := -0.12; var dist := 4.3; var _d := 4.3; var _p := Vector3.ZERO; var cible: Ennemi = null; var film := false; var _f := 62.0; var _t := 0.0; var recul := 0.0; var _rl := 0.0; var pousse := 0.0; var _gb := 0.0
 func regler() -> void: near = 0.12; far = 3200.0; fov = 62.0
 func tourner(d: Vector2) -> void:
 	var s: float = Etat.r.sens * 0.0046; lac -= d.x * s; tan_ = clampf(tan_ - d.y * s * (-1.0 if Etat.r.inv_y else 1.0) * 0.8, -1.30, 1.15)
@@ -15,7 +15,8 @@ func suivre(dt: float) -> void:
 	if cible:
 		var c := cible.centre(); var q := c - but; var l := atan2(q.x, q.z); var h := Vector2(q.x, q.z).length(); lac = lerp_angle(lac, l, 1.0 - exp(-dt * 5.0)); tan_ = lerpf(tan_, clampf(atan2(q.y * 0.55 - 0.7, maxf(h, 4.0)), -0.9, 0.8), 1.0 - exp(-dt * 3.5)); but += Vector3(q.x, 0, q.z).limit_length(24.0) * 0.12
 	_p.x = lerpf(_p.x, but.x, 1.0 - exp(-dt * (16.0 + v * 0.6))); _p.z = lerpf(_p.z, but.z, 1.0 - exp(-dt * (16.0 + v * 0.6))); _p.y = lerpf(_p.y, but.y, 1.0 - exp(-dt * (10.0 + v * 0.5))); if _p.distance_to(but) > 9.0: _p = but + (_p - but).limit_length(9.0)
-	var vd := dist + recul + clampf(v - 9.0, 0.0, 60.0) * 0.035 + (cible.hauteur * 0.32 if cible else 0.0) + (1.0 if vol else 0.0); var r := regard(); var ep := dt_() * (0.62 if not vol else 0.25); var o := _p + ep * smoothstep(0.8, 3.0, _d) + Vector3.UP * 0.12; var L := libre(o, -r, vd)
+	var gr: bool = Jeu.i.boss != null and Jeu.i.boss.grand and Jeu.i.boss.proche(but) < 26.0; _gb = lerpf(_gb, 2.4 if gr else 0.0, 1.0 - exp(-dt * 2.0)) # face à un grand, on recule
+	var vd := dist + recul + _gb + clampf(v - 9.0, 0.0, 60.0) * 0.035 + (cible.hauteur * 0.32 if cible else 0.0) + (1.0 if vol else 0.0); var r := regard(); var ep := dt_() * ((0.62 if not vol else 0.25) + _gb * 0.35); var o := _p + ep * smoothstep(0.8, 3.0, _d) + Vector3.UP * (0.12 + _gb * 0.22); var L := libre(o, -r, vd)
 	_d = lerpf(_d, L, 1.0 - exp(-dt * (22.0 if L < _d else 4.0))); global_position = o - r * _d; look_at(o + r * 20.0, Vector3.UP)
 	var f := 62.0 + clampf(v - 10.0, 0.0, 90.0) * 0.24 + pousse; _f = lerpf(_f, minf(f, 88.0), 1.0 - exp(-dt * 4.0)); fov = _f; pousse = lerpf(pousse, 0.0, 1.0 - exp(-dt * 5.0)); th.corps.visible = _d > 0.9; _secouer()
 func libre(o: Vector3, d: Vector3, L: float) -> float:

@@ -17,7 +17,7 @@ func naitre(g: String, p: Vector3, m: Monde) -> Ennemi:
 func _regler() -> void:
 	vie_max = D.vie * Etat.diff_vie() * (1.0 + 0.055 * (Etat.s.niv - 1)) * (1.0 + 0.10 * (Etat.s.formes - 1)); vie = vie_max; rayon = D.ra; hauteur = D.ha; grand = D.get("grand", false); metal = D.get("metal", false); ech_ = D.e; cote = 1.0 if randf() < 0.5 else -1.0; collision_layer = 4; collision_mask = 2; lac = randf() * TAU
 	var s := CapsuleShape3D.new(); s.radius = minf(rayon, hauteur * 0.45); s.height = hauteur; var c := CollisionShape3D.new(); c.shape = s; c.position.y = hauteur * 0.5; add_child(c); mod = Perso.new(); add_child(mod); mod.charger(D.m, mo.bruit); mod.scale = Vector3.ONE * D.e; mod.impact.connect(_impact); mod.fini.connect(_fini); mod.pas.connect(_pas)
-	mod.param("oeil", 0.8); mod.param("runes", 0.6); mod.param("yeux", Vector3(0.45, 0.85, 1.0)); mod.param("teinte", Vector3.ONE * randf_range(0.8, 1.1) * Vector3(randf_range(0.94, 1.05), 1, randf_range(0.94, 1.06))); if D.get("voile", false): voile_ = 1.0
+	mod.param("efface", 1.0); mod.param("oeil", 0.8); mod.param("runes", 0.6); mod.param("yeux", Vector3(0.45, 0.85, 1.0)); mod.param("teinte", Vector3.ONE * randf_range(0.8, 1.1) * Vector3(randf_range(0.94, 1.05), 1, randf_range(0.94, 1.06))); if D.get("voile", false): voile_ = 1.0
 	if D.get("noir", false): mod.param("noirceur", 0.92); mod.param("yeux", Vector3(1.0, 0.15, 0.3)); mod.param("oeil", 1.6)
 	if D.m == "spectre" and not D.get("noir", false): mod.param("esprit", 0.75); mod.param("rune", Vector3(0.35, 0.65, 0.75))
 	_jouer("idle"); mod.ap.advance(randf() * 2.0)

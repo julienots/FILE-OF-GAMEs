@@ -9,10 +9,13 @@ func att(t: float) -> void: # secondes réelles, interrompues si le joueur passe
 func dire(id: String, plus := 0.25) -> void:
 	if _saut: return
 	var d := Son.voix(id); j.hud.sous_titre(id, d); await att(d + plus); if _saut: Son.taire(); j.hud.sous_titre("", 0.0)
+func _nets(x: float) -> void: for e in j.ennemis: if is_instance_valid(e): e.mod.param("efface", x)
 func debut(cine := true) -> void:
+	_nets(0.0)
 	actif = true; _saut = false; insaut = false; _tenue = 0.0; j._file.clear(); j.cam.film = true; j.cam.cible = null; j.hud.bandes(true); if cine: j.thor.etat = Thor.CINE; j.thor.act = {}; j.thor.corps.fige = false; j.thor.velocity = Vector3.ZERO; j.thor.tenu.clear(); j.thor.stick = Vector2.ZERO; j.thor.sprint = false
 	_a = j.cam.global_position; _b = _a - j.cam.global_basis.z * 10.0; _a0 = _a; _b0 = _b; _f0 = j.cam.fov; _fov = _f0; _tp = 1.0; _suit = null
 func fin() -> void:
+	_nets(1.0)
 	actif = false; j.cam.film = false; j.hud.bandes(false); j.ralenti(1.0, 0.0); Engine.time_scale = 1.0; j._ral = 0.0; if j.thor.etat == Thor.CINE: j.thor.act = {}; j.thor.au_sol = absf(j.thor.global_position.y - j.monde.hp(j.thor.global_position)) < 0.6; j.thor._repos(); j.thor.inv = 1.0
 	j.cam.lac = j.thor.lac; j.cam.tan_ = -0.12; j.cam.placer(); j._zone = ""; j._combat = 0.0
 func plan(a: Vector3, b: Vector3, d := 0.0, f := 50.0) -> void: # va de l'image courante à celle-ci
@@ -48,6 +51,10 @@ func boss_entre(b: Boss) -> void:
 	var mini := b.rayon + 9.0 # jamais dans le corps d'un grand : on recule jusqu'à le voir en entier
 	if ec < mini and b.genre != "serpent":
 		var q := b.global_position + d * mini; q.y = j.monde.hp(q); t.global_position = q; t.velocity = Vector3.ZERO; t.cape.replacer()
+	var maxi_ := b.hauteur * 1.5 + 11.0
+	if ec > maxi_ and not b.genre in ["serpent", "hrungnir"]:
+		var q := b.global_position + d * maxi_; q.y = j.monde.hp(q)
+		if q.y > -900.0 and q.y > j.monde.eau: t.global_position = q; t.velocity = Vector3.ZERO; t.cape.replacer()
 	if b.genre == "serpent": # sur la grève, au bord de l'eau
 		d = Vector3.BACK; var q := b.global_position + d * 34.0; q.y = j.monde.hp(q); t.global_position = q; t.velocity = Vector3.ZERO; t.cape.replacer()
 	b.lac = atan2(d.x, d.z); t.lac = atan2(-d.x, -d.z); var l := h * 1.15 + 5.0; if b.genre == "serpent": l = 58.0
