@@ -5,7 +5,8 @@ var c: Combat
 var id := ""
 var nom := ""
 var equipe := 0
-var humain := false
+var humain := false ## le joueur de ce téléphone
+var vrai := false ## quelqu'un tient ce héros, ici ou ailleurs
 var fixe := false
 var sec := false
 var s: Dictionary
@@ -58,6 +59,10 @@ var couronnes := 0
 var bulle := {} ## émote ou réplique au-dessus de la tête : genre, txt, t
 var danse := 0.0
 var t_bulle := 0.0
+var num := 0 ## rang d'arrivée dans la partie, le même sur tous les téléphones
+var plus := {} ## état propre à un héros (piles, enchaînement, œuf)
+var avant := Vector2.ZERO ## position au pas précédent, pour l'image entre deux pas
+var decal := Vector2.ZERO ## écart entre l'image et la simulation (en ligne seulement)
 var habitue := "" ## identifiant de l'habitué qui joue ce héros
 var serie_ko := 0
 var pique := 0.0 ## vient de prendre un coup
@@ -71,10 +76,12 @@ func prepare(combat: Combat, ident: String, eq: int, fiche: Dictionary, p: Vecto
 	equipe = eq
 	pos = p
 	depart = p
+	avant = p
 	niveau = fiche.get("niveau", 1)
 	habillage = fiche.get("habillage", 0)
 	nom = fiche.get("nom", Donnees.nom(id))
 	humain = fiche.get("humain", false)
+	vrai = humain or fiche.get("vrai", false)
 	habitue = fiche.get("habitue", "")
 	sec = Donnees.SECS.has(id)
 	fixe = id == "rejeton"
@@ -99,9 +106,9 @@ func prepare(combat: Combat, ident: String, eq: int, fiche: Dictionary, p: Vecto
 
 func couleur() -> Color:
 	if humain: return Donnees.JOUEUR
-	return Donnees.ALLIE if equipe == 0 else Donnees.ADVERSE
+	return c.teinte(equipe)
 
-func p3(h := 0.0) -> Vector3: return Vector3(pos.x, h + hauteur, pos.y)
+func p3(h := 0.0) -> Vector3: return Vector3(pos.x + decal.x, h + hauteur, pos.y + decal.y)
 func ciblable() -> bool: return vivant and invuln <= 0.0 and not actes.get("intouchable", false)
 func vitesse_max() -> float:
 	var v: float = s.vitesse
@@ -116,6 +123,10 @@ func vitesse_max() -> float:
 
 ## Fait monter une bulle : "emote" (icône) ou "mot" (réplique).
 func dit(genre: String, txt: String, d := 2.4) -> void:
+	if c.lien: c.lien.bulle(self, genre, txt)
+	montre_bulle(genre, txt, d)
+
+func montre_bulle(genre: String, txt: String, d := 2.4) -> void:
 	bulle = {"genre": genre, "txt": txt, "t": 0.0, "d": d}
 	t_bulle = d
 	stats.bulles += 1
@@ -123,6 +134,7 @@ func dit(genre: String, txt: String, d := 2.4) -> void:
 	c.evenement.emit("bulle", {"qui": self, "genre": genre, "txt": txt})
 
 func danser() -> void:
+	if c.lien: c.lien.bulle(self, "danse", "")
 	danse = 2.2
 	anim("emote")
 
@@ -199,14 +211,15 @@ func montre(dt: float) -> void:
 	if not bulle.is_empty():
 		bulle.t += dt
 		if bulle.t > bulle.d: bulle = {}
-	position = Vector3(pos.x, hauteur, pos.y)
+	position = p3()
 	if fixe:
 		if vivant: corps.rotation.y = lerp_angle(corps.rotation.y, regard, 1.0 - exp(-12.0 * dt))
 		return
 	if vivant:
-		var v := Vector3(vit.x, 0, vit.y)
+		var al: Array = c.lien.allure(self) if c.lien else [vit, regard]
+		var v := Vector3(al[0].x, 0, al[0].y)
 		if etourdi > 0.0: v = Vector3.ZERO
-		corps.allure(v, regard)
+		corps.allure(v, al[1])
 		if c.arene.herbe(pos) and vit.length() > 1.0:
 			pas_t -= dt
 			if pas_t <= 0.0:
@@ -215,9 +228,9 @@ func montre(dt: float) -> void:
 	var but := 1.0
 	if actes.get("sous_terre", false): but = 0.0
 	elif vivant and c.arene.herbe(pos):
-		if equipe == 0: but = 0.55
+		if c.ami(equipe): but = 0.55
 		elif cache: but = 0.0
-	if furtif > 0.0 and vivant: but = 0.45 if equipe == 0 else (0.0 if cache else 0.6)
+	if furtif > 0.0 and vivant: but = 0.45 if c.ami(equipe) else (0.0 if cache else 0.6)
 	voile = move_toward(voile, but, dt * 6.0)
 	corps.opacite(voile)
 	corps.visible = voile > 0.02

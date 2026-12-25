@@ -8,11 +8,11 @@ signal evenement(nom: String, info: Dictionary)
 class Tir extends RefCounted:
 	var genre: String; var pos: Vector2; var dir: Vector2; var v: float; var reste: float; var portee: float; var r: float
 	var degats: float; var equipe: int; var de: Acteur; var touches: Array = []; var h := 0.9; var age := 0.0; var bonus := 0.0
-	var depuis: Vector2; var but: Vector2; var duree := 0.0; var perce := false; var tour := 0.0; var est_super := false; var mort := false; var arbre := false
+	var depuis: Vector2; var but: Vector2; var duree := 0.0; var perce := false; var tour := 0.0; var est_super := false; var decal := Vector2.ZERO; var mort := false; var arbre := false
 	var rebonds := 0; var guide := 0.0; var retour := false; var effet := {}
 
 class Zone extends RefCounted:
-	var genre: String; var pos: Vector2; var r: float; var duree: float; var age := 0.0; var degats: float; var tic := 0.0; var pas := 0.5; var equipe: int; var de: Acteur; var vue: Node3D; var est_super := false
+	var genre: String; var pos: Vector2; var r: float; var duree: float; var age := 0.0; var degats: float; var tic := 0.0; var pas := 0.5; var equipe: int; var de: Acteur; var vue: Node3D; var est_super := false; var num := 0; var plus := {}
 
 class Goutte extends RefCounted:
 	var pos: Vector2; var h := 0.4; var vit: Vector2; var vh := 0.0; var age := 0.0; var vers: Acteur; var arbre := -1; var t := 0.0; var de: Vector3; var sol := false; var interdit: Acteur; var interdit_t := 0.0; var valeur := 1; var genre := "seve"; var camp := -1
@@ -25,6 +25,9 @@ var t_fruit := 14.0
 var place := 0 ## rang du joueur dans la Brume
 var faune: Faune
 var regle: Dictionary
+var camp := 0 ## camp du joueur de ce téléphone : c'est lui qu'on montre en bleu, à gauche
+var dos := false ## le terrain se regarde depuis l'autre bord
+var hasard := RandomNumberGenerator.new() ## celui des bots : il ne doit pas toucher au hasard de la partie
 var mode := "floraison"
 var visuel := true
 var arene: Arene
@@ -53,6 +56,11 @@ var astar := AStarGrid2D.new()
 const PAS := 0.5
 var rng := RandomNumberGenerator.new()
 var lent_visuel := 0.0
+var lien: Lien ## partie en ligne
+var recule := 0.0 ## retard de l'image sur le dernier pas (en ligne)
+var _num := 0
+var muet := false ## on rejoue des pas déjà vécus
+var _nz := 0
 var fini_t := 0.0
 # Nuit blanche
 var vague := 0
@@ -70,6 +78,11 @@ func prepare(r: Dictionary) -> void:
 	regle = r
 	mode = r.get("mode", "floraison")
 	visuel = r.get("visuel", true)
+	for e in r.equipes.size():
+		for f: Dictionary in r.equipes[e]:
+			if f.get("humain", false): camp = e
+	camp = r.get("camp", camp)
+	dos = camp == 1 and mode != "brume"
 	difficulte = r.get("difficulte", 0.4)
 	duree = r.get("duree", 180.0)
 	temps = duree
@@ -77,6 +90,7 @@ func prepare(r: Dictionary) -> void:
 	vagues_max = r.get("vagues", 0)
 	if r.has("graine"): rng.seed = r.graine
 	else: rng.randomize()
+	hasard.seed = rng.seed ^ 0x5e7e
 	arene = Arene.creer(r.arene)
 	add_child(arene)
 	regles = Regles.creer(mode)
@@ -130,7 +144,7 @@ func ajoute_cosse(p: Vector3) -> void:
 		d.noeud = Arene.modele("cosse")
 		add_child(d.noeud)
 		d.noeud.position = p
-		d.noeud.rotation.y = rng.randf() * TAU
+		d.noeud.rotation.y = randf() * TAU
 	cosses.append(d)
 
 # ------------------------------------------------------------ objets de carte
@@ -179,12 +193,16 @@ func pose_fruit(g: String, p: Vector2, garde := false) -> void:
 	p = libre(p)
 	var n: Node3D
 	if visuel:
-		n = Objet.creer(g)
-		add_child(n)
-		n.position = Vector3(p.x, 0, p.y)
-		fx.rebond(n, 0.05, 1.0)
+		n = montre_fruit(g, p)
 		son("fruit_apparait", n.position, -8.0)
 	fruits.append({"genre": g, "pos": p, "t": 0.0, "noeud": n, "garde": garde})
+
+func montre_fruit(g: String, p: Vector2) -> Node3D:
+	var n := Objet.creer(g)
+	add_child(n)
+	n.position = Vector3(p.x, 0, p.y)
+	fx.rebond(n, 0.05, 1.0)
+	return n
 
 func mange_fruit(f: Dictionary, a: Acteur) -> void:
 	fruits.erase(f)
@@ -234,6 +252,8 @@ func _fruits(dt: float) -> void:
 func ajoute(id: String, e: int, fiche: Dictionary, p: Vector2) -> Acteur:
 	var a := Acteur.new()
 	add_child(a)
+	a.num = _num
+	_num += 1
 	a.prepare(self, id, e, fiche, p)
 	acteurs.append(a)
 	return a
@@ -335,6 +355,16 @@ func ennemis(e: int) -> Array[Acteur]:
 		if a.equipe != e and a.vivant: l.append(a)
 	return l
 
+func ami(e: int) -> bool: return e == camp
+## Camp tel que ce téléphone le montre : 0 pour le sien.
+func cote(e: int) -> int:
+	if e < 0: return e
+	if mode == "brume": return 0 if e == camp else (e + 1 if e < camp else e)
+	return 0 if e == camp else 1
+## L'inverse de cote, à deux camps.
+func reel(k: int) -> int: return camp if k == 0 else 1 - camp
+func teinte(e: int) -> Color: return Donnees.ALLIE if e == camp else Donnees.ADVERSE
+
 func visible_pour(a: Acteur, e: int) -> bool:
 	return a.equipe == e or not a.cache
 
@@ -343,11 +373,13 @@ func visible_pour(a: Acteur, e: int) -> bool:
 func _process(dt: float) -> void:
 	if arene == null or not visuel: return
 	dt = minf(dt, 0.1)
-	if lent_visuel > 0.0:
-		lent_visuel -= dt
-		dt *= 0.3
-	var n := maxi(1, int(ceil(dt / 0.034)))
-	for i in n: avancer(dt / n)
+	if lien: lien.avance(dt)
+	else:
+		if lent_visuel > 0.0:
+			lent_visuel -= dt
+			dt *= 0.3
+		var n := maxi(1, int(ceil(dt / 0.034)))
+		for i in n: avancer(dt / n)
 	for a in acteurs: a.montre(dt)
 	var pieds := PackedVector3Array()
 	for a in acteurs:
@@ -372,7 +404,8 @@ func avancer(dt: float) -> void:
 	_inverse = not _inverse
 	if _inverse: ordre.reverse()
 	for a: Acteur in ordre:
-		if a.vivant and a.ia and not (a.humain and a.actes.has("jamais")) and a.etourdi <= 0.0: a.ia.pense(dt)
+		if lien and lien.tient(a): lien.joue(a, dt)
+		elif a.vivant and a.ia and a.etourdi <= 0.0: a.ia.pense(dt)
 		if phase != "jeu": return
 		if is_instance_valid(a):
 			a.avancer(dt)
@@ -497,7 +530,11 @@ func _vague() -> void:
 	for i in 5 + n * 2 + n / 3: l.append("sec_rampant")
 	for i in maxi(0, n - 1): l.append("sec_cracheur")
 	for i in maxi(0, (n - 1) / 2): l.append("sec_colosse")
-	l.shuffle()
+	for i in range(l.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var x = l[i]
+		l[i] = l[j]
+		l[j] = x
 	var gros: bool = n % 5 == 0 and (vagues_max == 0 or regle.get("boss", false))
 	if gros:
 		l = l.slice(0, 6 + n / 2)
@@ -525,9 +562,41 @@ func _entre(id: String) -> void:
 		if visuel: fx.secoue(0.5)
 	elif rng.randf() < 0.4: son(id + "_cri", a.p3(), -4.0)
 
+## Un habitué prend la place de quelqu'un qui n'est plus là.
+func nouvelle_ia(a: Acteur) -> IA:
+	var i := 0
+	for b in acteurs:
+		if b == a: break
+		if b.equipe == a.equipe and not b.sec and not b.fixe: i += 1
+	return IA.new(a, i, clampf(regle.get("releve", 0.55), 0.0, 1.0))
+
+## Le pouce du joueur de ce téléphone.
+func pousse(v: Vector2) -> void:
+	if lien: lien.veut = v
+	elif joueur: joueur.veut = v
+
 # ------------------------------------------------------------ attaques
 
+## Le coup part ici pour tout le monde. En ligne, l'hôte arrondit la visée, la note et l'envoie avec le pas.
 func attaque(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
+	if lien == null: return _attaque(a, dir, dist)
+	return lien.coup(a, Lien.TIR, dir, dist if dist > 0.0 else (9.0 if regles and not regles.peut_tirer(a) else float(a.s.portee)))
+
+func lance_super(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
+	if lien == null: return _lance_super(a, dir, dist)
+	return lien.coup(a, Lien.SUPER, dir, dist if dist > 0.0 else float(a.s.super_portee))
+
+## Coupe court à un super qu'on peut finir avant l'heure (le tunnel).
+func sort_du_super(a: Acteur) -> bool:
+	if lien: return lien.coup(a, Lien.SORT, Vector2.RIGHT, 1.0)
+	return _sort(a)
+
+func _sort(a: Acteur) -> bool:
+	if a.actes.is_empty() or a.actes.has("sort"): return false
+	a.actes["sort"] = true
+	return true
+
+func _attaque(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
 	if regles and a.vivant and a.etourdi <= 0.0 and a.actes.is_empty() and phase == "jeu" and regles.geste(a, dir, dist if dist > 0.0 else 9.0): return true
 	if regles and not regles.peut_tirer(a): return false
 	if not a.vivant or a.munitions < 1.0 or a.delai > 0.0 or a.etourdi > 0.0 or not a.actes.is_empty(): return false
@@ -539,8 +608,9 @@ func attaque(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
 	a.delai = 0.3 + (float(s.get("cadence", 0.0)) * (int(s.n) - 1))
 	a.revele = 1.2
 	a.calme = 0.0
-	a.anim("tir")
-	son(a.id + "_tir", a.p3(), -2.0 if a.humain else -7.0)
+	if not (lien and lien.deja_joue(a)):
+		a.anim("tir")
+		son(a.id + "_tir", a.p3(), -2.0 if a.humain else -7.0)
 	if dist < 0.0: dist = s.portee
 	dist = clampf(dist, 1.2, s.portee)
 	match s.genre:
@@ -672,6 +742,7 @@ func _tir(a: Acteur, g: String, dir: Vector2, v: float, portee: float, r: float,
 	t.pos = a.pos + dir * 0.45
 	if arene.mur(t.pos) < 0.05: t.pos = a.pos
 	t.tour = rng.randf() * TAU
+	if a.humain: t.decal = a.decal
 	tirs.append(t)
 	return t
 
@@ -895,6 +966,8 @@ func _casse_zone(p: Vector2, r: float, de: Acteur) -> void:
 
 func zone(g: String, p: Vector2, r: float, dur: float, d: float, de: Acteur) -> Zone:
 	var z := Zone.new()
+	_nz += 1
+	z.num = _nz
 	z.genre = g; z.pos = p; z.r = r; z.duree = dur; z.degats = d; z.equipe = de.equipe; z.de = de
 	zones.append(z)
 	if visuel: fx.zone(z)
@@ -949,7 +1022,7 @@ func blesse(a: Acteur, d: float, de: Acteur, sup := false) -> void:
 		de.stats.degats += int(n)
 		_charge(de, n, sup)
 	if visuel:
-		fx.nombre(a, n, Color.WHITE if a.equipe != 0 else Color("ff8a8a"))
+		fx.nombre(a, n, Color("ff8a8a") if ami(a.equipe) else Color.WHITE)
 		if de and de.humain: son("impact", a.p3(), -5.0)
 		elif a.humain: son("impact", a.p3(), -3.0, 0.8); fx.secoue(clampf(n / a.pv_max * 1.2, 0.05, 0.35)); Sauve.vibre(18)
 	if a.pv <= 0.0: tuer(a, de)
@@ -1028,7 +1101,7 @@ func retour(a: Acteur) -> void:
 
 # ------------------------------------------------------------ supers
 
-func lance_super(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
+func _lance_super(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
 	if not a.vivant or a.charge < 1.0 or a.etourdi > 0.0 or not a.actes.is_empty(): return false
 	if regles: regles.secoue(a)
 	if dir.length() < 0.01: dir = Vector2(sin(a.regard), cos(a.regard))
@@ -1414,16 +1487,16 @@ func _score(e: int, n: int, muet := false) -> void:
 		if score[e] >= int(round(Donnees.SEUILS[i] * objectif / 55.0)): st = i
 	if n > 0 and visuel and not muet:
 		var pr := float(score[e]) / objectif
-		son("goutte_depot", arene.arbres[e], -1.0 if e == 0 else -10.0, Son.gamme(int(pr * 14.0)))
+		son("goutte_depot", arene.arbres[e], -1.0 if ami(e) else -10.0, Son.gamme(int(pr * 14.0)))
 		fx.seve(arene.arbres[e] + Vector3(0, 1.2 + stades[e], 0))
 	if st > stades[e]:
 		stades[e] = st
 		if visuel and not muet and st < 4:
-			son("arbre_stade", arene.arbres[e], 0.0 if e == 0 else -4.0)
-			fx.stade(arene.arbres[e], Donnees.ALLIE if e == 0 else Donnees.ADVERSE)
+			son("arbre_stade", arene.arbres[e], 0.0 if ami(e) else -4.0)
+			fx.stade(arene.arbres[e], teinte(e))
 			var b: String = ["", "Il soigne ton équipe", "Ton équipe court plus vite", "Ton équipe frappe plus fort", ""][st]
-			if e == 1: b = "Ils prennent des forces"
-			annonce.emit(("Ton arbre : " if e == 0 else "Leur arbre : ") + Donnees.STADES[st].to_lower(), b, Donnees.ALLIE if e == 0 else Donnees.ADVERSE)
+			if not ami(e): b = "Ils prennent des forces"
+			annonce.emit(("Ton arbre : " if ami(e) else "Leur arbre : ") + Donnees.STADES[st].to_lower(), b, teinte(e))
 		evenement.emit("stade", {"equipe": e, "stade": st})
 	_montre_arbre(e)
 	if score[e] >= objectif and phase == "jeu": termine(e)
@@ -1458,7 +1531,7 @@ func _arbres(dt: float) -> void:
 				var g := Goutte.new()
 				g.pos = a.pos
 				g.arbre = a.equipe
-				g.de = a.p3(1.6)
+				g.de = Vector3(a.pos.x, 1.6, a.pos.y)
 				gouttes.append(g)
 				if a.humain: Sauve.vibre(8)
 				if a.gouttes == 0: a.anim("depot")
@@ -1470,7 +1543,7 @@ func frappe_arbre(e: int, d: float, de: Acteur, sup := false) -> void:
 	fissure[e] += d
 	if visuel:
 		arene.souffrir(e)
-		if e == 0: evenement.emit("arbre_touche", {})
+		if ami(e): evenement.emit("arbre_touche", {})
 		son("arbre_coup", arene.arbres[e], -6.0)
 	while fissure[e] >= 1200.0:
 		fissure[e] -= 1200.0
@@ -1545,8 +1618,8 @@ func termine(e: int) -> void:
 func resultat() -> Dictionary:
 	var l: Array = []
 	for a in acteurs:
-		if not a.sec and not a.fixe: l.append({"id": a.id, "nom": a.nom, "equipe": a.equipe, "humain": a.humain, "habillage": a.habillage, "stats": a.stats, "habitue": a.habitue, "place": regles.places.get(a, 0) if regles is ModeBrume else 0})
-	return {"gagnant": gagnant, "score": score.duplicate(), "stades": stades.duplicate(), "mode": mode, "joueurs": l, "vague": vague, "points": points, "duree": ecoule, "verse": verse, "place": place, "arene": arene.id}
+		if not a.sec and not a.fixe: l.append({"id": a.id, "nom": a.nom, "equipe": cote(a.equipe), "humain": a.humain, "vrai": a.vrai, "habillage": a.habillage, "stats": a.stats, "habitue": a.habitue, "place": regles.places.get(a, 0) if regles is ModeBrume else 0})
+	return {"gagnant": cote(gagnant), "score": [score[reel(0)], score[reel(1)]] if mode != "brume" else score.duplicate(), "stades": [stades[reel(0)], stades[reel(1)]] if mode != "brume" else stades.duplicate(), "mode": mode, "joueurs": l, "vague": vague, "points": points, "duree": ecoule, "verse": verse, "place": place, "arene": arene.id}
 
 func son(n: String, p = null, vol := 0.0, h := 1.0) -> void:
-	if visuel: Son.jouer(n, p, vol, h)
+	if visuel and not muet: Son.jouer(n, p, vol, h)

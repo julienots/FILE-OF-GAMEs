@@ -17,6 +17,7 @@ var _bruit := 0.0
 var _palier := [0, 0]
 var nb := [0, 0]
 
+func etat() -> Array: return super() + ["u", "v", "camp", "pos", "dir", "elan", "_palier", "nb"]
 func prepare() -> void:
 	pos = _centre()
 	for e in 2:
@@ -105,7 +106,7 @@ func avance(dt: float) -> void:
 		var k := int(maxf(0.0, u if e == 0 else -u) / longueur[1 - e] * 4.0)
 		if k > _palier[e] and k < 4:
 			_palier[e] = k
-			if k == 3: c.annonce.emit("Il a l'eau à la bouche" if e == 0 else "Il arrive sur ton arbre", "Encore un effort" if e == 0 else "Repoussez-le", Donnees.ALLIE if e == 0 else Donnees.ADVERSE)
+			if k == 3: c.annonce.emit("Il a l'eau à la bouche" if c.ami(e) else "Il arrive sur ton arbre", "Encore un effort" if c.ami(e) else "Repoussez-le", c.teinte(e))
 	if u >= longueur[1]: c.termine(0)
 	elif u <= -longueur[0]: c.termine(1)
 	elif prolonge:
@@ -128,7 +129,8 @@ func raison(g: bool) -> String:
 
 func montre(dt: float) -> void:
 	if objet == null: return
-	objet.position = Vector3(pos.x, 0, pos.y)
+	var im := pos - dir * v * c.recule
+	objet.position = Vector3(im.x, 0, im.y)
 	objet.rotation.y = lerp_angle(objet.rotation.y, atan2(dir.x, dir.y) , 1.0 - exp(-5.0 * dt))
 	var a := "marche" if absf(v) > 0.05 else ("peur" if nb[0] > 0 and nb[1] > 0 and c.phase == "jeu" else "attente")
 	if c.phase == "fin": a = "mange"
@@ -152,7 +154,7 @@ func haut(h: HUD) -> void:
 	var l := minf(620.0, h.size.x * 0.42)
 	var r := Rect2(x - l / 2, 88, l, 14)
 	Style.barre(h, r, 0.0, Color.WHITE, Color(0.05, 0.13, 0.13, 0.85), 5)
-	var k := clampf(u / longueur[0], -1.0, 1.0)
+	var k := clampf(u / longueur[0], -1.0, 1.0) * (1.0 if c.camp == 0 else -1.0)
 	var w := absf(k) * l / 2
 	if w > 4.0: Style.barre(h, Rect2(x if k > 0 else x - w, 88, maxf(14.0, w), 14), 1.0, Donnees.ALLIE if k > 0 else Donnees.ADVERSE, Color.TRANSPARENT, 0)
 	Style.image(h, "arbre", Vector2(r.position.x - 26, 94), 44)
@@ -160,10 +162,10 @@ func haut(h: HUD) -> void:
 	var q := Vector2(x + k * l / 2, 93)
 	h.draw_circle(q, 25, Color(Style.ENCRE, 0.9))
 	Style.image(h, "escargot", q, 42)
-	for i in nb[0]: h.draw_circle(q + Vector2(-34 - i * 13, 28), 5, Donnees.ALLIE)
-	for i in nb[1]: h.draw_circle(q + Vector2(34 + i * 13, 28), 5, Donnees.ADVERSE)
+	for i in nb[c.reel(0)]: h.draw_circle(q + Vector2(-34 - i * 13, 28), 5, Donnees.ALLIE)
+	for i in nb[c.reel(1)]: h.draw_circle(q + Vector2(34 + i * 13, 28), 5, Donnees.ADVERSE)
 
-func reperes(h: HUD) -> void: h.fleche(Vector3(pos.x, 1, pos.y), "escargot", Color("8a6bd0") if camp < 0 else (Donnees.ALLIE if camp == 0 else Donnees.ADVERSE), 1.0)
+func reperes(h: HUD) -> void: h.fleche(Vector3(pos.x, 1, pos.y), "escargot", Color("8a6bd0") if camp < 0 else c.teinte(camp), 1.0)
 
 func bot(ia: IA) -> bool:
 	var a := ia.a

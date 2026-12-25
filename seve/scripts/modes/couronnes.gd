@@ -5,6 +5,7 @@ const TETE := 5
 var enfle := [0.0, 0.0]
 var _meneur := -1
 
+func etat() -> Array: return super() + ["enfle", "_meneur"]
 func prepare() -> void:
 	for a in c.acteurs: a.couronnes = 1
 
@@ -40,7 +41,7 @@ func ramasse(a: Acteur, g: Combat.Goutte) -> void:
 	enfle[a.equipe] = 1.0
 	var m := -1 if c.score[0] == c.score[1] else (0 if c.score[0] > c.score[1] else 1)
 	if m >= 0 and m != _meneur and c.ecoule > 12.0:
-		c.annonce.emit("Vous menez" if m == 0 else "Ils passent devant", "", Donnees.ALLIE if m == 0 else Donnees.ADVERSE)
+		c.annonce.emit("Vous menez" if c.ami(m) else "Ils passent devant", "", c.teinte(m))
 	_meneur = m
 	if prolonge: c.termine(a.equipe)
 
@@ -51,11 +52,11 @@ func regarder_fin() -> Vector2:
 	for a in c.acteurs:
 		if a.vivant and a.equipe == maxi(0, c.gagnant): return a.pos
 	return _centre()
-func raison(_g: bool) -> String: return "%d couronnes à %d" % [c.score[0], c.score[1]]
+func raison(_g: bool) -> String: return "%d couronnes à %d" % [c.score[c.reel(0)], c.score[c.reel(1)]]
 
 func haut(h: HUD) -> void:
 	_temps(h, "prolongation" if prolonge else "")
-	for e in 2: _pastille(h, e, "couronne", str(c.score[e]), enfle[e])
+	for e in 2: _pastille(h, e, "couronne", str(c.score[c.reel(e)]), enfle[c.reel(e)])
 
 func bot(ia: IA) -> bool:
 	var a := ia.a

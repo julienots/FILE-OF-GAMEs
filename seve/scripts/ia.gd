@@ -55,27 +55,27 @@ func _init(acteur: Acteur, i: int, adr: float) -> void:
 	c = a.c
 	place = i
 	adresse = clampf(adr, 0.0, 1.0)
-	humeur = c.rng.randf()
+	humeur = c.hasard.randf()
 	if a.habitue != "": car = Habitues.caractere(a.habitue)
-	else: car = Habitues.CARACTERES[Habitues.CARACTERES.keys()[c.rng.randi() % Habitues.CARACTERES.size()]]
-	seuil = clampi(int(car.seuil) + c.rng.randi_range(-1, 1), 2, Donnees.PORTAGE - 1)
+	else: car = Habitues.CARACTERES[Habitues.CARACTERES.keys()[c.hasard.randi() % Habitues.CARACTERES.size()]]
+	seuil = clampi(int(car.seuil) + c.hasard.randi_range(-1, 1), 2, Donnees.PORTAGE - 1)
 	ecart = Vector2.from_angle(TAU * (i / 3.0 + humeur * 0.3)) * lerpf(0.6, 1.0, humeur)
-	t_pense = c.rng.randf() * 0.4
-	fige = c.rng.randf_range(0.0, 0.7) * (1.2 - adresse) # le temps de poser les pouces
+	t_pense = c.hasard.randf() * 0.4
+	fige = c.hasard.randf_range(0.0, 0.7) * (1.2 - adresse) # le temps de poser les pouces
 	_role()
-	if c.rng.randf() < 0.3 + 0.4 * float(car.farce): _dire.append([c.rng.randf_range(0.4, 2.5), "salut"])
+	if c.hasard.randf() < 0.3 + 0.4 * float(car.farce): _dire.append([c.hasard.randf_range(0.4, 2.5), "salut"])
 
 func _role() -> void:
-	t_role = c.rng.randf_range(9.0, 18.0)
-	role = car.role if c.rng.randf() < 0.72 else ["objectif", "garde", "chasse", "sape"][c.rng.randi() % 4]
+	t_role = c.hasard.randf_range(9.0, 18.0)
+	role = car.role if c.hasard.randf() < 0.72 else ["objectif", "garde", "chasse", "sape"][c.hasard.randi() % 4]
 	# il faut toujours quelqu'un sur l'objectif
 	if role != "objectif":
 		for b in c.acteurs:
 			if b != a and b.equipe == a.equipe and b.ia is IA and b.ia.role == "objectif": return
-		if c.rng.randf() < 0.6: role = "objectif"
+		if c.hasard.randf() < 0.6: role = "objectif"
 
 func reaction() -> float: return lerpf(0.42, 0.16, adresse)
-func ose(p: float) -> bool: return c.rng.randf() < p
+func ose(p: float) -> bool: return c.hasard.randf() < p
 
 func pense(dt: float) -> void:
 	t_pense -= dt
@@ -91,15 +91,15 @@ func pense(dt: float) -> void:
 	if t_jure <= 0.0: ennemi_jure = null
 	if t_role <= 0.0: _role()
 	if t_cote <= 0.0:
-		t_cote = c.rng.randf_range(0.28, 1.15)
-		if c.rng.randf() < 0.66: cote = -cote
-		if c.rng.randf() < 0.12 * (1.3 - adresse): pause_pas = c.rng.randf_range(0.1, 0.3)
+		t_cote = c.hasard.randf_range(0.28, 1.15)
+		if c.hasard.randf() < 0.66: cote = -cote
+		if c.hasard.randf() < 0.12 * (1.3 - adresse): pause_pas = c.hasard.randf_range(0.1, 0.3)
 	_regarde(dt)
 	if t_pense <= 0.0:
-		t_pense = lerpf(0.42, 0.2, adresse) * c.rng.randf_range(0.75, 1.35)
+		t_pense = lerpf(0.42, 0.2, adresse) * c.hasard.randf_range(0.75, 1.35)
 		var m := motif
 		_choisit()
-		if motif != m and m != "" and c.rng.randf() < 0.22 * (1.25 - adresse): fige = c.rng.randf_range(0.08, 0.3)
+		if motif != m and m != "" and c.hasard.randf() < 0.22 * (1.25 - adresse): fige = c.hasard.randf_range(0.08, 0.3)
 		_esquive()
 	_marche(dt)
 	if t_tir <= 0.0 and fige <= 0.0: _tire()
@@ -129,20 +129,20 @@ func _regarde(dt: float) -> void:
 		acquis = 0.0
 		if cible:
 			v_est = Vector2.ZERO
-			err = Vector2.from_angle(c.rng.randf() * TAU) * lerpf(1.3, 0.35, adresse)
-			_reste_salve = 1 + c.rng.randi() % 3
+			err = Vector2.from_angle(c.hasard.randf() * TAU) * lerpf(1.3, 0.35, adresse)
+			_reste_salve = 1 + c.hasard.randi() % 3
 	if cible:
 		acquis += dt
 		# l'œil suit la cible avec un temps de retard : un crochet le trompe
 		v_est = v_est.lerp(cible.vit, 1.0 - exp(-lerpf(2.2, 7.5, adresse) * dt))
 		var calme := lerpf(0.62, 0.1, adresse) * (1.0 + nerfs * 0.8)
-		err = err.lerp(Vector2(c.rng.randfn(0.0, calme), c.rng.randfn(0.0, calme)), 1.0 - exp(-3.2 * dt))
+		err = err.lerp(Vector2(c.hasard.randfn(0.0, calme), c.hasard.randfn(0.0, calme)), 1.0 - exp(-3.2 * dt))
 
 func connu(b: Acteur) -> bool: return float(vus.get(b, 0.0)) > reaction()
 
 func buisson(autour: Vector2, r: float) -> Vector2:
 	for i in 14:
-		var p := autour + Vector2.from_angle(c.rng.randf() * TAU) * r * sqrt(c.rng.randf())
+		var p := autour + Vector2.from_angle(c.hasard.randf() * TAU) * r * sqrt(c.hasard.randf())
 		if c.arene.herbe(p) and c.arene.mur(p) > 0.5: return p
 	return Vector2.INF
 
@@ -287,7 +287,7 @@ func _aider() -> bool:
 		var d := b.pos.distance_to(a.pos)
 		if d > 5.0 + 7.0 * float(car.entraide) or d < 3.5 or b.pv > b.pv_max * 0.7: continue
 		if b.dernier and is_instance_valid(b.dernier) and b.dernier.vivant and b.dernier.equipe != a.equipe:
-			if motif != "aider" and b.humain: _dire.append([0.4, "viens"])
+			if motif != "aider" and b.vrai: _dire.append([0.4, "viens"])
 			_va(b.dernier.pos.lerp(b.pos, 0.4), "aider")
 			return true
 	return false
@@ -301,7 +301,7 @@ func _guetter(pres: Vector2) -> bool:
 	if t_embuscade > -4.0 or cible or float(car.patience) < 0.5 or not ose(0.12 * float(car.patience)): return false
 	var b := buisson(pres, 6.0)
 	if b == Vector2.INF: return false
-	t_embuscade = c.rng.randf_range(2.5, 5.0)
+	t_embuscade = c.hasard.randf_range(2.5, 5.0)
 	_va(b, "guetter")
 	return true
 
@@ -333,7 +333,7 @@ func _va(p: Vector2, m: String) -> void:
 	motif = m
 	but = p
 	if t_chemin <= 0.0 or (change and t_chemin < 0.35):
-		t_chemin = c.rng.randf_range(0.55, 0.95)
+		t_chemin = c.hasard.randf_range(0.55, 0.95)
 		route = c.chemin(a.pos, _raccourci(p))
 		iroute = 1 if route.size() > 1 else 0
 
@@ -356,7 +356,7 @@ func _raccourci(p: Vector2) -> Vector2:
 # ------------------------------------------------------------ bouger
 
 func _voit_venir(t: Combat.Tir) -> bool:
-	if not juges.has(t): juges[t] = c.rng.randf() < 0.18 + adresse * 0.62
+	if not juges.has(t): juges[t] = c.hasard.randf() < 0.18 + adresse * 0.62
 	return juges[t] and t.age > reaction() * 0.7
 
 func _esquive() -> void:
@@ -441,7 +441,7 @@ func _vise(b: Acteur) -> Vector2:
 func geste_vers(p: Vector2, dist: float) -> void:
 	var d := (p - a.pos)
 	var e := lerpf(0.2, 0.04, adresse)
-	if c.attaque(a, d.rotated(c.rng.randfn(0.0, e)), dist): t_tir = 0.5
+	if c.attaque(a, d.rotated(c.hasard.randfn(0.0, e)), dist): t_tir = 0.5
 
 func _tire() -> void:
 	if a.delai > 0.0 or a.etourdi > 0.0: return
@@ -451,7 +451,7 @@ func _tire() -> void:
 	var b: Acteur = cible if cible and is_instance_valid(cible) and cible.vivant and vus.has(cible) else null
 	if b and (b.invuln > 0.0 or b.actes.get("intouchable", false)): b = null
 	if a.actes.get("n", "") == "tunnel":
-		if b and b.pos.distance_to(a.pos) < 1.6: a.actes["sort"] = true
+		if b and b.pos.distance_to(a.pos) < 1.6: c.sort_du_super(a)
 		return
 	if a.charge >= 1.0 and acquis > reaction() and _super(b): return
 	if a.munitions < 1.0: return
@@ -475,17 +475,17 @@ func _tire() -> void:
 			var p := _vise(b)
 			c.attaque(a, p - a.pos, p.distance_to(a.pos))
 			_reste_salve -= 1
-			t_tir = c.rng.randf_range(0.1, 0.32) * lerpf(1.7, 0.8, adresse)
+			t_tir = c.hasard.randf_range(0.1, 0.32) * lerpf(1.7, 0.8, adresse)
 			if _reste_salve <= 0 and not fini:
-				_reste_salve = 1 + c.rng.randi() % 3
-				t_tir += c.rng.randf_range(0.25, 0.9) * lerpf(1.1, 0.35, adresse) * (0.4 if nerfs > 0.6 else 1.0)
+				_reste_salve = 1 + c.hasard.randi() % 3
+				t_tir += c.hasard.randf_range(0.25, 0.9) * lerpf(1.1, 0.35, adresse) * (0.4 if nerfs > 0.6 else 1.0)
 			return
 	# vérifier le buisson où quelqu'un vient de disparaître
 	if b == null and a.munitions > 2.2 and adresse > 0.3:
 		for x: Acteur in memoire:
 			var m: Dictionary = memoire[x]
 			if c.ecoule - float(m.t) < 2.2 and a.pos.distance_to(m.pos) < portee and c.arene.herbe(m.pos) and ose(0.35):
-				c.attaque(a, (m.pos as Vector2) + Vector2(c.rng.randfn(0, 0.5), c.rng.randfn(0, 0.5)) - a.pos, a.pos.distance_to(m.pos))
+				c.attaque(a, (m.pos as Vector2) + Vector2(c.hasard.randfn(0, 0.5), c.hasard.randfn(0, 0.5)) - a.pos, a.pos.distance_to(m.pos))
 				m.t = -9.0
 				t_tir = 0.6
 				return
@@ -493,7 +493,7 @@ func _tire() -> void:
 		var ar := c.arbre2(1 - a.equipe)
 		if ar.distance_to(a.pos) < portee + 1.3 and a.munitions >= 1.6 and (cloche or c.arene.mur(a.pos.lerp(ar, 0.45)) > 0.1):
 			c.attaque(a, ar - a.pos, ar.distance_to(a.pos))
-			t_tir = c.rng.randf_range(0.35, 0.6)
+			t_tir = c.hasard.randf_range(0.35, 0.6)
 			return
 	if motif == "cosse":
 		var d := but.distance_to(a.pos)
@@ -530,7 +530,7 @@ func _super(b: Acteur) -> bool:
 		"cocon", "racines": ok = b != null and d < float(s.super_portee) * 0.85 and (s.super == "racines" or c.vue(a.pos, b.pos, 0.3))
 		"foudre", "meteore": ok = b != null and d < float(s.super_portee) and vie > 0.3 and (n >= 2 or b.pv < b.pv_max * 0.75 or d > 4.0)
 	if motif == "fuir" and s.super in ["ruee", "tunnel", "ombre"]: dir = -dir
-	if ok and c.rng.randf() < 0.3 + adresse * 0.7:
+	if ok and c.hasard.randf() < 0.3 + adresse * 0.7:
 		t_tir = 0.4
 		return c.lance_super(a, dir, minf(d, s.super_portee) if d < 1e8 else -1.0)
 	if ok: t_tir = 0.3
@@ -556,23 +556,23 @@ func apprend_ko(qui: Acteur, par: Acteur) -> void:
 		morts_suite = 0
 		nerfs = maxf(0.0, nerfs - 0.4)
 		if qui == ennemi_jure: ennemi_jure = null
-		if ose(0.16 + 0.5 * float(car.farce)): _dire.append([c.rng.randf_range(0.3, 0.9), "ko"])
-		if proches <= 1 and ose(0.55 * float(car.farce)): pitre = c.rng.randf_range(0.5, 1.1)
-	elif par and par.equipe == a.equipe and par.humain and not qui.sec and ose(0.22): _dire.append([c.rng.randf_range(0.5, 1.2), "bravo"])
+		if ose(0.16 + 0.5 * float(car.farce)): _dire.append([c.hasard.randf_range(0.3, 0.9), "ko"])
+		if proches <= 1 and ose(0.55 * float(car.farce)): pitre = c.hasard.randf_range(0.5, 1.1)
+	elif par and par.equipe == a.equipe and par.vrai and not qui.sec and ose(0.22): _dire.append([c.hasard.randf_range(0.5, 1.2), "bravo"])
 
 ## Le joueur vient d'envoyer une bulle : les copains répondent, les autres parfois.
 func entend(de: Acteur, txt: String) -> void:
 	if not a.vivant or de.pos.distance_to(a.pos) > 13.0: return
 	if de.equipe == a.equipe:
 		if txt == "aide":
-			_dire.append([c.rng.randf_range(0.4, 1.0), "viens"])
+			_dire.append([c.hasard.randf_range(0.4, 1.0), "viens"])
 			_va(de.pos, "aider")
 			t_pense = 1.6
-		elif ose(0.65): _dire.append([c.rng.randf_range(0.5, 1.4), {"pouce": "merci", "coeur": "merci", "feu": "bravo", "rire": "ko"}.get(txt, "salut")])
-	elif ose(0.15 + 0.4 * float(car.farce)): _dire.append([c.rng.randf_range(0.6, 1.5), "ko" if txt in ["pleure", "colere"] else "salut"])
+		elif ose(0.65): _dire.append([c.hasard.randf_range(0.5, 1.4), {"pouce": "merci", "coeur": "merci", "feu": "bravo", "rire": "ko"}.get(txt, "salut")])
+	elif ose(0.15 + 0.4 * float(car.farce)): _dire.append([c.hasard.randf_range(0.6, 1.5), "ko" if txt in ["pleure", "colere"] else "salut"])
 
 func reagit(quand: String, chance := 0.5) -> void:
-	if ose(chance): _dire.append([c.rng.randf_range(0.3, 1.3), quand])
+	if ose(chance): _dire.append([c.hasard.randf_range(0.3, 1.3), quand])
 
 func _parle(dt: float) -> void:
 	t_social -= dt
@@ -584,7 +584,7 @@ func _parle(dt: float) -> void:
 		if t_social > 0.0 or a.cache: continue
 		# on ne parle pas tous en même temps
 		if c.acteurs.reduce(func(n, x): return n + (0 if x.bulle.is_empty() else 1), 0) >= 2: continue
-		t_social = c.rng.randf_range(5.0, 11.0)
+		t_social = c.hasard.randf_range(5.0, 11.0)
 		_dit(q)
 	if a.pv < a.pv_max * 0.28 and proches >= 2 and t_social <= 0.0 and ose(0.01):
 		t_social = 12.0
@@ -597,4 +597,4 @@ func _parle(dt: float) -> void:
 func _dit(q: String) -> void:
 	var m := Habitues.mot(a.habitue, q) if a.habitue != "" else ""
 	if m != "" and ose(0.55): a.dit("mot", m)
-	else: a.dit("emote", Habitues.EMOTES.get(q, ["pouce"]).pick_random())
+	else: a.dit("emote", Habitues.EMOTES.get(q, ["pouce"])[c.hasard.randi() % Habitues.EMOTES.get(q, ["pouce"]).size()])

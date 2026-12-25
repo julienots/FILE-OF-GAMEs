@@ -14,6 +14,7 @@ var bord: MeshInstance3D
 var _bruit := 0.0
 var bonus: Array = []
 
+func etat() -> Array: return super() + ["centre", "rayon", "but", "mordu", "places", "restants", "etape", "t_etape"]
 func prepare() -> void:
 	var o := c.libre(_centre() + Vector2(c.rng.randf_range(-5, 5), c.rng.randf_range(-3, 3)))
 	centre = o
@@ -71,23 +72,26 @@ func sur_ko(a: Acteur, de: Acteur) -> void:
 	restants -= 1
 	for i in mini(4, a.puissance + 1): c.pose_fruit("fruit_force", a.pos + Vector2.from_angle(TAU * i / 4.0 + 0.4) * 0.9, true)
 	c.son("elimine")
-	if a.humain:
-		c.place = places[a]
-		# la partie s'arrête ici : les survivants sont classés sur la vie qui leur reste
-		var l := c.acteurs.filter(func(x: Acteur): return x.vivant and not x.fixe and not places.has(x))
-		l.sort_custom(func(x: Acteur, y: Acteur): return x.pv > y.pv)
-		for i in l.size(): places[l[i]] = i + 1
-		c.termine(1)
+	if a == c.joueur: c.place = places[a]
+	# plus aucun vrai joueur debout : la partie s'arrête ici
+	if a.vrai and not c.acteurs.any(func(x: Acteur): return x.vrai and x.vivant): abrege(a)
 	elif restants <= 1:
 		for b in c.acteurs:
 			if b.vivant and not b.fixe:
 				places[b] = 1
-				if b.humain or c.joueur == b: c.place = 1
+				if c.joueur == b: c.place = 1
 				c.son("dernier_debout")
 				c.termine(b.equipe)
 				return
 		c.termine(1)
 	elif c.visuel and restants <= 3: c.annonce.emit("Plus que %d" % restants, "", Style.OR)
+
+## Classe les survivants sur la vie qui leur reste, et finit.
+func abrege(a: Acteur) -> void:
+	var l := c.acteurs.filter(func(x: Acteur): return x.vivant and not x.fixe and not places.has(x))
+	l.sort_custom(func(x: Acteur, y: Acteur): return x.pv > y.pv)
+	for i in l.size(): places[l[i]] = i + 1
+	c.termine(l[0].equipe if l.size() else a.equipe)
 
 func tension() -> float: return clampf((6.0 - restants) / 4.0, 0.0, 1.0)
 func regarder_fin() -> Vector2:

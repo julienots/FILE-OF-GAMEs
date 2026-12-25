@@ -18,6 +18,7 @@ var marqueur: Acteur
 var objet: Node3D
 var enfle := [0.0, 0.0]
 
+func etat() -> Array: return super() + ["pos", "h", "vit", "vh", "porteur", "lanceur", "t_lanceur", "touche", "seule", "fete", "remis", "marqueur", "enfle"]
 func prepare() -> void:
 	pos = _centre()
 	if c.visuel:
@@ -155,15 +156,15 @@ func _marque(e: int) -> void:
 	h = 2.4
 	if c.visuel:
 		c.arene.pousse(e, mini(3, 1 + c.score[e]), 0.5)
-		c.fx.stade(c.arene.arbres[1 - e], Donnees.ALLIE if e == 0 else Donnees.ADVERSE)
+		c.fx.stade(c.arene.arbres[1 - e], c.teinte(e))
 		c.fx.secoue(0.5)
 		Sauve.vibre(50)
-	c.son("but" if e == 0 else "but_contre")
+	c.son("but" if c.ami(e) else "but_contre")
 	c.evenement.emit("but", {"equipe": e, "par": marqueur})
 	if c.score[e] >= 3 or prolonge:
 		c.termine(e)
 		return
-	c.annonce.emit("But !" if e == 0 else "But pour eux", ("Marqué par " + marqueur.nom) if marqueur else "", Donnees.ALLIE if e == 0 else Donnees.ADVERSE)
+	c.annonce.emit("But !" if c.ami(e) else "But pour eux", ("Marqué par " + marqueur.nom) if marqueur else "", c.teinte(e))
 	fete = 2.6
 	remis = false
 	c.tirs.clear()
@@ -191,11 +192,13 @@ func gagnant_au_temps() -> int: return -1 if c.score[0] == c.score[1] else (0 if
 func annonce_prolongation() -> Array: return ["But en or", "Le prochain but gagne"]
 func tension() -> float: return 1.0 if prolonge or c.temps < 30.0 else (0.6 if maxi(c.score[0], c.score[1]) > 0 else 0.0)
 func regarder_fin() -> Vector2: return c.arbre2(1 - maxi(0, c.gagnant))
-func raison(g: bool) -> String: return "%d à %d" % [c.score[0], c.score[1]] if g else "%d à %d pour eux" % [c.score[1], c.score[0]]
+func raison(g: bool) -> String: return "%d à %d" % [c.score[c.reel(0)], c.score[c.reel(1)]] if g else "%d à %d pour eux" % [c.score[c.reel(1)], c.score[c.reel(0)]]
 
 func montre(dt: float) -> void:
 	if objet == null: return
 	var p := Vector3(pos.x, h, pos.y)
+	if porteur: p += Vector3(porteur.decal.x, 0, porteur.decal.y)
+	elif c.recule > 0.0: p -= Vector3(vit.x, 0, vit.y) * c.recule
 	objet.position = p if dt == 0.0 or objet.position.distance_to(p) > 4.0 else objet.position.lerp(p, 1.0 - exp(-30.0 * dt))
 	var v := vit if porteur == null else porteur.vit * 0.0
 	if v.length() > 0.1: objet.rotate(Vector3(v.y, 0, -v.x).normalized(), v.length() * dt / R)
@@ -203,11 +206,11 @@ func montre(dt: float) -> void:
 
 func haut(hu: HUD) -> void:
 	_temps(hu, "but en or" if prolonge else "premier à 3")
-	for e in 2: _pastille(hu, e, "noix", str(c.score[e]), enfle[e])
+	for e in 2: _pastille(hu, e, "noix", str(c.score[c.reel(e)]), enfle[c.reel(e)])
 
 func reperes(hu: HUD) -> void:
-	if porteur == c.joueur: hu.fleche(c.arene.arbres[1] + Vector3(0, 1, 0), "arbre", Donnees.ADVERSE, 1.5)
-	else: hu.fleche(Vector3(pos.x, 1, pos.y), "noix", Style.OR if porteur == null else (Donnees.ALLIE if porteur.equipe == 0 else Donnees.ADVERSE), 1.0)
+	if porteur == c.joueur: hu.fleche(c.arene.arbres[c.reel(1)] + Vector3(0, 1, 0), "arbre", Donnees.ADVERSE, 1.5)
+	else: hu.fleche(Vector3(pos.x, 1, pos.y), "noix", Style.OR if porteur == null else c.teinte(porteur.equipe), 1.0)
 
 ## Le bot vivant le plus près de son arbre, noix exclue. Avec un humain dans l'équipe aussi.
 func _gardien(e: int) -> Acteur:

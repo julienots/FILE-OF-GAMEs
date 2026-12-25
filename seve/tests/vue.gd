@@ -16,6 +16,7 @@ func _ready() -> void:
 		r = {"mode": "final", "arene": "chene", "objectif": 40, "duree": 300.0, "difficulte": 0.5, "equipes": [r.equipes[0]]}
 	r.difficulte = 0.6
 	if a.size() > 5 and a[5] != "-": r["avance"] = [int(a[5].split(",")[0]), int(a[5].split(",")[1])]
+	if OS.has_environment("CAMP"): r["camp"] = int(OS.get_environment("CAMP"))
 	p = Partie.new()
 	add_child(p)
 	p.demarrer(r)

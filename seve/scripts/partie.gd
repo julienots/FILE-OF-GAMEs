@@ -41,7 +41,7 @@ func demarrer(r: Dictionary) -> void:
 		add_child(lecon)
 		lecon.commence(self)
 	elif Donnees.MODES.has(r.mode): _affiche()
-	c.fx.cible_cam = c.arbre2(1) if c.arene.arbres.size() > 1 else c.arbre2(0) + Vector2(6, 0)
+	c.fx.cible_cam = c.arbre2(c.reel(1) if c.mode != "brume" else 1) if c.arene.arbres.size() > 1 else c.arbre2(0) + Vector2(6, 0)
 	c.fx.suit(0.0)
 
 func _input(e: InputEvent) -> void:
@@ -55,7 +55,7 @@ func _process(dt: float) -> void:
 			var d := 3.6 + _long if regle.mode != "entrainement" else 1.6
 			var k := clampf(_t / d, 0.0, 1.0)
 			k = k * k * (3 - 2 * k)
-			var a: Vector2 = Vector2.ZERO if c.mode == "brume" else c.arbre2(1) if c.arene.arbres.size() > 1 else c.arbre2(0) + Vector2(7, -2)
+			var a: Vector2 = Vector2.ZERO if c.mode == "brume" else c.arbre2(c.reel(1)) if c.arene.arbres.size() > 1 else c.arbre2(0) + Vector2(7, -2)
 			var b := c.joueur.pos
 			c.fx.cible_cam = a.lerp(b, k)
 			c.fx.recul_cam = lerpf(16.0, 18.3, k)
@@ -88,7 +88,7 @@ func _process(dt: float) -> void:
 		"final":
 			var b: bool = _res.gagnant == 0
 			_adieux()
-			var but := c.regles.regarder_fin() if c.regles else c.arbre2(maxi(0, _res.gagnant)) if c.mode == "floraison" else (c.boss.pos if c.mode == "final" else c.arbre2(0))
+			var but := c.regles.regarder_fin() if c.regles else c.arbre2(maxi(0, c.gagnant)) if c.mode == "floraison" else (c.boss.pos if c.mode == "final" else c.arbre2(0))
 			c.fx.cible_cam = c.fx.cible_cam.lerp(but + Vector2(0, -1.5), 1.0 - exp(-3.0 * dt))
 			c.fx.recul_cam = lerpf(c.fx.recul_cam, 14.5, 1.0 - exp(-1.6 * dt))
 			if _t > 0.9 and _banniere.is_empty():
@@ -163,23 +163,23 @@ func _adieux() -> void:
 		if _t > float(_saluts[i][0]):
 			var a: Acteur = _saluts[i][1]
 			_saluts.remove_at(i)
-			if is_instance_valid(a) and a.vivant and a.ia is IA: a.ia._dit("gagne" if a.equipe == _res.gagnant else "perdu")
+			if is_instance_valid(a) and a.vivant and a.ia is IA: a.ia._dit("gagne" if a.equipe == c.gagnant else "perdu")
 
 ## Les bots réagissent aux grands moments.
 func _vie(n: String, i: Dictionary) -> void:
 	if n == "but":
 		for a in c.acteurs:
 			if a.ia is IA and a.vivant: a.ia.reagit("but" if a.equipe == i.equipe else "mort", 0.45 if a.equipe == i.equipe else 0.2)
-	elif n == "stade" and i.equipe == 0:
+	elif n == "stade" and c.ami(i.equipe):
 		for a in c.acteurs:
-			if a.ia is IA and a.vivant and a.equipe == 0: a.ia.reagit("bravo", 0.25)
+			if a.ia is IA and a.vivant and c.ami(a.equipe): a.ia.reagit("bravo", 0.25)
 
 func _raison() -> String:
 	if c.regles: return c.regles.raison(_res.gagnant == 0)
 	match c.mode:
 		"floraison":
-			if _res.gagnant == 0: return "Ton arbre est en fleur" if c.score[0] >= c.objectif else "Ton arbre est le plus grand"
-			return "Leur arbre a fleuri le premier" if c.score[1] >= c.objectif else "Leur arbre est le plus grand"
+			if _res.gagnant == 0: return "Ton arbre est en fleur" if c.score[c.camp] >= c.objectif else "Ton arbre est le plus grand"
+			return "Leur arbre a fleuri le premier" if c.score[1 - c.camp] >= c.objectif else "Leur arbre est le plus grand"
 		"nuit": return "Le chêne a tenu" if _res.gagnant == 0 else "Le chêne est tombé à la vague %d" % c.vague
 		"final": return "Il a bu" if _res.gagnant == 0 else "Il a encore soif"
 	return ""

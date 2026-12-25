@@ -17,6 +17,7 @@ var rai: MeshInstance3D
 var _note := 0.0
 var _cent := [0, 0]
 
+func etat() -> Array: return super() + ["i", "pos", "t", "arrive", "tenu", "camp", "conteste", "nb", "_cent"]
 func prepare() -> void:
 	var o := _centre()
 	places = [o]
@@ -56,18 +57,18 @@ func avance(dt: float) -> void:
 	var avant := camp
 	camp = -1 if conteste or nb[0] + nb[1] == 0 or arrive < 1.0 else (0 if nb[0] > 0 else 1)
 	if camp >= 0:
-		if camp != avant: c.son("cercle_pris", Vector3(pos.x, 0, pos.y), 0.0 if camp == 0 else -8.0)
+		if camp != avant: c.son("cercle_pris", Vector3(pos.x, 0, pos.y), 0.0 if c.ami(camp) else -8.0)
 		tenu[camp] = minf(100.0, tenu[camp] + dt * (1.75 + 0.45 * (nb[camp] - 1)))
 		for a in c.acteurs:
 			if a.vivant and a.equipe == camp and a.pos.distance_to(pos) < R + 0.2: a.stats.tenu += dt
 		_note -= dt
-		if camp == 0 and _note <= 0.0:
+		if c.ami(camp) and _note <= 0.0:
 			_note = 1.0
-			c.son("cercle_tient", Vector3(pos.x, 0, pos.y), -9.0, Son.gamme(int(tenu[0] / 8.0)))
+			c.son("cercle_tient", Vector3(pos.x, 0, pos.y), -9.0, Son.gamme(int(tenu[camp] / 8.0)))
 		var q := int(tenu[camp] / 25.0)
 		if q > _cent[camp] and q < 4:
 			_cent[camp] = q
-			if q == 3: c.annonce.emit("Plus qu'un quartier" if camp == 0 else "Ils y sont presque", "", Donnees.ALLIE if camp == 0 else Donnees.ADVERSE)
+			if q == 3: c.annonce.emit("Plus qu'un quartier" if c.ami(camp) else "Ils y sont presque", "", c.teinte(camp))
 	c.score = [int(tenu[0]), int(tenu[1])]
 	for e in 2:
 		if tenu[e] >= 100.0 or (prolonge and camp == e):
@@ -82,13 +83,13 @@ func gagnant_au_temps() -> int: return -1 if absf(tenu[0] - tenu[1]) < 0.5 else 
 func annonce_prolongation() -> Array: return ["Égalité", "Le premier seul dans le cercle gagne"]
 func tension() -> float: return 1.0 if prolonge or c.temps < 25.0 else clampf(maxf(tenu[0], tenu[1]) / 60.0 - 0.6, 0.0, 1.0)
 func regarder_fin() -> Vector2: return pos
-func raison(g: bool) -> String: return "Cercle tenu à %d %%" % c.score[0] if g else "Ils ont tenu le cercle à %d %%" % c.score[1]
+func raison(g: bool) -> String: return "Cercle tenu à %d %%" % c.score[c.gagnant] if g else "Ils ont tenu le cercle à %d %%" % c.score[c.gagnant]
 
 func montre(_dt: float) -> void:
 	if forme == null: return
 	forme.position = Vector3(pos.x, 0.07, pos.y)
 	rai.position = Vector3(pos.x, 0, pos.y)
-	var col := Color("dfe9ff") if camp < 0 else (Donnees.ALLIE if camp == 0 else Donnees.ADVERSE)
+	var col := Color("dfe9ff") if camp < 0 else c.teinte(camp)
 	if conteste: col = Color("ffd95a")
 	c.fx.par(forme, "teinte", col)
 	c.fx.par(forme, "t", c.fx.temps)
@@ -97,10 +98,11 @@ func montre(_dt: float) -> void:
 	rai.scale = Vector3(1, 0.6 + 0.4 * arrive, 1)
 
 func haut(h: HUD) -> void:
-	_barres(h, tenu[0] / 100.0, tenu[1] / 100.0, "%d %%" % c.score[0], "%d %%" % c.score[1], "cercle")
+	var g := c.reel(0)
+	_barres(h, tenu[g] / 100.0, tenu[1 - g] / 100.0, "%d %%" % c.score[g], "%d %%" % c.score[1 - g], "cercle")
 	_temps(h, "prolongation" if prolonge else ("le cercle bouge dans %d" % ceili(t) if t < 6.0 else ""))
 
-func reperes(h: HUD) -> void: h.fleche(Vector3(pos.x, 0.5, pos.y), "cercle", Color("6f9be0") if camp < 0 else (Donnees.ALLIE if camp == 0 else Donnees.ADVERSE), 1.0)
+func reperes(h: HUD) -> void: h.fleche(Vector3(pos.x, 0.5, pos.y), "cercle", Color("6f9be0") if camp < 0 else c.teinte(camp), 1.0)
 
 func bot(ia: IA) -> bool:
 	var a := ia.a

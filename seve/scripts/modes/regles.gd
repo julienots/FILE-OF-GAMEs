@@ -14,6 +14,8 @@ static func creer(mode: String) -> Regles:
 		"brume": return ModeBrume.new()
 	return null
 
+## Ce qu'il faut recopier pour que deux téléphones soient d'accord.
+func etat() -> Array: return ["prolonge", "_dix"]
 func prepare() -> void: pass
 func avance(_dt: float) -> void: pass
 ## Avance de l'affichage, une fois par image.

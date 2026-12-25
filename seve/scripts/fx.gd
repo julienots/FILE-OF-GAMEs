@@ -388,8 +388,10 @@ func _place_cam(dt: float) -> void:
 	var demi := recul_cam * tan(deg_to_rad(16.0)) * asp
 	var mx := maxf(0.0, b.x + 2.5 - demi)
 	var mz := maxf(0.0, b.y - 4.2)
-	var p := Vector2(clampf(cible_cam.x, -mx, mx), clampf(cible_cam.y, -mz - (2.5 if libre_cam else 0.0), mz + 0.6))
-	var dir := Vector3(0, sin(plongee), cos(plongee))
+	# le camp 1 regarde le terrain depuis l'autre bord : son arbre reste à gauche
+	var sens := -1.0 if c.dos else 1.0
+	var p := Vector2(clampf(cible_cam.x, -mx, mx), sens * clampf(sens * cible_cam.y, -mz - (2.5 if libre_cam else 0.0), mz + 0.6))
+	var dir := Vector3(0, sin(plongee), sens * cos(plongee))
 	var k := Vector3(p.x, 0.6, p.y)
 	cam.look_at_from_position(k + dir * recul_cam, k)
 	if secousse > 0.001:
@@ -408,7 +410,7 @@ func suit(dt: float) -> void:
 	secousse = maxf(0.0, secousse - dt * 2.0)
 	if not libre_cam and c.joueur:
 		var j := c.joueur
-		var but := j.pos + j.vit * 0.18
+		var but := j.pos + j.decal + j.vit * 0.18
 		if not j.vivant: but = j.pos if j.t_retour > 1.2 else j.depart
 		cible_cam = cible_cam.lerp(but, 1.0 - exp(-6.5 * dt))
 	_place_cam(dt)
@@ -419,8 +421,9 @@ func suit(dt: float) -> void:
 	_anime(dt)
 	for d in _depots: _par(d, "t", temps)
 	if _depots.size() and c.joueur:
-		_par(_depots[0], "a", 1.0 if c.joueur.gouttes > 0 else 0.4)
-		if _depots.size() > 1: _par(_depots[1], "a", 0.3)
+		var q := mini(c.camp, _depots.size() - 1)
+		_par(_depots[q], "a", 1.0 if c.joueur.gouttes > 0 else 0.4)
+		if _depots.size() > 1: _par(_depots[1 - q], "a", 0.3)
 
 # ------------------------------------------------------------ affichage par lots
 
@@ -437,6 +440,16 @@ func _montre_tirs() -> void:
 		if i >= mm.instance_count: continue
 		n[t.genre] = i + 1
 		var p := Vector3(t.pos.x, t.h, t.pos.y)
+		if c.lien:
+			var q := t.pos
+			if t.duree <= 0.0: q -= t.dir * t.v * minf(c.recule, t.age)
+			else:
+				var k := clampf((t.age - c.recule) / t.duree, 0.0, 1.0)
+				q = t.depuis.lerp(t.but, k)
+				p.y = 0.9 + sin(k * PI) * (1.6 + t.portee * 0.2) - 0.7 * k
+			q += t.decal * maxf(0.0, 1.0 - t.age / 0.25)
+			p.x = q.x
+			p.z = q.y
 		var b := Basis.looking_at(Vector3(-t.dir.x, 0, -t.dir.y)) if t.dir != Vector2.ZERO else Basis()
 		if t.genre in ["braise", "echarde"]: b = b * Basis(Vector3.FORWARD, t.tour + temps * 9.0)
 		elif t.genre in ["bulle", "spore"]: b = b.scaled(Vector3.ONE * (0.85 + 0.12 * sin(temps * 14.0 + t.tour) + minf(0.15, t.age)))
@@ -455,7 +468,7 @@ func _montre_tirs() -> void:
 			lu.set_instance_color(nl, coul)
 			nl += 1
 		if no < 40:
-			om.set_instance_transform(no, Transform3D(Basis().scaled(Vector3.ONE * (0.55 if t.duree > 0.0 else 0.3)), Vector3(t.pos.x, 0.04, t.pos.y)))
+			om.set_instance_transform(no, Transform3D(Basis().scaled(Vector3.ONE * (0.55 if t.duree > 0.0 else 0.3)), Vector3(p.x, 0.04, p.z)))
 			no += 1
 	for g: String in _tirs: _tirs[g].multimesh.visible_instance_count = n.get(g, 0)
 	om.visible_instance_count = no
@@ -472,6 +485,7 @@ func _montre_gouttes() -> void:
 	for g in c.gouttes:
 		if i >= 110: break
 		var p := Vector3(g.pos.x, g.h, g.pos.y)
+		if c.lien and g.arbre < 0 and g.vers == null: p -= Vector3(g.vit.x, g.vh, g.vit.y) * c.recule
 		if g.genre == "couronne":
 			if nc < 60:
 				var ec := 1.0 if g.age < 11.0 or fmod(g.age, 0.3) < 0.18 else 0.01
@@ -497,7 +511,7 @@ func _montre_gouttes() -> void:
 			lu.set_instance_color(nl, Color(1.0, 0.68, 0.16, 0.55))
 			nl += 1
 	for a in c.acteurs:
-		if a.gouttes == 0 or not a.vivant or a.voile < 0.3 and a.equipe != 0: continue
+		if a.gouttes == 0 or not a.vivant or a.voile < 0.3 and not c.ami(a.equipe): continue
 		for k in a.gouttes:
 			if i >= 110: break
 			var an := TAU * k / a.gouttes + temps * 1.5
@@ -530,7 +544,7 @@ func _montre_acteurs(dt: float) -> void:
 			_anneaux[a] = m
 		var m: MeshInstance3D = _anneaux[a]
 		m.visible = a.vivant and c.phase != "fin" and a.voile > 0.25 and not a.actes.get("sous_terre", false)
-		m.position = Vector3(a.pos.x, 0.06, a.pos.y)
+		m.position = Vector3(a.pos.x + a.decal.x, 0.06, a.pos.y + a.decal.y)
 		if a.humain: m.rotation.y = a.regard
 		var inv := a.vivant and a.invuln > 0.0 and not a.fixe
 		if a.bouclier > 0.0 or inv:
@@ -712,7 +726,7 @@ func anneau(p: Vector3, r: float, col: Color, d: float) -> void:
 
 ## Là où ça va tomber. En bleu quand c'est ton équipe qui tire.
 func menace(p: Vector2, r: float, d: float, equipe := 1) -> void:
-	var m := _forme(6, Color("ff5a3a") if equipe == 1 else Color("4fb4ff"))
+	var m := _forme(6, Color("4fb4ff") if c.ami(equipe) else Color("ff5a3a"))
 	_taille(m, Vector2(r, r))
 	m.position = Vector3(p.x, 0.07, p.y)
 	_sols.append({"m": m, "t": 0.0, "d": d, "g": "menace"})
@@ -912,7 +926,7 @@ func nombre(a: Acteur, n: float, col: Color) -> void:
 			x.t = 0.0
 			return
 	if nombres.size() > 26: nombres.pop_front()
-	nombres.append({"a": a, "p": a.p3(1.9 if not a.sec else 1.3 + a.rayon), "v": n, "c": col, "t": 0.0, "dx": c.rng.randf_range(-0.5, 0.5)})
+	nombres.append({"a": a, "p": a.p3(1.9 if not a.sec else 1.3 + a.rayon), "v": n, "c": col, "t": 0.0, "dx": randf_range(-0.5, 0.5)})
 
 func rebond(n: Node3D, de: float, vers: float) -> void:
 	if n == null: return
@@ -924,7 +938,7 @@ func zone(z: Combat.Zone) -> void:
 	var n := Node3D.new()
 	add_child(n)
 	n.position = Vector3(z.pos.x, 0, z.pos.y)
-	var m := _forme(5 if z.genre == "feu" else 2, {"feu": Color("ff6a1a"), "eclipse": Color("7c86ff"), "spores": Donnees.ADVERSE if z.equipe == 1 else Color("c9a0ff"), "halo": Color("fff08a")}[z.genre])
+	var m := _forme(5 if z.genre == "feu" else 2, {"feu": Color("ff6a1a"), "eclipse": Color("7c86ff"), "spores": Color("c9a0ff") if c.ami(z.equipe) else Donnees.ADVERSE, "halo": Color("fff08a")}[z.genre])
 	remove_child(m)
 	n.add_child(m)
 	m.position.y = 0.08
@@ -968,7 +982,7 @@ func zone(z: Combat.Zone) -> void:
 		if z.genre == "feu": q.angle_min = 0.0; q.angle_max = 0.0
 		q.mesh = _quad(1.15 if z.genre == "spores" else 0.6)
 		q.mesh.surface_set_material(0, mt)
-		q.color = (Color(1.0, 0.66, 0.66, 0.6) if z.equipe == 1 else Color(0.86, 0.76, 1.0, 0.6)) if z.genre == "spores" else Color("ffb03a")
+		q.color = (Color(0.86, 0.76, 1.0, 0.6) if c.ami(z.equipe) else Color(1.0, 0.66, 0.66, 0.6)) if z.genre == "spores" else Color("ffb03a")
 		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(q)
 		q.position.y = 0.35
@@ -1052,7 +1066,7 @@ func montre_visee(a: Acteur, dir: Vector2, dist: float, sup: bool) -> void:
 	if porte: portee = maxf(2.5, dist)
 	visee.visible = g in ["ligne", "cone"]
 	visee2.visible = g in ["cible", "disque"]
-	var p := a.pos
+	var p := a.pos + a.decal
 	if g == "ligne":
 		var l := {"ruee": 0.8, "boule": 0.7, "bourrasque": 1.5, "deferlante": 1.6, "racines": 0.95, "cocon": 0.45}.get(s.super, 0.4) as float if sup else 0.28
 		var L := portee
