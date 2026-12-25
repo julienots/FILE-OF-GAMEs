@@ -59,6 +59,7 @@ var silence := 0.0
 var attend := false ## rien reçu depuis un moment : on le dit au joueur
 var recolle := 0 ## nombre d'états reçus (pour les tests)
 var _etat_recu := {}
+var _fin := PackedByteArray() ## l'hôte a sifflé la fin
 var trace: Callable ## pour les tests
 var ferme := false
 
@@ -76,6 +77,12 @@ func brancher(combat: Combat, est_hote: bool, rang: int, envoi: Callable) -> voi
 		elif a.vrai:
 			a.ia = null
 			if a.num != moi: invites[a.num] = {"seq": 0, "veut": Vector2.ZERO, "file": [], "vu": 0.0, "ack": -1, "act": 0, "rattrape": 0.0, "absent": false, "etat": false}
+
+## Quelqu'un retrouve sa place : son compteur de gestes repart de zéro, on lui renvoie l'état.
+func revient(rang: int) -> void:
+	if not invites.has(rang): return
+	var x: Dictionary = invites[rang]
+	x.merge({"seq": 0, "ack": -1, "act": 0, "file": [], "etat": true, "rattrape": 0.6, "fait": 0, "adieu": false}, true)
 
 func tient(a: Acteur) -> bool: return a.num < nb
 
@@ -239,6 +246,11 @@ func _pas_hote() -> void:
 	if trace.is_valid(): trace.call(self)
 	pas += 1
 	_derniere_neuve = temps
+	if c.phase == "fin":
+		var b := PackedByteArray([70, c.gagnant + 2, 0, 0, 0, 0])
+		b.encode_s16(2, c.score[0])
+		b.encode_s16(4, c.score[1])
+		_env(-1, b, true)
 
 func _acteur(i: int) -> Acteur:
 	for a in c.acteurs:
@@ -329,16 +341,17 @@ func recoit(qui: int, b: PackedByteArray) -> void:
 		71: if hote: _recoit_gestes(qui, b)
 		80: if not hote: _recoit_pas(b)
 		69: if not hote: _recoit_etat(b)
+		70: if not hote and b.size() == 6 and b[1] < 9: _fin = b
 		66: _recoit_bulle(qui, b)
 		68: # on me demande l'état
 			if hote and invites.has(qui): invites[qui].etat = true; invites[qui].rattrape = 0.0; _envoie_etat(qui)
 		81: # quelqu'un s'en va pour de bon
 			if hote:
-				if invites.has(qui): invites[qui].vu = 99.0
+				if invites.has(qui): invites[qui].vu = 99.0; invites[qui]["adieu"] = true
 			else: seul("l'hôte est parti")
 
 func _recoit_gestes(qui: int, b: PackedByteArray) -> void:
-	if not invites.has(qui) or b.size() < 12: return
+	if not invites.has(qui) or b.size() < 12 or invites[qui].get("adieu", false): return
 	var x: Dictionary = invites[qui]
 	x.vu = 0.0
 	var s := b.decode_u32(1)
@@ -405,7 +418,7 @@ func _recoit_bulle(qui: int, b: PackedByteArray) -> void:
 # ------------------------------------------------------------ invité
 
 func _avance_invite(dt: float) -> void:
-	silence += dt
+	silence = 0.0 if c.phase == "intro" else silence + dt # pendant le décompte, l'hôte n'a encore rien à dire
 	_demande -= dt
 	for k in range(_annonces.size() - 1, -1, -1):
 		_annonces[k] += dt
@@ -431,6 +444,10 @@ func _avance_invite(dt: float) -> void:
 		seul("plus de nouvelles de l'hôte")
 		return
 	if suite < pas: # rien à jouer
+		if _fin.size() and c.phase == "jeu": # on s'était écarté : c'est l'hôte qui compte les points
+			c.score.assign([_fin.decode_s16(2), _fin.decode_s16(4)])
+			c.termine(_fin[1] - 2)
+			return
 		horloge = float(pas)
 		_marge = 0.0
 		c.recule = 0.0

@@ -67,6 +67,7 @@ func _accueil(ecran := "accueil") -> void:
 func lancer(r: Dictionary) -> void:
 	if _occupe: return
 	_occupe = true
+	if not r.get("en_ligne", false): Salon.quitter()
 	var a: Dictionary = Donnees.ARENES[r.arene]
 	await voile.ferme(a.nom, Donnees.ASTUCES.pick_random())
 	await _demarre(r)
@@ -103,6 +104,7 @@ func _demarre(r: Dictionary) -> void:
 
 func _quitte() -> void:
 	if _occupe: return
+	if partie.ligne: Salon.quitter()
 	partie.fermer()
 	if partie.regle.mode == "nuit" and not partie.regle.has("chapitre") and partie.c.vague > 0:
 		# la nuit n'a pas de fin : s'arrêter vaut un résultat
@@ -132,6 +134,7 @@ func _fin(r: Dictionary) -> void:
 	if _occupe: return
 	_occupe = true
 	menus.resultat = r
+	if partie.ligne and is_instance_valid(Salon.actif): Salon.actif.partie_finie()
 	menus.gains = _gains
 	await voile.ferme("", "")
 	await _accueil("resultats")

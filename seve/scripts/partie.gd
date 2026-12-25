@@ -3,6 +3,7 @@ class_name Partie extends Node
 
 signal terminee(r: Dictionary)
 signal quittee
+var ligne := false ## partie en ligne : rien ne s'arrête, ni la pause ni l'appel qui arrive
 var regle: Dictionary
 var c: Combat
 var hud: HUD
@@ -32,6 +33,12 @@ func demarrer(r: Dictionary) -> void:
 	hud.montre_bulles = r.mode != "entrainement"
 	c.fx.libre_cam = true
 	_etape = "presente"
+	ligne = r.get("en_ligne", false) and is_instance_valid(Salon.actif)
+	if ligne:
+		_etape = "attend"
+		hud.compte = "…"
+		Salon.actif.branche(c).message.connect(_nouvelle)
+		Salon.actif.depart.connect(_depart, CONNECT_ONE_SHOT)
 	if r.mode in ["nuit", "final"]: Son.musique("nuit" if r.mode == "nuit" else "boss")
 	else: Son.liste(["combat_a", "combat_b", "combat_c", "combat_d", "combat_e"])
 	Son.tension(0.0)
@@ -40,17 +47,28 @@ func demarrer(r: Dictionary) -> void:
 		lecon = Lecon.new()
 		add_child(lecon)
 		lecon.commence(self)
-	elif Donnees.MODES.has(r.mode): _affiche()
+	elif Donnees.MODES.has(r.mode) and not ligne: _affiche()
 	c.fx.cible_cam = c.arbre2(c.reel(1) if c.mode != "brume" else 1) if c.arene.arbres.size() > 1 else c.arbre2(0) + Vector2(6, 0)
 	c.fx.suit(0.0)
 
 func _input(e: InputEvent) -> void:
-	if _etape == "presente" and _t > 0.4 and (e is InputEventScreenTouch and e.pressed): _passe = true
+	if _etape == "presente" and not ligne and _t > 0.4 and (e is InputEventScreenTouch and e.pressed): _passe = true
 
 func _process(dt: float) -> void:
 	if c == null: return
 	_t += dt
+	if ligne and c.lien and not c.lien.hote and _etape in ["presente", "compte"] and c.lien.suite >= 20:
+		# l'hôte est déjà parti : on le rattrape
+		c.fx.recul_cam = 18.3
+		c.fx.libre_cam = false
+		_go()
 	match _etape:
+		"attend":
+			if _t > 0.15 and not _dit_charge:
+				_dit_charge = true
+				if is_instance_valid(Salon.actif): Salon.actif.a_charge()
+			hud.compte_t = 1.0
+			c.fx.cible_cam = c.joueur.pos
 		"presente":
 			var d := 3.6 + _long if regle.mode != "entrainement" else 1.6
 			var k := clampf(_t / d, 0.0, 1.0)
@@ -103,6 +121,31 @@ func _process(dt: float) -> void:
 			if _t > (5.2 if c.mode != "final" else 7.0):
 				_etape = "fini"
 				terminee.emit(_res)
+
+var _dit_charge := false
+func _depart() -> void:
+	if _etape != "attend": return
+	hud.compte = ""
+	_t = 0.0
+	_etape = "presente"
+	if regle.get("retour", false) or c.lien and c.lien.suite > 60:
+		c.fx.recul_cam = 18.3
+		c.fx.libre_cam = false
+		c.phase = "jeu"
+		_go()
+	else: _affiche()
+
+## Des nouvelles du réseau, dites au joueur sans l'interrompre.
+func _nouvelle(qui: int, quoi: String) -> void:
+	if qui < 0:
+		hud.avis("La liaison est tombée : %s. La partie se finit avec des habitués." % quoi, true)
+		Son.jouer("lien_perdu")
+		if is_instance_valid(Salon.actif): Salon.actif.plus_d_hote()
+		return
+	var a := c.acteurs[qui] if qui < c.acteurs.size() else null
+	if a == null or a == c.joueur: return
+	hud.avis("%s a décroché, un habitué prend sa place" % a.nom if quoi == "parti" else "%s est de retour" % a.nom, quoi == "parti")
+	Son.jouer("joueur_part" if quoi == "parti" else "joueur_arrive", null, -4.0)
 
 var _n := 4
 
@@ -200,11 +243,12 @@ func _fini(r: Dictionary) -> void:
 	Son.tension(0.0)
 
 func pauser() -> void:
-	if ecran_pause or _etape in ["final", "fini", ""]: return
+	if ecran_pause or _etape in ["final", "fini", "", "attend"]: return
 	Son.jouer("ui_onglet")
 	hud.relache_tout()
-	get_tree().paused = true
-	Son.etouffer(true)
+	if not ligne:
+		get_tree().paused = true
+		Son.etouffer(true)
 	ecran_pause = Control.new()
 	ecran_pause.process_mode = Node.PROCESS_MODE_ALWAYS
 	ecran_pause.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -214,7 +258,7 @@ func pauser() -> void:
 	f.color = Color(0.02, 0.09, 0.09, 0.62)
 	f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ecran_pause.add_child(f)
-	var p := Cadre.neuf(Rect2(v.x / 2 - 290, v.y / 2 - 240, 580, 470), Color("1d4a43"), "Pause")
+	var p := Cadre.neuf(Rect2(v.x / 2 - 290, v.y / 2 - 240, 580, 470), Color("1d4a43"), "Pause" if not ligne else "La partie continue")
 	ecran_pause.add_child(p)
 	var y := 90.0
 	for x in [["musique", "Musique"], ["effets", "Effets"]]:
@@ -223,7 +267,7 @@ func pauser() -> void:
 			Son.volumes(Sauve.p.reglages.musique, Sauve.p.reglages.effets)))
 		y += 70
 	p.add_child(Galet.neuf("Reprendre", "jouer", Style.VERT, Rect2(70, 250, 440, 84), reprendre, 34))
-	p.add_child(Galet.neuf({"entrainement": "Passer la leçon", "nuit": "Abandonner" if regle.has("chapitre") else "Terminer"}.get(regle.mode, "Abandonner"), "", Color("b8574a"), Rect2(130, 352, 320, 66), func():
+	p.add_child(Galet.neuf({"entrainement": "Passer la leçon", "nuit": "Abandonner" if regle.has("chapitre") or ligne else "Terminer"}.get(regle.mode, "Abandonner"), "", Color("b8574a"), Rect2(130, 352, 320, 66), func():
 		reprendre()
 		quittee.emit(), 26))
 
@@ -243,6 +287,7 @@ func reprendre() -> void:
 		ecran_pause = null
 
 func _notification(n: int) -> void:
+	if ligne: return
 	if n == NOTIFICATION_APPLICATION_PAUSED or n == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if OS.has_feature("mobile") and is_inside_tree() and _etape in ["jeu", "compte", "presente"]: pauser()
 

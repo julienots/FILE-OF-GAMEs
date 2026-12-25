@@ -51,6 +51,25 @@ func brancher(combat: Combat) -> void:
 	c.annonce.connect(func(t: String, s: String, col: Color): annonces.append({"t": 0.0, "txt": t, "sous": s, "c": col}))
 	c.evenement.connect(_evt)
 
+var _avis: Array = [] ## nouvelles du réseau : [texte, temps, grave]
+func avis(t: String, grave := false) -> void:
+	_avis.append([t, 0.0, grave])
+	if _avis.size() > 3: _avis.pop_front()
+
+func _reseau() -> void:
+	var y := 132.0
+	for n: Array in _avis:
+		var a := clampf(n[1] * 6.0, 0.0, 1.0) * clampf((4.2 - n[1]) * 3.0, 0.0, 1.0)
+		var l := Style.largeur(n[0], 22, Style.gras()) + 56
+		var r := Rect2(size.x / 2 - l / 2, y - 12 * (1.0 - a), l, 42)
+		Style.bloc(self, r, Color(Color("7a3d34") if n[2] else Color("1d4a43"), 0.92 * a), 21, 0, 6, false)
+		Style.ecrit(self, Vector2(size.x / 2, r.position.y + 29), n[0], 22, Color(Style.CREME, a), 0, Style.gras(), 1)
+		y += 48
+	if c.lien and c.lien.attend:
+		var o := Vector2(size.x / 2, size.y * 0.4)
+		for i in 3: draw_circle(o + Vector2((i - 1) * 30, 0), 9.0 + 4.0 * sin(temps * 7.0 - i), Color(Style.OR, 0.95))
+		Style.ecrit(self, o + Vector2(0, 56), "On rattrape le fil", 28, Color.WHITE, 8, Style.gras(), 1)
+
 func _evt(n: String, i: Dictionary) -> void:
 	match n:
 		"ko":
@@ -251,6 +270,9 @@ func _process(dt: float) -> void:
 		journal[i].t += dt
 		if journal[i].t > 4.5: journal.remove_at(i)
 	compte_t += dt
+	for i in range(_avis.size() - 1, -1, -1):
+		_avis[i][1] += dt
+		if _avis[i][1] > 4.2: _avis.remove_at(i)
 	if c and c.joueur and actif:
 		var j := c.joueur
 		var v := Vector2.ZERO
@@ -294,6 +316,7 @@ func _draw() -> void:
 	_haut()
 	_journal()
 	_annonces()
+	_reseau()
 	if compte != "":
 		var k := minf(1.0, compte_t / 0.18)
 		Style.anime(self, Vector2(size.x / 2, size.y * 0.5), lerpf(1.64, 1.0, k), compte, 140, Style.OR if compte.length() > 1 else Color.WHITE, 26, null, 1)

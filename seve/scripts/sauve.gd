@@ -14,7 +14,7 @@ func neuf() -> Dictionary:
 		"choix": "braise", "mode": "floraison", "chapitre": 0, "entraine": false, "nuit_record": 0, "parties": 0, "victoires": 0, "serie": 0, "quetes": [], "jour": "",
 		"ambre": 20, "cosses": [1, 0, 0], "garantie": 0, "vers_cosse": 0, "emotes": Saison.EMOTES_BASE.duplicate(), "roue": Saison.EMOTES_BASE.duplicate(), "titre": "", "titres": [], "compte": {}, "succes": {},
 		"saison": 0, "points": 0, "or": false, "pris": [], "pris_or": [], "cadeau_jour": 0, "cadeau_n": 0, "boutique_jour": 0, "offres": [], "premier": 0, "boutique_pris": [], "victoire_jour": 0,
-		"habitues": {}, "courrier": [], "modes_jour": [], "vus": [], "icone": "braise", "mode_jour": 0,
+		"habitues": {}, "courrier": [], "modes_jour": [], "vus": [], "icone": "braise", "mode_jour": 0, "reprise": {},
 		"reglages": {"musique": 0.8, "effets": 1.0, "vibration": true, "qualite": 1, "secousse": true, "gaucher": false, "auto_qualite": true}}
 
 func charger() -> void:
