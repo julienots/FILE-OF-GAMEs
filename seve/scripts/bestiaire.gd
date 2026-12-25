@@ -388,7 +388,7 @@ static func zone_fin(c: Combat, z: Combat.Zone) -> void:
 		"maelstrom":
 			for b in c.ennemis(z.equipe):
 				if b.ciblable() and b != c.boss and b.pos.distance_to(z.pos) < 3.0 + b.rayon: b.etourdi = maxf(b.etourdi, 0.6)
-			c._souffle(z.pos, 3.0, 700.0 * c._force(z.de), z.de, 17.0, true)
+			c._souffle(z.pos, 3.0, 580.0 * c._force(z.de), z.de, 17.0, true)
 			c.son("abysse_recrache", p)
 			if c.visuel: c.fx.plus.recrache(z.pos)
 

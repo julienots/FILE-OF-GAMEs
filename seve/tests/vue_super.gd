@@ -27,11 +27,13 @@ func _ready() -> void:
 			c.fx.suit(1.0 / 30.0)
 			await get_tree().process_frame
 		j.charge = 1.0
-		if a[2] == "tir": c.attaque(j, Vector2(1, -0.1), 3.5)
+		if a[2] == "ko": j.dernier = c.ennemis(0)[0]; c.blesse(j, 99999.0, c.ennemis(0)[0])
+		elif a[2] in ["tir", "suite"]: c.attaque(j, Vector2(1, -0.1), 3.5)
 		else: c.lance_super(j, Vector2(1, -0.1), 4.0)
 		var t := 0.0
 		var n := 0
 		while n < ts.size():
+			if a[2] == "suite" and int(t / 0.5) != int((t - 1.0 / 30.0) / 0.5): j.munitions = 3.0; c.attaque(j, Vector2(1, -0.1), 3.5)
 			c.avancer(1.0 / 30.0)
 			for x in c.acteurs: x.montre(1.0 / 30.0)
 			c.fx.cible_cam = c.fx.cible_cam.lerp(j.pos + Vector2(1.6, 0), 0.1)

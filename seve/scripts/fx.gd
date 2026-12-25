@@ -409,6 +409,14 @@ func _place_cam(dt: float) -> void:
 func secoue(n: float) -> void:
 	if Sauve.p.reglages.secousse: secousse = minf(0.9, maxf(secousse, sqrt(n)))
 
+var suivi: Acteur ## celui qu'on regarde quand on est dehors pour de bon
+var _t_suivi := 0.0
+
+## Le suivant de ceux qui jouent encore.
+func change_suivi() -> void:
+	var l := c.acteurs.filter(func(a: Acteur): return a.vivant and not a.fixe and not a.sec)
+	if l.size(): suivi = l[(l.find(suivi) + 1) % l.size()]
+
 func suit(dt: float) -> void:
 	temps += dt
 	secousse = maxf(0.0, secousse - dt * 2.0)
@@ -416,6 +424,14 @@ func suit(dt: float) -> void:
 		var j := c.joueur
 		var but := j.pos + j.decal + j.vit * 0.18
 		if not j.vivant: but = j.pos if j.t_retour > 1.2 else j.depart
+		if not j.vivant and c.regles and not c.regles.revient(j):
+			# plus de retour : on regarde les autres, celui qui nous a eu d'abord
+			_t_suivi += dt
+			if _t_suivi > 1.6 and (suivi == null or not is_instance_valid(suivi) or not suivi.vivant):
+				suivi = j.dernier if j.dernier and is_instance_valid(j.dernier) and j.dernier.vivant else null
+				for a in c.acteurs:
+					if a.vivant and not a.fixe and not a.sec and (suivi == null or a.vrai and not suivi.vrai): suivi = a
+			if suivi and is_instance_valid(suivi): but = suivi.pos + suivi.decal
 		cible_cam = cible_cam.lerp(but, 1.0 - exp(-6.5 * dt))
 	_place_cam(dt)
 	Son.oreille = Vector3(cible_cam.x, 0, cible_cam.y)
@@ -556,7 +572,12 @@ func _montre_acteurs(dt: float) -> void:
 		if a.bouclier > 0.0 or inv:
 			if not a.has_meta("dome"):
 				var d := MeshInstance3D.new()
-				d.mesh = _boule(1.25)
+				var bo := SphereMesh.new()
+				bo.radius = 1.25
+				bo.height = 2.5
+				bo.radial_segments = 40
+				bo.rings = 20
+				d.mesh = bo
 				d.material_override = _mat_bulle(Color("b9ff6a"))
 				d.position.y = 0.9
 				a.add_child(d)
@@ -564,7 +585,7 @@ func _montre_acteurs(dt: float) -> void:
 			a.get_meta("dome").visible = true
 			var dm: MeshInstance3D = a.get_meta("dome")
 			dm.scale = Vector3.ONE * (0.7 + 0.35 * minf(1.0, a.bouclier / (a.pv_max * 0.42))) if a.bouclier > 0.0 else Vector3.ONE * (0.92 + 0.04 * sin(temps * 9.0))
-			(dm.material_override as ShaderMaterial).set_shader_parameter("teinte", Color("b9ff6a") if a.bouclier > 0.0 else Color("bfe6ff"))
+			(dm.material_override as ShaderMaterial).set_shader_parameter("teinte", Color("b9ff6a") if a.bouclier > 0.0 else Color("6fc4ff"))
 		elif a.has_meta("dome"): a.get_meta("dome").visible = false
 	for a in _anneaux.keys():
 		if not is_instance_valid(a) or a.is_queued_for_deletion():
@@ -577,6 +598,7 @@ const RECETTES := {
 	# n, vie, vitesse min, max, gravité, taille, ouverture, image, additif
 	"feuille": [10, 0.9, 2.5, 6.0, -7.0, 0.34, 70.0, "feuille", false],
 	"petale": [16, 1.8, 2.0, 6.0, -3.5, 0.3, 80.0, "petale", false],
+	"flamme": [12, 0.6, 2.0, 5.5, 1.5, 0.62, 75.0, "flamme", false],
 	"etincelle": [10, 0.4, 3.0, 8.0, -9.0, 0.3, 60.0, "etoile", true],
 	"bouffee": [7, 0.55, 1.0, 3.0, 1.2, 0.8, 80.0, "bouffee", false],
 	"eau": [14, 0.6, 3.0, 7.0, -14.0, 0.3, 50.0, "goutte", false],
@@ -606,8 +628,8 @@ func _particules(g: String, p: Vector3, col: Color, dir := Vector3.UP, taille :=
 		n.scale_amount_max = 1.15
 		n.damping_min = 1.0
 		n.damping_max = 3.0
-		n.angle_min = -180.0 if g not in ["eau"] else 0.0
-		n.angle_max = 180.0 if g not in ["eau"] else 0.0
+		n.angle_min = -180.0 if g not in ["eau", "flamme"] else 0.0
+		n.angle_max = 180.0 if g not in ["eau", "flamme"] else 0.0
 		n.angular_velocity_min = -260.0 if g in ["feuille", "petale", "terre", "bois"] else 0.0
 		n.angular_velocity_max = 260.0 if g in ["feuille", "petale", "terre", "bois"] else 0.0
 		n.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE

@@ -61,7 +61,7 @@ class AnimD(AnimPlus):
             Wj = base(e - k, N) @ base(C - G, N0).T; o["jambe_" + c] = (Wc.T @ Wj, A(0, 0, 0)); W["jambe_" + c] = Wj; p["jambe_" + c] = k; p["pied_" + c] = e; Wp = par @ Rf; o["pied_" + c] = (Wj.T @ Wp, A(0, 0, 0)); W["pied_" + c] = Wp
         for n in ("queue_1", "queue_2", "queue_3"):
             if n in os: q = v["queue"] / 3 + (v["queue_bout"] if n != "queue_1" else 0); pose(n, rot(*q))
-        mains = {}; corde = getattr(s, "corde", None)
+        mains = {}; corde = getattr(s, "corde", None); sab = getattr(s, "sabre", None)   # sabre : dict(pouce, saya=(point, direction du pouce), bas) ; main_d désigne alors le centre de la poignée
         for c in "dg":
             m = 1 if c == "g" else -1; h = "bras_" + c; pose(h, np.eye(3)); E, K, M = (s.t(x + "_" + c) for x in ("bras", "avant_bras", "main")); To = W["torse"]; base_t = s.t("torse")
             cib = p["torse"] + To @ (v["main_" + c] - base_t)
@@ -71,7 +71,20 @@ class AnimD(AnimPlus):
                 lo = libre("extra_1", v["extra_1"])[1]; g = p["arme"] + W["arme"] @ (s.t("extra_1") - s.t("arme") + lo + corde); cib = cib + (g - cib) * np.clip(v["prise"][0], 0, 1)
             pol = To @ ((s.coude + v["coude"]) * A(m, 1, 1)); k, e = ik(p[h], np.linalg.norm(K - E), np.linalg.norm(M - K), cib, pol); N = np.cross(e - p[h], pol); N0 = np.cross(M - E, s.coude * A(m, 1, 1))
             Wb = base(k - p[h], N) @ base(K - E, N0).T; o[h] = (To.T @ Wb, A(0, 0, 0)); Wv = base(e - k, N) @ base(M - K, N0).T; o["avant_bras_" + c] = (Wb.T @ Wv, A(0, 0, 0))
-            D = rot(*(v["poing_" + c] * A(1, m, m))); o["main_" + c] = (D, A(0, 0, 0)); W["main_" + c] = Wv @ D; p["main_" + c] = e; mains[c] = e
+            D = rot(*(v["poing_" + c] * A(1, m, m)))
+            if sab is not None:   # la main se referme vraiment autour de la poignée ou du fourreau, et le bras suit
+                pou = sab["pouce"] * A(m, 1, 1); L1, L2 = np.linalg.norm(K - E), np.linalg.norm(M - K)
+                if c == "d": but, axe, k_, off = cib, To @ Rm(v["arme"]) @ A(0, -1, 0), 1.0, s.t("arme") - M
+                else:
+                    ks, kp = np.clip(np.broadcast_to(v["prise"], 2), 0, 1); x1 = libre("extra_1", v["extra_1"]); ps, as_ = sab["saya"]; Ws = To @ x1[0]; ps = p["torse"] + To @ (s.t("extra_1") - base_t + x1[1]) + Ws @ (ps - s.t("extra_1")); pp = p["arme"] + W["arme"] @ A(0, sab["bas"], 0)
+                    k_ = max(ks, kp); off = (s.t("arme") - s.t("main_d")) * A(-1, 1, 1); q_ = kp / max(ks + kp, 1e-6); but = ps + (pp - ps) * q_; axe = norm(Ws @ as_ * (1 - q_) + W["arme"] @ A(0, -1, 0) * q_ + 1e-6)
+                if k_ > 0:
+                    e0, D0 = cib, D; e = cib
+                    for _ in range(7):
+                        x = norm(Wv.T @ axe); w_ = np.cross(pou, x); an_ = np.arctan2(np.linalg.norm(w_), pou @ x) * k_; D = _R.from_rotvec(norm(w_) * an_).as_matrix() @ D0
+                        g = but - Wv @ D @ off; cib = e0 + (g - e0) * k_; k, e = ik(p[h], L1, L2, cib, pol); N = np.cross(e - p[h], pol); Wb = base(k - p[h], N) @ base(K - E, N0).T; Wv = base(e - k, N) @ base(M - K, N0).T
+                    o[h] = (To.T @ Wb, A(0, 0, 0)); o["avant_bras_" + c] = (Wb.T @ Wv, A(0, 0, 0)); s.ecart = max(getattr(s, "ecart", 0), np.linalg.norm(cib - e)) if c == "d" else getattr(s, "ecart", 0)
+            o["main_" + c] = (D, A(0, 0, 0)); W["main_" + c] = Wv @ D; p["main_" + c] = e; mains[c] = e
             if c == "d" and "arme" in os and P.parents["arme"] == "main_d":
                 Wa = To @ Rm(v["arme"]); o["arme"] = (W["main_d"].T @ Wa, A(0, 0, 0)); W["arme"] = Wa; p["arme"] = e + W["main_d"] @ (s.t("arme") - M)
         for n in ("extra_1", "extra_2"):

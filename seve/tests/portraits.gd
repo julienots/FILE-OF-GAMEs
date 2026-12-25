@@ -58,10 +58,13 @@ func _ready() -> void:
 			# cadrage : centre et champ, en part de la hauteur
 			var q: Vector2 = {"braise": Vector2(0.71, 0.82), "pic": Vector2(0.72, 0.8), "mousse": Vector2(0.66, 0.84), "glouk": Vector2(0.7, 0.78), "motte": Vector2(0.68, 0.84),
 				"hulotte": Vector2(0.72, 0.76), "luce": Vector2(0.74, 0.98), "aman": Vector2(0.7, 0.8),
-				"noisette": Vector2(0.68, 1.0), "nacre": Vector2(0.72, 0.8), "suie": Vector2(0.72, 0.8), "tisse": Vector2(0.76, 0.84), "sylve": Vector2(0.76, 0.98), "orage": Vector2(0.73, 0.84), "brasero": Vector2(0.67, 0.95), "selene": Vector2(0.7, 0.98)}.get(id, Vector2(0.55, 1.2))
+				"noisette": Vector2(0.68, 1.0), "nacre": Vector2(0.72, 0.8), "suie": Vector2(0.72, 0.8), "tisse": Vector2(0.76, 0.84), "sylve": Vector2(0.76, 0.98), "orage": Vector2(0.73, 0.84), "brasero": Vector2(0.67, 0.95), "selene": Vector2(0.7, 0.98),
+				"clapet": Vector2(0.69, 0.84), "zigzag": Vector2(0.72, 0.8), "musette": Vector2(0.68, 0.8), "melie": Vector2(0.68, 0.92), "bricole": Vector2(0.69, 0.82),
+				"vesper": Vector2(0.72, 0.84), "nuance": Vector2(0.69, 0.82), "rocaille": Vector2(0.72, 0.84), "argus": Vector2(0.75, 0.7), "kabuto": Vector2(0.72, 0.86),
+				"ignis": Vector2(0.7, 0.86), "abysse": Vector2(0.72, 0.82), "fenrir": Vector2(0.73, 0.84)}.get(id, Vector2(0.55, 1.2))
 			var k := H * q.x
 			var d := H * q.y / 2.0 / tan(deg_to_rad(12.0))
-			var dx: float = H * {"noisette": -0.13, "selene": -0.05}.get(id, 0.0)
+			var dx: float = H * {"noisette": -0.13, "selene": -0.05, "ignis": -0.06, "melie": -0.05, "clapet": -0.02, "abysse": 0.02}.get(id, 0.0)
 			cam.look_at_from_position(Vector3(dx, k + d * 0.1, d), Vector3(dx, k, 0))
 			for i in (9 if id == "aman" else 22): await get_tree().process_frame
 			await RenderingServer.frame_post_draw

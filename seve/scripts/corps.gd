@@ -398,7 +398,9 @@ func jouer(nom: String) -> void:
 		return
 	if nom in ["tir", "tir_2", "tir_3", "super", "super_boucle", "super_fin"]:
 		_sursaut = 1.0
-	if nom in GESTES_HAUT:
+	if nom == "tir" and id == "zigzag":   # une ruade : ce sont les jambes qui frappent
+		_plein(nom)
+	elif nom in GESTES_HAUT:
 		if _scene_nom == "emote" or (_scene_nom == "victoire" and nom.begins_with("tir")):
 			_couper_scene()
 		if nom == "touche" and _arbre.get("parameters/haut/active"):
@@ -408,12 +410,7 @@ func jouer(nom: String) -> void:
 		(_racine.get_node("a_haut") as AnimationNodeAnimation).animation = nom
 		_arbre.set("parameters/haut/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	elif nom in GESTES_PLEIN:
-		if _scene_nom == "emote":
-			_scene_vite = 16.0
-		_scene_but = 0.0
-		_scene_nom = ""
-		(_racine.get_node("a_plein") as AnimationNodeAnimation).animation = nom
-		_arbre.set("parameters/plein/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+		_plein(nom)
 	else:
 		(_racine.get_node("a_scene") as AnimationNodeAnimation).animation = nom
 		_arbre.set("parameters/cale/seek_request", 0.0)
@@ -421,6 +418,14 @@ func jouer(nom: String) -> void:
 		_scene_nom = nom
 		_scene_vite = 8.0
 		_marche_scene = 0.0
+
+func _plein(nom: String) -> void:
+	if _scene_nom == "emote":
+		_scene_vite = 16.0
+	_scene_but = 0.0
+	_scene_nom = ""
+	(_racine.get_node("a_plein") as AnimationNodeAnimation).animation = nom
+	_arbre.set("parameters/plein/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 func duree(nom: String) -> float:
 	return _durees.get(nom, 0.5)

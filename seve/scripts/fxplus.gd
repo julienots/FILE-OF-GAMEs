@@ -74,7 +74,7 @@ func _maille(n: String) -> Array:
 			g.rim_enabled = false
 			g.metallic_specular = 0.15
 			return [_rocher(0.64), g]
-		"ocelle": return [_plume(1.15, 0.3, [Color("0d5a50"), Color("18a08c"), Color("e9d25a"), Color("2a3fd0"), Color("0a1038")]), _peint(0.4, 0.15)]
+		"ocelle": return [_plume(1.1, 0.33, [Color("0d6a50"), Color("20b088"), Color("f0c840"), Color("2a4fe0"), Color("0a1038")], 1.9), _peint(0.4, 0.15)]
 		"remige": return [_plume(1.2, 0.26, [Color("ff3a08"), Color("ff7a12"), Color("ffd23c"), Color("fff6c0"), Color("ffffff")]), _vif()]
 		"aimant": return [_fer(0.42), _peint(0.3)]
 		"abeille", "ruche": return _du_glb(n)
@@ -219,22 +219,22 @@ func _rocher(r: float) -> ArrayMesh:
 	return st.commit()
 
 ## Plume couchée, pointe vers +Z : bords, barbes, œil. Cinq couleurs du bord au cœur.
-func _plume(l: float, large: float, co: Array) -> ArrayMesh:
+func _plume(l: float, large: float, co: Array, bout := 0.62) -> ArrayMesh:
 	var st := _st()
-	var n := 14
-	var lar := func(k: float) -> float: return large * pow(sin(clampf(pow(k, 0.62), 0.0, 1.0) * PI), 0.7)
+	var n := 24
+	var lar := func(k: float) -> float: return large * pow(sin(clampf(pow(k, bout), 0.0, 1.0) * PI), 0.7)
 	for i in n:
 		var k0 := float(i) / n
 		var k1 := float(i + 1) / n
 		for s: float in [-1.0, 1.0]:
-			for q in 3:
-				var e0 := q / 3.0
-				var e1 := (q + 1) / 3.0
+			for q in 6:
+				var e0 := q / 6.0
+				var e1 := (q + 1) / 6.0
 				var p := func(k: float, e: float) -> Vector3:
 					var w: float = lar.call(k) * e * (1.0 + (0.1 if e > 0.9 and i % 2 else 0.0))
 					return Vector3(s * w, 0.09 * large * 4.0 * (1.0 - e * e), (k - 0.5) * l - w * 0.35 * e)
 				var col := func(k: float, e: float) -> Color:
-					var o := Vector2((k - 0.72) * 5.2, e * 1.15).length()
+					var o := Vector2((k - 0.7) * (5.2 if bout < 1.0 else 4.2), e * 1.15).length()
 					if o < 0.35: return co[4]
 					if o < 0.62: return co[3]
 					if o < 0.9: return co[2]
@@ -243,7 +243,7 @@ func _plume(l: float, large: float, co: Array) -> ArrayMesh:
 					st.set_color(col.call(v[0], v[1]))
 					st.set_normal(Vector3(s * v[1] * 0.6, 1, 0).normalized())
 					st.add_vertex(p.call(v[0], v[1]))
-	_barreau(st, Vector3(0, 0.1 * large * 4.0, -l * 0.62), Vector3(0, 0.1 * large * 4.0, l * 0.4), 0.022, (co[2] as Color).lightened(0.4))
+	_barreau(st, Vector3(0, 0.1 * large * 4.0, -l * 0.62), Vector3(0, 0.1 * large * 4.0, l * (0.4 if bout < 1.0 else 0.08)), 0.014, (co[2] as Color).lightened(0.4))
 	return st.commit()
 
 ## Aimant en fer à cheval, bouts blancs.
@@ -445,7 +445,7 @@ func pointe(b: Acteur) -> void:
 	fx._particules("etincelle", b.p3(0.9), Color("ff6a5a"), Vector3.UP, 1.4)
 
 func croc(a: Acteur, dir: Vector2, portee: float, ouv: float, k: int) -> void:
-	var col := Color("ff4a6a") if a.plus.has("lune") else Color("9a8aff")
+	var col := Color("ff2a4a") if a.plus.has("lune") else Color("6a4aff")
 	for i in 3: _balafre(a, dir, portee * (0.68 + 0.16 * i), ouv * 1.9, 0.6 + 0.2 * i, 0.26, col, 0.5 if k == 0 else -0.5, 0.2, 0.015 * i)
 
 func faux(a: Acteur, dir: Vector2, portee: float) -> void:
@@ -481,7 +481,9 @@ func tentacule(p: Vector2, angle: float) -> void:
 	var l: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
 	l.stop()
 	l.play(l.get_animation_list()[0] if not l.has_animation("jaillit") else &"jaillit")
-	get_tree().create_timer(l.current_animation_length).timeout.connect(func(): if is_instance_valid(n): n.visible = false)
+	var tw := n.create_tween()
+	tw.tween_interval(l.current_animation_length)
+	tw.tween_callback(n.hide)
 
 func _habille_tentacule(_n: Node3D) -> void: pass
 
@@ -497,11 +499,17 @@ func boum(p: Vector2, r: float, col: Color) -> void:
 	_eclat(q + Vector3(0, 0.6, 0), r * 0.9, col, 0.16)
 
 func _eclat(p: Vector3, r: float, col: Color, d: float) -> void:
-	var m := _maillage(fx._quad(1.0), _halo())
-	m.position = p
-	_bref(m, d, func(x: MeshInstance3D, k: float):
-		x.scale = Vector3.ONE * r * 2.4 * (0.5 + 0.5 * sqrt(k))
-		_teinte(x, Color(col.lightened(0.25), 1.0 - k)))
+	for q in 2: # une lueur de couleur, et son cœur clair par-dessus
+		var t := _halo()
+		t.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+		t.render_priority = q
+		var m := _maillage(fx._quad(1.0), t)
+		m.position = p
+		var co := col.lightened(0.08) if q == 0 else col.lightened(0.72)
+		var ta := r * (2.6 if q == 0 else 1.35)
+		_bref(m, d, func(x: MeshInstance3D, k: float):
+			x.scale = Vector3.ONE * ta * (0.5 + 0.5 * sqrt(k))
+			_teinte(x, Color(co, (1.0 - k) * (0.95 if q == 0 else 1.0 - k))))
 
 func _halo() -> StandardMaterial3D:
 	var t := _additif()
@@ -545,7 +553,7 @@ func coupes(b: Acteur) -> void:
 func renait(a: Acteur) -> void:
 	boum(a.pos, 2.7, Color("ff8a2a"))
 	_eclat(a.p3(1.2), 3.4, Color("ffc24a"), 0.4)
-	fx._particules("feuille", a.p3(0.8), Color("ffb03a"), Vector3.UP, 1.8)
+	fx._particules("flamme", a.p3(0.9), Color.WHITE, Vector3.UP, 1.25)
 	fx.secoue(0.35)
 
 ## Le portrait de celui qu'elle imite passe au-dessus de sa tête.
@@ -631,7 +639,7 @@ func _fait_oeuf(a: Acteur) -> Node3D:
 		m.scale = Vector3(1, 1.3, 1)
 		m.position.y = 0.55
 		n.add_child(m)
-	n.add_child(_feu(0.5, 14, Color("ffb03a")))
+	n.add_child(_feu(0.42, 16))
 	var h := _maillage(fx._quad(3.0), _halo())
 	_teinte(h, Color("ff7a1f", 0.65))
 	h.position.y = 0.6
@@ -639,7 +647,7 @@ func _fait_oeuf(a: Acteur) -> Node3D:
 	return n
 
 ## Panache de flammes qui reste derrière celui qui bouge.
-func _feu(r: float, n: int, col: Color) -> CPUParticles3D:
+func _feu(r: float, n: int) -> CPUParticles3D:
 	var q := CPUParticles3D.new()
 	q.amount = n
 	q.lifetime = 0.6
@@ -658,16 +666,16 @@ func _feu(r: float, n: int, col: Color) -> CPUParticles3D:
 	q.scale_amount_curve = cu
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
-	g.colors = PackedColorArray([Color("fff6c0"), col.lightened(0.2), Color(col.lerp(Color("ff3a08"), 0.6), 0.8), Color(Color("ff2a00"), 0.0)])
+	g.colors = PackedColorArray([Color(1, 1, 1), Color(1, 0.95, 0.9), Color(1, 0.72, 0.6, 0.9), Color(0.9, 0.4, 0.3, 0.0)])
 	q.color_ramp = g
 	var m := fx._mat_vent()
-	m.albedo_texture = FX.tex("goutte")
+	m.albedo_texture = FX.tex("flamme")
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.billboard_keep_scale = true
 	m.vertex_color_is_srgb = true
 	q.angle_min = -14.0
 	q.angle_max = 14.0
-	q.mesh = fx._quad(0.42 + r * 0.22)
+	q.mesh = fx._quad(0.5 + r * 0.24)
 	q.mesh.surface_set_material(0, m)
 	q.position.y = 0.6
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -722,7 +730,7 @@ func _fait_renaissance(a: Acteur) -> Node3D:
 	var n := Node3D.new()
 	a.add_child(n)
 	if a.corps is Corps: a.corps.colossal(1.3, 0.2)
-	var f := _feu(1.0, 46, Color("ff7a1a"))
+	var f := _feu(1.0, 46)
 	f.position.y = 1.1
 	n.add_child(f)
 	var h := _maillage(fx._quad(6.0), _halo())
@@ -738,7 +746,12 @@ func _fait_lune(a: Acteur) -> Node3D:
 	_teinte(h, Color("ff2a4a", 0.5))
 	n.add_child(h)
 	# elle le suit, basse et rouge
-	var l := _maillage(fx._boule(0.42), fx._mat_vif(Color("ff3a44"), 1.1))
+	var lu := ShaderMaterial.new()
+	lu.shader = load("res://scripts/lune.gdshader")
+	var bo := fx._boule(0.42)
+	bo.radial_segments = 32
+	bo.rings = 16
+	var l := _maillage(bo, lu)
 	l.name = "astre"
 	l.position = Vector3(-0.9, 1.35, -0.9)
 	n.add_child(l)
@@ -915,10 +928,10 @@ func _rondin(r: float, h: float) -> ArrayMesh:
 
 func _flaque(r: float, g: int) -> ArrayMesh:
 	var st := _st()
-	var n := 36
+	var n := 72
 	var ra := func(j: int) -> float:
 		var a := TAU * (j % n) / n
-		return r * (0.86 + 0.07 * sin(a * 3.0 + g) + 0.06 * sin(a * 5.0 + g * 2.0))
+		return r * (0.88 + 0.045 * sin(a * 3.0 + g) + 0.04 * sin(a * 7.0 + g * 2.0) + 0.05 * sin(a * 11.0 + g * 1.3) * (0.6 + 0.4 * sin(a * 2.0 + g)))
 	for j in n:
 		for k in 3:
 			var ks := [0.0, 0.6, 0.93, 1.0]

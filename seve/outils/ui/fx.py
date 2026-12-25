@@ -23,3 +23,12 @@ ecrit('trait',np.ones_like(r),np.clip(1-np.abs(u)*1.0/(.02+.5*S(-1,.7,v)*(1-S(.7
 ecrit('caillou',.75+.25*S(.4,-.6,u*.6+v),1-S(.66,.72,r*(1+.16*np.cos(3*a+.6)+.07*np.cos(5*a))))
 ecrit('bulle',np.ones_like(r),np.clip(S(.5,.92,r)*(1-S(.93,.98,r))*.9+(1-S(.0,.2,np.hypot(u+.42,v+.42)))*.95+.12*(r<.94),0,1))
 ecrit('fissure',np.ones_like(r),np.clip(1-np.abs(np.sin(a*3.5+np.sin(r*9)*.35))*r*7+.2*(1-r),0,1)*(1-S(.7,1,r)))
+# flamme peinte : trois langues qui se tordent, cœur clair, bord rouge (sa couleur est dans l'image)
+def langue(cx,h,l,tord):
+    k=np.clip((.92-v)/h,0,1.0); ax=cx+tord*np.sin(k*3.9)*k**.8+cx*.5*k
+    w=l*np.where(k<.28,np.sqrt(np.clip(1-((k-.28)/.28)**2,0,1)),np.clip(1-(k-.28)/.72,0,1)**1.25)
+    return np.where((k>0)&(k<1),1-np.abs(u-ax)/np.maximum(w,.004),-9.)
+f=np.maximum.reduce([langue(-.02,1.84,.46,.2),langue(-.36,1.15,.3,-.17),langue(.36,1.35,.3,.15)])
+al=S(0,.13,f); f=np.clip(f,0,1)*(1.15-.75*np.clip((.92-v)/1.84,0,1))
+P=np.array([[.88,.12,.02],[1,.36,.03],[1,.68,.10],[1,.95,.60]]); q=np.clip(f*1.5,0,1)*3; i=np.minimum(q.astype(int),2); t=(q-i)[...,None]
+Image.fromarray((np.clip(np.concatenate([P[i]*(1-t)+P[i+1]*t,al[...,None]],-1),0,1)*255).astype('uint8')).save('../../ui/fx/flamme.png')

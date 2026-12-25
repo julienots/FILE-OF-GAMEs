@@ -30,6 +30,14 @@ func _ready() -> void:
 	Sauve.p.choix = Donnees.ORDRE.pick_random()
 	Sauve.p.heros = Donnees.ORDRE.duplicate()
 	if role.begins_with("hote"): _prend(Salon.creer(self, a[1], a[2]))
+	elif role == "reprend":
+		# le jeu de quelqu'un vient d'être tué : on revient avec ce que son profil avait gardé
+		var f := a[3].get_base_dir() + "/reprise.json"
+		while not FileAccess.file_exists(f): await get_tree().create_timer(0.2).timeout
+		await get_tree().create_timer(2.0).timeout
+		Sauve.p["reprise"] = JSON.parse_string(FileAccess.get_file_as_string(f))
+		note("peut reprendre : %s" % Salon.peut_reprendre())
+		_prend(Salon.reprendre(self))
 	elif role == "rapide":
 		rech = Recherche.neuf(self, "" if a[2] == "-" else a[2])
 		rech.trouve.connect(_prend)
@@ -56,7 +64,14 @@ func _joue(r: Dictionary) -> void:
 	add_child(p)
 	p.demarrer(r)
 	ia = IA.new(p.c.joueur, 0, 0.6)
-	p.c.fini.connect(func(x): _fin(x))
+	p.c.fini.connect(func(x):
+		if int(opt.get("encore", "0")) > 0:
+			opt.encore = str(int(opt.encore) - 1)
+			note("première finie %s %s" % [p.c.gagnant, p.c.score])
+			await get_tree().create_timer(1.0).timeout
+			s.partie_finie()
+			_lance = false
+		else: _fin(x))
 	if p.c.lien: p.c.lien.message.connect(func(q, w): note("%d %s" % [q, w]))
 
 var _pas := 0
@@ -74,6 +89,11 @@ func _process(dt: float) -> void:
 		opt.erase("quitte")
 		await get_tree().create_timer(1.5).timeout
 		_fin({"parti": true})
+	if opt.has("meurt") and p and p._etape == "jeu" and p._t > float(opt.meurt):
+		var f := FileAccess.open(sortie.get_base_dir() + "/reprise.json", FileAccess.WRITE)
+		f.store_string(JSON.stringify(Sauve.p.reprise))
+		f.close()
+		OS.kill(OS.get_process_id())
 	if s and is_instance_valid(s) and s.hote and s.etat == "salon" and not s.rapide and s.humains().size() > int(role.split(":")[1]) and s.peut_lancer() and not _lance:
 		_lance = true
 		s.lance_partie()

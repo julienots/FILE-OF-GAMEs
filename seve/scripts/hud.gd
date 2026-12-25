@@ -148,6 +148,9 @@ func _input(e: InputEvent) -> void:
 				# le pouce posé pendant le décompte servira au départ
 				if c.phase != "fin": _pouce(e.index, p)
 				return
+			if c.fx.suivi and not c.joueur.vivant:
+				c.fx.change_suivi()
+				return
 			if montre_super and manche_s.i < 0 and p.distance_to(centre_super()) < 80.0:
 				if c.joueur.actes.get("n", "") in ARRETE and float(c.joueur.actes.t) > 0.4: c.sort_du_super(c.joueur)
 				elif c.joueur.charge >= 1.0: manche_s = {"i": e.index, "o": centre_super(), "p": p, "vise": false}
@@ -487,6 +490,9 @@ func _commandes() -> void:
 		draw_arc(o2, 27, -PI / 2, -PI / 2 + TAU * float(q[0]) / float(q[2]), 32, Color(Style.OR, A), 6, true)
 		Style.image(self, q[1] if q[1] != "chut" else "e_chut", o2, 36, Color(1, 1, 1, A))
 		xf += 70
+	if not j.vivant and c.regles and not c.regles.revient(j) and c.fx.suivi and is_instance_valid(c.fx.suivi):
+		Style.ecrit(self, Vector2(size.x / 2, size.y - 92), "Tu regardes %s" % c.fx.suivi.nom, 34, Color.WHITE, 10, null, 1)
+		Style.ecrit(self, Vector2(size.x / 2, size.y - 58), "Touche l'écran pour changer", 21, Color(1, 1, 1, 0.8), 6, Style.gras(), 1)
 	if not j.vivant and (c.regles == null or c.regles.revient(j)):
 		Style.ecrit(self, Vector2(size.x / 2, size.y * 0.66), "De retour dans %d" % ceili(maxf(0.0, j.t_retour)), 44, Color.WHITE, 12, null, 1)
 

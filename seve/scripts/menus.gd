@@ -195,8 +195,8 @@ func _fiche() -> void:
 		_texte(p, "%s. %s" % [s.passif, s.passif_txt], Rect2(82, 280, l - 116, 46), 19, Color(Donnees.RARETES.mythique.couleur).lightened(0.55))
 	else:
 		_texte(p, s.histoire, Rect2(34, 60, l - 68, 84), 21, Color(1, 1, 1, 0.82))
-		_texte(p, s.tir_txt, Rect2(82, 214, l - 116, 50), 21)
-		_texte(p, "%s. %s" % [s.super_nom, s.super_txt], Rect2(82, 270, l - 116, 50), 21, Style.OR.lightened(0.35))
+		_texte(p, s.tir_txt, Rect2(82, 214, l - 116, 60), 21)
+		_texte(p, "%s. %s" % [s.super_nom, s.super_txt], Rect2(82, 288, l - 116, 60), 21, Style.OR.lightened(0.35))
 	# habillages
 	var y2 := h - 128.0
 	var lb := (l - 340) / 3

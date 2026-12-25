@@ -41,6 +41,7 @@ func demarrer(r: Dictionary) -> void:
 		Salon.actif.depart.connect(_depart, CONNECT_ONE_SHOT)
 	if r.mode in ["nuit", "final"]: Son.musique("nuit" if r.mode == "nuit" else "boss")
 	else: Son.liste(["combat_a", "combat_b", "combat_c", "combat_d", "combat_e", "combat_f"])
+	Son.preparer(c.acteurs.map(func(a): return a.id))
 	Son.tension(0.0)
 	Son.ambiance(r.arene)
 	if r.has("essai"):
