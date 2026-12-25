@@ -1085,7 +1085,7 @@ func lance_super(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
 					t.but = q
 					t.duree = 0.55
 					t.est_super = true
-					if visuel: fx.menace(q, 1.35, 0.55)])
+					if visuel: fx.menace(q, 1.35, 0.55, a.equipe)])
 		"deferlante":
 			a.file.append([0.14, func():
 				var t := _tir(a, "vague", dir, 11.0, s.super_portee, 1.6, s.super_degats)
@@ -1189,7 +1189,7 @@ func super_avance(a: Acteur, dt: float) -> void:
 				x["vole"] = true
 				a.anim("super_boucle")
 				son("brasero_envol", a.p3())
-				if visuel: fx.menace(x.but, 3.0, 0.85)
+				if visuel: fx.menace(x.but, 3.0, 0.85, a.equipe)
 			a.pos = (x.de as Vector2).lerp(x.but, k * k * (3.0 - 2.0 * k))
 			a.hauteur = 7.0 * (1.0 - pow(2.0 * k - 1.0, 4.0)) * (1.0 if k < 0.5 else 1.0 - pow(k * 2.0 - 1.0, 2.0) * 0.4)
 			if k >= 1.0:

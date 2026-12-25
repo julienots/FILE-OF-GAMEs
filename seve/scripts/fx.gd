@@ -198,8 +198,8 @@ func _mailles_tirs() -> void:
 	for e: Array in c.regle.equipes:
 		for x: Dictionary in e: g[x.id] = true
 	if g.has("noisette"):
-		_tirs["noisette"] = _multi(_noisette(0.21), _mat_vif(Color("c97b3c"), 0.35), 16)
-		_tirs["marron"] = _multi(_noisette(0.34), _mat_vif(Color("d9873f"), 0.45), 24)
+		_tirs["noisette"] = _multi(_noisette(0.22), _mat_noisette(), 16)
+		_tirs["marron"] = _multi(_noisette(0.36), _mat_noisette(), 24)
 	if g.has("nacre"):
 		_tirs["eau"] = _multi(_fuseau(0.15, 0.6), _mat_vif(Color("7fe9ff"), 0.9), 48)
 		_tirs["vague"] = _multi(_rouleau(), _mat_vent(), 4)
@@ -207,16 +207,48 @@ func _mailles_tirs() -> void:
 	if g.has("tisse"):
 		_tirs["aiguille"] = _multi(_fuseau(0.055, 1.25), _mat_vif(Color("ffe3f1"), 0.9), 16)
 		_tirs["cocon"] = _multi(_boule(0.34), _mat_vif(Color("fff6fb"), 0.7), 6)
-	if g.has("sylve"): _tirs["trait"] = _multi(_fuseau(0.1, 0.85), _mat_vif(Color("c8ff8a"), 1.8), 32)
-	if g.has("selene"): _tirs["lune"] = _multi(_lune(0.42), _mat_vif(Color("e9fff2"), 1.3), 16)
+	if g.has("sylve"): _tirs["trait"] = _multi(_fuseau(0.1, 0.85), _mat_vif(Color("7fe03a"), 0.75), 32)
+	if g.has("selene"): _tirs["lune"] = _multi(_lune(0.42), _mat_vif(Color("9ff0d0"), 0.55), 16)
 
-## Noisette : boule un peu pointue.
+func _mat_noisette() -> StandardMaterial3D:
+	var m := _mat_vif(Color.WHITE, 0.0)
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.emission_enabled = false
+	m.rim_enabled = true
+	m.rim = 0.6
+	return m
+
+## Noisette : coque rayée et pointue, dans sa collerette verte dentelée.
 func _noisette(r: float) -> ArrayMesh:
-	var l := PackedVector2Array()
-	for i in 9:
-		var k := i / 8.0
-		l.append(Vector2(sin(k * PI) * r * (1.0 - 0.18 * k), -cos(k * PI) * r * (1.0 + 0.25 * k)))
-	return _tourne(l, 12)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 18
+	for o in 2:
+		var de := o * 9 * (n + 1)
+		for i in 9:
+			for j in n + 1:
+				var an := TAU * j / n
+				var k := i / 8.0
+				var p := Vector3.ZERO
+				var col := Color("a8602a").lerp(Color("6e3513"), 0.8 * float(j % 3 == 0)).lerp(Color("d9a05c"), clampf(k * 1.5 - 1.0, 0.0, 0.7))
+				if o == 0:
+					var ra := pow(sin(k * PI), 0.85) * r * (1.0 - 0.22 * k)
+					p = Vector3(cos(an) * ra, -cos(k * PI) * r * (1.0 + 0.3 * k), sin(an) * ra)
+				else:
+					# la collerette couvre le bas, une dent sur deux dépasse
+					var kk := k * (0.46 + 0.12 * (1.0 if j % 3 == 1 else 0.0))
+					var ra := pow(sin(kk * PI), 0.85) * r * (1.1 + 0.16 * k * k)
+					p = Vector3(cos(an) * ra, -cos(kk * PI) * r * 1.08, sin(an) * ra)
+					col = Color("4f7a1e").lerp(Color("8fb83a"), k * k)
+				st.set_color(col)
+				st.set_normal((p * Vector3(1, 0.8, 1)).normalized() if p.length() > 0.001 else Vector3.DOWN)
+				st.add_vertex(p)
+		for i in 8:
+			for j in n:
+				var q := de + i * (n + 1) + j
+				for x in [q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2]: st.add_index(x)
+	return st.commit()
 
 ## Solide de révolution autour de Y.
 func _tourne(l: PackedVector2Array, n: int) -> ArrayMesh:
@@ -417,7 +449,7 @@ func _montre_tirs() -> void:
 		if nl < 60:
 			var coul: Color = {"braise": Color("ff7a1f"), "epine": Color("ffdf9e"), "plume": Color("b79bff"), "lueur": Color("ffe25a"), "bulle": Color("3fe0b0"), "spore": Color("ff5a72"), "crachat": Color("ff9a6a"), "echarde": Color("ff6a1a"), "vent": Color("cfeaff"),
 				"noisette": Color("ff9a3a"), "marron": Color("ff9a3a"), "eau": Color("3fc8ff"), "vague": Color("6fdcff"), "dague": Color("5a6ad8"), "aiguille": Color("ff8fc4"), "cocon": Color("ffd8ec"), "trait": Color("9dff5a"), "lune": Color("a8ffd8")}[t.genre]
-			coul.a = 0.6 if t.genre in ["epine", "plume", "vent", "eau", "aiguille", "dague"] else 0.9
+			coul.a = 0.6 if t.genre in ["epine", "plume", "vent", "eau", "aiguille", "dague"] else (0.42 if t.genre in ["trait", "lune"] else 0.9)
 			var e := {"lueur": 1.7, "bulle": 1.5, "braise": 1.0, "spore": 1.3, "trait": 1.2, "lune": 1.5, "vague": 3.0, "cocon": 1.2}.get(t.genre, 0.8) as float
 			lu.set_instance_transform(nl, Transform3D(Basis().scaled(Vector3.ONE * e), p))
 			lu.set_instance_color(nl, coul)
@@ -678,8 +710,9 @@ func anneau(p: Vector3, r: float, col: Color, d: float) -> void:
 	m.position = p
 	_sols.append({"m": m, "t": 0.0, "d": d, "g": "onde"})
 
-func menace(p: Vector2, r: float, d: float) -> void:
-	var m := _forme(6, Color("ff5a3a"))
+## Là où ça va tomber. En bleu quand c'est ton équipe qui tire.
+func menace(p: Vector2, r: float, d: float, equipe := 1) -> void:
+	var m := _forme(6, Color("ff5a3a") if equipe == 1 else Color("4fb4ff"))
 	_taille(m, Vector2(r, r))
 	m.position = Vector3(p.x, 0.07, p.y)
 	_sols.append({"m": m, "t": 0.0, "d": d, "g": "menace"})
@@ -770,24 +803,63 @@ func fumee(p: Vector3, col: Color) -> void:
 
 var _touffe: Mesh
 ## Racines qui percent le sol puis se retirent.
+## Racines qui jaillissent : tiges tordues, écorce en bas, pousse verte au bout, quelques feuilles.
+func _ronces() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var g := RandomNumberGenerator.new()
+	g.seed = 12
+	var nb := 0
+	for i in 7:
+		var an := i * TAU / 7 + g.randf_range(-0.25, 0.25)
+		var haut := g.randf_range(1.0, 1.75)
+		var gros := g.randf_range(0.11, 0.17)
+		var tord := g.randf_range(1.6, 3.0) * (1 if i % 2 else -1)
+		var dehors := Vector3(cos(an), 0, sin(an))
+		var axe := func(k: float) -> Vector3:
+			var e := dehors.rotated(Vector3.UP, tord * k)
+			return dehors * 0.26 + e * (0.12 + 0.42 * sin(k * 2.6)) + Vector3(0, haut * (1.25 * k - 0.32 * k * k * k), 0)
+		for s in 10:
+			var k := s / 9.0
+			var c0: Vector3 = axe.call(k)
+			var d: Vector3 = ((axe.call(k + 0.05) as Vector3) - c0).normalized()
+			var u := d.cross(Vector3(0.3, 0.2, 1)).normalized()
+			var v := d.cross(u)
+			for q in 7:
+				var a := TAU * q / 6
+				var n := u * cos(a) + v * sin(a)
+				st.set_color(Color("4a2f1e").lerp(Color("7d5a35"), 0.6 * float(q % 2)).lerp(Color("7ec83c"), smoothstep(0.45, 0.95, k)))
+				st.set_normal(n)
+				st.add_vertex(c0 + n * gros * (1.0 - 0.93 * pow(k, 1.4)) * (1.0 + 0.16 * sin(s * 2.3 + q)))
+		for s in 9:
+			for q in 6:
+				var x := nb + s * 7 + q
+				for w in [x, x + 7, x + 1, x + 1, x + 7, x + 8]: st.add_index(w)
+		nb += 70
+		for f in 3:
+			var k := 0.45 + 0.2 * f
+			var c0: Vector3 = axe.call(k)
+			var l := dehors.rotated(Vector3.UP, tord * k + f * 2.2) + Vector3(0, 0.35, 0)
+			var t := l.cross(Vector3.UP).normalized() * 0.09
+			for z in [[c0, "4f9a2a"], [c0 + l * 0.17 + t, "8fdc4a"], [c0 + l * 0.38, "c4f07a"], [c0 + l * 0.17 - t, "6cbf38"]]:
+				st.set_color(Color(z[1]))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(z[0])
+			for w in [0, 1, 2, 0, 2, 3]: st.add_index(nb + w)
+			nb += 4
+	return st.commit()
+
 func racine(p: Vector2, r: float) -> void:
-	if _touffe == null:
-		var st := SurfaceTool.new()
-		for i in 6:
-			var an := i * TAU / 6 + 0.4 * (i % 2)
-			var l := 1.5 if i % 2 else 2.1
-			var b := Basis(Vector3(cos(an), 0, sin(an)), 0.35 + 0.18 * (i % 3)) * Basis(Vector3.RIGHT, -PI / 2)
-			st.append_from(_fuseau(0.17, l), 0, Transform3D(b, Vector3(sin(an), 0, -cos(an)) * 0.34 * (0.4 + i % 2) + Vector3(0, 0.3, 0)))
-		_touffe = st.commit()
+	if _touffe == null: _touffe = _ronces()
 	var m := MeshInstance3D.new()
 	m.mesh = _touffe
 	var t := StandardMaterial3D.new()
-	t.albedo_color = Color("8a6238")
+	t.vertex_color_use_as_albedo = true
+	t.vertex_color_is_srgb = true
+	t.roughness = 0.8
 	t.rim_enabled = true
-	t.rim = 0.8
-	t.emission_enabled = true
-	t.emission = Color("7fe04a")
-	t.emission_energy_multiplier = 0.28
+	t.rim = 0.5
+	t.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.material_override = t
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)

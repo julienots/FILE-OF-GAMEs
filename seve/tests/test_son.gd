@@ -49,7 +49,7 @@ func _ready() -> void:
 			verifie(s.get_sync_stream_volume(1) > -1.0, "tension montée " + m)
 			Son.tension(0.0); await get_tree().create_timer(1.5).timeout
 			verifie(s.get_sync_stream_volume(1) <= -59.0, "tension coupée " + m)
-	for a in ["clairiere", "automne", "marais", "givre", "chene"]:
+	for a in Donnees.ARENES:
 		Son.ambiance(a); await get_tree().process_frame
 		verifie(Son._amb[Son._amb_active].playing, "ambiance " + a)
 	Son.ambiance("inconnue"); Son.ambiance("")

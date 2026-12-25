@@ -116,4 +116,6 @@ def gestes_base(an, poids=1.0, attente=2.6, mains_libres=False, leve=(-.36, -.10
 
 def livrer(P, an, **fiche):
     import sys
-    P.construire(); P.peindre(); P.armature(); P.clips(an.clips); P.exporter(dict(vitesse_course=round(an.vitesse, 2), durees={n: round(c[0], 3) for n, c in an.clips.items()}, **fiche))
+    P.construire()
+    if not os.environ.get("ANIM"): P.peindre()   # ANIM=1 : gestes seuls, la peinture en place reste valable
+    P.armature(); P.clips(an.clips); P.exporter(dict(vitesse_course=round(an.vitesse, 2), durees={n: round(c[0], 3) for n, c in an.clips.items()}, **fiche))

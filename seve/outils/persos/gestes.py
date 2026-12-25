@@ -89,6 +89,23 @@ class Anim:
             if n not in o: o[n] = (np.eye(3), A(0, 0, 0))
         return o
 
+    def droit(s, o):
+        """Oriente cuisse, jambe, bras et avant-bras par l'axe du genou ou du coude. Viser le pôle, comme le fait resoudre, vrille l'os d'un demi-tour quand il passe par cette direction."""
+        W = {}; t = lambda n: s.os[n][0]
+        def monde(n):
+            if n not in W: par = s.P.parents[n]; W[n] = o[n][0] if par is None else monde(par) @ o[n][0]
+            return W[n]
+        for a, b, c, pole in (("cuisse", "jambe", "pied", s.genou), ("bras", "avant_bras", "main", s.coude)):
+            for x, m in (("g", 1), ("d", -1)):
+                X, Y, Z = (n + "_" + x for n in (a, b, c)); par = monde(s.P.parents[X]); Wa, Wb, Wc = monde(X), monde(Y), monde(Z); bout = {n: (monde(n), o[n][1]) for n in s.P.parents if s.P.parents[n] == Z}
+                d1, d2 = t(Y) - t(X), t(Z) - t(Y); e1, e2 = Wa @ d1, Wb @ d2; h0 = np.cross(d1 + d2, pole * A(m, 1, 1)); h = np.cross(e1 + e2, e1)
+                Na = base(e1, h) @ base(d1, h0).T; Nb = base(e2, h) @ base(d2, h0).T; o[X] = (par.T @ Na, o[X][1]); o[Y] = (Na.T @ Nb, o[Y][1])
+                if c == "pied": o[Z] = (Nb.T @ Wc, o[Z][1])
+                else:
+                    Nc = Nb @ o[Z][0]
+                    for n, (w, l) in bout.items(): o[n] = (Nc.T @ w, l) if n == "arme" else o[n]
+        return o
+
     def clip(s, nom, duree, pistes, boucle=False, ips=30):
         """pistes : nom -> f(t), ajoutée à la garde ; '=nom' remplace la garde ; '*etire' multiplie."""
         n = max(2, int(round(duree * ips)) + 1); poses, ech = [], []
@@ -99,7 +116,7 @@ class Anim:
                 if k[0] == "=": v[k[1:]] = x
                 elif k[0] == "*": v[k[1:]] = v[k[1:]] * x
                 else: v[k] = v[k] + x
-            poses.append(s.resoudre(v)); ech.append(v["etire"][0])
+            o = s.resoudre(v); poses.append(s.droit(o) if type(s) is Anim else o); ech.append(v["etire"][0])
         s.clips[nom] = (duree, poses, ech)
 
     def course(s, T=.44, foulee=.55, appui=.36, haut=.16, rebond=.05, penche=14, roulis=5, lacet=12, bras=0.0, bassin=-.05, buste=10, tangue=0, plus=None, bond=False, ecart=0.0):

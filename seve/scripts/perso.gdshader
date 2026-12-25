@@ -33,6 +33,8 @@ void fragment() {
 #ifdef DEUX
 	c = mix(c, texture(peinture_2, UV).rgb, fondu);
 #endif
+	// les blancs gardent leur modelé en plein soleil
+	c *= 1.0 - 0.2 * smoothstep(0.62, 0.95, min(c.r, min(c.g, c.b)));
 	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float bord = pow(1.0 - nv, 3.0);
 	vec3 haut = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;

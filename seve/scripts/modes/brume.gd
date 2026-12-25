@@ -21,7 +21,7 @@ func prepare() -> void:
 	but = rayon
 	restants = c.acteurs.size()
 	for a in c.acteurs:
-		a.pv_max = roundf(a.pv_max * 3.0)
+		a.pv_max = roundf(a.pv_max * 3.5)
 		a.pv = a.pv_max
 	# des cosses en plus, réparties
 	var essais := 0
@@ -103,7 +103,10 @@ func montre(_dt: float) -> void:
 
 ## Tant qu'il reste du monde, on évite de se découvrir pour rien.
 func tire_sur(ia: IA, b: Acteur) -> bool:
-	return etape >= 3 or restants <= 3 or ia.a.pique > 0.0 or b.pos.distance_to(ia.a.pos) < 4.5 or b.pv < b.pv_max * 0.5 or ia.car.audace > 0.8
+	var d := b.pos.distance_to(ia.a.pos)
+	if etape >= 4 or restants <= 2: return true
+	if etape < 2: return d < 3.4 or (d < 5.5 and b.pv < b.pv_max * 0.35) or (ia.a.pique > 0.0 and d < 5.0)
+	return ia.a.pique > 0.0 or d < 5.0 or b.pv < b.pv_max * 0.5 or ia.car.audace > 0.8
 
 func haut(h: HUD) -> void:
 	var x := h.size.x / 2
@@ -127,9 +130,15 @@ func bot(ia: IA) -> bool:
 		if f.pos.distance_to(a.pos) < 6.0 and not dehors(f.pos, 0.5) and (ia.cible == null or f.pos.distance_to(a.pos) < ia.cible.pos.distance_to(f.pos)):
 			ia.va(f.pos, "ramasser")
 			return true
+	# un duel qui tourne mal tôt dans la partie ne vaut pas la peine : on file
+	if etape < 4 and restants > 2 and ia.cible and ia.cible.pos.distance_to(a.pos) < 7.5 and a.pv < a.pv_max * (0.72 - 0.3 * float(ia.car.audace)) and a.pv < ia.cible.pv * 1.15:
+		var q := c.libre(a.pos + (a.pos - ia.cible.pos).normalized() * 6.0)
+		if not dehors(q, 0.8):
+			ia.va(q, "fuir")
+			return true
 	var fort: bool = ia.cible != null and a.pv * (1.0 + 0.1 * a.puissance) > ia.cible.pv * (0.95 + 0.1 * ia.cible.puissance) * (1.25 - 0.5 * ia.car.audace)
 	# au début on s'équipe, on ne se jette pas sur le premier venu
-	var pres: float = [3.0, 4.5, 7.0, 12.0][mini(etape, 3)] + 3.0 * (float(ia.car.audace) - 0.5) + (3.0 if ia.cible and ia.cible.pv < ia.cible.pv_max * 0.45 else 0.0)
+	var pres: float = [1.0, 2.0, 4.5, 6.5, 14.0][mini(etape, 4)] + 3.0 * (float(ia.car.audace) - 0.5) + (3.0 if ia.cible and ia.cible.pv < ia.cible.pv_max * 0.45 else 0.0)
 	if ia.cible and fort and ia.cible.pos.distance_to(a.pos) < pres and not dehors(ia.cible.pos, 0.3):
 		ia.va(ia.cible.pos, "chasser")
 		return true

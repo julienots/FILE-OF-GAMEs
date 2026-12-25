@@ -2,7 +2,7 @@ class_name ModeNoix extends Regles
 ## La Noix d'or : on la porte, on la passe, on la lance dans l'arbre d'en face.
 
 const R := 0.42
-const BUT := 2.7
+const BUT := 2.3
 var pos := Vector2.ZERO
 var h := 0.4
 var vit := Vector2.ZERO
@@ -114,7 +114,7 @@ func lache(v := Vector2.ZERO) -> void:
 	h = 0.9
 
 func peut_tirer(a: Acteur) -> bool: return a != porteur
-func vitesse(a: Acteur) -> float: return 0.9 if a == porteur else 1.0
+func vitesse(a: Acteur) -> float: return 0.8 if a == porteur else 1.0
 func secoue(a: Acteur) -> void:
 	if a == porteur: lache()
 
@@ -128,7 +128,7 @@ func geste(a: Acteur, dir: Vector2, dist: float) -> bool:
 	var k := clampf(dist / 9.0, 0.35, 1.0)
 	pos = a.pos + dir * 0.6
 	if c.arene.mur(pos) < R: pos = a.pos
-	vit = dir * lerpf(7.0, 15.5, k)
+	vit = dir * lerpf(7.0, 14.0, k)
 	vh = lerpf(2.4, 5.0, k)
 	h = 1.0
 	a.regard = atan2(dir.x, dir.y)
@@ -209,6 +209,14 @@ func reperes(hu: HUD) -> void:
 	if porteur == c.joueur: hu.fleche(c.arene.arbres[1] + Vector3(0, 1, 0), "arbre", Donnees.ADVERSE, 1.5)
 	else: hu.fleche(Vector3(pos.x, 1, pos.y), "noix", Style.OR if porteur == null else (Donnees.ALLIE if porteur.equipe == 0 else Donnees.ADVERSE), 1.0)
 
+## Le bot vivant le plus près de son arbre, noix exclue. Avec un humain dans l'équipe aussi.
+func _gardien(e: int) -> Acteur:
+	var g: Acteur
+	for b in c.acteurs:
+		if b.equipe != e or not b.vivant or b.fixe or b.ia == null or b == porteur: continue
+		if g == null or b.pos.distance_to(c.arbre2(e)) < g.pos.distance_to(c.arbre2(e)) - 0.01: g = b
+	return g
+
 func bot(ia: IA) -> bool:
 	var a := ia.a
 	var leur := c.arbre2(1 - a.equipe)
@@ -218,7 +226,7 @@ func bot(ia: IA) -> bool:
 		return true
 	if porteur == a:
 		var d := a.pos.distance_to(leur)
-		if d < 8.5 and c.vue(a.pos, leur, 0.35) and ia.ose(0.8):
+		if d < 6.4 and c.vue(a.pos, leur, 0.35) and ia.ose(0.8):
 			ia.geste_vers(leur, 9.0)
 			return true
 		# menacé : une passe à un copain mieux placé
@@ -232,15 +240,20 @@ func bot(ia: IA) -> bool:
 				return true
 		ia.va(leur, "porter")
 		return true
+	# un gardien reste devant l'arbre : il ne sort que si la noix approche
+	if _gardien(a.equipe) == a and (porteur == null or porteur.equipe != a.equipe or ia.adresse > 0.45):
+		var loin := pos.distance_to(notre)
+		if porteur and porteur.equipe == a.equipe: loin = 99.0
+		if loin > 7.5:
+			if ia.cible and ia.cible.pos.distance_to(a.pos) < a.s.portee and a.pos.distance_to(notre) < 9.0: return false
+			ia.va(notre.lerp(pos, clampf(4.2 / maxf(1.0, pos.distance_to(notre)), 0.0, 0.5)) + ia.ecart, "garde")
+			return true
 	if porteur == null:
 		var mieux := true
 		for b in c.acteurs:
 			if b != a and b.equipe == a.equipe and b.vivant and b.pos.distance_to(pos) < a.pos.distance_to(pos) - 0.5: mieux = false
 		if mieux or a.pos.distance_to(pos) < 4.0:
 			ia.va(pos + vit * 0.35, "ramasser")
-			return true
-		if ia.role == "garde":
-			ia.va(notre.lerp(pos, 0.45), "garde")
 			return true
 		ia.va(pos + (leur - pos).normalized() * 4.0 + ia.ecart * 2.5, "appui")
 		return true

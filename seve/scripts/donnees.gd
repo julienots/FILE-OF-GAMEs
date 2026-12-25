@@ -86,7 +86,7 @@ const HEROS := {
 		"tir_txt": "Trois traits de lumière qui courbent leur route vers la cible.", "super_txt": "Une ligne de racines jaillit du sol et cloue les adversaires sur place.",
 		"histoire": "Ses bois bourgeonnent encore. On dit que quand la dernière feuille tombera, il redeviendra une clairière."},
 	"orage": {"rarete": "legendaire", "nom": "Orage", "titre": "La lynx qui arrive avant le bruit", "role": "Assassin", "couleur": "6f8cff",
-		"pv": 3500, "vitesse": 4.55, "genre": "arc", "n": 1, "ouverture": 0.42, "degats": 730, "portee": 6.6, "v": 60.0, "r": 0.3, "recharge": 1.35, "delai": 0.07,
+		"pv": 3500, "vitesse": 4.55, "genre": "arc", "n": 1, "ouverture": 0.42, "degats": 700, "portee": 6.6, "v": 60.0, "r": 0.3, "recharge": 1.35, "delai": 0.07,
 		"super": "foudre", "super_nom": "Coup de foudre", "super_portee": 8.5, "super_degats": 1100, "super_cout": 4400,
 		"tir_txt": "Un éclair instantané qui saute sur deux voisins.", "super_txt": "Disparaît dans un éclair et frappe là où elle réapparaît.",
 		"histoire": "Les nuages l'ont élevée. Ils n'ont pas plu depuis un an, et elle a très envie d'en parler à quelqu'un."},

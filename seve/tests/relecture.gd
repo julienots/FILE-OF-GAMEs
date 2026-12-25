@@ -106,6 +106,8 @@ func _go() -> void:
 	# cocon pendant un saut, racines mortelles
 	c = combat("floraison", [[f("tisse")], [f("pic")]])
 	seuls(c, [])
+	c.arene.ressorts.clear()
+	c.arene.terriers.clear()
 	a = c.acteurs[0]
 	var b := c.acteurs[1]
 	b.vivant = true; a.vivant = true

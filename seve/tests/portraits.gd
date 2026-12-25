@@ -35,7 +35,7 @@ func _ready() -> void:
 			var c := Corps.creer(id, h)
 			v.add_child(c)
 			c.contour(Donnees.couleur(id))
-			if c._halo: c._halo.visible = false # un halo additif salit la transparence
+			if c._halo: c._halo.queue_free(); c._halo = null # un halo additif salit la transparence
 			c.allure(Vector3.ZERO, 0.42)
 			c.orienter(0.42)
 			var H: float = c.hauteur
