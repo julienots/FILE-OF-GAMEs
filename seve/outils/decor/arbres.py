@@ -80,7 +80,13 @@ def tous():
         if k.startswith("bois") or k == "socle":
             s = n.get(k.replace("bois", "feuille")); h = hauteurs([n["socle"], m] + ([s] if s else []), 8, 8, 24); a = ciel(h, 8, 8, 24, m.P + m.N*.06, portee=1.6); m.C[:, :3] *= (.55 + .5*a)[:, None]
         elif k.startswith("feuille") and k[-1] in "234": h = hauteurs([m], 8, 8, 16); a = ciel(h, 8, 8, 16, m.P + m.N*.1, portee=1.2); m.C[:, :3] *= (.5 + .55*a)[:, None]
-    glb(S + "arbre.glb", n); return n
+    # la caméra ne tourne pas : ce qu'elle ne peut pas voir s'en va, et des silhouettes simples portent les ombres
+    import allege
+    for k in range(5):
+        b, f, fl = (n.get(f"{q}_{k}") for q in ("bois", "feuille", "fleur")); n[f"ombre_{k}"] = allege.ombre([b], [f], .3); r = allege.visibles([(b, 0), (f, 1), (fl, 1)], [b, f, n["socle"]])
+        for q, m in zip(("bois", "feuille", "fleur"), r):
+            if m is not None: n[f"{q}_{k}"] = m
+    n["socle"] = allege.visibles([(n["socle"], 0)], [n["socle"]])[0]; glb(S + "arbre.glb", n); return n
 def source():
     rng = np.random.default_rng(12); o = []
     for i in range(9): t = i*2*np.pi/9 + rng.normal(0, .08); q = rng.uniform(.3, .44); o.append(pierre(rng, (q*1.1, q*rng.uniform(1.4, 2.1), q*.85), (.63, .59, .55), 2, 7, 11, .9).bouge((np.cos(t)*.82, -.08, np.sin(t)*.82), -t))
@@ -88,7 +94,7 @@ def source():
     for i in range(5):
         a = i*1.2566 + .3; pts = [V(np.cos(a + k*.42)*(1.12 - k*.17), [.0, .42, .62, .55][k], np.sin(a + k*.42)*(1.12 - k*.17)) for k in range(4)]; rac.append(tube(courbe(pts, 9), [.13, .14, .14, .13, .12, .1, .09, .07, .04], 7, bosses(i), ECORCE*.95, True, 1.2))
     m = joint(o + rac); h = hauteurs([m], 4, 4, 32); a = ciel(h, 4, 4, 32, m.P + m.N*.05, portee=1.0); m.C[:, :3] *= (.4 + .65*a)[:, None]
-    a = np.linspace(0, 2*np.pi, 25); P = np.r_[[(0, .34, 0)], np.c_[np.cos(a)*.72, np.full(25, .34), np.sin(a)*.72]]; j = np.arange(1, 25); e = M(P, np.tile(V(0, 1, 0), (26, 1)), SEVE, np.c_[np.zeros(24, int), j, j+1], P[:, [0, 2]]); glb(S + "source.glb", {"bois": m, "seve": e})
+    a = np.linspace(0, 2*np.pi, 25); P = np.r_[[(0, .34, 0)], np.c_[np.cos(a)*.72, np.full(25, .34), np.sin(a)*.72]]; j = np.arange(1, 25); e = M(P, np.tile(V(0, 1, 0), (26, 1)), SEVE, np.c_[np.zeros(24, int), j, j+1], P[:, [0, 2]]); import allege; glb(S + "source.glb", {"bois": allege.visibles([(m, 0)], [m])[0], "ombre": allege.ombre([m], None, .12), "seve": e})
 def petits():
     d, T = ico(2); g = perle(V(0, .2, 0), .2, 1.7, 2); glb(S + "goutte.glb", {"goutte": g})
     # cosse : gousse ventrue à quartiers, collerette de feuilles, fentes lumineuses

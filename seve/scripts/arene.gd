@@ -12,6 +12,11 @@ const BIOMES := {
 	"automne": {soleil = Color(1.0, 0.80, 0.55), force = 1.08, angle = Vector3(-42, -48, 0), ambiance = Color(0.62, 0.60, 0.86), amb = 0.5, dehors = Color("6e4a30"), mousse = Color("b98a38"), seuil = 0.72, gazon = Color(1.08, 1.0, 0.8), brume = Color("c98f63"), air = "feuilles"},
 	"marais": {soleil = Color(0.80, 0.86, 1.0), force = 0.85, angle = Vector3(-54, -36, 0), ambiance = Color(0.60, 0.60, 0.88), amb = 0.68, dehors = Color("2a3a4c"), mousse = Color("4b9a86"), seuil = 0.6, gazon = Color(0.72, 1.0, 1.05), brume = Color("2c3b66"), air = "lucioles", creux = Color("1a2e5c"), bord = Color("2f9aa0"), ecume = Color("8ff5e4"), lueur = 0.32},
 	"givre": {soleil = Color(1.0, 0.87, 0.80), force = 0.72, angle = Vector3(-44, -42, 0), ambiance = Color(0.60, 0.70, 1.0), amb = 0.42, dehors = Color("a9bad2"), mousse = Color("eef4ff"), seuil = 0.42, gazon = Color(1, 1, 1), brume = Color("c4d2ea"), air = "neige", creux = Color("6fa9cf"), bord = Color("b9e2ee"), gel = 1.0},
+	"verger": {soleil = Color(1.0, 0.93, 0.84), force = 0.96, angle = Vector3(-49, -42, 0), ambiance = Color(0.72, 0.70, 0.94), amb = 0.48, dehors = Color("6d8f4a"), mousse = Color("9cc24a"), seuil = 0.70, gazon = Color(1.0, 0.98, 0.9), brume = Color("efc6d2"), air = "petales", creux = Color("2f8fb8"), bord = Color("7fd6d2")},
+	"ruines": {soleil = Color(1.0, 0.90, 0.62), force = 1.02, angle = Vector3(-57, -32, 0), ambiance = Color(0.48, 0.72, 0.62), amb = 0.56, dehors = Color("24432f"), mousse = Color("7da63c"), seuil = 0.80, gazon = Color(0.92, 1.0, 0.84), brume = Color("6f9f72"), air = "rayons", creux = Color("1f6f6e"), bord = Color("5fc2a4"), ecume = Color("e8ffe4")},
+	"canyon": {pres = 8.5, soleil = Color(1.0, 0.88, 0.70), force = 0.98, angle = Vector3(-36, -52, 0), ambiance = Color(0.68, 0.62, 0.90), amb = 0.50, dehors = Color("a5673f"), mousse = Color("d8a878"), seuil = 0.70, gazon = Color(1.05, 1.0, 0.8), brume = Color("e6b184"), air = "poussiere"},
+	"cendres": {soleil = Color(1.0, 0.80, 0.68), force = 0.80, angle = Vector3(-47, -38, 0), ambiance = Color(0.70, 0.62, 0.78), amb = 0.58, dehors = Color("3b343f"), mousse = Color("a89ea6"), seuil = 0.62, gazon = Color(0.95, 1.05, 0.8), brume = Color("7d4644"), air = "braises", lave = 1.0},
+	"lagon": {soleil = Color(1.0, 0.95, 0.84), force = 0.84, angle = Vector3(-55, -36, 0), ambiance = Color(0.62, 0.78, 1.0), amb = 0.50, dehors = Color("2392a4"), mousse = Color("dcc391"), seuil = 0.78, gazon = Color(1.0, 1.0, 0.88), brume = Color("aee0e8"), air = "embruns", creux = Color("1c8f9e"), bord = Color("72d8c0"), mer = true},
 	"chene": {soleil = Color(0.80, 0.87, 1.0), force = 0.88, angle = Vector3(-55, -38, 0), ambiance = Color(0.54, 0.58, 0.88), amb = 0.66, dehors = Color("35503f"), mousse = Color("5f8a58"), seuil = 0.64, gazon = Color(0.88, 1.0, 0.95), brume = Color("2c4058"), air = "lucioles", creux = Color("1d3a5e"), bord = Color("3f8f9a"), lueur = 0.12},
 }
 
@@ -228,9 +233,9 @@ static func modele(nom: String) -> Node3D:
 			c.material_override = _solide({flux = 1.0})
 	return s
 
-static func _solide(p := {}) -> ShaderMaterial:
+static func _solide(p := {}, nom := "solide") -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load(D + "mat/solide.gdshader")
+	m.shader = load(D + "mat/%s.gdshader" % nom)
 	m.set_shader_parameter("grain", load(D + "grain.png"))
 	for k in p: m.set_shader_parameter(k, p[k])
 	return m
@@ -247,27 +252,36 @@ func _bati() -> void:
 	var s: Node3D = load(D + id + ".glb").instantiate()
 	var solide := _solide({mousse = _b.mousse, seuil = _b.seuil})
 	var feuille := _mat("feuillage", {vent = 0.7})
+	var voute_s := _solide({mousse = _b.mousse, seuil = _b.seuil, pres = _b.get("pres", 0.0)}, "solide_perce")
+	var voute_f := _mat("feuillage_perce", {vent = 0.7})
 	var maille := {}
 	for c in s.get_children():
 		var n := String(c.name)
-		if n.begins_with("solide") or n.begins_with("feuille") or n.begins_with("menu"):
+		var q: Material = null
+		if n.begins_with("solide") or n.begins_with("menu_s"): q = solide
+		elif n.begins_with("feuille") or n.begins_with("menu_f"): q = feuille
+		elif n.begins_with("voute_s"): q = voute_s
+		elif n.begins_with("voute_f"): q = voute_f
+		if q or n.begins_with("ombre"):
 			s.remove_child(c)
 			c.owner = null
 			add_child(c)
-			c.material_override = solide if n.begins_with("solide") or n.begins_with("menu_s") else feuille
-			if n.begins_with("menu"): c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			c.material_override = q
+			# seules des silhouettes simples, invisibles, portent les ombres
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if q else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			if q in [voute_s, voute_f] and q not in _trouees: _trouees.append(q)
 		else: maille[n] = c.mesh
 	s.free()
 	# sol
 	var masque: Texture2D = load(D + id + "_masque.png")
-	_sol = _mat("sol", {peinture = load(D + id + "_sol.webp"), masque = masque, gazon = load(D + "gazon.webp"), grain = _grain, dehors = _b.dehors, teinte_gazon = _b.gazon,
+	_sol = _mat("sol", {peinture = load(D + id + "_sol.webp"), masque = masque, gazon = load(D + "gazon.webp"), grain = _grain, dehors = _b.dehors, teinte_gazon = _b.gazon, rougeoie = Color(1.0, 0.36, 0.08, 0.85 if _b.has("lave") else 0.0),
 		lisere = PackedVector3Array([_c3(EQUIPES[0]), _c3(EQUIPES[1])])})
 	var sol := _objet(maille.sol, _sol)
 	sol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if _a_eau():
 		var q := PlaneMesh.new()
-		q.size = taille + Vector2(0.4, 0.4)
-		var eau_ := _objet(q, _mat("eau", {masque = masque, grain = _grain, creux = _b.get("creux", Color("2b7f9c")), bord = _b.get("bord", Color("6cc7bd")), ecume = _b.get("ecume", Color("effff8")), gel = _b.get("gel", 0.0), lueur = _b.get("lueur", 0.0)}))
+		q.size = Vector2(72, 50) if _b.has("mer") else taille + Vector2(3, 3)
+		var eau_ := _objet(q, _mat("eau", {masque = masque, grain = _grain, creux = _b.get("creux", Color("2b7f9c")), bord = _b.get("bord", Color("6cc7bd")), ecume = _b.get("ecume", Color("effff8")), gel = _b.get("gel", 0.0), lueur = _b.get("lueur", 0.0), lave = _b.get("lave", 0.0)}))
 		eau_.position.y = -0.15
 		eau_.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# hautes herbes, par îlots
@@ -286,8 +300,8 @@ func _bati() -> void:
 		if not lots.has(k): lots[k] = []
 		lots[k].append(Transform3D(Basis(Vector3.UP, a[2]).scaled(Vector3.ONE * a[3]), Vector3(a[0], 0, a[1])))
 	for k in lots:
-		_semer(maille["fond_bois_%d" % k.z], solide, lots[k], false)
-		_semer(maille["fond_feuille_%d" % k.z], feuille, lots[k], false)
+		for n in ["fond_bois_%d" % k.z, "fond_feuille_%d" % k.z]:
+			if maille.has(n): _semer(maille[n], solide if n.begins_with("fond_bois") else feuille, lots[k], false)
 	# arbres-cœurs
 	var arb: Node3D = load(D + "arbre.glb").instantiate()
 	for i in arbres.size(): _planter(i, arb, maille.bouquet)
@@ -362,7 +376,7 @@ func _planter(i: int, src: Node3D, bouquet: Mesh) -> void:
 	add_child(r)
 	var bois := _solide({mousse = _b.mousse, seuil = _b.seuil + 0.08, flux = 1.0})
 	var fleurs := _solide({teinte = Color.WHITE if i == 0 else Color(1.0, 0.86, 0.9), flux = 1.0})
-	var feuilles := _mat("feuillage", {equipe = true, haut = f[0], bas = f[1], trouee = true, vent = 1.0})
+	var feuilles := _mat("feuillage_perce", {equipe = true, haut = f[0], bas = f[1], vent = 1.0})
 	_trouees.append(feuilles)
 	var corps := Node3D.new()
 	r.add_child(corps)
@@ -370,9 +384,11 @@ func _planter(i: int, src: Node3D, bouquet: Mesh) -> void:
 	for c in src.get_children():
 		var n := String(c.name)
 		if n == "socle":
-			_objet(c.mesh, _solide({mousse = _b.mousse, seuil = _b.seuil}), r)
+			_objet(c.mesh, _solide({mousse = _b.mousse, seuil = _b.seuil}), r).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			continue
-		var o := _objet(c.mesh, bois if n.begins_with("bois") else (feuilles if n.begins_with("feuille") else fleurs), corps)
+		var omb := n.begins_with("ombre")
+		var o := _objet(c.mesh, null if omb else bois if n.begins_with("bois") else (feuilles if n.begins_with("feuille") else fleurs), corps)
+		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if omb else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		o.visible = false
 		st[int(n.right(1))].append(o)
 	var h := MeshInstance3D.new()
@@ -397,14 +413,24 @@ func _planter(i: int, src: Node3D, bouquet: Mesh) -> void:
 		if ts.size() >= 120: break
 		var p := Vector2.from_angle(g.randf() * TAU) * sqrt(g.randf()) * 9.5
 		var q := p + Vector2(arbres[i].x, arbres[i].z)
-		if p.length() < 1.9 or absf(q.x) > 19.8 or absf(q.y) > 10.8 or mur(q) < 0.12 or eau(q) < 0.7 or herbe(q): continue
+		if p.length() < 1.9 or absf(q.x) > 19.8 or absf(q.y) > 10.8 or mur(q) < 0.12 or eau(q) < 0.7 or herbe(q) or _pont(q): continue
 		ts.append(Transform3D(Basis(Vector3.UP, g.randf() * TAU).scaled(Vector3.ONE * g.randf_range(0.7, 1.25)), Vector3(q.x, 0, q.y)))
+	# du plus proche au plus loin : seuls ceux que la verdure a atteints sont dessinés
+	var ici := arbres[i]
+	ts.sort_custom(func(x, y): return x.origin.distance_squared_to(ici) < y.origin.distance_squared_to(ici))
+	a.loin = ts.map(func(x): return x.origin.distance_to(ici))
 	a.bouquets = _mat("herbe", {bouquet = true, fleur = EQUIPES[i].lerp(Color.WHITE, 0.45) if arbres.size() > 1 else Color("ffe9a0")})
 	_couche.append(a.bouquets)
 	a.touffes = _semer(bouquet, a.bouquets, ts, false)
 	_plantes.append(a)
 	pousse(i, 0, 0.0)
 	a.e = a.cible
+
+## Sur un pont ou un ponton ?
+func _pont(p: Vector2) -> bool:
+	for r in _d.get("ponts", []):
+		if p.x > r[0] and p.y > r[1] and p.x < r[2] and p.y < r[3]: return true
+	return false
 
 func _montre(a: Dictionary, s: int) -> void:
 	for k in 5:
@@ -469,7 +495,10 @@ func _puits() -> void:
 		if c.name == "seve":
 			c.material_override = _seve
 			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		else: c.material_override = _solide({mousse = _b.mousse, seuil = _b.seuil, flux = 0.9})
+		elif c.name == "ombre": c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		else:
+			c.material_override = _solide({mousse = _b.mousse, seuil = _b.seuil, flux = 0.9})
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var h := MeshInstance3D.new()
 	h.mesh = QuadMesh.new()
 	h.mesh.size = Vector2(4.4, 4.4)
@@ -527,9 +556,10 @@ func _atmosphere() -> void:
 	fondu.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
 	p.color_ramp = fondu
 	match String(_b.air):
-		"feuilles":
-			p.amount = 46
-			p.mesh.size = Vector2(0.3, 0.2)
+		"feuilles", "petales":
+			var rose: bool = _b.air == "petales"
+			p.amount = 64 if rose else 46
+			p.mesh.size = Vector2(0.2, 0.15) if rose else Vector2(0.3, 0.2)
 			m.albedo_texture = load(D + "petale.png")
 			m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -543,8 +573,49 @@ func _atmosphere() -> void:
 			p.angular_velocity_max = 140.0
 			p.angle_max = 360.0
 			var g := Gradient.new()
-			g.colors = PackedColorArray([Color("e9862f"), Color("cf4a2c")])
+			g.colors = PackedColorArray([Color("ffd6e6"), Color("ff9fc4")]) if rose else PackedColorArray([Color("e9862f"), Color("cf4a2c")])
 			p.color_initial_ramp = g
+		"poussiere":
+			p.amount = 44
+			p.mesh.size = Vector2(1.5, 0.07)
+			p.emission_box_extents = Vector3(24, 1.4, 13)
+			p.position = Vector3(-6, 1.7, 0)
+			p.lifetime = 5.0
+			p.gravity = Vector3.ZERO
+			p.direction = Vector3(1, 0.03, 0.12)
+			p.spread = 5.0
+			p.initial_velocity_min = 2.0
+			p.initial_velocity_max = 3.6
+			p.scale_amount_min = 0.5
+			p.color = Color(1.0, 0.92, 0.76, 0.5)
+		"braises":
+			p.amount = 90
+			p.mesh.size = Vector2(0.17, 0.17)
+			p.emission_box_extents = Vector3(21, 0.2, 12)
+			p.position.y = 0.3
+			p.lifetime = 5.0
+			p.gravity = Vector3(0.12, 0.1, 0)
+			p.direction = Vector3(0.25, 1, 0)
+			p.spread = 38.0
+			p.initial_velocity_min = 0.35
+			p.initial_velocity_max = 1.1
+			p.scale_amount_min = 0.35
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			var g := Gradient.new()
+			g.colors = PackedColorArray([Color("ffc14d"), Color("ff5a1f")])
+			p.color_initial_ramp = g
+		"embruns":
+			p.amount = 46
+			p.mesh.size = Vector2(0.17, 0.17)
+			p.emission_box_extents = Vector3(21, 1.0, 12)
+			p.position.y = 1.2
+			p.lifetime = 4.0
+			p.gravity = Vector3.ZERO
+			p.initial_velocity_min = 0.05
+			p.initial_velocity_max = 0.3
+			p.scale_amount_min = 0.3
+			fondu.offsets = PackedFloat32Array([0.0, 0.4, 0.5, 0.6, 1.0])
+			fondu.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.1), Color.WHITE, Color(1, 1, 1, 0.1), Color(1, 1, 1, 0)])
 		"neige":
 			p.amount = 170
 			p.mesh.size = Vector2(0.15, 0.15)
@@ -583,6 +654,19 @@ func _atmosphere() -> void:
 			p.color = Color(1, 0.97, 0.78, 0.75)
 	p.material_override = m
 	add_child(p)
+	if _b.air == "rayons": _rayons()
+
+## Rais de soleil qui tombent entre les arbres.
+func _rayons() -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2(1.7, 7.0)
+	var ts := []
+	var g := RandomNumberGenerator.new()
+	g.seed = 5
+	for i in 9:
+		var p := Vector3(-18.0 + i * 4.5 + g.randf_range(-1.2, 1.2), 2.6, [-8.0, -4.5, 5.5][i % 3] + g.randf_range(-1.0, 1.0))
+		ts.append(Transform3D(Basis(Vector3(0, 0, 1), 0.42) * Basis(Vector3(1, 0, 0), -0.35).scaled(Vector3(g.randf_range(0.7, 1.5), 1, 1)), p))
+	_semer(q, _mat("rayon"), ts, false)
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
@@ -602,6 +686,7 @@ func _process(dt: float) -> void:
 		a.rayon = lerpf(a.rayon, a.rayon_cible, 1.0 - exp(-dt * (0.9 if a.rayon_cible > 20.0 else 2.2)))
 		_verdure[i] = Vector4(a.centre.x, a.centre.z, a.rayon, clampf((a.rayon_cible - a.rayon) * 1.6, 0.0, 1.0) * 0.9 + 0.12)
 		a.bouquets.set_shader_parameter("verdure", _verdure[i])
+		a.touffes.multimesh.visible_instance_count = a.loin.bsearch(a.rayon)
 		var c: Color = EQUIPES[i] if _plantes.size() > 1 else Color("ffd76a")
 		c.a = 0.1 + 0.05 * a.stade + 0.6 * a.eclat
 		a.halo.material_override.set_shader_parameter("couleur", c)

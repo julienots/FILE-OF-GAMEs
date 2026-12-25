@@ -1,0 +1,108 @@
+{
+ "coffre_0": {
+  "durees": {
+   "attente": 3.0,
+   "ouverture": 2.6,
+   "secoue": 0.8
+  },
+  "hauteur": 1.55,
+  "instant": 1.1,
+  "lumiere": "ffd26a",
+  "ressorts": [],
+  "tris": 5184
+ },
+ "coffre_1": {
+  "durees": {
+   "attente": 3.4,
+   "ouverture": 3.1,
+   "secoue": 0.8
+  },
+  "hauteur": 1.5,
+  "instant": 1.6,
+  "instants_loges": [
+   0.45,
+   0.78,
+   1.08
+  ],
+  "lumiere": "ffb86a",
+  "ressorts": [],
+  "tris": 7968
+ },
+ "coffre_2": {
+  "durees": {
+   "attente": 3.6,
+   "ouverture": 3.6,
+   "secoue": 0.8
+  },
+  "hauteur": 1.95,
+  "instant": 2.05,
+  "lumiere": "ffdf8a",
+  "nervures": 1.0,
+  "ressorts": [],
+  "tris": 7964
+ },
+ "couronne": {
+  "battement": 0.2,
+  "hauteur": 0.24,
+  "ressorts": [],
+  "tris": 1272
+ },
+ "escargot": {
+  "durees": {
+   "attente": 4.0,
+   "mange": 1.6,
+   "marche": 1.6,
+   "peur": 1.8
+  },
+  "hauteur": 1.9,
+  "ressorts": [
+   "tent_1_g",
+   "tent_1_d",
+   "barbe_g",
+   "barbe_d"
+  ],
+  "tris": 8325,
+  "vitesse_marche": 0.62
+ },
+ "fruit_bouclier": {
+  "battement": 0.3,
+  "hauteur": 0.66,
+  "ressorts": [],
+  "tris": 1580
+ },
+ "fruit_force": {
+  "battement": 0.3,
+  "hauteur": 0.66,
+  "ressorts": [],
+  "tris": 1492
+ },
+ "fruit_vitesse": {
+  "battement": 0.3,
+  "hauteur": 0.66,
+  "ressorts": [],
+  "tris": 1438
+ },
+ "noix": {
+  "battement": 0.35,
+  "hauteur": 0.8,
+  "ressorts": [],
+  "tris": 2460
+ },
+ "ressort": {
+  "durees": {
+   "attente": 2.6,
+   "rebond": 0.75
+  },
+  "hauteur": 0.8,
+  "instant": 0.07,
+  "rayon": 0.72,
+  "ressorts": [],
+  "tris": 2120
+ },
+ "terrier": {
+  "hauteur": 0.55,
+  "rayon": 0.95,
+  "ressorts": [],
+  "tris": 2804
+ }
+}

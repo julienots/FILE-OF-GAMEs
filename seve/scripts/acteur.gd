@@ -145,6 +145,7 @@ func avancer(dt: float) -> void:
 	delai = maxf(0.0, delai - dt)
 	lent = maxf(0.0, lent - dt)
 	enracine = maxf(0.0, enracine - dt)
+	if furtif > 0.0 and furtif <= dt and vivant: c.son("suie_reapparait", p3(), -3.0)
 	furtif = maxf(0.0, furtif - dt)
 	vif = maxf(0.0, vif - dt)
 	fort = maxf(0.0, fort - dt)
@@ -210,7 +211,7 @@ func montre(dt: float) -> void:
 			pas_t -= dt
 			if pas_t <= 0.0:
 				pas_t = 0.34
-				if humain: Son.jouer("herbe_entree", p3(), -8.0)
+				if humain: Son.jouer("pas_herbe", p3(), -8.0)
 	var but := 1.0
 	if actes.get("sous_terre", false): but = 0.0
 	elif vivant and c.arene.herbe(pos):

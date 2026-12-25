@@ -111,7 +111,7 @@ def feuilles(P, N, taille, rng, haut, bas, forme="ronde", pend=.5, lueur=0.0, la
     c = np.asarray(bas) + (np.asarray(haut) - np.asarray(bas)) * (w[:, None] ** 1.1); c = c * (1 + rng.normal(0, var, (n, 1))) * (1 + rng.normal(0, var * .35, (n, 3)))
     bout = np.linspace(.86, 1.1, k)[None, :, None]; c = (c[:, None] * bout).reshape(-1, 3)
     nn = nrm(np.repeat(nrm(N * .9 + m * .14 + V(0, .15, 0)), k, 0)); u = np.tile(np.array([[.5,0],[1,.4],[0,.4],[.9,.7],[.1,.7],[.5,1]] if k == 6 else [[.5,0],[1,.5],[0,.5],[.5,1]]), (n, 1))
-    o = M(Q, nn, np.c_[np.clip(c, 0, 1), np.repeat(rng.random(n), k)], T, u, (lueur, 0)); return o
+    o = M(Q, nn, np.c_[np.clip(c, 0, 1), np.repeat(rng.random(n), k)], T, u, (lueur, 5)); return o     # W.y = 5 : feuille fine, sans ombre portée
 def touffes(cs, rs, rng, haut, bas, taille=.3, dens=20, forme="losange", aplat=.9, dedans=1, cache=.35, var=.09, **k):
     """Feuillage : boules sombres à l'intérieur, feuilles sur la surface extérieure de l'union."""
     cs = np.asarray(cs, float); rs = np.asarray(rs, float); o = []; PP = []; NN = []; e = V(1, aplat, 1)

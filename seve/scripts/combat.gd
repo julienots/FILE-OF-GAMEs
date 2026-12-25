@@ -120,7 +120,9 @@ func prepare(r: Dictionary) -> void:
 	if not visuel: phase = "jeu"
 	else:
 		faune = Faune.creer(r.arene, arene)
-		if faune: add_child(faune)
+		if faune:
+			add_child(faune)
+			faune.envol.connect(func(e: String, p: Vector3): Son.jouer("oiseau_envol" if e == "oiseau" else e, p, -9.0) if e in ["oiseau", "lapin", "grenouille"] else null)
 
 func ajoute_cosse(p: Vector3) -> void:
 	var d := {"pos": Vector2(p.x, p.z), "t": 0.0, "noeud": null}
@@ -680,7 +682,9 @@ func _eclair(a: Acteur, dir: Vector2) -> void:
 	if visuel: fx.eclair(a, dir)
 
 func enflamme(b: Acteur, d: float, de: Acteur, duree := 2.0) -> void:
-	if b.ciblable(): b.brule = {"t": duree, "tic": minf(0.5, b.brule.get("tic", 0.5)), "d": d, "de": de}
+	if not b.ciblable(): return
+	if b.brule.is_empty(): son("brulure", b.p3(), -5.0)
+	b.brule = {"t": duree, "tic": minf(0.5, b.brule.get("tic", 0.5)), "d": d, "de": de}
 
 func _cone(a: Acteur, dir: Vector2, portee: float, demi: float, d: float, recul: float, feu := 0.0) -> void:
 	var n := 0

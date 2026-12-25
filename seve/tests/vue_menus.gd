@@ -73,7 +73,21 @@ func _ready() -> void:
 			me._offre([[0, "heros", q[1]]], func(): pass)
 		elif q[0] == "ouvrir":
 			me.va("cosses")
+			Sauve.p.cosses = [2, 2, 2]
 			me._ouvrir(int(q[1]))
+			# trois touches, puis des vues avant, pendant et après que la cosse cède
+			var ou: Control = me.get_child(me.get_child_count() - 1)
+			var k := int(q[1])
+			await get_tree().create_timer(0.5).timeout
+			for i in 5:
+				if i < 3:
+					var ev := InputEventMouseButton.new()
+					ev.pressed = true
+					ev.button_index = MOUSE_BUTTON_LEFT
+					ou.gui_input.emit(ev)
+				await get_tree().create_timer([0.3, 0.5, [0.8, 1.2, 1.6][k], 0.55, 0.35][i]).timeout
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_jpg("%s_ouvrir_%d_%d.jpg" % [a[0], k, i], 0.9)
 		else: me.va(q[0])
 		for i in 2: await get_tree().process_frame
 		await get_tree().create_timer(3.2 if q[0] == "salon" else 1.2).timeout

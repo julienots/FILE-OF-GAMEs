@@ -1,4 +1,5 @@
 from commun import *
+from gestes_plus import emote   # seulement elle : le reste des outils ne change pas
 P = Perso("glouk", 1.72)
 squelette(P, bassin=.46, torse=.58, cou=.96, sommet=1.6, epaule=(.33, .0, .82), coude=(.50, .04, .66), poignet=(.60, -.03, .50), main=.16, hanche=(.20, .03, .40), genou=(.28, -.06, .27), cheville=(.27, .06, .08), pointe=.24,
     oeil=(.205, -.20, 1.375), sourcil=(.205, -.28, 1.50), machoire=((0, -.10, 1.03), (0, -.44, 1.0)), canon=(0, -.62, .20), extra_1=("tete", (0, .06, 1.42), (0, .04, 1.72)), extra_2=("tete", (.0, -.05, 1.05), (.0, -.25, .92)))
@@ -69,5 +70,12 @@ saut = {"pied_g": A(.08, .30, .10, 66, 16), "pied_d": A(-.08, .34, .12, 66, 16),
 an.clip("super", .34, {k: cles((0, v * 0), (.15, v * (-.05 if k in ("bassin",) else .0)), (.26, v), (.34, v)) for k, v in saut.items()} | {"bassin": cles((0, (0,) * 6), (.14, (0, .03, -.20, 14, 0, 0)), (.24, (0, 0, .06, 16, 0, 0)), (.34, saut["bassin"])), "*etire": cles((0, 1), (.13, .78), (.24, 1.24), (.34, 1.12))})
 an.clip("super_boucle", .6, {k: (lambda v: lambda t: v)(v) for k, v in saut.items()} | {"*etire": lambda t: A(1.08 + .02 * np.sin(PI2 * t / .6)), "pied_g": lambda t: saut["pied_g"] + A(0, .05 * np.sin(PI2 * t / .6), 0, 0, 0), "pied_d": lambda t: saut["pied_d"] - A(0, .05 * np.sin(PI2 * t / .6), 0, 0, 0)}, True)
 an.clip("super_fin", .46, {k: cles((0, v), (.06, v * .1), (.46, v * 0)) for k, v in saut.items() if k != "bassin"} | {"bassin": cles((0, (0, 0, .02, 16, 0, 0)), (.08, (0, .02, -.19, 18, 0, 0)), (.24, (0, 0, .03, -4, 0, 0)), (.46, (0,) * 6)), "*etire": cles((0, 1.1), (.07, .68), (.19, 1.12), (.32, .96), (.46, 1))})
+# Émote : flexions rebondies de grenouille, les bras en vague, un saut au dernier temps
+def geste_emote():   # noms locaux : rien de la peinture n'est masqué
+    TE = 2.0; tb = .5; ff = lambda t, d=0.0: .5 - .5 * np.cos(PI2 * (t / tb - d)); co = lambda t, d=0.0: np.sin(PI2 * (t / (2 * tb) - d)); vo = lambda t: float(np.sin(np.pi * np.clip((t - 1.58) / .34, 0, 1)))
+    emote(an, TE, {"bassin": lambda t: A(.05 * co(t), 0, -.13 * ff(t) + .17 * vo(t), 6 * ff(t), 7 * co(t), 8 * co(t, .05)), "torse": lambda t: A(5 * ff(t, .1) - 6 * vo(t), -7 * co(t, .06), -6 * co(t, .1)), "tete": lambda t: A(-6 * ff(t, .12) + 4 - 6 * vo(t), 9 * co(t, .12), 0), "pied_g": lambda t: A(.05, 0, .19 * vo(t), 40 * vo(t), 12), "pied_d": lambda t: A(-.05, 0, .19 * vo(t), 40 * vo(t), 12),
+        "prise": A(-1), "=main_g": lambda t: A(.62 + .05 * co(t, .2), -.14, .84 + .20 * co(t, .12) + .12 * vo(t)), "=main_d": lambda t: A(-.58 + .05 * co(t, .2), -.20, .80 - .17 * co(t, .12) + .12 * vo(t)), "poing_g": lambda t: A(0, -30 * co(t, .28), 0), "=arme": lambda t: A(-34 - 14 * co(t, .2) - 14 * vo(t), 0, -10), "extra_1": lambda t: A(-15 * ff(t, .25) + 6, 0, 14 * co(t, .2)), "extra_2": lambda t: A(-14 * ff(t, .1), 0, 0),
+        "paupiere": lambda t: A(.30, .30) * ff(t, .1) + A(.9, .9) * vo(t), "sourcil": lambda t: A(.010 + .010 * vo(t), -5, 0), "machoire": lambda t: A(3 + 6 * ff(t, .1) + 14 * vo(t)), "*etire": lambda t: A(1.02 - .08 * ff(t, .03) + .09 * vo(t))})
+geste_emote()
 gestes_base(an, 1.15, attente=2.8, leve=(-.44, -.16, 1.18), joie=1.3, plus={"attente": {"*etire": lambda t: A(1 + .018 * np.sin(PI2 * t / 1.4))}, "menu": {"machoire": cles((0, 0), (1.5, 0), (1.62, 14), (2.0, 12), (2.2, 0), (4.2, 0)), "*etire": lambda t: A(1 + .018 * np.sin(PI2 * t / 1.4)), "extra_1": ressort(1.6, (-14, 0, 6), 4, 5)}})
 if __name__ == "__main__": livrer(P, an)

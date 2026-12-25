@@ -1,6 +1,7 @@
 class_name Vitrine extends Node3D
 ## Décor des menus : une arène vue de près, le héros choisi au premier plan.
 var arene: Arene
+var faune: Faune
 var cam: Camera3D
 var corps: Corps
 var actuel := ""
@@ -27,6 +28,10 @@ func monter(id_arene: String) -> void:
 	add_child(cam)
 	cam.make_current()
 	_place(1.0)
+	if Sauve.p.reglages.qualite > 0:
+		faune = Faune.creer(id_arene, arene)
+		faune.calme = true
+		add_child(faune)
 
 func montre(id: String, h: int, anim := "menu") -> void:
 	var k := id + str(h)
@@ -152,6 +157,7 @@ func _process(dt: float) -> void:
 			t_anim = 0.0
 			corps.jouer("menu")
 	_vivent(dt)
+	if faune: faune.bouge(dt, PackedVector3Array())
 	_place(dt)
 
 func _place(_dt: float) -> void:

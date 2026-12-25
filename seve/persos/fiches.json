@@ -6,6 +6,7 @@
    "course": 0.46,
    "defaite": 2.6,
    "depot": 0.5,
+   "emote": 2.0,
    "ko": 1.0,
    "menu": 4.2,
    "super": 0.86,
@@ -28,6 +29,7 @@
    "course": 0.42,
    "defaite": 2.6,
    "depot": 0.5,
+   "emote": 1.92,
    "ko": 1.0,
    "menu": 4.2,
    "super": 0.62,
@@ -48,6 +50,113 @@
   "tris": 13004,
   "vitesse_course": 4.04
  },
+ "brasero": {
+  "durees": {
+   "apparition": 0.8,
+   "attente": 2.2,
+   "course": 0.36,
+   "defaite": 2.6,
+   "depot": 0.5,
+   "emote": 2.0,
+   "ko": 1.0,
+   "menu": 4.2,
+   "super": 0.36,
+   "super_boucle": 0.6,
+   "super_fin": 0.62,
+   "tir": 0.78,
+   "touche": 0.34,
+   "victoire": 1.51
+  },
+  "hauteur": 1.72,
+  "lumiere": {
+   "couleurs": [
+    [
+     "ff7a1a",
+     "ff5010"
+    ],
+    [
+     "30f0b0",
+     "20d8a0"
+    ],
+    [
+     "ffc030",
+     "ff9a20"
+    ]
+   ],
+   "force": 0.95,
+   "halos": [
+    [
+     "tete",
+     0.36,
+     1.88,
+     0.02,
+     0.2,
+     0
+    ],
+    [
+     "tete",
+     -0.36,
+     1.88,
+     0.02,
+     0.2,
+     0
+    ],
+    [
+     "extra_1",
+     0.0,
+     1.7,
+     -0.07,
+     0.32,
+     0
+    ],
+    [
+     "queue_3",
+     0.0,
+     0.6,
+     -0.93,
+     0.3,
+     0
+    ],
+    [
+     "torse",
+     0.0,
+     0.92,
+     0.36,
+     0.22,
+     1
+    ],
+    [
+     "torse",
+     0.3,
+     0.93,
+     0.12,
+     0.2,
+     1
+    ],
+    [
+     "torse",
+     -0.3,
+     0.93,
+     0.12,
+     0.2,
+     1
+    ]
+   ],
+   "rythme": 2.6
+  },
+  "ressorts": [
+   "oreille_g",
+   "oreille_d",
+   "queue_1",
+   "queue_2",
+   "queue_3",
+   "extra_1",
+   "aile_bout_g",
+   "aile_bout_d"
+  ],
+  "tris": 10983,
+  "vitesse_course": 3.15
+ },
  "glouk": {
   "durees": {
    "apparition": 0.8,
@@ -55,6 +164,7 @@
    "course": 0.5,
    "defaite": 2.6,
    "depot": 0.5,
+   "emote": 2.0,
    "ko": 1.0,
    "menu": 4.2,
    "super": 0.34,
@@ -97,6 +207,7 @@
    "course": 0.42,
    "defaite": 2.6,
    "depot": 0.5,
+   "emote": 2.4,
    "ko": 1.0,
    "menu": 4.2,
    "super": 0.78,
@@ -124,6 +235,7 @@
    "course": 0.38,
    "defaite": 2.6,
    "depot": 0.5,
+   "emote": 1.8,
    "ko": 1.0,
    "menu": 4.2,
    "super": 0.92,
@@ -151,6 +263,7 @@
    "course": 0.34,
    "defaite": 2.6,
    "depot": 0.5,
+   "emote": 2.0,
    "ko": 1.0,
    "menu": 4.2,
    "super": 0.55,
@@ -177,6 +290,7 @@
    "course": 0.56,
    "defaite": 2.6,
    "depot": 0.5,
+   "emote": 2.24,
    "ko": 1.0,
    "menu": 4.2,
    "super": 0.95,
@@ -193,6 +307,186 @@
   "tris": 13312,
   "vitesse_course": 2.68
  },
+ "nacre": {
+  "durees": {
+   "apparition": 0.8,
+   "attente": 2.8,
+   "course": 0.44,
+   "defaite": 2.6,
+   "depot": 0.5,
+   "emote": 2.0,
+   "ko": 1.0,
+   "menu": 4.2,
+   "super": 0.95,
+   "tir": 0.48,
+   "touche": 0.34,
+   "victoire": 1.5
+  },
+  "hauteur": 1.74,
+  "ressorts": [
+   "oreille_g",
+   "oreille_d",
+   "queue_1",
+   "queue_2",
+   "queue_3",
+   "extra_1",
+   "extra_2"
+  ],
+  "tris": 11583,
+  "vitesse_course": 3.74
+ },
+ "noisette": {
+  "durees": {
+   "apparition": 0.8,
+   "attente": 2.2,
+   "course": 0.38,
+   "defaite": 2.6,
+   "depot": 0.5,
+   "emote": 1.8,
+   "ko": 1.0,
+   "menu": 4.2,
+   "super": 0.92,
+   "tir": 0.5,
+   "touche": 0.34,
+   "victoire": 1.45
+  },
+  "hauteur": 1.58,
+  "ressorts": [
+   "oreille_g",
+   "oreille_d",
+   "queue_1",
+   "queue_2",
+   "queue_3",
+   "extra_1"
+  ],
+  "tris": 12810,
+  "vitesse_course": 4.15
+ },
+ "orage": {
+  "durees": {
+   "apparition": 0.8,
+   "attente": 2.4,
+   "course": 0.4,
+   "defaite": 2.6,
+   "depot": 0.5,
+   "emote": 2.0,
+   "ko": 1.0,
+   "menu": 4.2,
+   "super": 0.84,
+   "tir": 0.46,
+   "touche": 0.34,
+   "victoire": 1.48
+  },
+  "hauteur": 1.92,
+  "lumiere": {
+   "couleurs": [
+    [
+     "ffd040"
+    ],
+    [
+     "ff3a50"
+    ],
+    [
+     "30ecdc"
+    ]
+   ],
+   "force": 0.95,
+   "halos": [
+    [
+     "oreille_g",
+     0.4,
+     2.09,
+     -0.06,
+     0.2,
+     0
+    ],
+    [
+     "oreille_d",
+     -0.4,
+     2.09,
+     -0.06,
+     0.2,
+     0
+    ],
+    [
+     "extra_1",
+     -0.558,
+     0.994,
+     -0.144,
+     0.19,
+     0
+    ],
+    [
+     "extra_1",
+     -0.453,
+     1.477,
+     -0.163,
+     0.21,
+     0
+    ],
+    [
+     "extra_1",
+     0.0,
+     1.693,
+     -0.2,
+     0.24,
+     0
+    ],
+    [
+     "extra_1",
+     0.453,
+     1.477,
+     -0.163,
+     0.21,
+     0
+    ],
+    [
+     "extra_1",
+     0.558,
+     0.994,
+     -0.144,
+     0.19,
+     0
+    ],
+    [
+     "queue_3",
+     0.0,
+     1.05,
+     -0.49,
+     0.22,
+     0
+    ],
+    [
+     "arme",
+     -0.501,
+     1.032,
+     0.061,
+     0.26,
+     0
+    ],
+    [
+     "main_g",
+     0.501,
+     0.922,
+     0.061,
+     0.2,
+     0
+    ]
+   ],
+   "rythme": 3.4
+  },
+  "ressorts": [
+   "oreille_g",
+   "oreille_d",
+   "queue_1",
+   "queue_2",
+   "queue_3",
+   "extra_1",
+   "extra_2"
+  ],
+  "tris": 12548,
+  "vitesse_course": 5.0
+ },
  "pic": {
   "durees": {
    "apparition": 0.8,
@@ -200,6 +494,7 @@
    "course": 0.36,
    "defaite": 2.6,
    "depot": 0.5,
+   "emote": 1.8,
    "ko": 1.0,
    "menu": 4.2,
    "super": 0.26,
@@ -271,5 +566,315 @@
   ],
   "tris": 4284,
   "vitesse_course": 2.94
+ },
+ "selene": {
+  "durees": {
+   "apparition": 0.8,
+   "attente": 3.2,
+   "course": 0.46,
+   "defaite": 2.6,
+   "depot": 0.5,
+   "emote": 2.4,
+   "ko": 1.0,
+   "menu": 4.2,
+   "super": 1.0,
+   "tir": 0.54,
+   "touche": 0.34,
+   "victoire": 1.45
+  },
+  "hauteur": 1.98,
+  "lumiere": {
+   "couleurs": [
+    [
+     "fff0a0",
+     "80f0c0"
+    ],
+    [
+     "ff8a30",
+     "ff4a3a"
+    ],
+    [
+     "ff80c0",
+     "ffe060"
+    ]
+   ],
+   "force": 0.9,
+   "halos": [
+    [
+     "arme",
+     -0.449,
+     1.428,
+     0.057,
+     0.34,
+     0
+    ],
+    [
+     "tete",
+     0.0,
+     1.765,
+     0.115,
+     0.26,
+     0
+    ],
+    [
+     "aile_bout_g",
+     0.727,
+     1.415,
+     -0.605,
+     0.21,
+     0
+    ],
+    [
+     "aile_bas_g",
+     0.512,
+     0.8,
+     -0.39,
+     0.19,
+     0
+    ],
+    [
+     "aile_bas_g",
+     0.82,
+     0.19,
+     -0.618,
+     0.15,
+     1
+    ],
+    [
+     "aile_bout_d",
+     -0.727,
+     1.415,
+     -0.605,
+     0.21,
+     0
+    ],
+    [
+     "aile_bas_d",
+     -0.512,
+     0.8,
+     -0.39,
+     0.19,
+     0
+    ],
+    [
+     "aile_bas_d",
+     -0.82,
+     0.19,
+     -0.618,
+     0.15,
+     1
+    ]
+   ],
+   "rythme": 1.5
+  },
+  "ressorts": [
+   "oreille_g",
+   "oreille_d",
+   "extra_1",
+   "extra_2",
+   "aile_bout_g",
+   "aile_bout_d",
+   "aile_bas_g",
+   "aile_bas_d"
+  ],
+  "tris": 11114,
+  "vitesse_course": 4.08
+ },
+ "suie": {
+  "durees": {
+   "apparition": 0.8,
+   "attente": 2.6,
+   "course": 0.38,
+   "defaite": 2.6,
+   "depot": 0.5,
+   "emote": 2.2,
+   "ko": 1.0,
+   "menu": 4.2,
+   "super": 0.74,
+   "tir": 0.46,
+   "touche": 0.34,
+   "victoire": 1.48
+  },
+  "hauteur": 1.72,
+  "ressorts": [
+   "oreille_g",
+   "oreille_d",
+   "queue_1",
+   "queue_2",
+   "queue_3",
+   "extra_1",
+   "extra_2"
+  ],
+  "tris": 12767,
+  "vitesse_course": 4.92
+ },
+ "sylve": {
+  "durees": {
+   "apparition": 0.8,
+   "attente": 3.0,
+   "course": 0.46,
+   "defaite": 2.6,
+   "depot": 0.5,
+   "emote": 2.4,
+   "ko": 1.0,
+   "menu": 4.2,
+   "super": 0.9,
+   "tir": 0.54,
+   "touche": 0.34,
+   "victoire": 1.5
+  },
+  "hauteur": 2.05,
+  "lumiere": {
+   "couleurs": [
+    [
+     "48f09a",
+     "ffb020"
+    ],
+    [
+     "ffa030",
+     "ffd040"
+    ],
+    [
+     "f060e0",
+     "70e0ff"
+    ]
+   ],
+   "force": 0.95,
+   "halos": [
+    [
+     "tete",
+     0.62,
+     2.5,
+     0.13,
+     0.24,
+     0
+    ],
+    [
+     "tete",
+     0.15,
+     1.95,
+     0.25,
+     0.19,
+     0
+    ],
+    [
+     "tete",
+     0.21,
+     2.26,
+     0.05,
+     0.19,
+     0
+    ],
+    [
+     "tete",
+     0.37,
+     2.41,
+     -0.23,
+     0.2,
+     0
+    ],
+    [
+     "tete",
+     0.86,
+     2.38,
+     -0.05,
+     0.2,
+     0
+    ],
+    [
+     "tete",
+     -0.62,
+     2.5,
+     0.13,
+     0.24,
+     0
+    ],
+    [
+     "tete",
+     -0.15,
+     1.95,
+     0.25,
+     0.19,
+     0
+    ],
+    [
+     "tete",
+     -0.21,
+     2.26,
+     0.05,
+     0.19,
+     0
+    ],
+    [
+     "tete",
+     -0.37,
+     2.41,
+     -0.23,
+     0.2,
+     0
+    ],
+    [
+     "tete",
+     -0.86,
+     2.38,
+     -0.05,
+     0.2,
+     0
+    ],
+    [
+     "arme",
+     -0.533,
+     1.451,
+     0.061,
+     0.34,
+     0
+    ],
+    [
+     "torse",
+     0.0,
+     0.985,
+     0.268,
+     0.13,
+     1
+    ]
+   ],
+   "rythme": 1.9
+  },
+  "ressorts": [
+   "oreille_g",
+   "oreille_d",
+   "extra_1",
+   "extra_2"
+  ],
+  "tris": 13362,
+  "vitesse_course": 4.63
+ },
+ "tisse": {
+  "durees": {
+   "apparition": 0.8,
+   "attente": 2.9,
+   "course": 0.4,
+   "defaite": 2.6,
+   "depot": 0.5,
+   "emote": 2.3,
+   "ko": 1.0,
+   "menu": 4.2,
+   "super": 0.98,
+   "tir": 0.44,
+   "touche": 0.34,
+   "victoire": 1.47
+  },
+  "hauteur": 1.9,
+  "ressorts": [
+   "oreille_g",
+   "oreille_d",
+   "queue_1",
+   "queue_2",
+   "queue_3",
+   "extra_1",
+   "extra_2"
+  ],
+  "tris": 12944,
+  "vitesse_course": 3.94
  }
 }

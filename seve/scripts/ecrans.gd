@@ -420,7 +420,7 @@ func _ouvrir(k: int) -> void:
 	add_child(v)
 	var col := Color(Saison.COSSES[k].couleur)
 	var lum := Color(Donnees.RARETES[Donnees.RANGS[beau]].couleur) if beau > 0 else col
-	var e := {"coups": 0, "ouv": -1.0, "sec": -9.0}
+	var e := {"coups": 0, "ouv": -1.0, "sec": -9.0, "sort": -1.0}
 	var d := _d(v, func(x: Control):
 		var t: float = x.get("t")
 		x.draw_rect(Rect2(-50, -50, W + 100, H + 100), Color("0b2622"))
@@ -431,28 +431,47 @@ func _ouvrir(k: int) -> void:
 			var an: float = i * TAU / 16 + t * (0.2 + 0.25 * e.coups)
 			x.draw_colored_polygon(PackedVector2Array([c, c + Vector2.from_angle(an - 0.09) * 1000, c + Vector2.from_angle(an + 0.09) * 1000]), Color(cc, 0.06 + 0.05 * e.coups))
 		x.draw_texture_rect(FX.tex("doux"), Rect2(c - Vector2(420, 420), Vector2(840, 840)), false, Color(cc, f))
+		if e.sort >= 0.0:
+			var k2: float = t - e.sort
+			var ra := 300.0 + 1500.0 * k2
+			x.draw_texture_rect(FX.tex("doux"), Rect2(c - Vector2(ra, ra), Vector2(ra, ra) * 2), false, Color(lum.lightened(0.35), minf(0.9, k2 * 3.0)))
 		if e.ouv < 0.0: Style.ecrit(x, Vector2(W / 2, H - 50), ["Touche la cosse", "Encore", "Encore un coup !"][mini(2, e.coups)], 32, Color(1, 1, 1, 0.75 + 0.25 * sin(t * 5)), 8, null, 1), true)
 	var sv := SubViewportContainer.new()
 	sv.stretch = true
 	sv.mouse_filter = MOUSE_FILTER_IGNORE
-	sv.position = Vector2(W / 2 - 330, H / 2 - 330)
-	sv.size = Vector2(660, 660)
+	sv.size = Vector2(W, H)
 	v.add_child(sv)
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
-	vp.transparent_bg = true
 	vp.msaa_3d = Viewport.MSAA_4X
 	sv.add_child(vp)
+	# les rayons sont peints sur un fond derrière la cosse : sa lumière s'y ajoute sans bord
+	var vf := SubViewport.new()
+	vf.size = Vector2i(int(W), int(H))
+	vf.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	v.add_child(vf)
+	d.reparent(vf, false)
 	var o := Objet.creer("coffre_%d" % k)
 	vp.add_child(o)
 	var cam := Camera3D.new()
 	cam.fov = 30
-	cam.position = Vector3(0, 1.25, 3.7)
+	var ho: float = o.hauteur
+	cam.position = Vector3(0, ho * 1.05, ho * 3.5)
 	vp.add_child(cam)
-	cam.look_at(Vector3(0, 0.62, 0))
+	cam.look_at(Vector3(0, ho * 0.47, 0))
+	var fo := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(W / H, 1.0) * 2.0 * 30.0 * tan(deg_to_rad(15.0)) * 1.002
+	fo.mesh = qm
+	var mf := StandardMaterial3D.new()
+	mf.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mf.albedo_texture = vf.get_texture()
+	fo.material_override = mf
+	fo.position = Vector3(0, 0, -30.0)
+	cam.add_child(fo)
 	var en := Environment.new()
 	en.background_mode = Environment.BG_COLOR
-	en.background_color = Color(0, 0, 0, 0)
+	en.background_color = Color("0b2622")
 	en.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	en.ambient_light_color = Color("cfe0ff")
 	en.ambient_light_energy = 0.75
@@ -484,16 +503,19 @@ func _ouvrir(k: int) -> void:
 		else:
 			e.ouv = d.t
 			o.jouer("ouverture")
-			Son.jouer("coffre_ouvre")
-			if beau >= 2: Son.jouer("ui_deblocage")
-			var t := create_tween()
-			t.tween_interval(0.75)
-			t.tween_property(fl, "color", Color(lum.lightened(0.7), 1.0), 0.3)
-			t.tween_callback(fin)
-		sv.pivot_offset = sv.size / 2
+			Son.jouer("coffre_secoue", null, 2.0, 0.8)
+			o.ouvert.connect(func():
+				Son.jouer("coffre_ouvre")
+				if beau >= 2: Son.jouer("ui_deblocage")
+				Sauve.vibre(60)
+				e.sort = d.t
+				var t := create_tween()
+				t.tween_interval(0.62)
+				t.tween_property(fl, "color", Color(lum.lightened(0.7), 1.0), 0.24)
+				t.tween_callback(fin), CONNECT_ONE_SHOT)
 		var t2 := create_tween()
-		t2.tween_property(sv, "scale", Vector2(1.12, 0.92), 0.07)
-		t2.tween_property(sv, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT))
+		t2.tween_property(o, "scale", Vector3(1.12, 0.9, 1.12), 0.07)
+		t2.tween_property(o, "scale", Vector3.ONE, 0.32).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT))
 
 # ------------------------------------------------------------ passe de saison
 
@@ -559,7 +581,7 @@ func _passe() -> void:
 				if dispo: _montre([Sauve.prend_passe(i, o == 1)], func(): va("passe", false)))
 			g.pulse = dispo
 			g.rayon = 30
-			if not dispo: g.son = ""
+			g.son = "palier" if dispo else ""
 			c.add_child(g)
 			_d(g, func(x: Control):
 				_recompense(x, [0] + r, Vector2((pas - 12) / 2, hc / 2 - 10), pris, minf(hc / 155.0, 0.92))
@@ -763,6 +785,7 @@ func _onglet_succes() -> void:
 					Style.ecrit(x, Vector2(l - 92, 63), str(Saison.GAIN_SUCCES[k]), 30, Style.CREME, 7))
 		if pret:
 			var g := Galet.neuf("+%d" % Saison.GAIN_SUCCES[k], "ambre", Style.OR, Rect2(l - 164, 18, 146, 74), func(): _montre(Sauve.prend_succes(s), func(): va("profil", false)), 28)
+			g.son = "succes"
 			g.pulse = true
 			p.add_child(g)
 

@@ -35,13 +35,15 @@ func _ready() -> void:
 			var c := Corps.creer(id, h)
 			v.add_child(c)
 			c.contour(Donnees.couleur(id))
+			if c._halo: c._halo.visible = false # un halo additif salit la transparence
 			c.allure(Vector3.ZERO, 0.42)
 			c.orienter(0.42)
 			var H: float = c.hauteur
 			var grand := id.begins_with("sec") or id == "grand_sec"
 			# cadrage : centre et champ, en part de la hauteur
 			var q: Vector2 = {"braise": Vector2(0.69, 0.78), "pic": Vector2(0.72, 0.8), "mousse": Vector2(0.66, 0.84), "glouk": Vector2(0.7, 0.78), "motte": Vector2(0.68, 0.84),
-				"hulotte": Vector2(0.72, 0.76), "luce": Vector2(0.72, 0.92), "aman": Vector2(0.7, 0.8)}.get(id, Vector2(0.55, 1.2))
+				"hulotte": Vector2(0.72, 0.76), "luce": Vector2(0.72, 0.92), "aman": Vector2(0.7, 0.8),
+				"noisette": Vector2(0.66, 0.86), "nacre": Vector2(0.72, 0.8), "suie": Vector2(0.72, 0.8), "tisse": Vector2(0.76, 0.74), "sylve": Vector2(0.72, 0.86), "orage": Vector2(0.72, 0.8), "brasero": Vector2(0.66, 0.88), "selene": Vector2(0.72, 0.84)}.get(id, Vector2(0.55, 1.2))
 			var k := H * q.x
 			var d := H * q.y / 2.0 / tan(deg_to_rad(12.0))
 			cam.look_at_from_position(Vector3(0, k + d * 0.1, d), Vector3(0, k, 0))

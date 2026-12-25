@@ -1,4 +1,5 @@
 from commun import *
+from gestes_plus import emote   # seulement elle : le reste des outils ne change pas
 FIN[0] = .36   # budget de triangles
 P = Perso("pic", 1.52)
 squelette(P, bassin=.40, torse=.52, cou=.79, sommet=1.4, epaule=(.21, .0, .73), coude=(.36, .03, .60), poignet=(.46, -.02, .47), hanche=(.13, .0, .37), genou=(.15, -.03, .22), cheville=(.165, .03, .09), pointe=.21,
@@ -82,5 +83,12 @@ an.clip("tir", .50, {"main_d": cles((0, (-.02, .14, .16)), (.045, (.10, -.22, .1
 boule = {"bassin": A(0, .06, .13, 62, 0, 0), "torse": A(42, 0, 8), "tete": A(58, 0, -7), "pied_g": A(-.03, -.20, .30, 30, 0), "pied_d": A(.03, -.24, .32, 30, 0), "main_g": A(-.14, -.10, .0), "main_d": A(.16, -.08, -.14), "arme": A(100, 0, 40), "paupiere": A(1, 1), "extra_1": A(-14, 0, 0), "extra_2": A(-14, 0, 0)}
 an.clip("super", .26, {k: cles((0, v * 0), (.09, v * -.12 if k in ("bassin", "torse", "tete") else v * .1), (.22, v), (.26, v)) for k, v in boule.items()}); an.clip("super_boucle", .4, {k: (lambda v: lambda t: v)(v) for k, v in boule.items()}, True)
 an.clip("super_fin", .42, {k: cles((0, v), (.14, v * -.12), (.28, v * .04), (.42, v * 0)) for k, v in boule.items()} | {"*etire": cles((0, .9), (.12, 1.14), (.24, .95), (.42, 1))})
+# Émote : la danse bougonne, il piétine en pompant la sagaie et tous ses piquants vibrent
+def geste_emote():   # noms locaux : rien de la peinture n'est masqué
+    TE = 1.8; pa = lambda t, d=0.0: np.sin(PI2 * (t / .9 - d)); sa = lambda t, d=0.0: abs(np.sin(PI2 * (t / .9 - d))); fr_ = lambda t: float(np.exp(-((t - 1.35) / .20) ** 2)); vib = lambda t, d: 9 * np.sin(PI2 * 10 * t + d) * fr_(t)
+    emote(an, TE, {"bassin": lambda t: A(.045 * pa(t), 0, -.030 + .035 * sa(t), 0, 9 * pa(t), 5 * pa(t, .06)), "torse": lambda t: A(-3 + 6 * sa(t, .1), -6 * pa(t, .05), 5 * pa(t, .1)), "tete": lambda t: A(4 + 7 * sa(t, .12) - 6 * fr_(t), 11 * pa(t, .1), 5 * np.sin(PI2 * 7.7778 * t) * fr_(t)),
+        "pied_d": lambda t: A(-.02, 0, .10 * max(0, pa(t)) ** .8, 0, 0), "pied_g": lambda t: A(.02, 0, .10 * max(0, -pa(t)) ** .8, 0, 0), "=main_d": lambda t: A(-.44, -.20, .70 + .13 * sa(t, .06)), "=arme": lambda t: A(-86 + 5 * pa(t, .1), 0, 6 * pa(t)), "=main_g": lambda t: A(.40 + .03 * sa(t), -.15 - .07 * pa(t), .56 + .15 * sa(t, .06)), "poing_g": lambda t: A(-30, 0, 10 * pa(t)),
+        "oreille": lambda t: A(12 * sa(t, .2), 0, 0), "extra_1": lambda t: A(-9 * sa(t, .2) - 16 * fr_(t) + vib(t, 0), 0, 0), "extra_2": lambda t: A(-8 * sa(t, .26) - 14 * fr_(t) + vib(t, 1.4), 0, 0), "paupiere": lambda t: A(.35, .35) + A(.65, .65) * fr_(t), "sourcil": lambda t: A(-.010, 9, 6 * pa(t, .1)), "machoire": lambda t: A(9 * sa(t, .1))})
+geste_emote()
 gestes_base(an, 1.0, attente=2.4, leve=(-.38, -.10, 1.05), plus={"attente": {"main_g": A(0, 0, 0), "extra_1": onde((5, 0, 0), 1.2, .3), "extra_2": onde((6, 0, 0), 1.2, .35)}, "menu": {"arme": cles((0, (0, 0, 0)), (1.1, (0, 0, 0)), (1.4, (-50, 0, 0)), (1.9, (-56, 0, 0)), (2.3, (0, 0, 0)), (4.2, (0, 0, 0))), "main_d": cles((0, (0, 0, 0)), (1.1, (0, 0, .0)), (1.35, (0, .02, .11)), (1.9, (0, .02, .10)), (2.25, (0, 0, -.02)), (4.2, (0, 0, 0))), "extra_1": som(onde((5, 0, 0), 1.4), ressort(2.25, (-26, 0, 0), 7, 5)), "extra_2": som(onde((5, 0, 0), 1.4), ressort(2.27, (-26, 0, 0), 7, 5))}, "touche": {"extra_1": ressort(0, (-40, 0, 0), 7, 6), "extra_2": ressort(0, (-40, 0, 0), 7, 6)}})
 if __name__ == "__main__": livrer(P, an)

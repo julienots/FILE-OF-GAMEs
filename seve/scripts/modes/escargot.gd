@@ -98,6 +98,7 @@ func avance(dt: float) -> void:
 			c.mange_fruit(f, null)
 			elan = 4.0
 			c.son("escargot_mange", Vector3(pos.x, 0, pos.y))
+			if objet: objet.jouer("mange")
 			if c.visuel: c.fx.seve(Vector3(pos.x, 1.5, pos.y))
 			break
 	for e in 2:
@@ -128,12 +129,18 @@ func raison(g: bool) -> String:
 func montre(dt: float) -> void:
 	if objet == null: return
 	objet.position = Vector3(pos.x, 0, pos.y)
-	objet.rotation.y = lerp_angle(objet.rotation.y, atan2(dir.x, dir.y) + (0.0 if v == 0.0 or true else PI), 1.0 - exp(-5.0 * dt))
-	var a := "marche" if absf(v) > 0.05 else ("peur" if nb[0] > 0 and nb[1] > 0 else "attente")
+	objet.rotation.y = lerp_angle(objet.rotation.y, atan2(dir.x, dir.y) , 1.0 - exp(-5.0 * dt))
+	var a := "marche" if absf(v) > 0.05 else ("peur" if nb[0] > 0 and nb[1] > 0 and c.phase == "jeu" else "attente")
 	if c.phase == "fin": a = "mange"
-	if a != _anim:
-		_anim = a
-		objet.jouer(a)
+	if a in ["mange", "peur"]:
+		if a != _anim: objet.jouer(a)
+	else: objet.allure(absf(v))
+	_anim = a
+	# il suit des yeux le plus proche
+	var pr: Acteur
+	for x in c.acteurs:
+		if x.vivant and not x.fixe and (pr == null or x.pos.distance_to(pos) < pr.pos.distance_to(pos)): pr = x
+	objet.regarder(pr.p3(1.0) if pr and pr.pos.distance_to(pos) < 6.0 else Vector3.INF)
 	_bruit -= dt
 	if a == "marche" and _bruit <= 0.0:
 		_bruit = 1.1

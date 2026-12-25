@@ -114,8 +114,10 @@ const HABILLAGES := {
 	"mousse": ["Forestier", "Ours des neiges", "Mousse d'automne"], "glouk": ["Mare", "Dendrobate", "Mare bleue"],
 	"motte": ["Mineuse", "Rose des sables", "Charbon"], "hulotte": ["Grand bois", "Harfang", "Crépuscule"],
 	"luce": ["Lanterne", "Coccinelle", "Nuit bleue"], "aman": ["Amanite", "Lactaire bleu", "Bolet"],
-	"noisette": ["Artificière", "Deuxième", "Troisième"], "nacre": ["Lagune", "Deuxième", "Troisième"], "suie": ["Minuit", "Deuxième", "Troisième"], "tisse": ["Couturière", "Deuxième", "Troisième"],
-	"sylve": ["Vieille forêt", "Deuxième", "Troisième"], "orage": ["Tempête", "Deuxième", "Troisième"], "brasero": ["Magma", "Deuxième", "Troisième"], "selene": ["Pleine lune", "Deuxième", "Troisième"]}
+	"noisette": ["Casse-noisette", "Postière des neiges", "Nuit de fête"], "nacre": ["Grand large", "Abysses", "Lagon corail"],
+	"suie": ["Voleuse de minuit", "Pie voleuse", "Perruche des tropiques"], "tisse": ["Haute couture", "Rosée du matin", "Veuve noire"],
+	"sylve": ["Cœur de forêt", "Brocart d'automne", "Nuit des lucioles"], "orage": ["Reine des tempêtes", "Foudre rouge", "Ciel d'aurore"],
+	"brasero": ["Forge", "Feu follet", "Porcelaine d'or"], "selene": ["Lune verte", "Lune de sang", "Érable rose"]}
 const PRIX_HABILLAGE := [0, 250, 600]
 const PRIX_NIVEAU := [0, 0, 30, 60, 100, 160, 240, 340, 460, 600]
 const NIVEAU_MAX := 9

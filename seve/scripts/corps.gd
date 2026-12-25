@@ -14,6 +14,7 @@ const RESSORTS := {"queue_1": [120.0, 9.0], "queue_2": [80.0, 7.0], "queue_3": [
 	"aile_g": [230.0, 13.0], "aile_d": [230.0, 13.0], "aile_bout_g": [130.0, 9.0], "aile_bout_d": [130.0, 9.0], "aile_bas_g": [120.0, 8.0], "aile_bas_d": [120.0, 8.0]}
 const REPLI := {"braise": Color("e8692a"), "pic": Color("8a6a4c"), "mousse": Color("6d9a3a"), "glouk": Color("58b64a"),
 	"motte": Color("5d4a63"), "hulotte": Color("c9a06a"), "luce": Color("ffd23a"), "aman": Color("e03a3a"),
+	"noisette": Color("b5652a"), "nacre": Color("7a4a33"), "suie": Color("34324f"), "tisse": Color("b52a6e"),
 	"sylve": Color("eadfc4"), "orage": Color("2f3f86"), "brasero": Color("4a3038"), "selene": Color("b8efc6")}
 
 static var _fiches: Dictionary = {}
