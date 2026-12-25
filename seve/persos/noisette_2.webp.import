@@ -3,23 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4xd2eq2xud6h"
-path.s3tc="res://.godot/imported/noisette_2.webp-9fae26ac616891e7715bbe8f22564647.s3tc.ctex"
-path.etc2="res://.godot/imported/noisette_2.webp-9fae26ac616891e7715bbe8f22564647.etc2.ctex"
+path="res://.godot/imported/noisette_2.webp-9fae26ac616891e7715bbe8f22564647.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://persos/noisette_2.webp"
-dest_files=["res://.godot/imported/noisette_2.webp-9fae26ac616891e7715bbe8f22564647.s3tc.ctex", "res://.godot/imported/noisette_2.webp-9fae26ac616891e7715bbe8f22564647.etc2.ctex"]
+dest_files=["res://.godot/imported/noisette_2.webp-9fae26ac616891e7715bbe8f22564647.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.82
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

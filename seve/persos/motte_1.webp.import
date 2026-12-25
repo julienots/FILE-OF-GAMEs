@@ -3,23 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://fug7kij1fc5i"
-path.s3tc="res://.godot/imported/motte_1.webp-9f8fa0ebb863c719511da5081f2fd38c.s3tc.ctex"
-path.etc2="res://.godot/imported/motte_1.webp-9f8fa0ebb863c719511da5081f2fd38c.etc2.ctex"
+path="res://.godot/imported/motte_1.webp-9f8fa0ebb863c719511da5081f2fd38c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://persos/motte_1.webp"
-dest_files=["res://.godot/imported/motte_1.webp-9f8fa0ebb863c719511da5081f2fd38c.s3tc.ctex", "res://.godot/imported/motte_1.webp-9f8fa0ebb863c719511da5081f2fd38c.etc2.ctex"]
+dest_files=["res://.godot/imported/motte_1.webp-9f8fa0ebb863c719511da5081f2fd38c.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.82
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

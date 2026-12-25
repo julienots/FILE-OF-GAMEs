@@ -3,23 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cf8ewilqr2jib"
-path.s3tc="res://.godot/imported/rocaille_2.webp-4c852fbfd9cddb89de0ebf171cb11637.s3tc.ctex"
-path.etc2="res://.godot/imported/rocaille_2.webp-4c852fbfd9cddb89de0ebf171cb11637.etc2.ctex"
+path="res://.godot/imported/rocaille_2.webp-4c852fbfd9cddb89de0ebf171cb11637.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://persos/rocaille_2.webp"
-dest_files=["res://.godot/imported/rocaille_2.webp-4c852fbfd9cddb89de0ebf171cb11637.s3tc.ctex", "res://.godot/imported/rocaille_2.webp-4c852fbfd9cddb89de0ebf171cb11637.etc2.ctex"]
+dest_files=["res://.godot/imported/rocaille_2.webp-4c852fbfd9cddb89de0ebf171cb11637.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.82
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

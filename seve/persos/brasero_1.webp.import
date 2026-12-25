@@ -3,23 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d2j0xxkmpq242"
-path.s3tc="res://.godot/imported/brasero_1.webp-efd5435aad259e350917813fcbb22cef.s3tc.ctex"
-path.etc2="res://.godot/imported/brasero_1.webp-efd5435aad259e350917813fcbb22cef.etc2.ctex"
+path="res://.godot/imported/brasero_1.webp-efd5435aad259e350917813fcbb22cef.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://persos/brasero_1.webp"
-dest_files=["res://.godot/imported/brasero_1.webp-efd5435aad259e350917813fcbb22cef.s3tc.ctex", "res://.godot/imported/brasero_1.webp-efd5435aad259e350917813fcbb22cef.etc2.ctex"]
+dest_files=["res://.godot/imported/brasero_1.webp-efd5435aad259e350917813fcbb22cef.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.82
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
