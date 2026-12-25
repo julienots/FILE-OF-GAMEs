@@ -1545,6 +1545,104 @@
   "tris": 15967,
   "vitesse_course": 4.41
  },
+ "kabuto": {
+  "durees": {
+   "apparition": 0.8,
+   "attente": 3.2,
+   "course": 0.4,
+   "defaite": 2.6,
+   "depot": 0.5,
+   "emote": 2.4,
+   "ko": 1.0,
+   "menu": 4.2,
+   "super": 0.4,
+   "super_boucle": 1.0,
+   "super_fin": 0.8,
+   "tir": 0.6,
+   "touche": 0.34,
+   "victoire": 1.52
+  },
+  "hauteur": 1.9,
+  "lumiere": {
+   "couleurs": [
+    [
+     "ff7a1e"
+    ],
+    [
+     "ffc22e"
+    ],
+    [
+     "4affc0"
+    ]
+   ],
+   "force": 0.9,
+   "halos": [
+    [
+     "tete",
+     0.0,
+     2.05,
+     0.82,
+     0.28,
+     0
+    ],
+    [
+     "tete",
+     0.0,
+     1.5,
+     0.46,
+     0.18,
+     0
+    ],
+    [
+     "arme",
+     -0.483,
+     0.58,
+     0.874,
+     0.22,
+     0
+    ],
+    [
+     "arme",
+     -0.483,
+     0.654,
+     1.224,
+     0.16,
+     0
+    ],
+    [
+     "torse",
+     0.0,
+     0.905,
+     0.138,
+     0.13,
+     0
+    ],
+    [
+     "aile_g",
+     0.12,
+     0.8,
+     -0.3,
+     0.2,
+     0
+    ],
+    [
+     "aile_d",
+     -0.12,
+     0.8,
+     -0.3,
+     0.2,
+     0
+    ]
+   ],
+   "rythme": 2.0
+  },
+  "ressorts": [
+   "oreille_g",
+   "oreille_d"
+  ],
+  "tris": 12321,
+  "vitesse_course": 4.55
+ },
  "luce": {
   "durees": {
    "apparition": 0.8,

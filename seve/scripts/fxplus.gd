@@ -437,8 +437,9 @@ func langue(a: Acteur, dir: Vector2, l: float, pris: bool) -> void:
 
 func iai(a: Acteur, dir: Vector2, l: float) -> void:
 	var u := Vector3(dir.x, 0, dir.y)
-	lame(a.p3(0.85) + u * 0.2, a.p3(0.95) + u * (l + 0.35), 0.5, Color("ff5a4a"), 0.2)
-	lame(a.p3(1.0) + u * (l * 0.5), a.p3(0.9) + u * (l + 0.5), 0.3, Color("ffd9a0"), 0.26, 0.03)
+	lame(a.p3(0.85) + u * 0.5, a.p3(0.7) + u * l, 0.62, Color("e8302a"), 0.26, 0.0, true)
+	lame(a.p3(0.95) + u * 0.3, a.p3(0.85) + u * (l + 0.25), 0.2, Color("ffd9a0"), 0.34, 0.02, true)
+	_balafre(a, dir, 1.7, 1.5, 0.8, 0.22, Color("e8302a"), 0.35, 0.18)
 
 func pointe(b: Acteur) -> void:
 	fx._particules("eclair", b.p3(0.9), Color("fff0c0"), Vector3.UP, 1.5)

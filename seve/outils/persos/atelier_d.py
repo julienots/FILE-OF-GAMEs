@@ -82,6 +82,8 @@ class AnimD(AnimPlus):
                     e0, D0 = cib, D; e = cib
                     for _ in range(7):
                         x = norm(Wv.T @ axe); w_ = np.cross(pou, x); an_ = np.arctan2(np.linalg.norm(w_), pou @ x) * k_; D = _R.from_rotvec(norm(w_) * an_).as_matrix() @ D0
+                        if c == "d":   # bras tendu : la main tourne autour de la poignée pour se placer du côté de l'épaule
+                            of = Wv @ D @ off; of = of - axe * (of @ axe); di = but - p[h]; lo_ = np.linalg.norm(di); di = di - axe * (di @ axe); ro = np.arctan2(np.cross(of, di) @ axe, of @ di) * ss(.40, .53, lo_) * ss(.03, .12, np.linalg.norm(di)); D = Wv.T @ _R.from_rotvec(axe * ro).as_matrix() @ Wv @ D
                         g = but - Wv @ D @ off; cib = e0 + (g - e0) * k_; k, e = ik(p[h], L1, L2, cib, pol); N = np.cross(e - p[h], pol); Wb = base(k - p[h], N) @ base(K - E, N0).T; Wv = base(e - k, N) @ base(M - K, N0).T
                     o[h] = (To.T @ Wb, A(0, 0, 0)); o["avant_bras_" + c] = (Wb.T @ Wv, A(0, 0, 0)); s.ecart = max(getattr(s, "ecart", 0), np.linalg.norm(cib - e)) if c == "d" else getattr(s, "ecart", 0)
             o["main_" + c] = (D, A(0, 0, 0)); W["main_" + c] = Wv @ D; p["main_" + c] = e; mains[c] = e

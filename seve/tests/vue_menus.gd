@@ -102,7 +102,8 @@ func _ready() -> void:
 				get_viewport().get_texture().get_image().save_jpg("%s_ouvrir_%d_%d.jpg" % [a[0], k, i], 0.9)
 		else: me.va(q[0])
 		for i in 2: await get_tree().process_frame
-		await get_tree().create_timer(3.2 if q[0] == "salon" else 1.2).timeout
+		await get_tree().create_timer(3.2 if q[0] == "salon" else 5.5 if q[0] == "offre" else 1.2).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg("%s_%s.jpg" % [a[0], "_".join(q)], 0.9)
+		if q[0] == "offre": m.menus.get_child(-1).queue_free(); m.menus._bloque = false
 	get_tree().quit()

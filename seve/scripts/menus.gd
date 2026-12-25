@@ -460,6 +460,30 @@ func _offre(l: Array, suite: Callable) -> void:
 	add_child(v)
 	var gros := r[1] in ["heros", "habillage"] as bool
 	var ra: Dictionary = Donnees.RARETES[Donnees.HEROS[r[2]].rarete] if r[1] == "heros" else {}
+	# le héros en personne : il débarque, puis il pose
+	var sc: SubViewport = null
+	var co: Corps = null
+	if gros:
+		var a0 := str(r[2]).split(":")
+		sc = _scene_heros()
+		v.add_child(sc)
+		co = Corps.creer(a0[0], int(a0[1]) if a0.size() > 1 else 0)
+		sc.add_child(co)
+		co.contour(Donnees.couleur(a0[0]))
+		co.allure(Vector3.ZERO, 0.3)
+		co.orienter(0.3)
+		var hc: float = co.hauteur
+		(sc.get_node("cam") as Camera3D).look_at_from_position(Vector3(0, hc * 0.72, hc * 3.55), Vector3(0, hc * 0.53, 0))
+		co.visible = false
+		var ve := v.create_tween()
+		ve.tween_interval(retard + 0.02)
+		ve.tween_callback(func():
+			co.visible = true
+			co.jouer("apparition"))
+		ve.tween_interval(co.duree("apparition") * 0.92)
+		ve.tween_callback(func(): co.jouer("victoire"))
+		ve.tween_interval(4.0)
+		ve.tween_callback(func(): co.jouer("menu"))
 	var d := Dessin.new()
 	d.anime = true
 	d.mouse_filter = MOUSE_FILTER_IGNORE
@@ -514,8 +538,15 @@ func _offre(l: Array, suite: Callable) -> void:
 		else:
 			var a := str(r[2]).split(":")
 			var h := int(a[1]) if a.size() > 1 else 0
-			var tx := portrait(a[0], h)
-			if tx: x.draw_texture_rect(tx, Rect2(-215, -225, 430, 430), false)
+			var g := H * 0.86
+			x.draw_set_transform(c)
+			x.draw_texture_rect(FX.tex("doux"), Rect2(-230, H * 0.33 - 48, 460, 96), false, Color(0, 0.04, 0.05, 0.85))
+			if rare == "mythique":
+				for i in 26: # des braises montent tout autour
+					var u := fposmod(t * (0.16 + 0.05 * (i % 4)) + i * 0.137, 1.0)
+					var px := sin(i * 2.4) * (150.0 + 14.0 * (i % 9)) + 16.0 * sin(t * 2.0 + i)
+					x.draw_circle(Vector2(px, H * 0.34 - u * H * 0.66), (1.0 - u) * (3.0 + i % 4), Color(col.lerp(Color("ffd36a"), float(i % 3) / 2.0), sin(u * PI)))
+			x.draw_texture_rect(sc.get_texture(), Rect2(-g / 2, -H * 0.475, g, g), false)
 			ti = Donnees.nom(a[0]) if r[1] == "heros" else Donnees.HABILLAGES[a[0]][h]
 			so = "%s. %s" % [ra.nom, Donnees.HEROS[a[0]].titre] if r[1] == "heros" else "Nouvel habillage pour " + Donnees.nom(a[0])
 		x.draw_set_transform(Vector2.ZERO)
@@ -534,6 +565,32 @@ func _offre(l: Array, suite: Callable) -> void:
 			_bloque = false
 			if l.size(): _offre(l, suite)
 			else: suite.call())
+
+## Petite scène transparente et bien éclairée pour montrer un héros par-dessus tout le reste.
+func _scene_heros() -> SubViewport:
+	var v := SubViewport.new()
+	v.size = Vector2i(900, 900) if Sauve.p.reglages.qualite > 0 else Vector2i(640, 640)
+	v.transparent_bg = true
+	v.own_world_3d = true
+	v.msaa_3d = Viewport.MSAA_4X if Sauve.p.reglages.qualite > 0 else Viewport.MSAA_2X
+	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var e := WorldEnvironment.new()
+	e.environment = Environment.new()
+	e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.environment.ambient_light_color = Color("cfe0ee")
+	e.environment.ambient_light_energy = 0.6
+	v.add_child(e)
+	for q: Array in [[Vector3(-38, -35, 0), 1.0, "fff1da"], [Vector3(-20, 150, 0), 0.8, "9fe0ff"]]:
+		var l := DirectionalLight3D.new()
+		l.rotation_degrees = q[0]
+		l.light_energy = q[1]
+		l.light_color = Color(q[2])
+		v.add_child(l)
+	var cam := Camera3D.new()
+	cam.name = "cam"
+	cam.fov = 24
+	v.add_child(cam)
+	return v
 
 # ------------------------------------------------------------ quêtes
 

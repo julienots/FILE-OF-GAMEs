@@ -189,9 +189,9 @@ const HABILLAGES := {
 	"sylve": ["Cœur de forêt", "Brocart d'automne", "Nuit des lucioles"], "orage": ["Reine des tempêtes", "Foudre rouge", "Ciel d'aurore"],
 	"brasero": ["Forge", "Feu follet", "Porcelaine d'or"], "selene": ["Lune verte", "Lune de sang", "Érable rose"],
 	"clapet": ["Charpentier", "Banquise", "Pantin de bois"], "zigzag": ["Facteur du matin", "Grand Prix", "Lièvre de lune"], "musette": ["Bal musette", "Jour des morts", "Boule à facettes"],
-	"melie": ["Miel", "Bourdon des braises", "Lavande"], "bricole": ["Atelier", "Rouille", "Néon"], "vesper": ["Velours", "Feuille", "Vitrail"],
-	"nuance": ["Palette", "Porcelaine", "Sorbet"], "rocaille": ["Jardin", "Cerisier", "Récif"], "argus": ["Paon", "Paon blanc", "Nuit pourpre"],
-	"kabuto": ["Laque", "Jade", "Ombre"], "ignis": ["Phénix solaire", "Cendre bleue", "Aube de jade"], "abysse": ["Amiral", "Naufrageur blanc", "Corsaire doré"],
+	"melie": ["Miel", "Bourdon des braises", "Lavande"], "bricole": ["Atelier", "Rouille", "Néon"], "vesper": ["Comte de minuit", "Dormeur des feuilles", "Vitrail"],
+	"nuance": ["Atelier", "Estampe", "Néo-pop"], "rocaille": ["Jardin de mousse", "Cerisier zen", "Récif"], "argus": ["Paon d'azur", "Paon de givre", "Cabaret"],
+	"kabuto": ["Laque de jais", "Porcelaine", "Scarabée bijou"], "ignis": ["Phénix solaire", "Cendre bleue", "Aube de jade"], "abysse": ["Amiral", "Naufrageur blanc", "Corsaire doré"],
 	"fenrir": ["Chaîne brisée", "Aurore blanche", "Couronne d'ambre"]}
 const PRIX_HABILLAGE := [0, 250, 600]
 const PRIX_NIVEAU := [0, 0, 30, 60, 100, 160, 240, 340, 460, 600]
