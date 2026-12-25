@@ -11,7 +11,7 @@
 | Sons appelés par le jeu, présents et lisibles | 99 noms, 0 faute |
 | Équilibre, 225 parties entre robots sur 9 arènes et 5 modes | héros entre 42 et 56 %, camp gauche 51,6 %, 128 s par partie |
 | Brume, 18 parties | premier KO vers 15 s, fin vers 54 s |
-| Aventure au robot, adresse 0,55 | chaque chapitre gagné au moins une fois sur deux, dont le 5 et le 8 adoucis (3 sur 6, 6 sur 12) |
+| Aventure au robot, adresse 0,55 | deux à douze essais par chapitre, tous gagnables ; le 5 et le 8 adoucis (3 sur 6, 6 sur 12), le 10 est le plus dur (3 sur 8) |
 | Relecture indépendante du code | 0 bloquant, 8 majeurs, 17 mineurs, tous traités sauf un laissé volontairement |
 | Images relues | menus en 20:9, 21:9 et 4:3, huit nouveaux héros (portraits, tirs, supers), cinq nouvelles arènes, chaque mode, ouverture des trois cosses |
 
