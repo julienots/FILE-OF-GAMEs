@@ -169,10 +169,14 @@ func _fiche() -> void:
 		var lr := Style.largeur(r, 21, Style.gras()) + 34
 		Style.barre(c, Rect2(l - lr - 28, 20, lr, 32), 1.0, Color(s.couleur), Color(0, 0, 0, 0.25), 3)
 		Style.ecrit(c, Vector2(l - lr / 2 - 28, 44), r, 21, Color.WHITE, 5, Style.gras(), 1)
-		var y := 176.0
+		var ps: bool = s.has("passif")
+		var y := 148.0 if ps else 176.0
 		# ce que vaut une salve entière : les lunes touchent aussi au retour, le souffle brûle ensuite
 		var pr := float(s.degats) * int(s.n) * (2.0 if s.genre == "lunes" else 1.0) + float(s.get("brulure", 0))
-		var fois: int = {"nuage": 6, "arc": 3}.get(s.genre, 1)
+		if s.genre == "tentacule": pr = s.degats
+		pr += float(s.get("boum", 0))
+		if s.has("pointe"): pr *= 1.0 + float(s.pointe)
+		var fois: int = {"nuage": 6, "arc": 3, "scie": 2}.get(s.genre, 1)
 		for i in 3:
 			var q: Array = [["coeur", "Vie", int(s.pv * f), s.pv / 6300.0, Color("6fe04a")], ["cible", "Coup", int(pr * f) if fois == 1 else "%d x%d" % [int(pr * f), fois], pr * (1.0 + 0.5 * (fois - 1)) / 2300.0, Color("ff7a5a")], ["vitesse", "Course", "%.1f" % s.vitesse, (s.vitesse - 3.4) / 1.3, Color("6fc4ff")]][i]
 			var xx := 34 + i * (l - 60) / 3
@@ -180,12 +184,19 @@ func _fiche() -> void:
 			Style.ecrit(c, Vector2(xx + 44, y - 2), str(q[2]), 26, Color.WHITE, 6)
 			Style.ecrit(c, Vector2(xx + (l - 60) / 3 - 34, y - 3), q[1], 18, Color(1, 1, 1, 0.7), 0, Style.gras(), 2)
 			Style.barre(c, Rect2(xx + 44, y + 8, (l - 60) / 3 - 78, 9), q[3], q[4], Color(0, 0, 0, 0.35), 2)
-		Style.image(c, "cible", Vector2(52, 236), 34)
-		Style.image(c, "eclair", Vector2(52, 292), 38)
+		Style.image(c, "cible", Vector2(52, 200 if ps else 236), 34)
+		Style.image(c, "eclair", Vector2(52, 249 if ps else 292), 38)
+		if ps: Style.image(c, "etoile", Vector2(52, 300), 36)
 	p.add_child(d)
-	_texte(p, s.histoire, Rect2(34, 60, l - 68, 84), 21, Color(1, 1, 1, 0.82))
-	_texte(p, s.tir_txt, Rect2(82, 214, l - 116, 50), 21)
-	_texte(p, "%s. %s" % [s.super_nom, s.super_txt], Rect2(82, 270, l - 116, 50), 21, Style.OR.lightened(0.35))
+	if s.has("passif"):
+		_texte(p, s.histoire, Rect2(34, 58, l - 68, 60), 19, Color(1, 1, 1, 0.82))
+		_texte(p, s.tir_txt, Rect2(82, 180, l - 116, 46), 19)
+		_texte(p, "%s. %s" % [s.super_nom, s.super_txt], Rect2(82, 230, l - 116, 46), 19, Style.OR.lightened(0.35))
+		_texte(p, "%s. %s" % [s.passif, s.passif_txt], Rect2(82, 280, l - 116, 46), 19, Color(Donnees.RARETES.mythique.couleur).lightened(0.55))
+	else:
+		_texte(p, s.histoire, Rect2(34, 60, l - 68, 84), 21, Color(1, 1, 1, 0.82))
+		_texte(p, s.tir_txt, Rect2(82, 214, l - 116, 50), 21)
+		_texte(p, "%s. %s" % [s.super_nom, s.super_txt], Rect2(82, 270, l - 116, 50), 21, Style.OR.lightened(0.35))
 	# habillages
 	var y2 := h - 128.0
 	var lb := (l - 340) / 3
@@ -308,6 +319,7 @@ func _fiche() -> void:
 			vitrine.fete()
 			va("accueil"), 34)
 		g.son = "ui_clic"
+	else: b("Essayer", "main", Color("2f9bd8"), Rect2(W - MD - 230, H - 138, 230, 112), func(): lance.emit(regle_essai(id, habit)), 32)
 
 func _mot_bas(_t: String) -> void: pass
 
@@ -436,7 +448,9 @@ func _offre(l: Array, suite: Callable) -> void:
 	var r: Array = l.pop_front()
 	# un doublon de héros garde sa carte : la rareté se fête, l'ambre vient ensuite
 	var ho: String = r[2] if r[1] == "heros" else (r[3] if r.size() > 3 and Donnees.HEROS.has(r[3]) else "")
-	var retard := 1.23 if ho != "" and Donnees.HEROS[ho].rarete == "legendaire" else 0.0
+	var rare: String = Donnees.HEROS[ho].rarete if ho != "" else ""
+	var retard: float = {"legendaire": 1.23, "mythique": 2.0}.get(rare, 0.0)
+	var lueur := Color(Donnees.RARETES[rare].couleur) if retard > 0.0 else Color.WHITE
 	if ho != "": Son.jouer("carte_" + Donnees.HEROS[ho].rarete)
 	else: Son.jouer({"ambre": "ambre", "graines": "ui_petales", "titre": "succes"}.get(r[1], "ui_deblocage"))
 	Sauve.vibre(40)
@@ -456,12 +470,17 @@ func _offre(l: Array, suite: Callable) -> void:
 		if t < 0.0:
 			# la lumière se ramasse avant l'éclat
 			var m := 1.0 + t / retard
-			for i in 40:
-				var an := i * 2.399 + m * 2.0
+			for i in (70 if rare == "mythique" else 40):
+				var an := i * 2.399 + m * (2.0 if rare != "mythique" else 5.0)
 				var q := c + Vector2.from_angle(an) * (120.0 + 520.0 * fposmod(i * 0.37 - m * 1.6, 1.0))
-				x.draw_circle(q, 3.0 + 6.0 * m, Color(Donnees.RARETES.legendaire.couleur, 0.75 * m))
+				x.draw_circle(q, 3.0 + 6.0 * m, Color(lueur, 0.75 * m) if i % 3 or rare != "mythique" else Color(1.0, 0.8, 0.3, m))
 			var z := 90.0 + 260.0 * m
-			x.draw_texture_rect(FX.tex("doux"), Rect2(c - Vector2(z, z), Vector2(z, z) * 2), false, Color(1, 0.93, 0.7, m))
+			x.draw_texture_rect(FX.tex("doux"), Rect2(c - Vector2(z, z), Vector2(z, z) * 2), false, Color(lueur.lightened(0.6), m))
+			if rare == "mythique":
+				# trois battements, puis tout s'ouvre
+				for k in 3:
+					var q := (m - 0.2 - k * 0.25) / 0.3
+					if q > 0.0 and q < 1.0: x.draw_arc(c, 60.0 + 620.0 * q, 0, TAU, 72, Color(lueur, 1.0 - q), 16.0 * (1.0 - q) + 2.0, true)
 			return
 		var col: Color = Color(ra.couleur) if ra.size() else ({"graines": Style.VERT, "ambre": Color("ff9a1f"), "cosse": Style.OR, "emote": Style.OR, "titre": Style.LILAS}[r[1]] if not gros else Donnees.couleur(str(r[2]).split(":")[0]))
 		for i in 16:
@@ -801,7 +820,7 @@ func _reglages() -> void:
 		p.add_child(g)
 	p.add_child(Galet.neuf("Refaire la leçon", "main", Color("2f9bd8"), Rect2(m + 30, 186, m - 70, 70), func(): lance.emit(regle_lecon()), 26))
 	p.add_child(Galet.neuf("Changer de nom", "heros", Color("8a6bf0"), Rect2(m + 30, 268, m - 70, 70), func(): va("nom"), 26))
-	_texte(p, "Sève 2.0, un jeu de Julien. Hors ligne, sans pub, sans achat : l'ambre se gagne en jouant.\nPolices Bagel Fat One et Baloo 2 (OFL). Instruments FluidR3 (MIT). Moteur Godot (MIT).", Rect2(m + 34, 352, m - 78, 110), 18, Color(1, 1, 1, 0.7))
+	_texte(p, "Sève 3.0, un jeu de Julien. Seul ou en ligne, sans pub, sans achat : l'ambre se gagne en jouant.\nPolices Bagel Fat One et Baloo 2 (OFL). Instruments FluidR3 (MIT). Moteur Godot (MIT).", Rect2(m + 34, 352, m - 78, 110), 18, Color(1, 1, 1, 0.7))
 
 func _nom() -> void:
 	fond(0.6)
@@ -833,6 +852,12 @@ func _nom() -> void:
 
 static func regle_lecon() -> Dictionary:
 	return {"mode": "entrainement", "arene": "clairiere", "objectif": 99, "duree": 9999.0, "equipes": [[{"id": Sauve.p.choix, "habillage": Sauve.porte(Sauve.p.choix), "niveau": 1, "nom": Sauve.p.nom, "humain": true}], []]}
+
+## On prête le héros le temps d'un tour dans le pré.
+static func regle_essai(id: String, h: int) -> Dictionary:
+	return {"mode": "entrainement", "essai": id, "arene": "clairiere", "objectif": 99, "duree": 9999.0, "equipes": [
+		[{"id": id, "habillage": h, "niveau": Sauve.niveau(id), "nom": Sauve.p.nom, "humain": true}, {"id": "luce", "nom": "Ami"}],
+		[{"id": "mousse", "nom": "Souche"}, {"id": "braise", "nom": "Bûche"}, {"id": "pic", "nom": "Fagot"}]]}
 
 # ------------------------------------------------------------ résultats
 

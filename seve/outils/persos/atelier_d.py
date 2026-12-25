@@ -61,12 +61,14 @@ class AnimD(AnimPlus):
             Wj = base(e - k, N) @ base(C - G, N0).T; o["jambe_" + c] = (Wc.T @ Wj, A(0, 0, 0)); W["jambe_" + c] = Wj; p["jambe_" + c] = k; p["pied_" + c] = e; Wp = par @ Rf; o["pied_" + c] = (Wj.T @ Wp, A(0, 0, 0)); W["pied_" + c] = Wp
         for n in ("queue_1", "queue_2", "queue_3"):
             if n in os: q = v["queue"] / 3 + (v["queue_bout"] if n != "queue_1" else 0); pose(n, rot(*q))
-        mains = {}
+        mains = {}; corde = getattr(s, "corde", None)
         for c in "dg":
             m = 1 if c == "g" else -1; h = "bras_" + c; pose(h, np.eye(3)); E, K, M = (s.t(x + "_" + c) for x in ("bras", "avant_bras", "main")); To = W["torse"]; base_t = s.t("torse")
             cib = p["torse"] + To @ (v["main_" + c] - base_t)
             if c == "g" and s.prise is not None and v["prise"][0] > 0 and "arme" in os:
                 Wa = To @ Rm(v["arme"]); g = mains["d"] + Wa @ (s.prise - s.t("arme")); k_ = np.clip(v["prise"][0], 0, 1); cib = cib + (g - cib) * k_
+            if c == "g" and corde is not None and v["prise"][0] > 0:   # la main gauche tient la corde de l'arc (extra_1), où qu'elle soit tirée
+                lo = libre("extra_1", v["extra_1"])[1]; g = p["arme"] + W["arme"] @ (s.t("extra_1") - s.t("arme") + lo + corde); cib = cib + (g - cib) * np.clip(v["prise"][0], 0, 1)
             pol = To @ ((s.coude + v["coude"]) * A(m, 1, 1)); k, e = ik(p[h], np.linalg.norm(K - E), np.linalg.norm(M - K), cib, pol); N = np.cross(e - p[h], pol); N0 = np.cross(M - E, s.coude * A(m, 1, 1))
             Wb = base(k - p[h], N) @ base(K - E, N0).T; o[h] = (To.T @ Wb, A(0, 0, 0)); Wv = base(e - k, N) @ base(M - K, N0).T; o["avant_bras_" + c] = (Wb.T @ Wv, A(0, 0, 0))
             D = rot(*(v["poing_" + c] * A(1, m, m))); o["main_" + c] = (D, A(0, 0, 0)); W["main_" + c] = Wv @ D; p["main_" + c] = e; mains[c] = e
@@ -178,3 +180,9 @@ def trait(u, v, *segs):
     for a, b, c, e in segs: p, w = A(a, b), A(c - a, e - b); t = np.clip((q - p) @ w / max(w @ w, 1e-9), 0, 1); d = np.minimum(d, np.linalg.norm(q - p - t[:, None] * w, axis=1))
     return d
 RUNES = [[(0, -.8, 0, .8), (0, .8, .45, .35), (0, .25, .45, -.2)], [(-.35, -.7, -.35, .7), (.35, -.7, .35, .7), (-.35, .3, .35, -.3)], [(0, -.8, 0, .7), (0, .7, -.42, .25), (0, .7, .42, .25)], [(-.3, -.7, .3, 0), (.3, 0, -.3, .7)], [(0, -.75, 0, .75), (-.4, .4, .4, -.1)]]
+def plumage(u, v, l=.62):
+    """Petites plumes en tuiles, pointe vers le bas : renvoie (distance au coeur 0..1, hasard par plume, écart à l'axe)."""
+    R, H, X = np.ones(len(u)), np.zeros(len(u)), np.zeros(len(u)); vu = np.zeros(len(u), bool)
+    for k in (2, 1, 0, -1):
+        iv = np.floor(v) + k; du = u + .5 * (iv % 2); iu = np.floor(du); x = du - iu - .5; y = v - iv; r = np.hypot(x, np.minimum(y, 0) * .72) / l; m = (r < 1) & (y < .4) & ~vu; R = np.where(m, r, R); h = np.sin(iu * 12.99 + iv * 78.23) * 43758.5; H = np.where(m, h - np.floor(h), H); X = np.where(m, x, X); vu |= m
+    return R, H, X

@@ -41,6 +41,9 @@ func _joue(mode: String, ni: int, k: int, cas: String) -> int:
 	files.clear()
 	var ids := Donnees.ORDRE.duplicate()
 	ids.shuffle()
+	if OS.has_environment("IDS"): # héros imposés, décalés d'une partie à l'autre
+		var im := Array(OS.get_environment("IDS").split(","))
+		for i in im.size(): ids.push_front(im[(i + k * 5) % im.size()])
 	var ar: String = "chene" if mode == "nuit" else Donnees.ROTATION[k % Donnees.ROTATION.size()]
 	var rangs: Array = [0, 3, 1, 4, 2, 5].slice(0, ni + 1) if mode not in ["nuit"] else [0, 1, 2].slice(0, ni + 1)
 	var f: Array = []

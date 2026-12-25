@@ -369,9 +369,13 @@ func _cosses() -> void:
 	dessin(func(x: Control):
 		var r: int = mini(int(Sauve.p.garantie), Saison.GARANTIE)
 		Style.ecrit(x, Vector2(MG + 6, H - 72), "Légendaire assuré", 24, Color(Donnees.RARETES.legendaire.couleur).lightened(0.2), 6)
-		Style.barre(x, Rect2(MG + 8, H - 56, 420, 20), float(r) / Saison.GARANTIE, Color(Donnees.RARETES.legendaire.couleur))
-		Style.ecrit(x, Vector2(MG + 218, H - 38), "%d / %d" % [r, Saison.GARANTIE], 19, Color.WHITE, 5, null, 1)
-		Style.ecrit(x, Vector2(MG + 460, H - 40), "Une victoire vaut deux points, une partie un point. À six, une cosse.", 20, Color(1, 1, 1, 0.8), 5, Style.gras()))
+		Style.barre(x, Rect2(MG + 8, H - 56, 250, 20), float(r) / Saison.GARANTIE, Color(Donnees.RARETES.legendaire.couleur))
+		Style.ecrit(x, Vector2(MG + 133, H - 38), "%d / %d" % [r, Saison.GARANTIE], 19, Color.WHITE, 5, null, 1)
+		var rm: int = mini(int(Sauve.p.garantie_m), Saison.GARANTIE_M)
+		Style.ecrit(x, Vector2(MG + 288, H - 72), "Mythique assuré", 24, Color(Donnees.RARETES.mythique.couleur).lightened(0.35), 6)
+		Style.barre(x, Rect2(MG + 290, H - 56, 250, 20), float(rm) / Saison.GARANTIE_M, Color(Donnees.RARETES.mythique.couleur))
+		Style.ecrit(x, Vector2(MG + 415, H - 38), "%d / %d" % [rm, Saison.GARANTIE_M], 19, Color.WHITE, 5, null, 1)
+		if W > 1450: Style.ecrit(x, Vector2(MG + 566, H - 40), "Une victoire vaut deux points, une partie un point. À six, une cosse.", 20, Color(1, 1, 1, 0.8), 5, Style.gras()))
 
 var _mb: Dessin
 func _mot_bas(t: String) -> void:
@@ -392,20 +396,20 @@ func _chances() -> void:
 	var p := Cadre.neuf(Rect2(W / 2 - l / 2, 104, l, H - 134), PANNEAU)
 	p.rayon = 44
 	add_child(p)
-	var lig := [["Héros légendaire", "legendaire", Donnees.RARETES.legendaire.couleur], ["Héros épique", "epique", Donnees.RARETES.epique.couleur], ["Héros rare", "rare", Donnees.RARETES.rare.couleur], ["Habillage", "habillage", "9a7bff"], ["Bulle", "emote", "ffcf4a"], ["Ambre", "", "ff9a1f"]]
+	var lig := [["Héros mythique", "mythique", Donnees.RARETES.mythique.couleur], ["Héros légendaire", "legendaire", Donnees.RARETES.legendaire.couleur], ["Héros épique", "epique", Donnees.RARETES.epique.couleur], ["Héros rare", "rare", Donnees.RARETES.rare.couleur], ["Habillage", "habillage", "9a7bff"], ["Bulle", "emote", "ffcf4a"], ["Ambre", "", "ff9a1f"]]
 	_d(p, func(x: Control):
 		for k in 3:
 			Style.cosse(x, k, Vector2(l * (0.5 + k * 0.18), 52), 84)
 			Style.ecrit(x, Vector2(l * (0.5 + k * 0.18), 110), "%d surprise%s" % [k + 1, "s" if k else ""], 19, Color(1, 1, 1, 0.85), 4, Style.gras(), 1)
 		for i in lig.size():
-			var y := 158.0 + i * 50
+			var y := 152.0 + i * minf(62.0, (H - 134 - 128 - 160) / 7.0)
 			Style.barre(x, Rect2(44, y - 24, 14, 26), 1.0, Color(lig[i][2]))
 			Style.ecrit(x, Vector2(78, y), lig[i][0], 27, Color.WHITE, 6)
 			for k in 3:
 				var c: Dictionary = Saison.CHANCES[k]
 				var v: float = c[lig[i][1]] if lig[i][1] != "" else 100.0 - c.values().reduce(func(a, q): return a + q, 0.0)
 				Style.ecrit(x, Vector2(l * (0.5 + k * 0.18), y), ("%.1f %%" % v).replace(".", ",").replace(",0 ", " "), 27, Color(lig[i][2]).lightened(0.3), 6, null, 1))
-	_texte(p, "Ce sont les chances de chaque surprise, en plus des graines. Les jauges : une cosse compte 1, une grosse 3, une royale 10. À 100, la surprise suivante est un héros légendaire, puis la jauge repart. Un héros en double devient de l'ambre (rare %d, épique %d, légendaire %d). L'ambre se gagne en jouant, il ne s'achète pas." % [Donnees.RARETES.rare.doublon, Donnees.RARETES.epique.doublon, Donnees.RARETES.legendaire.doublon], Rect2(44, H - 134 - 128, l - 88, 110), 20, Color(1, 1, 1, 0.82))
+	_texte(p, "Ce sont les chances de chaque surprise, en plus des graines. Les jauges : une cosse compte 1, une grosse 3, une royale 10. À %d, la surprise suivante est un légendaire, à %d un mythique, puis la jauge repart. Un héros en double devient de l'ambre (rare %d, épique %d, légendaire %d, mythique %d). L'ambre se gagne en jouant, il ne s'achète pas." % [Saison.GARANTIE, Saison.GARANTIE_M, Donnees.RARETES.rare.doublon, Donnees.RARETES.epique.doublon, Donnees.RARETES.legendaire.doublon, Donnees.RARETES.mythique.doublon], Rect2(44, H - 134 - 128, l - 88, 110), 20, Color(1, 1, 1, 0.82))
 
 ## On secoue, ça craque, ça s'ouvre.
 func _ouvrir(k: int) -> void:

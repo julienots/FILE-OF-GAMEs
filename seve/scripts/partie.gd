@@ -40,10 +40,14 @@ func demarrer(r: Dictionary) -> void:
 		Salon.actif.branche(c).message.connect(_nouvelle)
 		Salon.actif.depart.connect(_depart, CONNECT_ONE_SHOT)
 	if r.mode in ["nuit", "final"]: Son.musique("nuit" if r.mode == "nuit" else "boss")
-	else: Son.liste(["combat_a", "combat_b", "combat_c", "combat_d", "combat_e"])
+	else: Son.liste(["combat_a", "combat_b", "combat_c", "combat_d", "combat_e", "combat_f"])
 	Son.tension(0.0)
 	Son.ambiance(r.arene)
-	if r.mode == "entrainement":
+	if r.has("essai"):
+		var es := Essai.new()
+		add_child(es)
+		es.commence(self)
+	elif r.mode == "entrainement":
 		lecon = Lecon.new()
 		add_child(lecon)
 		lecon.commence(self)
@@ -267,7 +271,7 @@ func pauser() -> void:
 			Son.volumes(Sauve.p.reglages.musique, Sauve.p.reglages.effets)))
 		y += 70
 	p.add_child(Galet.neuf("Reprendre", "jouer", Style.VERT, Rect2(70, 250, 440, 84), reprendre, 34))
-	p.add_child(Galet.neuf({"entrainement": "Passer la leçon", "nuit": "Abandonner" if regle.has("chapitre") or ligne else "Terminer"}.get(regle.mode, "Abandonner"), "", Color("b8574a"), Rect2(130, 352, 320, 66), func():
+	p.add_child(Galet.neuf({"entrainement": "Finir l'essai" if regle.has("essai") else "Passer la leçon", "nuit": "Abandonner" if regle.has("chapitre") or ligne else "Terminer"}.get(regle.mode, "Abandonner"), "", Color("b8574a"), Rect2(130, 352, 320, 66), func():
 		reprendre()
 		quittee.emit(), 26))
 

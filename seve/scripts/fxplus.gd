@@ -257,10 +257,30 @@ func _fer(r: float) -> ArrayMesh:
 		l.append(Vector3(cos(a) * r, sin(a) * r, 0))
 	l.append(Vector3(r, -r * 0.55, 0))
 	l.append(Vector3(r, -r * 1.05, 0))
-	for i in l.size() - 1:
-		var bout := i == 0 or i == l.size() - 2
-		var d := (l[i + 1] - l[i]).normalized()
-		_barreau(st, l[i] - d * 0.03, l[i + 1] + d * 0.03, r * 0.36, Color("f4f1e6") if bout else Color("e23b3b"), Color("f4f1e6") if bout else Color("ff6a5a").lerp(Color("c42a34"), float(i) / l.size()))
+	# les pointes blanches ont leur propre bout, le corps est un seul tube
+	var pt := PackedVector3Array([l[0], l[0].lerp(l[1], 0.85), l[1]])
+	for i in range(2, l.size() - 1): pt.append(l[i])
+	pt.append(l[-2].lerp(l[-1], 0.15))
+	pt.append(l[-1])
+	var gr := r * 0.36
+	var an := func(i: int, k: int) -> Array:
+		var d := ((pt[mini(i + 1, pt.size() - 1)] - pt[maxi(i - 1, 0)]) as Vector3).normalized()
+		var u := d.cross(Vector3.BACK).normalized()
+		var w := u * cos(TAU * k / 10.0) + Vector3.BACK * sin(TAU * k / 10.0)
+		return [pt[i] + w * gr, w]
+	for i in pt.size() - 1:
+		var blanc := i == 0 or i == pt.size() - 2
+		for k in 10:
+			for q: Array in [an.call(i, k), an.call(i, k + 1), an.call(i + 1, k + 1), an.call(i, k), an.call(i + 1, k + 1), an.call(i + 1, k)]:
+				st.set_color(Color("f7f4ea") if blanc else Color("d81f2e").lerp(Color("ff5a4a"), clampf((q[1] as Vector3).z * 0.5 + 0.5, 0, 1)))
+				st.set_normal(q[1])
+				st.add_vertex(q[0])
+	for i: int in [0, pt.size() - 1]:
+		for k in 10:
+			for q: Vector3 in [an.call(i, k)[0], an.call(i, k + 1)[0], pt[i]]:
+				st.set_color(Color("d6dce0"))
+				st.set_normal(Vector3.DOWN)
+				st.add_vertex(q)
 	return st.commit()
 
 ## Trois rides de son, la plus grande devant.
@@ -348,20 +368,22 @@ func lame(a: Vector3, b: Vector3, w: float, col: Color, d: float, retard := 0.0,
 	if dir.length() < 0.05: return
 	var s := dir.normalized().cross((fx.cam.global_position - (a + b) / 2).normalized()).normalized()
 	var n := 12
-	for couche in 2:
-		var lw := w * (1.0 if couche == 0 else 0.34)
-		var co := Color(col, 0.75) if couche == 0 else Color(1, 1, 1, 1)
-		for i in n:
-			var k0 := float(i) / n
-			var k1 := float(i + 1) / n
-			var g := func(k: float) -> float: return lw * (pow(sin(clampf(k * 0.94 + 0.03, 0, 1) * PI), 0.6) if not plein else minf(1.0, minf(k, 1.0 - k) * 14.0 + 0.25)) * 0.5
-			var p0 := dir * (k0 - 0.5)
-			var p1 := dir * (k1 - 0.5)
-			var w0: float = g.call(k0)
-			var w1: float = g.call(k1)
-			for v: Vector3 in [p0 - s * w0, p0 + s * w0, p1 + s * w1, p0 - s * w0, p1 + s * w1, p1 - s * w1]:
-				st.set_color(co)
-				st.add_vertex(v)
+	# de travers : bord fondu, couleur pleine, cœur blanc
+	var co := [[-1.0, Color(col, 0.0)], [-0.62, Color(col, 0.85)], [-0.3, Color(col.lightened(0.45), 1.0)], [-0.16, Color(1, 1, 1, 1)], [0.16, Color(1, 1, 1, 1)], [0.3, Color(col.lightened(0.45), 1.0)], [0.62, Color(col, 0.85)], [1.0, Color(col, 0.0)]]
+	for i in n:
+		var k0 := float(i) / n
+		var k1 := float(i + 1) / n
+		var g := func(k: float) -> float: return w * (pow(sin(clampf(k * 0.94 + 0.03, 0, 1) * PI), 0.6) if not plein else minf(1.0, sqrt(minf(k, (1.0 - k) * 4.0) * 5.0) + 0.12)) * 0.65
+		var p0 := dir * (k0 - 0.5)
+		var p1 := dir * (k1 - 0.5)
+		var w0: float = g.call(k0)
+		var w1: float = g.call(k1)
+		for e in co.size() - 1:
+			var u: float = co[e][0]
+			var v: float = co[e + 1][0]
+			for q: Array in [[p0 + s * w0 * u, e], [p0 + s * w0 * v, e + 1], [p1 + s * w1 * v, e + 1], [p0 + s * w0 * u, e], [p1 + s * w1 * v, e + 1], [p1 + s * w1 * u, e]]:
+				st.set_color(co[q[1]][1])
+				st.add_vertex(q[0])
 	var m := _maillage(st.commit(), _franc())
 	m.position = (a + b) / 2
 	_bref(m, d, func(x: MeshInstance3D, k: float): _teinte(x, Color(1, 1, 1, 1.0 - k * k)), retard)
@@ -507,7 +529,7 @@ func eblouit(a: Acteur) -> void:
 func rayon(o: Vector2, u: Vector2, l: float, k: float) -> void:
 	var col := Color("3fe8d0").lerp(Color("5a7aff"), absf(k))
 	var a := Vector3(o.x, 1.5 - 0.35 * absf(k), o.y)
-	lame(a, Vector3(o.x + u.x * l, 0.6, o.y + u.y * l), 0.62, col, 0.26, 0.0, true)
+	lame(a, Vector3(o.x + u.x * l, 0.6, o.y + u.y * l), 0.62, col, 0.42, 0.0, true)
 	fx._particules("etincelle", Vector3(o.x + u.x * l, 0.6, o.y + u.y * l), col.lightened(0.4), Vector3.UP, 1.0)
 
 func traversee(de: Vector2, a: Vector2) -> void:
@@ -642,6 +664,7 @@ func _feu(r: float, n: int, col: Color) -> CPUParticles3D:
 	m.albedo_texture = FX.tex("goutte")
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.billboard_keep_scale = true
+	m.vertex_color_is_srgb = true
 	q.angle_min = -14.0
 	q.angle_max = 14.0
 	q.mesh = fx._quad(0.42 + r * 0.22)
@@ -714,6 +737,16 @@ func _fait_lune(a: Acteur) -> Node3D:
 	var h := _maillage(fx._quad(4.4), _halo())
 	_teinte(h, Color("ff2a4a", 0.5))
 	n.add_child(h)
+	# elle le suit, basse et rouge
+	var l := _maillage(fx._boule(0.42), fx._mat_vif(Color("ff3a44"), 1.1))
+	l.name = "astre"
+	l.position = Vector3(-0.9, 1.35, -0.9)
+	n.add_child(l)
+	var hl := _maillage(fx._quad(2.2), _halo())
+	_teinte(hl, Color("ff4a3a", 0.8))
+	l.add_child(hl)
+	var so := _sol(n, 2, Color("ff2a44"), 1.7)
+	so.position.y = -1.12
 	fx.fumee(a.p3(0.8), Color("8a2a4a"))
 	return n
 
@@ -788,7 +821,16 @@ func zone(z: Combat.Zone) -> void:
 			for i in 3: x.l.append(_sol(n, 4, Color("cfe8ff"), z.r))
 		"bal":
 			x["s"] = _sol(n, 2, Color("ffb06a") if c.ami(z.equipe) else Donnees.ADVERSE, z.r)
-			for i in 6: x.l.append(_pose_forme("note", n, 0.75))
+			var pi := MeshInstance3D.new()
+			pi.mesh = fx.plan
+			var sh := ShaderMaterial.new()
+			sh.shader = load("res://scripts/piste.gdshader")
+			pi.material_override = sh
+			pi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pi.position.y = 0.07
+			n.add_child(pi)
+			x["t"] = pi
+			for i in 6: x.l.append(_pose_forme("note", n, 0.95))
 			for i in 2: x.l.append(_sol(n, 4, Color("ffd27a"), z.r))
 			var q := _confettis(z.r)
 			n.add_child(q)
@@ -944,11 +986,14 @@ func _anime_zone(z: Combat.Zone, x: Dictionary) -> void:
 			x.r.position.y = 1.3 + 0.12 * sin(t * 8.0)
 			for i in 3: fx._par(x.l[i], "a", 1.0 - fposmod(t * 1.1 + i / 3.0, 1.0))
 		"bal":
+			x.t.scale = Vector3(z.r * k, 1, z.r * k)
+			(x.t.material_override as ShaderMaterial).set_shader_parameter("t", z.age)
+			(x.t.material_override as ShaderMaterial).set_shader_parameter("a", minf(1.0, (z.duree - z.age) * 4.0))
 			for i in 6:
 				var u := t * 1.5 + i * TAU / 6
-				x.l[i].position = Vector3(cos(u) * z.r * 0.86, 0.9 + 0.35 * absf(sin(t * 4.6 + i)), sin(u) * z.r * 0.86)
+				x.l[i].position = Vector3(cos(u) * z.r * 0.7, 1.0 + 0.45 * absf(sin(t * 4.6 + i)), sin(u) * z.r * 0.7)
 				x.l[i].rotation = Vector3(0, -u + PI / 2, 0.3 * sin(t * 9.0 + i))
-				x.l[i].scale = Vector3.ONE * 0.75 * k
+				x.l[i].scale = Vector3.ONE * 0.95 * k
 			for i in 2: fx._par(x.l[6 + i], "a", fposmod(t * 0.95 + i * 0.5, 1.0))
 		"maelstrom":
 			x.t.scale = Vector3(z.r * k, 1, z.r * k)

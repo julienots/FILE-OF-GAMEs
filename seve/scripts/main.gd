@@ -116,7 +116,8 @@ func _quitte() -> void:
 	_occupe = true
 	quetes(partie.c.resultat(), partie.regle)
 	Sauve.sauver()
-	if partie.regle.mode == "entrainement" and not Sauve.p.entraine:
+	if partie.regle.has("essai"): menus.choisi = partie.regle.essai
+	elif partie.regle.mode == "entrainement" and not Sauve.p.entraine:
 		Sauve.p.entraine = true
 		Sauve.sauver()
 	if partie.regle.get("rapide", false) and partie.regle.mode != "nuit":
@@ -127,7 +128,7 @@ func _quitte() -> void:
 		Sauve.compte("parties")
 		Sauve.sauver()
 	await voile.ferme("Sève", "")
-	await _accueil("aventure" if partie.regle.has("chapitre") else "accueil")
+	await _accueil("aventure" if partie.regle.has("chapitre") else "fiche" if partie.regle.has("essai") else "accueil")
 	voile.ouvre()
 	_occupe = false
 

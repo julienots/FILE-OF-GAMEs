@@ -13,7 +13,7 @@ const CHANCES := [
 const AMBRE_TIRAGE := [[3, 8], [6, 14], [12, 25]]
 const VERS_COSSE := 6 ## une victoire vaut 2, une partie 1
 const GARANTIE := 100 ## points de cosse avant un légendaire assuré
-const GARANTIE_M := 300 ## et avant un mythique
+const GARANTIE_M := 200 ## et avant un mythique
 
 const EMOTES := {
 	"pouce": "Bien joué", "rire": "Hahaha", "colere": "Grrr", "coeur": "Merci", "pleure": "Ouin", "aide": "À l'aide",
@@ -24,7 +24,9 @@ const BULLES := 6
 const CADEAUX := [["graines", 80], ["cosse", 0], ["ambre", 10], ["graines", 160], ["cosse", 1], ["ambre", 25], ["cosse", 2]]
 
 const NOMS := ["Le Grand Froid", "Les Premiers Bourgeons", "Le Dégel", "Les Pluies d'or", "La Montée de sève", "Les Longues Soirées", "Le Plein Soleil", "Les Orages d'août", "La Récolte", "Les Feuilles rousses", "Les Brumes", "La Nuit la plus longue"]
-const VEDETTES := ["rocaille", "argus", "kabuto", "sylve", "orage", "brasero", "selene"]
+const VEDETTES := ["sylve", "orage", "brasero", "selene"]
+const NEUVES := ["kabuto", "argus", "rocaille", "sylve", "orage", "brasero", "selene"] ## à partir de janvier 2027
+const TOURNANT := 2027 * 12
 const PALIERS := 30
 const COUT_PALIER := 60
 const PRIX_OR := 150 ## en ambre
@@ -47,7 +49,7 @@ const SUCCES := [
 	{"id": "nuit", "txt": "Atteins la vague %d en Nuit blanche", "n": [5, 10, 15], "titre": "veilleur", "ico": "lune"},
 	{"id": "fruit", "txt": "Mange %d fruits", "n": [20, 150, 600], "titre": "gourmand", "ico": "force"},
 	{"id": "emote", "txt": "Envoie %d bulles", "n": [20, 120, 500], "titre": "bavard", "ico": "bulle"},
-	{"id": "heros", "txt": "Réunis %d héros", "n": [6, 11, 16], "titre": "collection", "ico": "heros"},
+	{"id": "heros", "txt": "Réunis %d héros", "n": [6, 14, 29], "titre": "collection", "ico": "heros"},
 	{"id": "cosses", "txt": "Ouvre %d cosses surprises", "n": [5, 40, 150], "titre": "or", "ico": "cosse"},
 	{"id": "chapitre", "txt": "Termine %d chapitres", "n": [3, 8, 12], "titre": "conteur", "ico": "livre"}]
 const GAIN_SUCCES := [10, 25, 60] ## ambre
@@ -56,7 +58,7 @@ static func numero() -> int:
 	var d := Time.get_date_dict_from_system()
 	return int(d.year) * 12 + int(d.month) - 1
 static func nom(n: int) -> String: return NOMS[n % 12]
-static func vedette(n: int) -> String: return VEDETTES[n % 4]
+static func vedette(n: int) -> String: return VEDETTES[n % 4] if n < TOURNANT else NEUVES[(n - TOURNANT) % NEUVES.size()]
 static func jours_restants() -> int:
 	var d := Time.get_date_dict_from_system()
 	var fin := {"year": d.year + (1 if d.month == 12 else 0), "month": d.month % 12 + 1, "day": 1, "hour": 0, "minute": 0, "second": 0}

@@ -176,7 +176,7 @@ class AnimM(AnimPlus):
     """Squelette libre : jambes facultatives, os en plus par piste du même nom, chaînes (piste = nom de la chaîne : un angle par segment, ou un tableau k x 3),
     paires en miroir (piste sans _g/_d), tentacules porteurs (s.porteurs), inertie simulée des chaînes (s.souples)."""
     def __init__(s, P, garde, **k):
-        s.libres, s.ch = {}, {}
+        s.libres, s.ch, s.poigne = {}, {}, None
         g0 = {a: b for a, b in garde.items() if a in VIDE}; super().__init__(P, g0, **k)
         base_ = set("racine bassin torse tete machoire bras avant_bras main cuisse jambe pied paupiere sourcil oreille queue_1 queue_2 queue_3 extra_1 extra_2 canon arme".split())
         for c in P.chaines: s.ch[c] = P.chaines[c]; s.g[c] = np.zeros((len(P.chaines[c]), 3)); s.g.setdefault(c[:-2] if c[-2:] in ("_g", "_d") else c, np.zeros((len(P.chaines[c]), 3)))
@@ -202,6 +202,8 @@ class AnimM(AnimPlus):
             if c[-2:] in ("_g", "_d"): x = x + v[c[:-2]]
             x = np.broadcast_to(x, (len(l), 3)); m = -1 if c.endswith("_d") else 1
             for n, a in zip(l, x): o[n] = (rot(a[0], a[1] * m, a[2] * m), A(0, 0, 0))
+        if s.poigne is not None:   # la main tourne autour de son poignet pour que la paume suive le manche
+            W, _ = mondes(s.P, o); h, g = W["avant_bras_d"] @ s.poigne, W["arme"] @ s.poigne; D = tourne_vers(h, g) @ W["avant_bras_d"]; o["main_d"] = (W["avant_bras_d"].T @ D, o["main_d"][1]); o["arme"] = (D.T @ W["arme"], o["arme"][1])
         return o
     def sans_jambes(s, v):
         """Tronc, tête et bras d'AnimPlus, sans jambes."""
@@ -319,3 +321,33 @@ def livrer_m(P, an, halos=(), force=1.2, rythme=2.0, couleurs=None, mythique=Non
     P.construire(); m = os.environ.get("ANIM")
     if not m: P.peindre(int(os.environ.get("AO", 48)))
     P.armature(); P.clips(an.clips); controle(P, an); P.exporter(dict(vitesse_course=round(an.vitesse, 2), durees={n: round(c[0], 3) for n, c in an.clips.items()}, lumiere=lum, mythique=my, **fiche))
+
+# ---------------------------------------------------------------- objets animés autonomes (oeuf, tentacule) : la matière voyage dans le GLB
+def livrer_decor(P, clips, force=1.0, rugueux=.45, boucles=()):
+    """clips : nom -> (durée, f(t) -> {os: (rotation 3x3, déplacement, échelle)}). Une seule palette ; couleur et lueur en textures embarquées de 512."""
+    import bpy
+    from mathutils import Matrix
+    from PIL import Image
+    S_ = atelier.SORTIE; P.taille_tex = 512; P.construire(); P.peindre(int(os.environ.get("AO", 48))); P.armature(); s = P; os.replace(f"{S_}/{s.nom}_0.webp", f"{S_}/{s.nom}.webp")
+    X = np.asarray(Image.open(f"{S_}/{s.nom}.webp").convert("RGBA")).astype(float) / 255; lu = np.clip((1 - X[..., 3:]) / .75, 0, 1); col = X[..., :3]; ima = {}
+    for n, C in (("couleur", col), ("lueur", np.clip(col * ss(.25, 1.0, lu) * .95, 0, 1))):
+        f = f"{S_}/_{s.nom}_{n}.png"; Image.fromarray((C * 255 + .5).astype(np.uint8)).save(f); ima[n] = bpy.data.images.load(f); ima[n].pack(); os.remove(f)
+    m = bpy.data.materials.new(s.nom); m.use_nodes = True; nt = m.node_tree; bs = next(x for x in nt.nodes if x.type == "BSDF_PRINCIPLED")
+    for n, e in (("couleur", "Base Color"), ("lueur", "Emission Color")): t = nt.nodes.new("ShaderNodeTexImage"); t.image = ima[n]; nt.links.new(t.outputs["Color"], bs.inputs[e])
+    bs.inputs["Emission Strength"].default_value = force; bs.inputs["Roughness"].default_value = rugueux; bs.inputs["Metallic"].default_value = 0; s.obj.data.materials.clear(); s.obj.data.materials.append(m)
+    for c in list(s.obj.data.color_attributes): s.obj.data.color_attributes.remove(c)
+    for u in list(s.obj.data.uv_layers)[1:]: s.obj.data.uv_layers.remove(u)
+    ob = s.arm; ob.animation_data_create(); bpy.context.scene.render.fps = IPS
+    for nom, (D, f) in clips.items():
+        ac = bpy.data.actions.new(nom); sl = ac.slots.new(id_type="OBJECT", name=nom); cb = ac.layers.new("l").strips.new(type="KEYFRAME").channelbag(sl, ensure=True); n = int(round(D * IPS)); poses = [f(D * i / n) for i in range(n + 1)]; fr = np.arange(n + 1.)
+        for o in s.os:
+            R = s.repos[o]; v = [po.get(o, (np.eye(3), A(0, 0, 0), 1.0)) for po in poses]; q = np.array([Matrix((R.T @ x[0] @ R).tolist()).to_quaternion()[:] for x in v]); L = np.array([R.T @ x[1] for x in v]); E = np.array([np.repeat(x[2], 3) if np.ndim(x[2]) == 0 else x[2] for x in v], float)
+            for i in range(1, len(q)):
+                if q[i] @ q[i - 1] < 0: q[i] *= -1
+            ob.pose.bones[o].rotation_mode = "QUATERNION"
+            for ch, Z in (("rotation_quaternion", q), ("location", L), ("scale", E)):
+                for i in range(Z.shape[1]): fc = cb.fcurves.new(f'pose.bones["{o}"].{ch}', index=i); fc.keyframe_points.add(n + 1); fc.keyframe_points.foreach_set("co", np.stack([fr, Z[:, i]], 1).ravel()); fc.keyframe_points.foreach_set("interpolation", np.ones(n + 1, np.int32)); fc.update()
+        ob.animation_data.action = None; tr = ob.animation_data.nla_tracks.new(); tr.name = nom; st = tr.strips.new(nom, 0, ac); st.action_slot = sl; tr.mute = False
+    for x in bpy.data.objects: x.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=f"{S_}/{s.nom}.glb", export_format="GLB", use_selection=True, export_yup=True, export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_frame_step=1, export_optimize_animation_size=True, export_def_bones=False, export_skins=True, export_tangents=False, export_morph=False, export_image_format="AUTO", export_rest_position_armature=True, export_influence_nb=4)
+    print(s.nom, s.tris, "tris", len(s.os), "os exporté", round(os.path.getsize(f"{S_}/{s.nom}.glb") / 1024), "Ko", flush=True)

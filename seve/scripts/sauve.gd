@@ -10,9 +10,9 @@ func _ready() -> void:
 	charger()
 
 func neuf() -> Dictionary:
-	return {"version": 2, "nom": "Toi", "graines": 50, "petales": {}, "record_petales": 0, "chemin": 0, "heros": ["braise", "pic", "mousse"], "niveaux": {}, "habillages": {"braise": [0], "pic": [0], "mousse": [0]}, "porte": {},
+	return {"version": 3, "nom": "Toi", "graines": 50, "petales": {}, "record_petales": 0, "chemin": 0, "heros": ["braise", "pic", "mousse"], "niveaux": {}, "habillages": {"braise": [0], "pic": [0], "mousse": [0]}, "porte": {},
 		"choix": "braise", "mode": "floraison", "chapitre": 0, "entraine": false, "nuit_record": 0, "parties": 0, "victoires": 0, "serie": 0, "quetes": [], "jour": "",
-		"ambre": 20, "cosses": [1, 0, 0], "garantie": 0, "vers_cosse": 0, "emotes": Saison.EMOTES_BASE.duplicate(), "roue": Saison.EMOTES_BASE.duplicate(), "titre": "", "titres": [], "compte": {}, "succes": {},
+		"ambre": 20, "cosses": [1, 0, 0], "garantie": 0, "garantie_m": 0, "vers_cosse": 0, "emotes": Saison.EMOTES_BASE.duplicate(), "roue": Saison.EMOTES_BASE.duplicate(), "titre": "", "titres": [], "compte": {}, "succes": {},
 		"saison": 0, "points": 0, "or": false, "pris": [], "pris_or": [], "cadeau_jour": 0, "cadeau_n": 0, "boutique_jour": 0, "offres": [], "premier": 0, "boutique_pris": [], "victoire_jour": 0,
 		"habitues": {}, "courrier": [], "modes_jour": [], "vus": [], "icone": "braise", "mode_jour": 0, "reprise": {},
 		"reglages": {"musique": 0.8, "effets": 1.0, "vibration": true, "qualite": 1, "secousse": true, "gaucher": false, "auto_qualite": true}}
@@ -25,8 +25,11 @@ func charger() -> void:
 		if j.parse(FileAccess.get_file_as_string(f)) != OK or typeof(j.data) != TYPE_DICTIONARY: continue
 		_fusion(p, j.data)
 		break
+	var avant := int(p.version)
+	if avant < 3: p.chemin = clampi(p.chemin, 0, Donnees.CHEMIN.size()) # rang dans l'ancien chemin
 	_assainir()
-	if int(p.version) < 2: _passe_en_deux()
+	if avant < 2: _passe_en_deux()
+	if avant < 3: _passe_en_trois()
 	verifier_jour()
 
 ## Une partie de la 1.0 garde tout, et reçoit de quoi découvrir la suite.
@@ -37,6 +40,23 @@ func _passe_en_deux() -> void:
 	p.compte = {"parties": p.parties, "victoires": p.victoires, "nuit": p.nuit_record, "chapitre": p.chapitre, "heros": p.heros.size()}
 	p.icone = p.choix
 	ecrit_courrier("", "La forêt s'est réveillée. Tes héros, tes graines et tes pétales sont là. On t'a laissé quatre cosses et un peu d'ambre.")
+
+## Treize héros de plus : ceux qui se sont glissés sur le chemin déjà parcouru sont offerts.
+func _passe_en_trois() -> void:
+	p.version = 3
+	var vieux: Array = Donnees.CHEMIN.filter(func(x): return x[0] <= 9600 and not (x[1] == "heros" and Donnees.NOUVEAUX.has(x[2])))
+	var fait: int = mini(p.chemin, vieux.size())
+	var seuil: int = vieux[fait - 1][0] if fait > 0 else 0
+	p.chemin = 0
+	var recus: Array = []
+	while p.chemin < Donnees.CHEMIN.size() and Donnees.CHEMIN[p.chemin][0] <= seuil:
+		var x: Array = Donnees.CHEMIN[p.chemin]
+		if x[1] == "heros" and Donnees.NOUVEAUX.has(x[2]) and not possede(x[2]):
+			debloque(x[2])
+			recus.append(Donnees.nom(x[2]))
+		p.chemin += 1
+	p.cosses[2] += 1
+	ecrit_courrier("", "Treize inconnus ont passé la lisière, dont trois qu'on croyait inventés. %sOn t'a mis une cosse royale de côté. Et la porte En ligne est ouverte." % ("" if recus.is_empty() else "%s t'attend%s déjà. " % [", ".join(recus), "ent" if recus.size() > 1 else ""]))
 
 func _fusion(base: Dictionary, lu: Dictionary) -> void:
 	for k: String in lu:

@@ -60,6 +60,7 @@ var attend := false ## rien reçu depuis un moment : on le dit au joueur
 var recolle := 0 ## nombre d'états reçus (pour les tests)
 var _etat_recu := {}
 var _fin := PackedByteArray() ## l'hôte a sifflé la fin
+var _fin_t := 0.0 ## on laisse aux derniers pas le temps d'arriver
 var trace: Callable ## pour les tests
 var ferme := false
 
@@ -444,7 +445,8 @@ func _avance_invite(dt: float) -> void:
 		seul("plus de nouvelles de l'hôte")
 		return
 	if suite < pas: # rien à jouer
-		if _fin.size() and c.phase == "jeu": # on s'était écarté : c'est l'hôte qui compte les points
+		if _fin.size(): _fin_t += dt
+		if _fin_t > 0.6 and c.phase == "jeu": # on s'était écarté : c'est l'hôte qui compte les points
 			c.score.assign([_fin.decode_s16(2), _fin.decode_s16(4)])
 			c.termine(_fin[1] - 2)
 			return

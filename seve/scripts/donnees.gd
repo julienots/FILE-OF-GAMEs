@@ -108,7 +108,7 @@ const HEROS := {
 		"tir_txt": "Une lame qui file, mord sur place, puis rentre à la maison en repassant par tout le monde.", "super_txt": "Un mur de rondins sort de terre. Les tiens passent, les autres frappent à la porte.",
 		"histoire": "On lui avait commandé un barrage. Il a livré trois ponts, une cabane et une facture. La rivière est partie sans payer."},
 	"zigzag": {"rarete": "rare", "nom": "Zigzag", "titre": "Le lièvre qui livre avant la commande", "role": "Assassin", "couleur": "ffb24a",
-		"pv": 4200, "vitesse": 4.75, "genre": "ruade", "n": 1, "ouverture": 0.75, "degats": 700, "portee": 2.7, "v": 0.0, "r": 0.4, "recharge": 0.95, "delai": 0.1,
+		"pv": 4900, "vitesse": 4.75, "genre": "ruade", "n": 1, "ouverture": 0.8, "degats": 800, "portee": 2.9, "v": 0.0, "r": 0.4, "recharge": 0.95, "delai": 0.1,
 		"super": "express", "super_nom": "Express", "super_portee": 8.5, "super_degats": 540, "super_cout": 4000,
 		"tir_txt": "Un bond, un coup de pieds, et déjà le suivant. Chaque coup le fait avancer.", "super_txt": "Trois livraisons coup sur coup, chacune chez l'adversaire le plus proche.",
 		"histoire": "Il a perdu une course contre une tortue. Depuis, il court. La tortue, elle, a pris sa retraite."},
@@ -143,7 +143,7 @@ const HEROS := {
 		"tir_txt": "Un rocher qui roule, passe sur tout le monde et ralentit en chemin.", "super_txt": "Elle rentre dans sa carapace et tourne. Les tirs repartent chez ceux qui les ont envoyés.",
 		"histoire": "Le bonsaï a trois cents ans. La cascade, on ne sait pas. Elle s'est assise une fois, une auberge a ouvert."},
 	"argus": {"rarete": "legendaire", "nom": "Argus", "titre": "Le paon aux cent regards", "role": "Précision", "couleur": "2fc0b0",
-		"pv": 3700, "vitesse": 4.2, "genre": "eventoeil", "n": 5, "ouverture": 1.0, "degats": 300, "portee": 9.0, "v": 15.0, "r": 0.2, "recharge": 1.6, "delai": 0.08,
+		"pv": 3700, "vitesse": 4.2, "genre": "eventoeil", "n": 5, "ouverture": 0.9, "degats": 350, "portee": 9.0, "v": 17.0, "r": 0.26, "recharge": 1.6, "delai": 0.08,
 		"super": "roue", "super_nom": "La Roue", "super_portee": 9.0, "super_degats": 520, "super_cout": 4500,
 		"tir_txt": "Cinq plumes s'ouvrent, puis se rejoignent là où tu vises. Bien placées, elles touchent ensemble.", "super_txt": "La traîne s'ouvre. Ceux qui la regardent sont éblouis, et chaque œil tire un rayon.",
 		"histoire": "Il voit tout, partout, tout le temps. Il aimerait bien, une fois, une surprise."},
@@ -153,19 +153,19 @@ const HEROS := {
 		"tir_txt": "Une coupe en ligne, si vite qu'on ne voit que le trait. Le bout de la lame fait le plus mal.", "super_txt": "Il traverse tout le monde et rengaine. Au claquement, les coupes tombent.",
 		"histoire": "Vingt ans d'entraînement pour couper une feuille en deux. La feuille lui en veut encore."},
 	"ignis": {"rarete": "mythique", "nom": "Ignis", "titre": "Le phénix qui en est à sa neuvième", "role": "Assaut", "couleur": "ff6a1f",
-		"pv": 3500, "vitesse": 4.4, "genre": "remiges", "n": 5, "ouverture": 0.4, "degats": 235, "brulure": 200, "portee": 7.6, "v": 17.0, "r": 0.22, "recharge": 1.5, "delai": 0.08,
+		"pv": 3900, "vitesse": 4.4, "genre": "remiges", "n": 5, "ouverture": 0.4, "degats": 265, "brulure": 200, "portee": 7.6, "v": 17.0, "r": 0.22, "recharge": 1.5, "delai": 0.08,
 		"super": "renaissance", "super_nom": "Renaissance", "super_portee": 11.0, "super_degats": 960, "super_cout": 4500,
 		"tir_txt": "Cinq plumes de feu en éventail serré. Elles brûlent encore après, et le sol aussi.", "super_txt": "Un oiseau de feu traverse l'arène, murs compris, et laisse une allée de flammes.",
 		"passif": "Cendres", "passif_txt": "Mis KO, il laisse un œuf. Si personne ne le casse en deux secondes et demie, il revient.",
 		"histoire": "Il est mort huit fois. La première, c'était héroïque. Les sept autres, il cuisinait."},
 	"abysse": {"rarete": "mythique", "nom": "Abysse", "titre": "L'amiral du fond qui n'a pas de fond", "role": "Contrôle", "couleur": "3a7fe0",
-		"pv": 4300, "vitesse": 4.1, "genre": "tentacule", "n": 3, "ouverture": 0.0, "degats": 800, "portee": 7.2, "v": 24.0, "r": 0.95, "recharge": 1.55, "delai": 0.1, "cadence": 0.085,
+		"pv": 4100, "vitesse": 4.1, "genre": "tentacule", "n": 3, "ouverture": 0.0, "degats": 680, "portee": 6.8, "v": 24.0, "r": 0.95, "recharge": 1.55, "delai": 0.1, "cadence": 0.085,
 		"super": "maelstrom", "super_nom": "Maelström", "super_portee": 7.5, "super_degats": 200, "super_cout": 4600,
 		"tir_txt": "Trois tentacules percent le sol l'un après l'autre et soulèvent ce qu'ils trouvent. Les murs ne les gênent pas.", "super_txt": "Un tourbillon avale tout pendant trois secondes, puis recrache le reste.",
 		"passif": "Pied marin", "passif_txt": "Rien ne le ralentit ni ne le cloue plus d'une demi-seconde.",
 		"histoire": "Son navire a coulé, l'équipage a nagé. Lui, il a marché. Le voyage a pris cent ans, il en parle encore."},
 	"fenrir": {"rarete": "mythique", "nom": "Fenrir", "titre": "Le loup qui a mangé sa laisse", "role": "Colosse", "couleur": "8a7bff",
-		"pv": 5000, "vitesse": 4.5, "genre": "croc", "n": 1, "ouverture": 0.8, "degats": 660, "portee": 2.8, "v": 0.0, "r": 0.4, "recharge": 0.95, "delai": 0.1,
+		"pv": 5700, "vitesse": 4.55, "genre": "croc", "n": 1, "ouverture": 0.85, "degats": 760, "portee": 2.8, "v": 0.0, "r": 0.4, "recharge": 0.95, "delai": 0.1,
 		"super": "lune", "super_nom": "Lune rouge", "super_portee": 6.0, "super_degats": 420, "super_cout": 4600,
 		"tir_txt": "Deux morsures, puis une grande faux de givre qui ralentit. Garde le rythme pour l'avoir.", "super_txt": "Six secondes sous sa vraie forme : plus grand, plus vite, et chaque coup le soigne.",
 		"passif": "Troisième croc", "passif_txt": "Le troisième coup d'affilée porte loin, frappe fort et gèle les jambes.",
@@ -229,14 +229,15 @@ const MODES := {
 const ORDRE_MODES: Array[String] = ["floraison", "noix", "escargot", "cercle", "couronnes", "brume", "nuit"]
 
 ## Chemin des saisons : paliers en pétales totaux
+const NOUVEAUX := ["clapet", "zigzag", "musette", "melie", "bricole", "vesper", "nuance", "rocaille", "argus", "kabuto", "ignis", "abysse", "fenrir"]
 const CHEMIN: Array = [
 	[10, "graines", 60], [25, "heros", "glouk"], [45, "graines", 80], [70, "habillage", "pic:1"], [100, "heros", "motte"],
-	[135, "graines", 120], [175, "habillage", "braise:1"], [220, "heros", "hulotte"], [270, "graines", 160], [330, "habillage", "mousse:1"],
-	[400, "heros", "luce"], [480, "graines", 220], [560, "habillage", "glouk:1"], [650, "heros", "aman"], [750, "graines", 280],
-	[860, "habillage", "motte:1"], [980, "graines", 340], [1100, "habillage", "hulotte:1"], [1250, "graines", 420], [1400, "habillage", "luce:1"],
-	[1600, "graines", 500], [1800, "habillage", "aman:1"], [2050, "graines", 700], [2350, "habillage", "braise:2"], [2700, "graines", 1000],
-	[3200, "habillage", "aman:2"], [3600, "heros", "noisette"], [4000, "cosse", 2], [4500, "heros", "nacre"], [5000, "ambre", 80], [5600, "heros", "suie"], [6200, "cosse", 2],
-	[6900, "heros", "tisse"], [7700, "ambre", 150], [8600, "cosse", 2], [9600, "heros", "sylve"]]
+	[135, "graines", 120], [175, "habillage", "braise:1"], [220, "heros", "hulotte"], [270, "graines", 160], [300, "heros", "clapet"], [330, "habillage", "mousse:1"],
+	[400, "heros", "luce"], [480, "graines", 220], [520, "heros", "zigzag"], [560, "habillage", "glouk:1"], [650, "heros", "aman"], [750, "graines", 280],
+	[860, "habillage", "motte:1"], [920, "heros", "musette"], [980, "graines", 340], [1100, "habillage", "hulotte:1"], [1250, "graines", 420], [1400, "habillage", "luce:1"],
+	[1600, "graines", 500], [1700, "heros", "melie"], [1800, "habillage", "aman:1"], [2050, "graines", 700], [2200, "heros", "bricole"], [2350, "habillage", "braise:2"], [2700, "graines", 1000],
+	[3200, "habillage", "aman:2"], [3600, "heros", "noisette"], [4000, "cosse", 2], [4500, "heros", "nacre"], [5000, "ambre", 80], [5300, "heros", "vesper"], [5600, "heros", "suie"], [6200, "cosse", 2], [6500, "heros", "nuance"],
+	[6900, "heros", "tisse"], [7700, "ambre", 150], [8600, "cosse", 2], [9600, "heros", "sylve"], [10800, "heros", "rocaille"], [12000, "cosse", 2], [14000, "heros", "fenrir"]]
 
 const QUETES := [
 	{"id": "depot", "txt": "Verse %d gouttes à ton arbre", "n": [25, 40], "gain": 60},

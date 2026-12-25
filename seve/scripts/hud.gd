@@ -96,6 +96,8 @@ func relache_tout() -> void:
 	manche_g.i = -1
 	if c: c.pousse(Vector2.ZERO)
 
+const ARRETE := ["tunnel", "nuee", "toupie"] ## supers qu'un deuxième appui finit plus tôt
+
 func _m(x: float) -> float: return size.x - x if gaucher else x
 func centre_tir() -> Vector2: return Vector2(_m(size.x - 185 - marge.y), size.y - 175)
 func centre_super() -> Vector2: return Vector2(_m(size.x - 365 - marge.y), size.y - 105)
@@ -147,7 +149,8 @@ func _input(e: InputEvent) -> void:
 				if c.phase != "fin": _pouce(e.index, p)
 				return
 			if montre_super and manche_s.i < 0 and p.distance_to(centre_super()) < 80.0:
-				if c.joueur.charge >= 1.0: manche_s = {"i": e.index, "o": centre_super(), "p": p, "vise": false}
+				if c.joueur.actes.get("n", "") in ARRETE and float(c.joueur.actes.t) > 0.4: c.sort_du_super(c.joueur)
+				elif c.joueur.charge >= 1.0: manche_s = {"i": e.index, "o": centre_super(), "p": p, "vise": false}
 				return
 			var droite := (p.x > size.x * 0.52) != gaucher
 			if droite and montre_tir and manche_d.i < 0: manche_d = {"i": e.index, "o": p if p.distance_to(centre_tir()) > 130.0 else centre_tir(), "p": p, "vise": false}
@@ -340,6 +343,7 @@ func _acteurs() -> void:
 		if a.bouclier > 0.0: Style.barre(self, Rect2(r.position + Vector2(0, -7), Vector2(l * minf(1.0, a.bouclier / (a.pv_max * 0.42)), 4)), 1.0, Color("d8ff8a"), Color.TRANSPARENT, 0.0)
 		if not a.sec and not a.fixe:
 			Style.ecrit(self, p + Vector2(0, -e - 8), a.nom, 17, Color.WHITE if not a.humain else Donnees.JOUEUR, 5, Style.gras(), 1)
+			if a.vrai and not a.humain and c.lien: Style.image(self, "enligne", p + Vector2(Style.largeur(a.nom, 17, Style.gras()) / 2 + 14, -e - 14), 18)
 			if a.humain:
 				for i in 3:
 					var k := clampf(_munitions() - i, 0.0, 1.0)
@@ -445,6 +449,18 @@ func _commandes() -> void:
 			var a0 := -PI / 2 - 0.75 + i * 0.52
 			draw_arc(o, RAY + 12, a0, a0 + 0.44, 12, Color(Style.ENCRE, 0.6 * A), 13, true)
 			if k > 0.02: draw_arc(o, RAY + 12, a0 + 0.03, a0 + 0.03 + 0.38 * k, 12, Color("ffb02e", A) if k >= 1.0 else Color("b98a4a", A), 8, true)
+		if j.id == "fenrir":
+			# trois coups : le dernier est le grand
+			var n := int(j.plus.get("croc", 0))
+			for i in 3:
+				var q := o + Vector2.from_angle(PI + 0.42 * (i - 1)) * (RAY + 34) * Vector2(1.0 if not gaucher else -1.0, 1.0)
+				var r := 9.0 if i < 2 else 13.0
+				draw_circle(q, r + 4, Color(Style.ENCRE, 0.6 * A))
+				draw_circle(q, r * (1.0 + (0.18 * sin(temps * 9.0) if i == n else 0.0)), Color(Color("7ad8ff") if i == n else Color("e9e4ff") if i < n else Color("5d6a86"), A))
+		elif j.id == "ignis" and j.vivant:
+			var q := o + Vector2(-(RAY + 40) * (1.0 if not gaucher else -1.0), 0)
+			draw_circle(q, 24, Color(Style.ENCRE, 0.6 * A))
+			Style.image(self, "e_feu", q, 34, Color(1, 1, 1, A) if not j.plus.has("oeuf") else Color(0.35, 0.35, 0.4, 0.6 * A))
 	if montre_super:
 		o = centre_super()
 		d = manche_s.p - manche_s.o if manche_s.i >= 0 else Vector2.ZERO
@@ -453,11 +469,18 @@ func _commandes() -> void:
 		if plein:
 			var q := 74.0 + 6.0 * sin(temps * 5.0) + 40.0 * super_t
 			draw_texture_rect(FX.tex("doux"), Rect2(o - Vector2(q, q) * 1.4, Vector2(q, q) * 2.8), false, Color(1.0, 0.78, 0.2, 0.6 * A))
-		_bille(o + d.limit_length(RAY * 0.8), 50 if plein else 42, Color("ffb71e") if plein else Color("5b6f6c"), A * (1.0 if plein else 0.8), "eclair")
+		_bille(o + d.limit_length(RAY * 0.8), 50 if plein else 42, Color("ffb71e") if plein else Color("5b6f6c"), A * (1.0 if plein else 0.8), "eclair" if j.s.super != "copie" else "")
+		if j.s.super == "copie":
+			# le visage de celui qu'on s'apprête à imiter
+			var ps: Texture2D = Menus.portrait(Bestiaire.modele(c, j), 0)
+			if ps: draw_texture_rect(ps, Rect2(o + d.limit_length(RAY * 0.8) - Vector2(40, 46), Vector2(80, 80)), false, Color(1, 1, 1, A * (1.0 if plein else 0.45)))
+		if j.actes.get("n", "") in ARRETE and float(j.actes.t) > 0.4:
+			_bille(o, 50, Color("ff7a5a"), A, "")
+			draw_rect(Rect2(o - Vector2(14, 17), Vector2(28, 28)), Color(1, 1, 1, A))
 		draw_arc(o, 58, -PI / 2, -PI / 2 + TAU, 48, Color(Style.ENCRE, 0.55 * A), 11, true)
 		if j.charge > 0.01: draw_arc(o, 58, -PI / 2, -PI / 2 + TAU * j.charge, 48, Color(Style.OR, A), 7, true)
 	var xf := size.x / 2 - 60
-	for q in [[j.vif, "vitesse", 6.0], [j.fort, "force", 7.0], [j.furtif, "chut", 4.2]]:
+	for q in [[j.vif, "vitesse", 6.0], [j.fort, "force", 7.0], [j.furtif, "chut", 4.2], [j.plus.get("lune", 0.0), "lune", 6.0]]:
 		if float(q[0]) <= 0.0: continue
 		var o2 := Vector2(xf, size.y - 52)
 		draw_circle(o2, 30, Color(Style.ENCRE, 0.7 * A))

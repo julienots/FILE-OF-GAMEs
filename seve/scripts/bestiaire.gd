@@ -260,7 +260,7 @@ static func bout(c: Combat, t: Combat.Tir) -> bool:
 	return false
 
 static func _plante(c: Combat, t: Combat.Tir, b: Acteur) -> void:
-	var z := c.zone("rivet", t.pos, 1.55, 0.55, float(t.de.s.boum) * c._force(t.de), t.de)
+	var z := c.zone("rivet", t.pos, 1.55, 0.55, float(Donnees.HEROS.bricole.boum) * c._force(t.de), t.de)
 	z.tic = 9.0
 	z.plus = {"sur": b, "dec": (t.pos - b.pos) * 0.6 if b else Vector2.ZERO}
 	c.son("bricole_plante", Vector3(t.pos.x, 0, t.pos.y), -6.0)

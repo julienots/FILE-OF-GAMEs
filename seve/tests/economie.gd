@@ -18,10 +18,10 @@ func _ready() -> void:
 	if FileAccess.file_exists("user://profil.json.bak"): DirAccess.remove_absolute("user://profil.json.bak")
 	Sauve.charger()
 	var p: Dictionary = Sauve.p
-	v("1.0 : rien de perdu", p.graines == 1234 and p.petales.braise == 300 and p.niveaux.braise == 7 and p.heros.size() == 5 and p.porte.braise == 1 and p.choix == "glouk" and p.mode == "nuit" and p.chapitre == 6 and p.nuit_record == 9 and p.reglages.gaucher and p.reglages.musique < 0.5)
-	v("1.0 : cadeaux de bienvenue", p.version == 2 and p.ambre == 60 and p.cosses == [2, 1, 1] and p.courrier.size() >= 1 and Sauve.compteur("victoires") == 22)
+	v("1.0 : rien de perdu", p.graines == 1234 and p.petales.braise == 300 and p.niveaux.braise == 7 and p.heros.size() == 6 and p.heros.has("clapet") and p.chemin == 11 and p.porte.braise == 1 and p.choix == "glouk" and p.mode == "nuit" and p.chapitre == 6 and p.nuit_record == 9 and p.reglages.gaucher and p.reglages.musique < 0.5)
+	v("1.0 : cadeaux de bienvenue", p.version == 3 and p.ambre == 60 and p.cosses == [2, 1, 2] and p.courrier.size() >= 1 and Sauve.compteur("victoires") == 22)
 	Sauve.sauver(); Sauve.charger()
-	v("la migration ne se rejoue pas", Sauve.p.ambre == 60 and Sauve.p.cosses == [2, 1, 1])
+	v("la migration ne se rejoue pas", Sauve.p.ambre == 60 and Sauve.p.cosses == [2, 1, 2] and Sauve.p.chemin == 11)
 	for x in bak:
 		var g := FileAccess.open(x, FileAccess.WRITE); g.store_string(bak[x]); g.close()
 	if bak.is_empty(): DirAccess.remove_absolute("user://profil.json")
@@ -32,6 +32,7 @@ func _ready() -> void:
 		var tot := 0
 		for i in 6000:
 			Sauve.p.garantie = 0
+			Sauve.p.garantie_m = 0
 			var h: Array = Donnees.ORDRE.duplicate()
 			Sauve.p.heros = h
 			Sauve.p.emotes = Saison.EMOTES_BASE.duplicate()
@@ -56,8 +57,20 @@ func _ready() -> void:
 		n2 += 1
 		for r in Sauve.ouvre_cosse(0):
 			if r[0] == "heros" and Donnees.HEROS[r[1]].rarete == "legendaire": leg = true
+			if r[0] == "heros" and Donnees.HEROS[r[1]].rarete == "mythique": v("aucun mythique avant la jauge dans une cosse simple", false)
 	v("un légendaire en 100 cosses au plus (%d)" % n2, leg and n2 <= 100)
 	v("la jauge repart", Sauve.p.garantie < 2)
+	while Sauve.p.cosses[0] > 0 and not Sauve.p.heros.any(func(h): return Donnees.HEROS[h].rarete == "mythique"):
+		n2 += 1
+		Sauve.ouvre_cosse(0)
+	v("un mythique en 200 cosses au plus (%d)" % n2, n2 <= Saison.GARANTIE_M and Sauve.p.heros.any(func(h): return Donnees.HEROS[h].rarete == "mythique") and Sauve.p.garantie_m < 2)
+	v("chemin dans l'ordre", range(1, Donnees.CHEMIN.size()).all(func(i): return Donnees.CHEMIN[i][0] > Donnees.CHEMIN[i - 1][0]) and Donnees.CHEMIN.all(func(x): return x[1] != "heros" or Donnees.HEROS.has(x[2])))
+	# une 2.0 au bout de son chemin reçoit ce qui s'y est ajouté
+	Sauve.p = Sauve.neuf()
+	Sauve.p.version = 2
+	Sauve.p.chemin = 36
+	Sauve._passe_en_trois()
+	v("2.0 : chemin replacé, sept héros offerts", Donnees.CHEMIN[Sauve.p.chemin][0] == 10800 and Sauve.p.heros.size() == 10 and Sauve.p.cosses[2] == 1)
 	v("héros gagné : jouable", Sauve.p.heros.all(func(h): return Sauve.p.habillages.has(h)))
 	# passe
 	Sauve.p = Sauve.neuf()
