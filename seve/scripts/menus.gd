@@ -896,6 +896,7 @@ func _resultats() -> void:
 				var tt := 27
 				while Style.largeur(j.nom, tt) > l - 330 - 134: tt -= 1
 				Style.ecrit(c, Vector2(118, 42), j.nom, tt, Color.WHITE, 7)
+				if r.get("en_ligne", false) and j.get("vrai", false): Style.image(c, "enligne", Vector2(118 + Style.largeur(j.nom, tt) + 24, 33), 28)
 				if brume: Style.ecrit(c, Vector2(118, 78), "1er" if j.place == 1 else "%de" % j.place, 26, Style.OR if j.place <= 3 else Color(1, 1, 1, 0.75), 6)
 				elif j == mvp:
 					Style.image(c, "trophee", Vector2(136, 70), 32)
@@ -933,11 +934,12 @@ func _resultats() -> void:
 		if g.get("cosse", false): li += ("   " if li != "" else "") + "Une cosse gagnée !"
 		if li != "": Style.ecrit(c, Vector2(MG + 18, H - 16), li, 22, Style.OR, 6, Style.gras())
 	add_child(d)
-	b("Continuer", "", Style.OR, Rect2(W - MD - 260, H - 122, 260, 94), _apres_resultats, 36)
+	var cont := b("Continuer", "", Style.OR, Rect2(W - MD - 260, H - 122, 260, 94), _apres_resultats, 36)
 	var groupe: Array = []
 	for j: Dictionary in r.joueurs:
 		if j.equipe == 0 and j.get("habitue", "") != "": groupe.append(j.habitue)
-	if g.has("chapitre"):
+	if r.get("en_ligne", false): _suites_en_ligne(cont)
+	elif g.has("chapitre"):
 		if not v: b("Rejouer", "", Color("2f9bd8"), Rect2(W - MD - 490, H - 122, 218, 94), func(): lance.emit(_regle_chapitre()), 30)
 	else:
 		b("Rejouer", "", Color("2f9bd8"), Rect2(W - MD - 490, H - 122, 218, 94), func(): prepare_salon(r.mode), 30)
@@ -945,6 +947,7 @@ func _resultats() -> void:
 			var ge := b("Même équipe", "", Color("4f9a3f"), Rect2(W - MD - 720, H - 122, 218, 94), func(): prepare_salon(r.mode, groupe), 26)
 			ge.sous = "On les garde"
 
+func _suites_en_ligne(_g: Galet) -> void: pass
 func prepare_salon(_m: String, _g: Array = []) -> void: pass
 
 func _apres_resultats() -> void:

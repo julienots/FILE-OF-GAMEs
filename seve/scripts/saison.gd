@@ -7,12 +7,13 @@ const COSSES := [
 	{"nom": "Cosse royale", "graines": 0, "ambre": 100, "points": 10, "couleur": "ffb21f", "tirages": 3, "grain": [200, 350], "txt": "Des graines et trois belles surprises."}]
 ## Chances de chaque surprise, en pour cent. Le reste donne de l'ambre. L'écran des chances lit ce tableau.
 const CHANCES := [
-	{"legendaire": 0.5, "epique": 2.0, "rare": 6.0, "habillage": 12.0, "emote": 12.0},
-	{"legendaire": 1.0, "epique": 4.0, "rare": 9.0, "habillage": 18.0, "emote": 14.0},
-	{"legendaire": 3.0, "epique": 10.0, "rare": 14.0, "habillage": 26.0, "emote": 12.0}]
+	{"mythique": 0.0, "legendaire": 0.5, "epique": 2.0, "rare": 6.0, "habillage": 12.0, "emote": 12.0},
+	{"mythique": 0.2, "legendaire": 1.0, "epique": 4.0, "rare": 9.0, "habillage": 18.0, "emote": 14.0},
+	{"mythique": 1.0, "legendaire": 3.0, "epique": 10.0, "rare": 14.0, "habillage": 25.0, "emote": 12.0}]
 const AMBRE_TIRAGE := [[3, 8], [6, 14], [12, 25]]
 const VERS_COSSE := 6 ## une victoire vaut 2, une partie 1
 const GARANTIE := 100 ## points de cosse avant un légendaire assuré
+const GARANTIE_M := 300 ## et avant un mythique
 
 const EMOTES := {
 	"pouce": "Bien joué", "rire": "Hahaha", "colere": "Grrr", "coeur": "Merci", "pleure": "Ouin", "aide": "À l'aide",
@@ -23,7 +24,7 @@ const BULLES := 6
 const CADEAUX := [["graines", 80], ["cosse", 0], ["ambre", 10], ["graines", 160], ["cosse", 1], ["ambre", 25], ["cosse", 2]]
 
 const NOMS := ["Le Grand Froid", "Les Premiers Bourgeons", "Le Dégel", "Les Pluies d'or", "La Montée de sève", "Les Longues Soirées", "Le Plein Soleil", "Les Orages d'août", "La Récolte", "Les Feuilles rousses", "Les Brumes", "La Nuit la plus longue"]
-const VEDETTES := ["sylve", "orage", "brasero", "selene"]
+const VEDETTES := ["rocaille", "argus", "kabuto", "sylve", "orage", "brasero", "selene"]
 const PALIERS := 30
 const COUT_PALIER := 60
 const PRIX_OR := 150 ## en ambre

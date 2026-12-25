@@ -2,7 +2,7 @@ class_name Corps extends Node3D
 ## Corps animé d'un héros ou d'un Sec : modèle Blender, mélange haut/bas du corps, ressorts, éclats.
 ## Tant que persos/<id>.glb n'existe pas, une capsule colorée prend sa place avec la même API.
 
-const GESTES_HAUT := ["tir", "touche", "depot"]          # jouables en courant
+const GESTES_HAUT := ["tir", "tir_2", "tir_3", "touche", "depot"]          # jouables en courant
 const GESTES_PLEIN := ["super", "super_fin", "apparition"] # tout le corps, puis retour au jeu
 const SCENES := ["victoire", "defaite", "menu", "ko", "super_boucle", "emote"] # tiennent jusqu'à jouer("jeu")
 const EN_BOUCLE := ["attente", "course", "menu", "victoire", "defaite", "super_boucle", "emote"]
@@ -15,7 +15,8 @@ const RESSORTS := {"queue_1": [120.0, 9.0], "queue_2": [80.0, 7.0], "queue_3": [
 const REPLI := {"braise": Color("e8692a"), "pic": Color("8a6a4c"), "mousse": Color("6d9a3a"), "glouk": Color("58b64a"),
 	"motte": Color("5d4a63"), "hulotte": Color("c9a06a"), "luce": Color("ffd23a"), "aman": Color("e03a3a"),
 	"noisette": Color("b5652a"), "nacre": Color("7a4a33"), "suie": Color("34324f"), "tisse": Color("b52a6e"),
-	"sylve": Color("eadfc4"), "orage": Color("2f3f86"), "brasero": Color("4a3038"), "selene": Color("b8efc6")}
+	"sylve": Color("eadfc4"), "orage": Color("2f3f86"), "brasero": Color("4a3038"), "selene": Color("b8efc6"),
+	"ignis": Color("e8452a"), "abysse": Color("2a2f8a"), "fenrir": Color("3a3f78")}
 
 static var _fiches: Dictionary = {}
 static var _nuanceurs: Array[Shader] = []
@@ -54,8 +55,15 @@ var _lumiere: Dictionary = {}   # fiche "lumiere" : légendaires seulement
 var _halo: MeshInstance3D
 var _halo_mat: ShaderMaterial
 var _sursaut := 0.0
+var _mythe: Dictionary = {}     # fiche "mythique" : liseré vivant, flammes, ondes, poussière (vide pour tous les autres)
+var _poussiere_mat: ShaderMaterial
+var _caches := PackedInt32Array()   # os repliés : pièces propres à un autre habillage
+var _taille := 1.0
+var _rage := 0.0
+var _grandit: Tween
 
 static var _nuanceur_halo: Shader
+static var _nuanceur_halo_mythe: Shader
 
 static func fiche(nom: String) -> Dictionary:
 	if _fiches.is_empty() and FileAccess.file_exists("res://persos/fiches.json"):
@@ -63,14 +71,14 @@ static func fiche(nom: String) -> Dictionary:
 	return _fiches.get(nom, {})
 
 func _nuanceur(cache: bool) -> Shader:
-	var cle := (1 if cache else 0) + (2 if id == "grand_sec" else 0) + (4 if not _lumiere.is_empty() else 0)
+	var cle := (1 if cache else 0) + (2 if id == "grand_sec" else 0) + (4 if not _lumiere.is_empty() else 0) + (8 if not _mythe.is_empty() else 0)
 	if _nuanceurs.is_empty():
-		_nuanceurs.resize(8)
+		_nuanceurs.resize(16)
 	if _nuanceurs[cle] == null:
 		var s: Shader = load("res://scripts/perso.gdshader")
 		if cle > 0:
 			var t := Shader.new()
-			var d := ("#define CACHE\n" if cle & 1 else "") + ("#define DEUX\n" if cle & 2 else "") + ("#define LUMIERE\n" if cle & 4 else "")
+			var d := ("#define CACHE\n" if cle & 1 else "") + ("#define DEUX\n" if cle & 2 else "") + ("#define LUMIERE\n" if cle & 4 else "") + ("#define MYTHIQUE\n" if cle & 8 else "")
 			t.code = s.code.replace("shader_type spatial;", "shader_type spatial;\n" + d)
 			s = t
 		_nuanceurs[cle] = s
@@ -94,6 +102,7 @@ func _batir(habillage: int) -> void:
 	hauteur = f.get("hauteur", 1.7)
 	vitesse_course = f.get("vitesse_course", 4.0)
 	_lumiere = f.get("lumiere", {})
+	_mythe = f.get("mythique", {}) if not _lumiere.is_empty() else {}
 	var m: Node3D = (load(chemin) as PackedScene).instantiate()
 	_pivot.add_child(m)
 	var tex: Texture2D
@@ -109,6 +118,8 @@ func _batir(habillage: int) -> void:
 		mat.set_shader_parameter("force", float(_lumiere.get("force", 1.2)))
 		mat.set_shader_parameter("rythme", float(_lumiere.get("rythme", 2.0)))
 		mat.set_shader_parameter("dephasage", randf() * TAU)
+	if not _mythe.is_empty():
+		_regler_mythe(mat, habillage)
 	_mats = [mat]
 	for n in m.find_children("*", "MeshInstance3D", true, false):
 		n.material_override = mat
@@ -128,6 +139,89 @@ func _batir(habillage: int) -> void:
 	_modif.preparer(f.get("ressorts", []))
 	if _lumiere.has("halos"):
 		_monter_halos(habillage)
+	if not _mythe.is_empty():
+		_monter_mythe(habillage)
+
+# ---------------------------------------------------------------- mythiques
+## fiche "mythique" : {lisiere: [hexa par habillage], seconde: [...], allant: [vitesse, ondulation, liseré, ondes],
+## haut: [os du geste de tir en plus], entiers: [gestes qui emportent aussi le bassin], variantes: [[os cachés] par habillage],
+## poussiere: {forme, vitesse, montee, errance, teintes: [[hexa...] par habillage], foyers: [[x, y, z, taille, teinte]]}}
+func _regler_mythe(mat: ShaderMaterial, habillage: int) -> void:
+	var l: Array = _mythe.get("lisiere", ["ffa040"])
+	var d: Array = _mythe.get("seconde", ["fff0b0"])
+	mat.set_shader_parameter("lisiere", Color(str(l[clampi(habillage, 0, l.size() - 1)])))
+	mat.set_shader_parameter("seconde", Color(str(d[clampi(habillage, 0, d.size() - 1)])))
+	var a: Array = _mythe.get("allant", [1.0, 0.018, 1.0, 1.0])
+	mat.set_shader_parameter("allant", Vector4(a[0], a[1], a[2], a[3]))
+
+func _monter_mythe(habillage: int) -> void:
+	var v: Array = _mythe.get("variantes", [])
+	if not v.is_empty():
+		for n: String in v[clampi(habillage, 0, v.size() - 1)]:
+			var o := _os.find_bone(n)
+			if o >= 0:
+				_caches.append(o)
+	var q: Dictionary = _mythe.get("poussiere", {})
+	if q.is_empty() or _halo == null:
+		return
+	var teintes: Array = q.get("teintes", [["ffffff"]])
+	teintes = teintes[clampi(habillage, 0, teintes.size() - 1)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hasard := RandomNumberGenerator.new()
+	hasard.seed = 5
+	for f: Array in q.foyers:
+		var c := Color(str(teintes[clampi(int(f[4]), 0, teintes.size() - 1)]))
+		c.a = clampf(float(f[3]), 0.0, 1.0)
+		var h := Vector2(hasard.randf(), hasard.randf())
+		for k: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			st.set_color(c)
+			st.set_uv(k)
+			st.set_uv2(h)
+			st.add_vertex(Vector3(f[0], f[1], f[2]))
+	_poussiere_mat = ShaderMaterial.new()
+	_poussiere_mat.shader = load("res://scripts/braises_perso.gdshader")
+	for k: String in ["vitesse", "montee", "errance", "forme"]:
+		if q.has(k):
+			_poussiere_mat.set_shader_parameter(k, int(q[k]) if k == "forme" else float(q[k]))
+	var p := MeshInstance3D.new()
+	p.mesh = st.commit()
+	p.material_override = _poussiere_mat
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.extra_cull_margin = 1.5
+	_halo.add_child(p)   # suit le sort du halo : coupé sur les petits appareils et sur les portraits
+
+## Agrandit le corps en douceur (1 : normal). Chez un mythique, yeux, runes et flammes rougissent en même temps.
+func colossal(k: float, duree_ := 0.5) -> void:
+	k = clampf(k, 0.2, 3.0)
+	if _grandit:
+		_grandit.kill()
+	var r := clampf((k - 1.0) / 0.3, 0.0, 1.0) if not _mythe.is_empty() else 0.0
+	if duree_ <= 0.0 or not is_inside_tree():
+		_poser_taille(k)
+		_poser_rage(r)
+		return
+	_grandit = create_tween().set_parallel()
+	_grandit.tween_method(_poser_taille, _taille, k, duree_).set_trans(Tween.TRANS_BACK if k > _taille else Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_grandit.tween_method(_poser_rage, _rage, r, duree_ * 0.7)
+
+func _poser_taille(k: float) -> void:
+	hauteur *= k / _taille
+	_taille = k
+	if _pivot:
+		_pivot.scale = Vector3.ONE * k
+	if not _mythe.is_empty():
+		for m: ShaderMaterial in [_halo_mat, _poussiere_mat]:
+			if m:
+				m.set_shader_parameter("taille", k)
+
+func _poser_rage(r: float) -> void:
+	if _mythe.is_empty():
+		return
+	_rage = r
+	for m: ShaderMaterial in _mats + [_halo_mat, _poussiere_mat]:
+		if m:
+			m.set_shader_parameter("rage", r)
 
 ## Halos doux des légendaires : un seul maillage de cartes tournées vers la caméra, porté par les os.
 ## fiche "lumiere" : {force, rythme, halos: [[os, x, y, z, rayon, couleur]], couleurs: [[hex...] par habillage]}
@@ -173,6 +267,11 @@ func _monter_halos(habillage: int) -> void:
 		_nuanceur_halo = load("res://scripts/halo_perso.gdshader")
 	_halo_mat = ShaderMaterial.new()
 	_halo_mat.shader = _nuanceur_halo
+	if not _mythe.is_empty():
+		if _nuanceur_halo_mythe == null:
+			_nuanceur_halo_mythe = Shader.new()
+			_nuanceur_halo_mythe.code = _nuanceur_halo.code.replace("shader_type spatial;", "shader_type spatial;\n#define MYTHIQUE\n")
+		_halo_mat.shader = _nuanceur_halo_mythe
 	_halo_mat.set_shader_parameter("rythme", float(_lumiere.get("rythme", 2.0)))
 	_halo_mat.set_shader_parameter("dephasage", _mats[0].get_shader_parameter("dephasage"))
 	_halo = MeshInstance3D.new()
@@ -203,7 +302,7 @@ func _monter_arbre() -> void:
 	_racine.add_node("marche", AnimationNodeBlend2.new())
 	var haut := AnimationNodeOneShot.new()
 	haut.filter_enabled = true
-	for b in HAUT_DU_CORPS:
+	for b in HAUT_DU_CORPS + Array(_mythe.get("haut", [])):
 		haut.set_filter_path(NodePath(_chemin_os() + ":" + b), true)
 	haut.fadein_time = 0.03
 	haut.fadeout_time = 0.14
@@ -267,7 +366,9 @@ func allure(vitesse: Vector3, regard: float) -> void:
 	_torsion = clampf(angle_difference(_cap, regard), -1.35, 1.35)
 	_pivot.rotation.y = _cap
 	_marche = move_toward(_marche, clampf(n / 1.2, 0.0, 1.0), dt * 9.0)
-	_pas = lerpf(_pas, sens * clampf(n / vitesse_course, 0.55, 1.9), 1.0 - exp(-12.0 * dt))
+	_pas = lerpf(_pas, sens * clampf(n / (vitesse_course * _taille), 0.55, 1.9), 1.0 - exp(-12.0 * dt))
+	if _poussiere_mat:
+		_poussiere_mat.set_shader_parameter("trainee", vitesse.rotated(Vector3.UP, -_cap) / _taille)
 	if _arbre:
 		_arbre.set("parameters/marche/blend_amount", _marche)
 		_arbre.set("parameters/pas/scale", _pas)
@@ -282,7 +383,7 @@ func _couper_scene() -> void:
 func en_emote() -> bool:
 	return _scene_nom == "emote"
 
-## tir, touche, depot (en courant) ; super, super_fin, apparition ; victoire, defaite, menu, super_boucle, emote (tenus) ; jeu (retour).
+## tir, tir_2, tir_3, touche, depot (en courant) ; super, super_fin, apparition ; victoire, defaite, menu, super_boucle, emote (tenus) ; jeu (retour).
 func jouer(nom: String) -> void:
 	if _arbre == null:
 		_repli_geste(nom)
@@ -295,13 +396,15 @@ func jouer(nom: String) -> void:
 		return
 	if not _durees.has(nom):
 		return
-	if nom in ["tir", "super", "super_boucle", "super_fin"]:
+	if nom in ["tir", "tir_2", "tir_3", "super", "super_boucle", "super_fin"]:
 		_sursaut = 1.0
 	if nom in GESTES_HAUT:
-		if _scene_nom == "emote" or (_scene_nom == "victoire" and nom == "tir"):
+		if _scene_nom == "emote" or (_scene_nom == "victoire" and nom.begins_with("tir")):
 			_couper_scene()
 		if nom == "touche" and _arbre.get("parameters/haut/active"):
 			return
+		if _mythe.has("entiers"):   # grande faux tournante : le bassin part avec le geste, les jambes suivent
+			(_racine.get_node("haut") as AnimationNodeOneShot).set_filter_path(NodePath(_chemin_os() + ":bassin"), nom in _mythe.entiers)
 		(_racine.get_node("a_haut") as AnimationNodeAnimation).animation = nom
 		_arbre.set("parameters/haut/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	elif nom in GESTES_PLEIN:
@@ -328,6 +431,8 @@ func mourir() -> void:
 
 func revivre() -> void:
 	_mort = false
+	if _taille != 1.0:
+		colossal(1.0, 0.0)
 	_scene = 0.0
 	_scene_but = 0.0
 	_scene_nom = ""
@@ -359,6 +464,8 @@ func opacite(a: float) -> void:
 			m.set_shader_parameter("voile", a)
 	if _halo_mat:
 		_halo_mat.set_shader_parameter("voile", a)
+	if _poussiere_mat:
+		_poussiere_mat.set_shader_parameter("voile", a)
 	for p in _peaux:
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if a < 0.6 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
@@ -414,6 +521,8 @@ func _process(dt: float) -> void:
 			m.set_shader_parameter("sursaut", _sursaut)
 		if _halo_mat:
 			_halo_mat.set_shader_parameter("sursaut", _sursaut)
+		if _poussiere_mat:
+			_poussiere_mat.set_shader_parameter("sursaut", _sursaut)
 	if _arbre:
 		if _scene != _scene_but:
 			_scene = move_toward(_scene, _scene_but, dt * (14.0 if _mort else _scene_vite))
@@ -482,11 +591,12 @@ class Ressort extends SkeletonModifier3D:
 	func preparer(noms: Array) -> void:
 		var s: Skeleton3D = get_parent()
 		_torse = s.find_bone("torse")
-		for n in noms:
+		for x in noms:   # un nom, ou [nom, raideur, frein]
+			var n: String = x[0] if x is Array else x
 			var o := s.find_bone(n)
 			if o < 0:
 				continue
-			var r: Array = Corps.RESSORTS.get(n, [100.0, 8.0])
+			var r: Array = [x[1], x[2]] if x is Array else Corps.RESSORTS.get(n, [100.0, 8.0])
 			var enfants := s.get_bone_children(o)
 			var bout := Vector3(0, 0.25, 0)
 			if enfants.size() > 0:
@@ -507,6 +617,8 @@ class Ressort extends SkeletonModifier3D:
 			dt *= clampf(Engine.time_scale, 0.05, 1.0)
 		if corps._os_feuilles >= 0:
 			s.set_bone_pose_scale(corps._os_feuilles, Vector3.ONE * maxf(corps.feuillage, 0.001))
+		for o in corps._caches:
+			s.set_bone_pose_scale(o, Vector3.ONE * 0.0001)
 		var tw := corps._torsion * (1.0 - corps._scene)
 		if absf(tw) > 0.001 and _torse >= 0:
 			_pivoter(s, _torse, tw)   # tout au buste : l'arme vise exactement le regard

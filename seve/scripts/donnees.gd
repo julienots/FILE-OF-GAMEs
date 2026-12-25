@@ -9,16 +9,18 @@ const SEVE := Color("ffc23a")
 const SEUILS: Array[int] = [0, 8, 20, 36, 55]
 const STADES: Array[String] = ["Graine", "Pousse", "Arbrisseau", "Arbre", "En fleur"]
 const PORTAGE := 10
-const ORDRE: Array[String] = ["braise", "pic", "mousse", "glouk", "motte", "noisette", "nacre", "hulotte", "luce", "aman", "suie", "tisse", "sylve", "orage", "brasero", "selene"]
+const ORDRE: Array[String] = ["braise", "pic", "mousse", "glouk", "motte", "noisette", "nacre", "hulotte", "luce", "aman", "suie", "tisse", "sylve", "orage", "brasero", "selene",
+	"clapet", "zigzag", "musette", "melie", "bricole", "vesper", "nuance", "rocaille", "argus", "kabuto", "ignis", "abysse", "fenrir"]
 const RARETES := {
 	"commun": {"nom": "Commun", "couleur": "7fc4a0", "prix": 0, "doublon": 5},
 	"rare": {"nom": "Rare", "couleur": "4fb0ff", "prix": 80, "doublon": 15},
 	"epique": {"nom": "Épique", "couleur": "b87bff", "prix": 200, "doublon": 40},
-	"legendaire": {"nom": "Légendaire", "couleur": "ffb21f", "prix": 450, "doublon": 120}}
-const RANGS: Array[String] = ["commun", "rare", "epique", "legendaire"]
+	"legendaire": {"nom": "Légendaire", "couleur": "ffb21f", "prix": 450, "doublon": 120},
+	"mythique": {"nom": "Mythique", "couleur": "ff3f7f", "prix": 900, "doublon": 260}}
+const RANGS: Array[String] = ["commun", "rare", "epique", "legendaire", "mythique"]
 
 ## genre du tir : eventail, rafale, onde, balayage, cloche, plume, rayon, nuage,
-## ricochet, jet, dagues, aiguille, traits, arc, souffle, lunes
+## ricochet, jet, dagues, aiguille, traits, arc, souffle, lunes ; ceux de la 3.0 sont dans Bestiaire
 const HEROS := {
 	"braise": {"rarete": "commun", "nom": "Braise", "titre": "La renarde qui souffle le chaud", "role": "Assaut", "couleur": "ff8a2b",
 		"pv": 4280, "vitesse": 4.45, "genre": "eventail", "n": 7, "ouverture": 0.62, "degats": 262, "portee": 5.6, "v": 15.0, "r": 0.2, "recharge": 1.55, "delai": 0.06,
@@ -100,6 +102,74 @@ const HEROS := {
 		"super": "eclipse", "super_nom": "Éclipse", "super_portee": 6.5, "super_degats": 170, "super_cout": 4300,
 		"tir_txt": "Deux lunes partent, traversent et reviennent. Elles touchent à l'aller et au retour.", "super_txt": "Un dôme de nuit : dedans, l'ennemi et ses tirs avancent au ralenti.",
 		"histoire": "La lune lui a prêté un croissant. Elle comptait le rendre. Puis elle a vu comme il lui allait."},
+	"clapet": {"rarete": "rare", "nom": "Clapet", "titre": "Le castor qui a un devis pour tout", "role": "Bâtisseur", "couleur": "c88a4a",
+		"pv": 4300, "vitesse": 4.15, "genre": "scie", "n": 1, "ouverture": 0.0, "degats": 520, "portee": 6.4, "v": 15.0, "r": 0.42, "recharge": 1.6, "delai": 0.08,
+		"super": "barrage", "super_nom": "Barrage", "super_portee": 6.0, "super_degats": 520, "super_cout": 3900,
+		"tir_txt": "Une lame qui file, mord sur place, puis rentre à la maison en repassant par tout le monde.", "super_txt": "Un mur de rondins sort de terre. Les tiens passent, les autres frappent à la porte.",
+		"histoire": "On lui avait commandé un barrage. Il a livré trois ponts, une cabane et une facture. La rivière est partie sans payer."},
+	"zigzag": {"rarete": "rare", "nom": "Zigzag", "titre": "Le lièvre qui livre avant la commande", "role": "Assassin", "couleur": "ffb24a",
+		"pv": 4200, "vitesse": 4.75, "genre": "ruade", "n": 1, "ouverture": 0.75, "degats": 700, "portee": 2.7, "v": 0.0, "r": 0.4, "recharge": 0.95, "delai": 0.1,
+		"super": "express", "super_nom": "Express", "super_portee": 8.5, "super_degats": 540, "super_cout": 4000,
+		"tir_txt": "Un bond, un coup de pieds, et déjà le suivant. Chaque coup le fait avancer.", "super_txt": "Trois livraisons coup sur coup, chacune chez l'adversaire le plus proche.",
+		"histoire": "Il a perdu une course contre une tortue. Depuis, il court. La tortue, elle, a pris sa retraite."},
+	"musette": {"rarete": "rare", "nom": "Musette", "titre": "Le blaireau qui connaît la chanson", "role": "Soutien", "couleur": "e0705a",
+		"pv": 4400, "vitesse": 4.2, "genre": "note", "n": 1, "ouverture": 0.0, "degats": 860, "portee": 7.2, "v": 10.5, "r": 0.4, "recharge": 1.45, "delai": 0.08,
+		"super": "bal", "super_nom": "Grand bal", "super_portee": 4.2, "super_degats": 420, "super_cout": 4100,
+		"tir_txt": "Une vague de musique qui grossit et traverse. Elle soigne et presse les amis au passage.", "super_txt": "Autour de lui, les amis accélèrent et cognent. Les autres dansent, qu'ils aiment ou non.",
+		"histoire": "Il joue le même air depuis la dernière fête du village. Il attend que quelqu'un revienne au refrain."},
+	"melie": {"rarete": "epique", "nom": "Mélie", "titre": "L'abeille qui a claqué la porte de la ruche", "role": "Contrôle", "couleur": "ffc93a",
+		"pv": 3700, "vitesse": 4.3, "genre": "essaim", "n": 3, "ouverture": 0.45, "degats": 350, "portee": 7.6, "v": 8.6, "r": 0.27, "recharge": 1.55, "delai": 0.07, "cadence": 0.07,
+		"super": "ruche", "super_nom": "Ruche", "super_portee": 7.5, "super_degats": 480, "super_cout": 4200,
+		"tir_txt": "Trois abeilles qui cherchent leur cible toutes seules. Elles sont très susceptibles.", "super_txt": "Une ruche qui s'écrase dans une flaque de miel. On y colle, et les locataires sortent.",
+		"histoire": "Quarante mille sœurs, une seule salle de bain. Elle a fondé sa propre entreprise."},
+	"bricole": {"rarete": "epique", "nom": "Bricole", "titre": "Le raton qui répare ce qui marche", "role": "Artificier", "couleur": "7fb0c8",
+		"pv": 3800, "vitesse": 4.25, "genre": "rivet", "n": 1, "ouverture": 0.0, "degats": 340, "boum": 800, "portee": 8.4, "v": 18.0, "r": 0.22, "recharge": 1.55, "delai": 0.08,
+		"super": "aimant", "super_nom": "Aimant", "super_portee": 7.5, "super_degats": 70, "super_cout": 4300,
+		"tir_txt": "Un boulon qui se plante où il touche. Une demi-seconde plus tard, il explose.", "super_txt": "Un aimant énorme qui ramène tout au centre, les gens comme la sève. Puis il saute.",
+		"histoire": "Tout ce qu'il répare fonctionne, mais jamais pour ce que c'était. Son grille-pain a gagné une course."},
+	"vesper": {"rarete": "epique", "nom": "Vesper", "titre": "Le comte qui n'aime que le jus de cerise", "role": "Assassin", "couleur": "a85fd0",
+		"pv": 3700, "vitesse": 4.5, "genre": "cri", "n": 1, "ouverture": 0.42, "degats": 760, "boit": 0.32, "portee": 5.4, "v": 60.0, "r": 0.4, "recharge": 1.3, "delai": 0.08,
+		"super": "nuee", "super_nom": "Nuée", "super_portee": 8.0, "super_degats": 300, "super_cout": 4200,
+		"tir_txt": "Un cri en éventail qui traverse tout le monde et lui rend une partie de la vie prise.", "super_txt": "Il se change en vol de chauves-souris, passe les murs et boit au passage. Tu le diriges.",
+		"histoire": "Il a peur du noir. C'est gênant, pour un comte de la nuit. Il dit qu'il garde la lampe allumée pour lire."},
+	"nuance": {"rarete": "epique", "nom": "Nuance", "titre": "La peintre qui signe à ta place", "role": "Contrôle", "couleur": "4fd6a0",
+		"pv": 3900, "vitesse": 4.3, "genre": "langue", "n": 1, "ouverture": 0.0, "degats": 1020, "portee": 7.6, "v": 60.0, "r": 0.32, "recharge": 1.4, "delai": 0.08,
+		"super": "copie", "super_nom": "Copie", "super_portee": 7.5, "super_degats": 0, "super_cout": 4100,
+		"tir_txt": "Un coup de langue, droit et très long. Celui qui le prend se rapproche un peu.", "super_txt": "Elle regarde l'adversaire le plus proche, et fait son super. En mieux, dit-elle.",
+		"histoire": "Elle a peint son autoportrait quarante fois. Aucun ne se ressemble. Tous sont ressemblants."},
+	"rocaille": {"rarete": "legendaire", "nom": "Rocaille", "titre": "La tortue qui porte son jardin", "role": "Gardien", "couleur": "8fb06a",
+		"pv": 5600, "vitesse": 3.85, "genre": "galet", "n": 1, "ouverture": 0.0, "degats": 980, "portee": 7.4, "v": 13.0, "r": 0.62, "recharge": 1.7, "delai": 0.12,
+		"super": "toupie", "super_nom": "Toupie", "super_portee": 1.35, "super_degats": 470, "super_cout": 4500,
+		"tir_txt": "Un rocher qui roule, passe sur tout le monde et ralentit en chemin.", "super_txt": "Elle rentre dans sa carapace et tourne. Les tirs repartent chez ceux qui les ont envoyés.",
+		"histoire": "Le bonsaï a trois cents ans. La cascade, on ne sait pas. Elle s'est assise une fois, une auberge a ouvert."},
+	"argus": {"rarete": "legendaire", "nom": "Argus", "titre": "Le paon aux cent regards", "role": "Précision", "couleur": "2fc0b0",
+		"pv": 3700, "vitesse": 4.2, "genre": "eventoeil", "n": 5, "ouverture": 1.0, "degats": 300, "portee": 9.0, "v": 15.0, "r": 0.2, "recharge": 1.6, "delai": 0.08,
+		"super": "roue", "super_nom": "La Roue", "super_portee": 9.0, "super_degats": 520, "super_cout": 4500,
+		"tir_txt": "Cinq plumes s'ouvrent, puis se rejoignent là où tu vises. Bien placées, elles touchent ensemble.", "super_txt": "La traîne s'ouvre. Ceux qui la regardent sont éblouis, et chaque œil tire un rayon.",
+		"histoire": "Il voit tout, partout, tout le temps. Il aimerait bien, une fois, une surprise."},
+	"kabuto": {"rarete": "legendaire", "nom": "Kabuto", "titre": "Le scarabée qui ne dégaine qu'une fois", "role": "Assassin", "couleur": "d0413a",
+		"pv": 4300, "vitesse": 4.4, "genre": "iai", "n": 1, "ouverture": 0.0, "degats": 800, "pointe": 0.55, "portee": 5.3, "v": 60.0, "r": 0.34, "recharge": 1.3, "delai": 0.1,
+		"super": "coupes", "super_nom": "Mille coupes", "super_portee": 8.0, "super_degats": 1300, "super_cout": 4500,
+		"tir_txt": "Une coupe en ligne, si vite qu'on ne voit que le trait. Le bout de la lame fait le plus mal.", "super_txt": "Il traverse tout le monde et rengaine. Au claquement, les coupes tombent.",
+		"histoire": "Vingt ans d'entraînement pour couper une feuille en deux. La feuille lui en veut encore."},
+	"ignis": {"rarete": "mythique", "nom": "Ignis", "titre": "Le phénix qui en est à sa neuvième", "role": "Assaut", "couleur": "ff6a1f",
+		"pv": 3500, "vitesse": 4.4, "genre": "remiges", "n": 5, "ouverture": 0.4, "degats": 235, "brulure": 200, "portee": 7.6, "v": 17.0, "r": 0.22, "recharge": 1.5, "delai": 0.08,
+		"super": "renaissance", "super_nom": "Renaissance", "super_portee": 11.0, "super_degats": 960, "super_cout": 4500,
+		"tir_txt": "Cinq plumes de feu en éventail serré. Elles brûlent encore après, et le sol aussi.", "super_txt": "Un oiseau de feu traverse l'arène, murs compris, et laisse une allée de flammes.",
+		"passif": "Cendres", "passif_txt": "Mis KO, il laisse un œuf. Si personne ne le casse en deux secondes et demie, il revient.",
+		"histoire": "Il est mort huit fois. La première, c'était héroïque. Les sept autres, il cuisinait."},
+	"abysse": {"rarete": "mythique", "nom": "Abysse", "titre": "L'amiral du fond qui n'a pas de fond", "role": "Contrôle", "couleur": "3a7fe0",
+		"pv": 4300, "vitesse": 4.1, "genre": "tentacule", "n": 3, "ouverture": 0.0, "degats": 800, "portee": 7.2, "v": 24.0, "r": 0.95, "recharge": 1.55, "delai": 0.1, "cadence": 0.085,
+		"super": "maelstrom", "super_nom": "Maelström", "super_portee": 7.5, "super_degats": 200, "super_cout": 4600,
+		"tir_txt": "Trois tentacules percent le sol l'un après l'autre et soulèvent ce qu'ils trouvent. Les murs ne les gênent pas.", "super_txt": "Un tourbillon avale tout pendant trois secondes, puis recrache le reste.",
+		"passif": "Pied marin", "passif_txt": "Rien ne le ralentit ni ne le cloue plus d'une demi-seconde.",
+		"histoire": "Son navire a coulé, l'équipage a nagé. Lui, il a marché. Le voyage a pris cent ans, il en parle encore."},
+	"fenrir": {"rarete": "mythique", "nom": "Fenrir", "titre": "Le loup qui a mangé sa laisse", "role": "Colosse", "couleur": "8a7bff",
+		"pv": 5000, "vitesse": 4.5, "genre": "croc", "n": 1, "ouverture": 0.8, "degats": 660, "portee": 2.8, "v": 0.0, "r": 0.4, "recharge": 0.95, "delai": 0.1,
+		"super": "lune", "super_nom": "Lune rouge", "super_portee": 6.0, "super_degats": 420, "super_cout": 4600,
+		"tir_txt": "Deux morsures, puis une grande faux de givre qui ralentit. Garde le rythme pour l'avoir.", "super_txt": "Six secondes sous sa vraie forme : plus grand, plus vite, et chaque coup le soigne.",
+		"passif": "Troisième croc", "passif_txt": "Le troisième coup d'affilée porte loin, frappe fort et gèle les jambes.",
+		"histoire": "On l'avait enchaîné pour la fin du monde. Le monde a fini sans prévenir. Il a trouvé ça malpoli."},
 }
 
 const SECS := {
@@ -117,7 +187,12 @@ const HABILLAGES := {
 	"noisette": ["Casse-noisette", "Postière des neiges", "Nuit de fête"], "nacre": ["Grand large", "Abysses", "Lagon corail"],
 	"suie": ["Voleuse de minuit", "Pie voleuse", "Perruche des tropiques"], "tisse": ["Haute couture", "Rosée du matin", "Veuve noire"],
 	"sylve": ["Cœur de forêt", "Brocart d'automne", "Nuit des lucioles"], "orage": ["Reine des tempêtes", "Foudre rouge", "Ciel d'aurore"],
-	"brasero": ["Forge", "Feu follet", "Porcelaine d'or"], "selene": ["Lune verte", "Lune de sang", "Érable rose"]}
+	"brasero": ["Forge", "Feu follet", "Porcelaine d'or"], "selene": ["Lune verte", "Lune de sang", "Érable rose"],
+	"clapet": ["Charpentier", "Hiver", "Marine"], "zigzag": ["Facteur", "Polaire", "Nuit"], "musette": ["Guinguette", "Fête", "Minuit"],
+	"melie": ["Miel", "Bourdon", "Lavande"], "bricole": ["Atelier", "Rouille", "Néon"], "vesper": ["Velours", "Sang", "Lune"],
+	"nuance": ["Palette", "Encre", "Corail"], "rocaille": ["Jardin", "Neige", "Volcan"], "argus": ["Paon", "Blanc", "Nuit"],
+	"kabuto": ["Laque", "Jade", "Ombre"], "ignis": ["Braise", "Flamme bleue", "Aurore"], "abysse": ["Grand fond", "Corail", "Fantôme"],
+	"fenrir": ["Givre", "Sang", "Aube"]}
 const PRIX_HABILLAGE := [0, 250, 600]
 const PRIX_NIVEAU := [0, 0, 30, 60, 100, 160, 240, 340, 460, 600]
 const NIVEAU_MAX := 9

@@ -150,7 +150,7 @@ func _accueil() -> void:
 		Style.image(d, "suivant", Vector2(2 * lb - 14, 19), 24), true)
 	# passe
 	var ld := 420.0
-	var pas := b("", "", Color("b8458a"), Rect2(W - MD - ld, H - 366, ld, 82), func(): va("passe"))
+	var pas := b("", "", Color("b8458a"), Rect2(W - MD - ld, H - 456, ld, 78), func(): va("passe"))
 	pas.pastille = Sauve.passe_prets()
 	_d(pas, func(d: Control):
 		Style.image(d, "passe", Vector2(48, 37), 58)

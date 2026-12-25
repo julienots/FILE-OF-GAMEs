@@ -25,6 +25,7 @@ var _bulles_soin := 0.0
 var visee: MeshInstance3D
 var visee2: MeshInstance3D
 var plan: PlaneMesh
+var plus: FXPlus ## les héros de la 3.0
 static var _tex := {}
 
 static func tex(n: String) -> Texture2D:
@@ -45,6 +46,9 @@ func prepare(combat: Combat) -> void:
 	_ombres = _multi(plan, _mat_ombre(), 40)
 	_ombres.sorting_offset = -5.0
 	_mailles_tirs()
+	plus = FXPlus.new()
+	add_child(plus)
+	plus.prepare(self)
 	var m: Mesh = null
 	var mat: Material = null
 	var mo := Arene.modele("goutte")
@@ -457,13 +461,14 @@ func _montre_tirs() -> void:
 		elif t.genre == "lune": b = Basis(Vector3.UP, temps * 13.0 + t.tour)
 		elif t.genre in ["dague", "aiguille"]: b = b * Basis(Vector3.BACK, temps * 12.0 + t.tour)
 		elif t.genre in ["vent", "vague"]: b = b.scaled(Vector3.ONE * minf(1.0, 0.4 + t.age * 4.0))
+		if FXPlus.LUEURS.has(t.genre): b = plus.base(t, b)
 		mm.set_instance_transform(i, Transform3D(b, p))
 		mm.set_instance_color(i, Color(1, 1, 1, minf(1.0, t.reste * 0.6)) if t.genre in ["vent", "vague"] else Color.WHITE)
 		if nl < 60:
 			var coul: Color = {"braise": Color("ff7a1f"), "epine": Color("ffdf9e"), "plume": Color("b79bff"), "lueur": Color("ffe25a"), "bulle": Color("3fe0b0"), "spore": Color("ff5a72"), "crachat": Color("ff9a6a"), "echarde": Color("ff6a1a"), "vent": Color("cfeaff"),
-				"noisette": Color("ff9a3a"), "marron": Color("ff9a3a"), "eau": Color("3fc8ff"), "vague": Color("6fdcff"), "dague": Color("5a6ad8"), "aiguille": Color("ff8fc4"), "cocon": Color("ffd8ec"), "trait": Color("9dff5a"), "lune": Color("a8ffd8")}[t.genre]
+				"noisette": Color("ff9a3a"), "marron": Color("ff9a3a"), "eau": Color("3fc8ff"), "vague": Color("6fdcff"), "dague": Color("5a6ad8"), "aiguille": Color("ff8fc4"), "cocon": Color("ffd8ec"), "trait": Color("9dff5a"), "lune": Color("a8ffd8")}.get(t.genre, FXPlus.LUEURS.get(t.genre, Color.WHITE))
 			coul.a = 0.6 if t.genre in ["epine", "plume", "vent", "eau", "aiguille", "dague"] else (0.42 if t.genre in ["trait", "lune"] else 0.9)
-			var e := {"lueur": 1.7, "bulle": 1.5, "braise": 1.0, "spore": 1.3, "trait": 1.2, "lune": 1.5, "vague": 3.0, "cocon": 1.2}.get(t.genre, 0.8) as float
+			var e := {"lueur": 1.7, "bulle": 1.5, "braise": 1.0, "spore": 1.3, "trait": 1.2, "lune": 1.5, "vague": 3.0, "cocon": 1.2}.get(t.genre, FXPlus.TAILLES.get(t.genre, 0.8)) as float
 			lu.set_instance_transform(nl, Transform3D(Basis().scaled(Vector3.ONE * e), p))
 			lu.set_instance_color(nl, coul)
 			nl += 1
@@ -473,6 +478,7 @@ func _montre_tirs() -> void:
 	for g: String in _tirs: _tirs[g].multimesh.visible_instance_count = n.get(g, 0)
 	om.visible_instance_count = no
 	_nl = nl
+	plus.suite_tirs()
 
 var _nl := 0
 
@@ -657,6 +663,7 @@ func impact(t: Combat.Tir, a: Acteur) -> void:
 		"aiguille", "cocon": _particules("bouffee", p, Color("fff0f8"), r, 0.55)
 		"trait": _particules("feuille", p, Color("b8ff7a"), r, 0.7)
 		"lune": _particules("etincelle", p, Color("d8ffe9"), r, 1.0)
+		_: plus.impact(t, p, r)
 	if a: _particules("eclair", p, Color(1, 0.95, 0.8), Vector3.UP, 0.8)
 
 func fin_tir(t: Combat.Tir) -> void:
@@ -934,7 +941,13 @@ func rebond(n: Node3D, de: float, vers: float) -> void:
 		if r.n == n: _rebonds.erase(r); break
 	_rebonds.append({"n": n, "de": de, "v": vers, "t": 0.0})
 
+func zone_refait(z: Combat.Zone) -> void:
+	plus.zone(z)
+
 func zone(z: Combat.Zone) -> void:
+	if z.genre in FXPlus.ZONES:
+		plus.zone(z)
+		return
 	var n := Node3D.new()
 	add_child(n)
 	n.position = Vector3(z.pos.x, 0, z.pos.y)
@@ -990,6 +1003,7 @@ func zone(z: Combat.Zone) -> void:
 	_zones[z] = x
 
 func zone_fin(z: Combat.Zone) -> void:
+	if plus.zone_fin(z): return
 	if not _zones.has(z): return
 	var x: Dictionary = _zones[z]
 	_zones.erase(z)
@@ -1056,10 +1070,13 @@ func _anime(dt: float) -> void:
 
 func montre_visee(a: Acteur, dir: Vector2, dist: float, sup: bool) -> void:
 	var s := a.s
+	if sup and s.super == "copie": s = Donnees.HEROS[Bestiaire.modele(c, a)]
 	var col := Donnees.SEVE if sup else Color(1, 1, 1)
 	var g: String = {"ruee": "ligne", "boule": "ligne", "grondement": "disque", "bond": "cible", "tunnel": "disque", "bourrasque": "ligne", "halo": "disque", "rejeton": "cible",
-		"averse": "cible", "deferlante": "ligne", "ombre": "disque", "cocon": "ligne", "racines": "ligne", "foudre": "cible", "meteore": "cible", "eclipse": "cible"}[s.super] if sup else {"eventail": "cone", "onde": "cone", "balayage": "cone", "rafale": "ligne", "plume": "ligne", "rayon": "ligne", "cloche": "cible", "nuage": "cible",
-		"ricochet": "ligne", "jet": "ligne", "dagues": "cone", "aiguille": "ligne", "traits": "cone", "arc": "cone", "souffle": "cone", "lunes": "cone"}[s.genre]
+		"averse": "cible", "deferlante": "ligne", "ombre": "disque", "cocon": "ligne", "racines": "ligne", "foudre": "cible", "meteore": "cible", "eclipse": "cible",
+		"barrage": "cible", "express": "disque", "bal": "disque", "ruche": "cible", "aimant": "cible", "nuee": "disque", "toupie": "disque", "roue": "cone", "coupes": "ligne", "renaissance": "ligne", "maelstrom": "cible", "lune": "disque"}[s.super] if sup else {"eventail": "cone", "onde": "cone", "balayage": "cone", "rafale": "ligne", "plume": "ligne", "rayon": "ligne", "cloche": "cible", "nuage": "cible",
+		"ricochet": "ligne", "jet": "ligne", "dagues": "cone", "aiguille": "ligne", "traits": "cone", "arc": "cone", "souffle": "cone", "lunes": "cone",
+		"scie": "ligne", "ruade": "cone", "note": "ligne", "essaim": "cone", "rivet": "ligne", "cri": "cone", "langue": "ligne", "galet": "ligne", "eventoeil": "cone", "iai": "ligne", "remiges": "cone", "tentacule": "ligne", "croc": "cone"}[s.genre]
 	var porte: bool = not sup and c.regles != null and not c.regles.peut_tirer(a)
 	if porte: g = "ligne"
 	var portee: float = s.super_portee if sup else s.portee
@@ -1068,10 +1085,10 @@ func montre_visee(a: Acteur, dir: Vector2, dist: float, sup: bool) -> void:
 	visee2.visible = g in ["cible", "disque"]
 	var p := a.pos + a.decal
 	if g == "ligne":
-		var l := {"ruee": 0.8, "boule": 0.7, "bourrasque": 1.5, "deferlante": 1.6, "racines": 0.95, "cocon": 0.45}.get(s.super, 0.4) as float if sup else 0.28
+		var l := {"ruee": 0.8, "boule": 0.7, "bourrasque": 1.5, "deferlante": 1.6, "racines": 0.95, "cocon": 0.45, "coupes": 1.15, "renaissance": 1.6}.get(s.super, 0.4) as float if sup else {"scie": 0.42, "note": 0.75, "galet": 0.62, "tentacule": 0.95, "iai": 0.34}.get(s.genre, 0.28) as float
 		var L := portee
 		var x := 0.4
-		while x < portee and not (sup and s.super in ["boule", "racines"]):
+		while x < portee and not (sup and s.super in ["boule", "racines", "renaissance"] or not sup and s.genre in Bestiaire.PASSE_MURS):
 			if c.arene.mur(p + dir * x) < 0.05 and c.arene.mur(p) > 0.1:
 				L = x
 				break
@@ -1082,16 +1099,17 @@ func montre_visee(a: Acteur, dir: Vector2, dist: float, sup: bool) -> void:
 		visee.position = Vector3(p.x + dir.x * L / 2, 0.09, p.y + dir.y * L / 2)
 	elif g == "cone":
 		_par(visee, "forme", 1)
-		_par(visee, "a", {"eventail": s.ouverture * 0.55, "onde": s.ouverture, "balayage": s.ouverture / 2, "dagues": s.ouverture * 0.6, "traits": s.ouverture * 0.6, "arc": s.ouverture, "souffle": s.ouverture, "lunes": s.ouverture * 0.7}[s.genre])
+		_par(visee, "a", {"eventail": s.ouverture * 0.55, "onde": s.ouverture, "balayage": s.ouverture / 2, "dagues": s.ouverture * 0.6, "traits": s.ouverture * 0.6, "arc": s.ouverture, "souffle": s.ouverture, "lunes": s.ouverture * 0.7}.get(s.genre, s.ouverture * (0.6 if int(s.n) > 1 else 1.0)) if not sup else 0.62)
 		_taille(visee, Vector2(portee, portee))
 		visee.position = Vector3(p.x, 0.09, p.y)
 	elif g == "cible":
-		var r: float = ({"bond": 3.1, "rejeton": 0.9, "averse": 3.4, "foudre": 2.7, "meteore": 3.0, "eclipse": 3.9}[s.super] if sup else s.r)
+		var r: float = ({"bond": 3.1, "rejeton": 0.9, "averse": 3.4, "foudre": 2.7, "meteore": 3.0, "eclipse": 3.9, "barrage": 2.4, "ruche": 2.5, "aimant": 4.3, "maelstrom": 4.0}[s.super] if sup else s.r)
 		var q := p + dir * clampf(dist, 1.2, portee)
 		if sup and s.super in ["bond", "rejeton", "foudre", "meteore"]: q = c.libre(q)
 		_taille(visee2, Vector2(r, r))
 		visee2.position = Vector3(q.x, 0.09, q.y)
 	else:
+		if sup: portee = {"toupie": 1.9, "nuee": 1.6, "lune": 3.2}.get(s.super, portee)
 		_taille(visee2, Vector2(portee, portee))
 		visee2.position = Vector3(p.x, 0.09, p.y)
 	visee.rotation.y = atan2(dir.x, dir.y)

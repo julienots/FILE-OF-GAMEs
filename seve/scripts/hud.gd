@@ -191,7 +191,7 @@ func _leve(i: int) -> void:
 		else: auto(true)
 
 func _dist(d: Vector2, sup: bool) -> float:
-	var portee: float = c.joueur.s.super_portee if sup else c.joueur.s.portee
+	var portee: float = (Donnees.HEROS[Bestiaire.modele(c, c.joueur)] if c.joueur.s.super == "copie" else c.joueur.s).super_portee if sup else c.joueur.s.portee
 	if not sup and c.regles and not c.regles.peut_tirer(c.joueur): portee = 9.0
 	return portee * clampf((d.length() / RAY - 0.2) / 0.8, 0.12, 1.0)
 
@@ -211,10 +211,12 @@ func auto(sup: bool) -> void:
 	if not sup and c.regles and not c.regles.peut_tirer(j):
 		_lance_objet(j)
 		return
-	var cloche: bool = j.s.genre in Combat.LOBES if not sup else j.s.super in Combat.SUPERS_LOBES
+	var sj: Dictionary = Donnees.HEROS[Bestiaire.modele(c, j)] if sup and j.s.super == "copie" else j.s
+	if sup: portee = sj.super_portee
+	var cloche: bool = j.s.genre in Combat.LOBES or j.s.genre in Bestiaire.PASSE_MURS if not sup else sj.super in Combat.SUPERS_LOBES
 	var b: Acteur = null
 	var dm := portee + 0.8
-	if sup and j.s.super in ["tunnel", "boule", "ruee", "ombre"]: dm = 9.0
+	if sup and sj.super in ["tunnel", "boule", "ruee", "ombre", "toupie", "nuee", "lune", "express"]: dm = 9.0
 	for a in c.ennemis(j.equipe):
 		if not c.visible_pour(a, j.equipe) or not a.ciblable(): continue
 		var d := a.pos.distance_to(j.pos) - a.rayon

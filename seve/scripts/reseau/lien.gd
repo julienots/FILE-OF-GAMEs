@@ -167,8 +167,8 @@ func _montre_coup(a: Acteur, t: int, dir: Vector2) -> void:
 	_annonces.append(0.0)
 	regard_vue = atan2(dir.x, dir.y)
 	_vise_vue = 0.3
-	a.anim("tir")
-	c.son(a.id + "_tir", a.p3(), -2.0)
+	a.anim(Bestiaire.geste(a))
+	c.son(Bestiaire.bruit_tir(a), a.p3(), -2.0)
 
 func deja_joue(a: Acteur) -> bool:
 	if hote or a.num != moi or _annonces.is_empty(): return false

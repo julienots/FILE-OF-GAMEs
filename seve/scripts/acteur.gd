@@ -116,6 +116,7 @@ func vitesse_max() -> float:
 	if c.mode == "floraison" and c.stades[equipe] >= 2: v *= 1.08
 	if lent > 0.0: v *= lent_f
 	if vif > 0.0: v *= 1.22
+	if plus.has("lune"): v *= 1.2
 	if furtif > 0.0: v *= 1.22
 	if c.regles: v *= c.regles.vitesse(self)
 	if enracine > 0.0: v = 0.0
@@ -165,6 +166,7 @@ func avancer(dt: float) -> void:
 	pique = maxf(0.0, pique - dt)
 	danse = maxf(0.0, danse - dt)
 	calme += dt
+	Bestiaire.passe(c, self, dt)
 	if not brule.is_empty():
 		brule.t -= dt
 		brule.tic -= dt
@@ -202,6 +204,7 @@ func avancer(dt: float) -> void:
 		vit = vit.move_toward(cible, dt * (34.0 if cible != Vector2.ZERO else 26.0))
 		var d := (vit + pousse) * dt
 		if d != Vector2.ZERO: pos = c.glisse(pos, d, rayon * 0.9)
+	if c.barrages.size(): Bestiaire.repousse(c, self)
 	pousse = pousse.move_toward(Vector2.ZERO, dt * 40.0)
 	if delai <= 0.0 and vit.length() > 0.4 and actes.is_empty():
 		regard = lerp_angle(regard, atan2(vit.x, vit.y), 1.0 - exp(-14.0 * dt))
@@ -215,6 +218,7 @@ func montre(dt: float) -> void:
 	if fixe:
 		if vivant: corps.rotation.y = lerp_angle(corps.rotation.y, regard, 1.0 - exp(-12.0 * dt))
 		return
+	if c.fx.plus: c.fx.plus.montre(self, dt)
 	if vivant:
 		var al: Array = c.lien.allure(self) if c.lien else [vit, regard]
 		var v := Vector3(al[0].x, 0, al[0].y)
@@ -233,7 +237,7 @@ func montre(dt: float) -> void:
 	if furtif > 0.0 and vivant: but = 0.45 if c.ami(equipe) else (0.0 if cache else 0.6)
 	voile = move_toward(voile, but, dt * 6.0)
 	corps.opacite(voile)
-	corps.visible = voile > 0.02
+	corps.visible = voile > 0.02 and not (vivant and actes.get("n", "") in FXPlus.PLANQUES)
 
 ## Retire des points de vie. Renvoie les dégâts réels.
 func encaisse(n: float, de: Acteur) -> float:

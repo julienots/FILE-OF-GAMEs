@@ -19,7 +19,7 @@ func _ready() -> void:
 	couche = CanvasLayer.new()
 	couche.layer = 10
 	add_child(couche)
-	menus = Ecrans.new()
+	menus = EnLigne.new()
 	couche.add_child(menus)
 	var cv := CanvasLayer.new()
 	cv.layer = 50
@@ -65,6 +65,7 @@ func _accueil(ecran := "accueil") -> void:
 	await get_tree().process_frame
 
 func lancer(r: Dictionary) -> void:
+	while _occupe and r.get("en_ligne", false): await get_tree().process_frame
 	if _occupe: return
 	_occupe = true
 	if not r.get("en_ligne", false): Salon.quitter()
@@ -134,6 +135,7 @@ func _fin(r: Dictionary) -> void:
 	if _occupe: return
 	_occupe = true
 	menus.resultat = r
+	r["en_ligne"] = partie.ligne
 	if partie.ligne and is_instance_valid(Salon.actif): Salon.actif.partie_finie()
 	menus.gains = _gains
 	await voile.ferme("", "")

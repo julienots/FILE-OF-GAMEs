@@ -237,6 +237,7 @@ func ouvre_cosse(k: int) -> Array:
 	var s: Dictionary = Saison.COSSES[k]
 	var l: Array = [donne("graines", snappedi(randi_range(s.grain[0], s.grain[1]), 5))]
 	p.garantie += s.points
+	p.garantie_m += s.points
 	for i in int(s.tirages): l.append(_tirage(k))
 	compte("cosses")
 	# le plus beau pour la fin
@@ -250,10 +251,12 @@ func ouvre_cosse(k: int) -> Array:
 func _tirage(k: int) -> Array:
 	var c: Dictionary = Saison.CHANCES[k]
 	var r := randf() * 100.0
-	if p.garantie >= Saison.GARANTIE: r = 0.0
-	for x: String in ["legendaire", "epique", "rare"]:
+	if p.garantie_m >= Saison.GARANTIE_M: r = -1.0
+	elif p.garantie >= Saison.GARANTIE: r = float(c.mythique)
+	for x: String in ["mythique", "legendaire", "epique", "rare"]:
 		if r < float(c[x]):
 			if x == "legendaire": p.garantie = 0
+			if x == "mythique": p.garantie_m = 0
 			var tous: Array = Donnees.ORDRE.filter(func(h): return Donnees.HEROS[h].rarete == x)
 			var neufs: Array = tous.filter(func(h): return not possede(h))
 			return donne("heros", (neufs if neufs.size() else tous).pick_random())

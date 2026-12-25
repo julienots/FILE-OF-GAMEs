@@ -7,6 +7,8 @@ extends Node
 ##   Son.musique("combat_a"), Son.tension(0.7), Son.ambiance("marais"), Son.volumes(0.8, 1.0)
 ##   Son.liste(["menu", "menu_b"])          enchaîne les pistes en fondu, ordre mélangé, jamais deux fois la même
 ##   Son.passer(), Son.titre("menu_b"), signal piste(nom)
+##   Son.preparer(["clapet", "ignis"])      héros de la partie : leurs sons se chargent en douce, ceux des autres sont rendus
+##   Son.jouer("cherche") … Son.arreter("cherche")   boucle d'attente, une seule à la fois
 
 ## La musique a changé (jamais pour un jingle ni pour le silence). Texte à montrer : Son.titre(nom).
 signal piste(nom: String)
@@ -26,17 +28,22 @@ const ACCORDES := ["goutte_depot", "goutte_prise", "arbre_stade", "arbre_fleur",
 	"super_pret", "crue", "dix_secondes", "ui_petales", "ui_compteur", "ui_deblocage", "ui_achat", "ui_refus", "vague",
 	"noix_prise", "but", "but_contre", "cercle_tient", "cercle_pris", "cercle_bouge", "couronne_prise", "couronne_perdue",
 	"elimine", "dernier_debout", "fruit_pris", "coffre_ouvre", "carte_commun", "carte_rare", "carte_epique", "carte_legendaire",
-	"ambre", "palier", "succes", "arrive", "equipe_prete", "message"]
+	"ambre", "palier", "succes", "arrive", "equipe_prete", "message", "carte_mythique", "joueur_arrive", "joueur_part", "pret",
+	"trouve", "cherche", "lien_perdu", "lien_repris", "musette_tir", "musette_super", "musette_bal", "argus_roue", "ignis_renait"]
 ## Sons importants : ils passent même quand toutes les voix sont prises.
 const PRIORITAIRES := ["ko", "arbre_fleur", "arbre_stade", "crue", "vague", "super_pret", "partez", "compte",
 	"but", "but_contre", "cercle_pris", "cercle_bouge", "elimine", "dernier_debout", "orage_frappe", "brasero_impact",
-	"coffre_ouvre", "carte_legendaire"]
+	"coffre_ouvre", "carte_legendaire", "carte_mythique", "trouve", "lien_perdu", "ignis_oeuf", "ignis_renait", "abysse_maelstrom",
+	"kabuto_coupes", "fenrir_hurle"]
+## Effets qui tournent jusqu'à Son.arreter(nom).
+const BOUCLES := ["cherche"]
 const PENTA := [0, 2, 4, 7, 9]
 const JINGLES := ["victoire", "defaite", "egalite"]
 const TITRES := {
 	"menu": "Au pied de l'arbre", "menu_b": "La valse des noisettes", "menu_c": "Bal à la Grande Souche",
 	"combat_a": "La course aux gouttes", "combat_b": "Ronces et rosée", "combat_c": "Le funk du sous-bois",
 	"combat_d": "Les tambours de la clairière", "combat_e": "La charge des grands bois",
+	"combat_f": "Feu, givre et abîme", "salon": "On n'attend plus que toi",
 	"nuit": "Nuit blanche", "boss": "Le bois mort se lève", "final": "Le premier arbre",
 	"victoire": "En fleur !", "defaite": "Feuilles mortes", "egalite": "Au coude à coude",
 }
@@ -49,6 +56,7 @@ var oreille := Vector3.ZERO
 
 var _flux := {}                 ## nom -> Array[AudioStream] (variantes)
 var _chemins := {}              ## nom -> Array[String]
+var _a_qui := {}                ## nom de l'effet -> héros à qui il appartient (absent : effet commun)
 var _a_charger: Array[String] = []
 var _places: Array[AudioStreamPlayer2D] = []
 var _plats: Array[AudioStreamPlayer] = []
@@ -142,8 +150,30 @@ func _repertorier() -> void:
 		if not _chemins.has(base):
 			_chemins[base] = []
 		_chemins[base].append(DOSSIER_SFX + f)
+	# Les sons des héros ne se chargent qu'à la demande : voir preparer().
+	var heros := []
 	for n in _chemins:
-		_a_charger.append(n)
+		if n.ends_with("_voix_choix"):
+			heros.append(n.trim_suffix("voix_choix"))
+	for n in _chemins:
+		for h in heros:
+			if n.begins_with(h):
+				_a_qui[n] = h.trim_suffix("_")
+				break
+		if not _a_qui.has(n):
+			_a_charger.append(n)
+
+
+## Héros présents dans la partie : leurs sons sont chargés petit à petit, ceux des autres quittent la mémoire.
+## Facultatif : sans cet appel, un héros charge ses sons à son premier tir. Un héros oublié reste audible.
+func preparer(ids: Array) -> void:
+	for n in _a_qui:
+		if _a_qui[n] in ids:
+			if not _flux.has(n) and not n in _a_charger:
+				_a_charger.append(n)
+		else:
+			_flux.erase(n)
+			_a_charger.erase(n)
 
 
 func _variantes(nom: String) -> Array:
@@ -153,6 +183,8 @@ func _variantes(nom: String) -> Array:
 	for c in _chemins.get(nom, []):
 		var s = load(c)
 		if s is AudioStream:
+			if nom in BOUCLES and s is AudioStreamOggVorbis:
+				s.loop = true
 			l.append(s)
 	_flux[nom] = l
 	return l
@@ -172,8 +204,10 @@ func gamme(n: int) -> float:
 
 ## Joue un effet. pos : null (interface) ou Vector3 dans l'arène.
 func jouer(nom: String, pos = null, volume_db := 0.0, hauteur := 1.0) -> void:
+	if _a_qui.has(nom) and not _flux.has(nom) and not "_voix_" in nom:
+		_reclamer(_a_qui[nom])
 	var l := _variantes(nom)
-	if l.is_empty():
+	if l.is_empty() or (nom in BOUCLES and _tourne(nom)):
 		return
 	var t := Time.get_ticks_msec() / 1000.0
 	if t - _dernier.get(nom, -10.0) < ECART_MIN:
@@ -212,6 +246,20 @@ func jouer(nom: String, pos = null, volume_db := 0.0, hauteur := 1.0) -> void:
 			_lancer(p, l[k], nom, vol, hauteur)
 
 
+## Un héros qu'on n'avait pas annoncé se met à jouer : le reste de ses sons suit.
+func _reclamer(id: String) -> void:
+	for n in _a_qui:
+		if _a_qui[n] == id and not _flux.has(n) and not n in _a_charger:
+			_a_charger.append(n)
+
+
+func _tourne(nom: String) -> bool:
+	for p in _places + _plats:
+		if p.playing and p.get_meta("nom", "") == nom:
+			return true
+	return false
+
+
 func _lancer(p: Node, s: AudioStream, nom: String, vol: float, h: float) -> void:
 	p.stream = s
 	p.volume_db = vol
@@ -236,7 +284,7 @@ func _voix(liste: Array, nom: String, vol: float) -> Node:
 			pareils += 1
 			if vieux == null or p.get_meta("t", 0) < vieux.get_meta("t", 0):
 				vieux = p
-		if faible == null or p.volume_db < faible.volume_db:
+		if (faible == null or p.volume_db < faible.volume_db) and not p.get_meta("nom", "") in BOUCLES:
 			faible = p
 	if pareils >= PAR_NOM:
 		return vieux

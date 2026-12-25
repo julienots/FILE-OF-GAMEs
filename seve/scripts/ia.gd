@@ -393,7 +393,7 @@ func _marche(dt: float) -> void:
 	var dc := cible.pos.distance_to(a.pos) if cible and is_instance_valid(cible) and cible.vivant else 1e9
 	var portee: float = a.s.portee
 	var garde := portee * (lerpf(0.88, 0.66, float(car.audace)) if portee > 5.0 else 0.35)
-	var a_vue: bool = dc < portee + 1.0 and (a.s.genre in Combat.LOBES or c.vue(a.pos, cible.pos))
+	var a_vue: bool = dc < portee + 1.0 and (a.s.genre in Combat.LOBES or a.s.genre in Bestiaire.PASSE_MURS or c.vue(a.pos, cible.pos))
 	if motif in ["chasser", "defendre", "aider"] and a_vue and dc < garde:
 		var q := (cible.pos - a.pos).normalized()
 		v = q.orthogonal() * cote * 0.9
@@ -447,9 +447,10 @@ func _tire() -> void:
 	if a.delai > 0.0 or a.etourdi > 0.0: return
 	if c.regles and not c.regles.peut_tirer(a): return
 	var portee: float = a.s.portee
-	var cloche: bool = a.s.genre in Combat.LOBES
+	var cloche: bool = a.s.genre in Combat.LOBES or a.s.genre in Bestiaire.PASSE_MURS
 	var b: Acteur = cible if cible and is_instance_valid(cible) and cible.vivant and vus.has(cible) else null
 	if b and (b.invuln > 0.0 or b.actes.get("intouchable", false)): b = null
+	if a.actes.get("n", "") == "nuee" or a.plus.has("lune") and a.charge >= 1.0 and a.munitions < 1.0: return
 	if a.actes.get("n", "") == "tunnel":
 		if b and b.pos.distance_to(a.pos) < 1.6: c.sort_du_super(a)
 		return
@@ -504,6 +505,7 @@ func _tire() -> void:
 func _super(b: Acteur) -> bool:
 	if a.fixe: return false
 	var s := a.s
+	if s.super == "copie": s = Donnees.HEROS[Bestiaire.modele(c, a)]
 	var d := b.pos.distance_to(a.pos) if b else 1e9
 	var n := 0
 	for x in c.ennemis(a.equipe):
@@ -529,7 +531,19 @@ func _super(b: Acteur) -> bool:
 		"ombre": ok = b != null and d < 9.0 and d > 2.0 or (motif == "fuir" and b != null)
 		"cocon", "racines": ok = b != null and d < float(s.super_portee) * 0.85 and (s.super == "racines" or c.vue(a.pos, b.pos, 0.3))
 		"foudre", "meteore": ok = b != null and d < float(s.super_portee) and vie > 0.3 and (n >= 2 or b.pv < b.pv_max * 0.75 or d > 4.0)
-	if motif == "fuir" and s.super in ["ruee", "tunnel", "ombre"]: dir = -dir
+		"barrage": ok = b != null and (motif == "fuir" and d < 7.0 or vie < 0.55 and d < 6.0 or n >= 2 and d > 2.5 and d < 7.0)
+		"express": ok = b != null and d < 7.5 and vie > 0.3 and c.vue(a.pos, b.pos, 0.2)
+		"bal": ok = b != null and (n >= 2 or d < 3.6)
+		"ruche", "aimant", "maelstrom": ok = b != null and d < float(s.super_portee) + 1.0 and (n >= 2 or d < 5.5 or b.pv < b.pv_max * 0.6)
+		"nuee": ok = b != null and d < 6.0 and (vie < 0.7 or n >= 2) or motif == "fuir" and b != null
+		"toupie": ok = b != null and d < 4.5 or motif == "fuir" and b != null and d < 7.0
+		"roue": ok = b != null and d < 7.0 and (n >= 2 or d < 5.0)
+		"coupes": ok = b != null and d < 7.0 and vie > 0.25 and c.vue(a.pos, b.pos, 0.25)
+		"renaissance": ok = b != null and d < 9.0 and (n >= 2 or b.pv < b.pv_max * 0.8 or vie < 0.5)
+		"lune": ok = b != null and d < 5.0
+	if s.super == "barrage" and b: d = minf(d * 0.6, 3.2) if motif == "fuir" or vie < 0.55 else d * 0.5
+	if s.super in ["coupes", "renaissance"] and b: d = float(s.super_portee)
+	if motif == "fuir" and s.super in ["ruee", "tunnel", "ombre", "nuee"]: dir = -dir
 	if ok and c.hasard.randf() < 0.3 + adresse * 0.7:
 		t_tir = 0.4
 		return c.lance_super(a, dir, minf(d, s.super_portee) if d < 1e8 else -1.0)

@@ -18,7 +18,8 @@ class Goutte extends RefCounted:
 	var pos: Vector2; var h := 0.4; var vit: Vector2; var vh := 0.0; var age := 0.0; var vers: Acteur; var arbre := -1; var t := 0.0; var de: Vector3; var sol := false; var interdit: Acteur; var interdit_t := 0.0; var valeur := 1; var genre := "seve"; var camp := -1
 
 const LOBES := ["cloche", "nuage"] ## tirs qui passent au-dessus des murs
-const SUPERS_LOBES := ["bond", "rejeton", "tunnel", "averse", "racines", "foudre", "meteore", "eclipse"]
+const SUPERS_LOBES := ["bond", "rejeton", "tunnel", "averse", "racines", "foudre", "meteore", "eclipse", "ruche", "aimant", "maelstrom", "renaissance", "nuee", "bal"]
+var barrages: Array = [] ## les murs de rondins debout
 var regles: Regles ## modes de la 2.0, vide pour Floraison, Nuit blanche et l'Aventure
 var fruits: Array = [] ## {genre, pos, t, noeud, garde}
 var t_fruit := 14.0
@@ -398,6 +399,9 @@ func avancer(dt: float) -> void:
 		return
 	_regles(dt)
 	if phase != "jeu": return
+	barrages.clear()
+	for z in zones:
+		if z.genre == "barrage" and z.age < z.duree: barrages.append(z)
 	_caches()
 	# l'ordre s'inverse à chaque pas : aucune équipe ne joue toujours la première
 	var ordre := acteurs.duplicate()
@@ -609,8 +613,8 @@ func _attaque(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
 	a.revele = 1.2
 	a.calme = 0.0
 	if not (lien and lien.deja_joue(a)):
-		a.anim("tir")
-		son(a.id + "_tir", a.p3(), -2.0 if a.humain else -7.0)
+		a.anim(Bestiaire.geste(a))
+		son(Bestiaire.bruit_tir(a), a.p3(), -2.0 if a.humain else -7.0)
 	if dist < 0.0: dist = s.portee
 	dist = clampf(dist, 1.2, s.portee)
 	match s.genre:
@@ -680,6 +684,7 @@ func _attaque(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
 			if visuel: fx.souffle(a, dir, s.portee, s.ouverture, s.delai, float(s.cadence) * int(s.n))
 			for i in int(s.n):
 				a.file.append([s.delai + i * float(s.cadence), func(): _cone(a, dir, s.portee, s.ouverture, s.degats, 0.8, s.brulure)])
+		_: Bestiaire.tir(self, a, dir, dist)
 	if faune: faune.bruit(a.p3(), 1.0)
 	return true
 
@@ -695,7 +700,7 @@ func _arc(a: Acteur, dir: Vector2) -> void:
 		if l - x.rayon > float(s.portee) or not x.ciblable() or x.hauteur > 1.2: continue
 		if l > 0.8 and absf(dir.angle_to(q)) > float(s.ouverture) + x.rayon / l: continue
 		if not visible_pour(x, a.equipe) and l > 2.5: continue
-		if not vue(a.pos, x.pos, 0.02): continue
+		if not vue(a.pos, x.pos, 0.02) or barrages.size() and Bestiaire.barre(self, a.pos, x.pos, a.equipe): continue
 		var n := l + absf(dir.angle_to(q)) * 4.0
 		if n < dm: dm = n; b = x
 	if b == null:
@@ -764,7 +769,7 @@ func _cone(a: Acteur, dir: Vector2, portee: float, demi: float, d: float, recul:
 		var l := q.length()
 		if l - b.rayon > portee or not b.ciblable(): continue
 		if l > 0.7 and absf(dir.angle_to(q)) > demi + b.rayon / l * 0.6: continue
-		if not vue(a.pos, b.pos, 0.02): continue
+		if not vue(a.pos, b.pos, 0.02) or barrages.size() and Bestiaire.barre(self, a.pos, b.pos, a.equipe): continue
 		blesse(b, d * _force(a), a)
 		if feu > 0.0: enflamme(b, feu * a.degats_f * 0.25, a)
 		b.pousse += (q / maxf(l, 0.1)) * recul * (0.3 if b.rayon > 0.8 else 1.0)
@@ -795,6 +800,7 @@ func _tirs(pas: float) -> void:
 				t.mort = true
 				continue
 			t.dir = q.normalized()
+		if Bestiaire.vole(self, t, dt): continue
 		if t.duree > 0.0:
 			var k := minf(1.0, t.age / t.duree)
 			t.pos = t.depuis.lerp(t.but, k)
@@ -814,6 +820,7 @@ func _tirs(pas: float) -> void:
 				t.touches.clear()
 				t.reste = 99.0
 				break
+			if (stop or t.reste <= 0.0) and Bestiaire.bout(self, t): break
 			if stop or t.reste <= 0.0:
 				t.mort = true
 				if t.reste <= 0.0 and visuel: fx.fin_tir(t)
@@ -846,9 +853,11 @@ func _touche(t: Tir) -> bool:
 			if t.genre == "lueur" and a != t.de and a.pos.distance_to(t.pos) < a.rayon + t.r + 0.25 and not a.fixe:
 				t.touches.append(a)
 				soin(a, Donnees.HEROS.luce.soin * t.de.degats_f, t.de)
+			elif t.genre == "note": Bestiaire.ami(self, t, a)
 			continue
 		if not a.ciblable() or a.hauteur > 1.2: continue
 		if a.pos.distance_to(t.pos) > a.rayon + t.r: continue
+		if Bestiaire.renvoie(self, t, a): return false
 		t.touches.append(a)
 		if t.genre == "vent":
 			blesse(a, t.degats, t.de, true)
@@ -884,8 +893,18 @@ func _touche(t: Tir) -> bool:
 		if t.bonus > 0.0: d *= 1.0 + t.bonus * (1.0 - t.reste / t.portee)
 		if visuel: fx.impact(t, a)
 		blesse(a, d, t.de, t.est_super)
+		if t.genre in ["rivet", "remige"]: Bestiaire.touche(self, t, a)
 		if t.perce: continue
+		if t.genre == "rivet": t.mort = true
 		return true
+	for z in barrages:
+		if z.equipe != t.equipe and not t.retour and t.duree <= 0.0 and Bestiaire._au_centre(z, t.pos).distance_to(t.pos) < 0.4 + t.r * 0.5:
+			z.plus.pv -= t.degats
+			if z.plus.pv <= 0.0: z.age = z.duree
+			if visuel:
+				fx.impact(t, null)
+				son("impact_mur", Vector3(t.pos.x, 0, t.pos.y), -9.0)
+			return true
 	if regles and not t.retour and regles.arrete(t):
 		if visuel: fx.impact(t, null)
 		return true
@@ -929,6 +948,9 @@ func _touche(t: Tir) -> bool:
 	return false
 
 func _eclate(t: Tir) -> void:
+	if Bestiaire.eclate(self, t):
+		if visuel: fx.plus.pose(t)
+		return
 	if t.genre == "spore":
 		var z := zone("spores", t.but, t.r, 2.6, t.degats, t.de)
 		z.pas = 0.5
@@ -977,10 +999,13 @@ func _zones(dt: float) -> void:
 	for z in zones:
 		z.age += dt
 		z.tic -= dt
+		Bestiaire.zone_pas(self, z, dt)
 		if z.tic > 0.0: continue
 		z.tic = z.pas
+		Bestiaire.zone_bat(self, z)
 		for a in acteurs:
 			if not a.vivant or a.pos.distance_to(z.pos) > z.r + a.rayon * 0.6: continue
+			if Bestiaire.zone_tic(self, z, a): continue
 			if z.genre == "halo":
 				if a.equipe == z.equipe: soin(a, z.degats, z.de)
 			elif z.genre == "eclipse":
@@ -995,8 +1020,10 @@ func _zones(dt: float) -> void:
 			if arbre2(e).distance_to(z.pos) < z.r + 1.5: frappe_arbre(e, z.degats, z.de, z.est_super)
 	for i in range(zones.size() - 1, -1, -1):
 		if zones[i].age >= zones[i].duree:
-			if visuel: fx.zone_fin(zones[i])
+			var z := zones[i]
+			if visuel: fx.zone_fin(z)
 			zones.remove_at(i)
+			Bestiaire.zone_fin(self, z)
 
 func blesse(a: Acteur, d: float, de: Acteur, sup := false) -> void:
 	if not a.ciblable(): return
@@ -1021,6 +1048,7 @@ func blesse(a: Acteur, d: float, de: Acteur, sup := false) -> void:
 		de.calme = 0.0
 		de.stats.degats += int(n)
 		_charge(de, n, sup)
+		if de.plus.has("lune") and de.vivant and a.equipe != de.equipe: soin(de, n * 0.34, null)
 	if visuel:
 		fx.nombre(a, n, Color("ff8a8a") if ami(a.equipe) else Color.WHITE)
 		if de and de.humain: son("impact", a.p3(), -5.0)
@@ -1028,7 +1056,7 @@ func blesse(a: Acteur, d: float, de: Acteur, sup := false) -> void:
 	if a.pv <= 0.0: tuer(a, de)
 
 func _charge(de: Acteur, n: float, sup: bool) -> void:
-	if de == null or de.sec or de.fixe or sup or de.charge >= 1.0: return
+	if de == null or de.sec or de.fixe or sup or de.charge >= 1.0 or de.plus.has("lune"): return
 	de.charge = minf(1.0, de.charge + n / (float(de.s.super_cout) * de.degats_f))
 	if de.charge >= 1.0 and de.humain:
 		son("super_pret")
@@ -1047,7 +1075,9 @@ func soin(a: Acteur, n: float, de: Acteur) -> void:
 
 func tuer(a: Acteur, de: Acteur) -> void:
 	if not a.vivant: return
+	if Bestiaire.sursaut(self, a, de): return
 	a.vivant = false
+	a.plus = {}
 	a.pv = 0.0
 	a.actes = {}
 	a.file.clear()
@@ -1107,6 +1137,12 @@ func _lance_super(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
 	if dir.length() < 0.01: dir = Vector2(sin(a.regard), cos(a.regard))
 	dir = dir.normalized()
 	var s := a.s
+	if s.super == "copie":
+		var m := Bestiaire.modele(self, a)
+		s = Donnees.HEROS[m]
+		a.plus["copie"] = m
+		if visuel: fx.plus.copie(a, m)
+		son("nuance_copie", a.p3(), -2.0 if a.humain else -8.0)
 	if dist < 0.0: dist = s.super_portee
 	dist = clampf(dist, 1.0, s.super_portee)
 	a.charge = 0.0
@@ -1190,6 +1226,7 @@ func _lance_super(a: Acteur, dir: Vector2, dist := -1.0) -> bool:
 				var z := zone("eclipse", a.pos + dir * maxf(0.0, dist - 1.0), 3.9, 5.0, s.super_degats * a.degats_f, a)
 				z.pas = 0.4
 				son("selene_eclipse", Vector3(z.pos.x, 0, z.pos.y))])
+		_: Bestiaire.lance(self, a, s, dir, dist, d)
 	return true
 
 func _jaillit(a: Acteur, p: Vector2, d: float, touches: Array, i: int) -> void:
@@ -1209,6 +1246,7 @@ func _jaillit(a: Acteur, p: Vector2, d: float, touches: Array, i: int) -> void:
 
 func super_avance(a: Acteur, dt: float) -> void:
 	var x := a.actes
+	var sp: float = Bestiaire.fiche(a).get("super_portee", 3.0)
 	x.t += dt
 	match x.n:
 		"saut":
@@ -1330,17 +1368,17 @@ func super_avance(a: Acteur, dt: float) -> void:
 				a.bouclier_t = 5.0
 				son("bouclier", a.p3(), -4.0)
 				if visuel:
-					fx.anneau(a.p3(0.1), a.s.super_portee, Color("c8ff7a"), 0.5)
+					fx.anneau(a.p3(0.1), sp, Color("c8ff7a"), 0.5)
 					fx.secoue(0.45)
 				for b in ennemis(a.equipe):
 					var q := b.pos - a.pos
-					if q.length() - b.rayon < a.s.super_portee and b.ciblable():
+					if q.length() - b.rayon < sp and b.ciblable():
 						blesse(b, x.d, a, true)
 						if b != boss:
 							b.etourdi = maxf(b.etourdi, 1.3)
 							son("etourdi", b.p3(), -6.0)
 						b.pousse += q.normalized() * 6.0
-				_casse_zone(a.pos, a.s.super_portee, a)
+				_casse_zone(a.pos, sp, a)
 			if x.t > 0.6: a.actes = {}
 		"bond":
 			var k := minf(1.0, x.t / 0.75)
@@ -1377,12 +1415,13 @@ func super_avance(a: Acteur, dt: float) -> void:
 				a.anim("apparition")
 				son("motte_sortie", a.p3(), 0.0)
 				if visuel:
-					fx.anneau(a.p3(0.1), a.s.super_portee, Color("c99a6a"), 0.4)
+					fx.anneau(a.p3(0.1), sp, Color("c99a6a"), 0.4)
 					fx.terre(a.p3(), 14)
 					fx.secoue(0.3)
 				for b in ennemis(a.equipe):
-					if b.pos.distance_to(a.pos) < a.s.super_portee + b.rayon and b.ciblable() and b != boss: b.etourdi = maxf(b.etourdi, 0.7)
-				_souffle(a.pos, a.s.super_portee, x.d, a, 9.0, true)
+					if b.pos.distance_to(a.pos) < sp + b.rayon and b.ciblable() and b != boss: b.etourdi = maxf(b.etourdi, 0.7)
+				_souffle(a.pos, sp, x.d, a, 9.0, true)
+		_: Bestiaire.avance(self, a, x, dt)
 
 # ------------------------------------------------------------ sève
 
