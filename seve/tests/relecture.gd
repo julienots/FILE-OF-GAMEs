@@ -27,6 +27,7 @@ func _go() -> void:
 	# brume : tout le monde a une place, sans doublon
 	var c := combat("brume", [trois, trois])
 	c.acteurs[2].humain = true
+	c.acteurs[2].vrai = true
 	c.tuer(c.acteurs[4], null)
 	c.tuer(c.acteurs[2], null)
 	var pl: Array = c.resultat().joueurs.map(func(j): return j.place)

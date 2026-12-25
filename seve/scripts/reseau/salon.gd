@@ -215,7 +215,8 @@ func _montre_voisins() -> void:
 func _recu(id: int, b: PackedByteArray) -> void:
 	if b.size() < 2 or etat == "ferme": return
 	if b[0] != 1:
-		if lien: lien.recoit(rang_de(id), b)
+		# seul l'hôte dicte la partie : les gestes d'un autre invité ne nous regardent pas
+		if lien and (hote or id == _hote_id): lien.recoit(rang_de(id), b)
 		return
 	if b.size() > 12000: return
 	var d = bytes_to_var(b.slice(1))
@@ -240,7 +241,7 @@ func _recu_hote(id: int, d: Dictionary) -> void:
 	match d.q:
 		"bonjour":
 			if i >= 0: return # répété : il n'avait pas encore reçu la réponse
-			if d.get("v") != Canal.VERSION:
+			if not d.get("v") is int or d.v != Canal.VERSION:
 				_un(id, {"q": "refus", "txt": "Vos versions de Sève sont différentes. Mettez le jeu à jour tous les deux."})
 				return
 			var j: String = d.jeton.left(40) if d.get("jeton") is String else ""
@@ -330,7 +331,7 @@ func _recu_invite(id: int, d: Dictionary) -> void:
 						if not (avant if avant[k].is_empty() else l).any(func(p): return p.get("nom", "") == n): (arrive if avant[k].is_empty() else parti).emit(n)
 			mode = d.mode
 			arene = d.arene
-			rapide = d.get("rapide", false) == true
+			rapide = d.get("rapide") is bool and d.rapide
 			attente = clampf(d.attente, 0.0, 60.0) if d.get("attente") is float else 0.0
 			if d.get("manche") is int: manche = d.manche
 			if etat == "cherche": etat = "salon"
