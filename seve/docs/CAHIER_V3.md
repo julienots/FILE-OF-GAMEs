@@ -6,7 +6,7 @@ Rien de la 2.0 ne se perd : une sauvegarde 1.0 ou 2.0 s'ouvre avec tout son cont
 
 ## 1. Jouer en ligne
 ### Ce que le joueur voit
-- Un bouton **En ligne** sur l'accueil. Quatre portes : **Partie rapide** (on cherche du monde, les places vides sont prises par des habitués), **Créer un salon** (code de 5 signes à donner à ses amis, bouton copier), **Rejoindre** (on tape le code), **Même Wi-Fi** (les salons proches s'affichent tout seuls, marche sans internet).
+- Un bouton **En ligne** sur l'accueil. Quatre portes : **Partie rapide** (on cherche du monde, les places vides sont prises par des habitués), **Créer un salon** (code de 6 signes à donner à ses amis, bouton copier), **Rejoindre** (on tape le code), **Même Wi-Fi** (les salons proches s'affichent tout seuls, marche sans internet).
 - **Le salon** : 6 places, chacun choisit son héros et son habillage, change de camp, se dit prêt. L'hôte choisit le mode et l'arène et lance. On voit la qualité du lien de chacun.
 - **En partie** : les vrais joueurs ont une marque à côté du nom. Émotes seulement, pas de texte libre (rien à modérer). Un joueur qui décroche est remplacé par un habitué, il peut revenir dans la même partie. Si l'hôte s'en va, la partie se finit quand même.
 - **Après** : résultats communs, gains normaux, « Rejouer ensemble » ramène au salon.
@@ -18,7 +18,7 @@ Rien de la 2.0 ne se perd : une sauvegarde 1.0 ou 2.0 s'ouvre avec tout son cont
 - **Corrections** : l'hôte envoie l'état vrai (positions, vie, sève, score, état du mode) plusieurs fois par seconde. Deux téléphones qui divergent se recollent sans saut visible.
 - **Réactivité** : le héros du joueur bouge tout de suite chez lui, sans attendre l'hôte.
 - **Liens**, du meilleur au plus sûr : Wi-Fi local en UDP ; internet en direct (UDP percé, adresse apprise par STUN) ; sinon relais par un courtier public gratuit. Le courtier sert aussi à se trouver. Plusieurs courtiers en secours.
-- **Sûreté** : messages chiffrés et signés avec une clé tirée du code du salon, tailles et valeurs vérifiées, aucun objet désérialisé, noms filtrés, versions identiques exigées. L'adresse IP n'est vue que par les gens du même salon.
+- **Sûreté** : messages chiffrés avec une clé tirée du code du salon (six signes), et signés avec un secret propre à chaque paire hôte-invité : avoir le code ne permet pas de parler au nom d'un autre. Aucun texte libre ne voyage, seulement des numéros de réplique, tailles et valeurs vérifiées, aucun objet désérialisé, noms filtrés, versions identiques exigées. L'adresse IP n'est vue que par les gens du même salon.
 
 ## 2. Raretés
 commun, rare, épique, légendaire, **mythique**. Un mythique ne sort que des cosses royales et de l'ambre (900), avec sa propre garantie. Carte, lumière et son d'ouverture à part. Il est un peu plus fort que les autres (55 à 60 % de victoires visés), jamais imbattable.

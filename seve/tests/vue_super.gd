@@ -5,7 +5,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	var ts := Array(a[3].split(",")).map(func(x): return float(x))
 	for id in a[1].split(","):
-		var r := Menus.regle_rapide(id, "floraison", "lagon")
+		var r := Menus.regle_rapide(id, "floraison", OS.get_environment("ARENE") if OS.has_environment("ARENE") else "lagon")
 		var p := Partie.new()
 		add_child(p)
 		p.demarrer(r)
@@ -13,6 +13,12 @@ func _ready() -> void:
 		var c := p.c
 		var j := c.joueur
 		j.pos = c.libre(Vector2(-7, 0.5))
+		if OS.has_environment("MUR"): # se placer juste à gauche d'un vrai mur
+			for q in 4000:
+				var o := Vector2(randf_range(-0.4, 0.4) * c.arene.taille.x, randf_range(-0.4, 0.4) * c.arene.taille.y)
+				if c.arene.mur(o) > 0.7 and c.arene.mur(o) < 0.9 and c.arene.eau(o) > 0.7 and c.arene.mur(o + Vector2(1.6, -0.16)) < -0.4 and c.arene.mur(o + Vector2(5.5, -0.55)) > 0.8:
+					j.pos = o
+					break
 		var k := 0
 		for x in c.acteurs:
 			if x != j: x.pos = c.libre(j.pos + Vector2(3.2 + k * 0.9, k * 0.9 - 2.0)) if x.equipe == 1 else c.arbre2(0); x.ia = null; k += 1

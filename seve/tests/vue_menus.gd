@@ -63,14 +63,14 @@ func _ready() -> void:
 					if i: l[i].nom = Habitues.pseudo(l[i].habitue)
 					if mo == "brume": l[i].equipe = i
 					if i: l[i].id = Donnees.ORDRE[i + 5]
-				if q.size() > 2: l[2]["vrai"] = true; l[4]["vrai"] = true; Salon.creer(m, "K7PXA", mo)
+				if q.size() > 2: l[2]["vrai"] = true; l[4]["vrai"] = true; Salon.creer(m, "K7PXA4", mo)
 				me.resultat = {"en_ligne": q.size() > 2, "gagnant": 0, "score": [55, 41], "mode": mo, "joueurs": l, "vague": 6, "points": 0, "place": 1}
 				me.gains = {"petales": 10, "graines": 42, "serie": 3, "points": 80, "premiere": true, "cosse": mo == "brume"}
 			"salon": me._salle = Rencontre.regle("braise", q[1])
 			"enligne": if q.size() > 1: me._voisins = {"A": {"nom": "Léa", "n": 2, "mode": "noix", "code": "ABCDE", "ip": "1", "port": 1, "vu": -9.0}, "B": {"nom": "Tom", "n": 1, "mode": "brume", "code": "ABCDF", "ip": "1", "port": 1, "vu": -9.0}}
 			"code": me._saisi = "K7P"
 			"reunion":
-				var so := Salon.creer(m, "K7PXA", q[1], q.size() > 2 and q[2] == "rapide")
+				var so := Salon.creer(m, "K7PXA4", q[1], q.size() > 2 and q[2] == "rapide")
 				so.attente = 11.0
 				var nb := 3 if q[1] == "nuit" else 6
 				for i in [1, 3, 4]:
