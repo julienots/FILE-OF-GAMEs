@@ -319,7 +319,7 @@ func _fiche() -> void:
 			vitrine.fete()
 			va("accueil"), 34)
 		g.son = "ui_clic"
-	else: b("Essayer", "main", Color("2f9bd8"), Rect2(W - MD - 230, H - 138, 230, 112), func(): lance.emit(regle_essai(id, habit)), 32)
+	elif not (is_instance_valid(Salon.actif) and Salon.actif.etat == "salon"): b("Essayer", "main", Color("2f9bd8"), Rect2(W - MD - 230, H - 138, 230, 112), func(): lance.emit(regle_essai(id, habit)), 32)
 
 func _mot_bas(_t: String) -> void: pass
 

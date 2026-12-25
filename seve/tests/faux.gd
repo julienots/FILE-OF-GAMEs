@@ -44,7 +44,7 @@ func _ready() -> void:
 	g.seed = 4
 	Canal.essai = {"courtiers": [], "stuns": [], "local": true}
 	# 1. le transport
-	var s := Salon.creer(self, "ABCDE", "couronnes")
+	var s := Salon.creer(self, "ABCDEF", "couronnes")
 	await get_tree().process_frame
 	var ca := s.canal
 	var recus := [0]
@@ -53,18 +53,54 @@ func _ready() -> void:
 		ca._arrive(brut(g.randi() % 700), null, "127.0.0.1", 4000)
 		ca._stun_reponse(brut(20 + g.randi() % 80))
 		ca._repond_cri(brut(g.randi() % 30), "127.0.0.1", 4000)
-		Canal.lit_voisin("SEVE!".to_ascii_buffer() + (brut(g.randi() % 300) if i % 2 else abime(var_to_bytes({"code": "ABCDE", "nom": "Zo", "port": 4, "n": 2, "mode": "noix"}))), "127.0.0.1")
+		Canal.lit_voisin("SEVE!".to_ascii_buffer() + (brut(g.randi() % 300) if i % 2 else abime(var_to_bytes({"code": "ABCDEF", "nom": "Zo", "port": 4, "n": 2, "mode": "noix"}))), "127.0.0.1")
 	var autre := Canal.new()
-	autre.ouvrir("ABCDF", false)
+	autre.ouvrir("ABCDEG", false)
 	ca._arrive(autre._ferme_pli(0xffffffff if Canal.TOUS != 0 else 0, PackedByteArray([0, 1, 2, 3])), null, "127.0.0.1", 4000)
 	dit(recus[0] == 0, "un pli d'une autre clé est passé")
 	autre.fermer()
 	var ami := Canal.new()
-	ami.ouvrir("ABCDE", false)
+	ami.ouvrir("ABCDEF", false)
 	for i in n: ca._arrive(abime(ami._ferme_pli(Canal.TOUS, brut(1 + g.randi() % 90))), null, "127.0.0.1", 4000)
 	dit(recus[0] == 0, "un pli abîmé est passé")
 	for i in n: ca._arrive(ami._ferme_pli(Canal.TOUS, PackedByteArray([i % 7]) + brut(g.randi() % 90)), null, "127.0.0.1", 4000)
-	dit(ca.pairs.size() <= 12, "trop de monde retenu : %d" % ca.pairs.size())
+	dit(ca.pairs.size() <= 16, "trop de monde retenu : %d" % ca.pairs.size())
+	# avoir le code ne permet pas de parler au nom d'un autre
+	while Canal.cle() == null: await get_tree().process_frame
+	var pub := Canal.cle().save_to_string(true).to_ascii_buffer()
+	ca.pairs.clear()
+	ca._arrive(ami._ferme_pli(Canal.TOUS, PackedByteArray([8, pub.size() & 255, pub.size() >> 8]) + pub + PackedByteArray([1, 2, 3])), null, "127.0.0.1", 4000)
+	dit(ca.pairs.has(ami.moi), "l'hôte n'a pas accueilli le nouveau venu")
+	ami._arrive(ca._ferme_pli(ami.moi, ca.pairs[ami.moi].scelle), null, "127.0.0.1", 4000)
+	dit(ami.pairs.has(ca.moi) and ami.pairs[ca.moi].cle == ca.pairs[ami.moi].cle, "le secret n'est pas partagé")
+	var lus := [0]
+	ami.recu.connect(func(_i, _b): lus[0] += 1)
+	var voleur := Canal.new()
+	voleur.ouvrir("ABCDEF", false)
+	voleur.moi = ca.moi
+	voleur._pair(ami.moi, Canal._hasard.generate_random_bytes(32))
+	for d: int in [ami.moi, Canal.TOUS]: ami._arrive(voleur._ferme_pli(d, PackedByteArray([0, 80, 1, 2])), null, "127.0.0.1", 4000)
+	dit(lus[0] == 0, "quelqu'un a parlé au nom de l'hôte")
+	for d: int in [ami.moi, Canal.TOUS]: ami._arrive(ca._ferme_pli(d, PackedByteArray([0, 80, 1, 2])), null, "127.0.0.1", 4000)
+	dit(lus[0] == 2, "l'hôte n'est plus entendu")
+	var avant_r: int = recus[0]
+	voleur.moi = ami.moi
+	voleur._pair(ca.moi, Canal._hasard.generate_random_bytes(32))
+	ca._arrive(voleur._ferme_pli(ca.moi, PackedByteArray([0, 71, 1, 2])), null, "127.0.0.1", 4000)
+	dit(recus[0] == avant_r, "quelqu'un a joué à la place d'un invité")
+	# un message périmé ne laisse pas de trou
+	for i in 3: ca._fiable(ami.moi, brut(2000), "etat")
+	ca._fiable(ami.moi, PackedByteArray([1, 9, 9]), "")
+	lus[0] = 0
+	for k: int in ca.pairs[ami.moi].attente.keys():
+		for x: PackedByteArray in ca.pairs[ami.moi].attente[k].l: ami._arrive(ca._ferme_pli(ami.moi, x), null, "127.0.0.1", 4000)
+	dit(lus[0] == 4, "la suite des messages est bloquée : %d sur 4" % lus[0])
+	voleur.fermer()
+	ca.oublie(ami.moi)
+	var oublie := [false]
+	ami.inconnu.connect(func(): oublie[0] = true)
+	ami._arrive(ca._ferme_pli(ami.moi, PackedByteArray([7, 0]), ca._anciens[ami.moi]), null, "127.0.0.1", 4000)
+	dit(oublie[0], "un oublié n'est pas prévenu")
 	ami.fermer()
 	var m := Mqtt.neuf("127.0.0.1", 1, false)
 	for i in n: m._paquet([0x20, 0x30, 0x32, 0x90, 0xd0, 0xff][i % 6], brut(g.randi() % 60))
@@ -83,7 +119,7 @@ func _ready() -> void:
 	Salon.quitter()
 	await get_tree().create_timer(1.5).timeout
 	# 3. le salon, côté invité
-	var v := Salon.rejoindre(self, "ABCDE")
+	var v := Salon.rejoindre(self, "ABCDEF")
 	await get_tree().process_frame
 	var etat := {"q": "etat", "mode": "noix", "arene": "lagon", "rapide": false, "attente": 3.0, "manche": 1, "places": [{"id": 9, "nom": "Zo", "heros": "pic", "hab": 0, "pret": true, "jeton": "abc", "lien": 3}, {}, {}, {}, {}, {}]}
 	v._recu(9, PackedByteArray([1]) + var_to_bytes(etat))

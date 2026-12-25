@@ -519,7 +519,8 @@ static func avance(c: Combat, a: Acteur, x: Dictionary, dt: float) -> void:
 				if int(x.i) >= 3: a.actes = {}
 		"nuee":
 			if a.veut.length() > 0.2: x.dir = (x.dir as Vector2).lerp(a.veut.normalized(), minf(1.0, dt * 6.0)).normalized()
-			a.pos = c.glisse(a.pos, x.dir * 7.6 * dt, a.rayon * 0.9, true)
+			a.pos = c.survole(a.pos, x.dir * 7.6 * dt, a.rayon)
+			a.hauteur = move_toward(a.hauteur, 1.2 if c.arene.mur(a.pos) < 0.5 else 0.0, dt * 7.0)
 			a.vit = x.dir * 7.6
 			a.regard = atan2(x.dir.x, x.dir.y)
 			for b in c.ennemis(a.equipe):
@@ -531,6 +532,7 @@ static func avance(c: Combat, a: Acteur, x: Dictionary, dt: float) -> void:
 					c.son("vesper_boit", a.p3(), -4.0 if a.humain else -10.0)
 			if x.t > 2.6 or x.t > 0.6 and x.has("sort"):
 				a.actes = {}
+				a.hauteur = 0.0
 				a.pos = c.libre(a.pos)
 				a.revele = 1.0
 				a.anim("super_fin")
@@ -624,9 +626,9 @@ static func avance(c: Combat, a: Acteur, x: Dictionary, dt: float) -> void:
 				x["vole"] = true
 				a.anim("super_boucle")
 			var d := minf(x.reste, 17.0 * dt)
-			a.pos = c.glisse(a.pos, x.dir * d, a.rayon * 0.9, true)
+			a.pos = c.survole(a.pos, x.dir * d, a.rayon)
 			a.vit = x.dir * 9.0
-			a.hauteur = minf(0.35, a.hauteur + dt * 5.0) if x.reste > 1.5 else maxf(0.0, a.hauteur - dt * 11.0)
+			a.hauteur = move_toward(a.hauteur, 1.5 if c.arene.mur(a.pos + x.dir * 0.5) < 0.6 else (0.35 if x.reste > 1.5 else 0.0), dt * 9.0)
 			x.reste -= d
 			x.feu -= d
 			if x.feu <= 0.0:

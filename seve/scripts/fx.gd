@@ -201,7 +201,7 @@ func _mailles_tirs() -> void:
 	var g := {}
 	for e: Array in c.regle.equipes:
 		for x: Dictionary in e: g[x.id] = true
-	if g.has("noisette"):
+	if g.has("noisette") or g.has("nuance"): # Nuance la copie quand elle est seule
 		_tirs["noisette"] = _multi(_noisette(0.22), _mat_noisette(), 16)
 		_tirs["marron"] = _multi(_noisette(0.36), _mat_noisette(), 24)
 	if g.has("nacre"):

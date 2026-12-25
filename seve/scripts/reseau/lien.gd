@@ -185,6 +185,10 @@ func bulle(a: Acteur, genre: String, txt: String) -> void:
 
 func _paquet_bulle(i: int, genre: String, txt: String) -> PackedByteArray:
 	var b := PackedByteArray([66, i, ["emote", "mot", "danse"].find(genre)])
+	if genre == "mot": # le numéro de la réplique, jamais son texte
+		var k := Habitues.toutes_les_repliques().find(txt)
+		b.append_array([k & 255, k >> 8 & 255])
+		return b
 	b.append_array(txt.left(40).to_utf8_buffer())
 	return b
 
@@ -241,7 +245,7 @@ func _pas_hote() -> void:
 			_applique(a, REPREND, 0, 1)
 			_cur.actes.append([i, REPREND, 0, 1])
 	_un_pas()
-	_empreintes = hash(Etat.prend(c)) if pas % 30 == 29 else 0
+	_empreintes = Etat.empreinte(c) if pas % 30 == 29 else 0
 	journal.append(_ecrit(_cur, _empreintes))
 	for i: int in invites: invites[i]["fait"] = invites[i].seq
 	if trace.is_valid(): trace.call(self)
@@ -281,7 +285,8 @@ func _ecrit(p: Dictionary, emp: int) -> PackedByteArray:
 func _longueur(b: PackedByteArray, o: int) -> int:
 	if o >= b.size(): return -1
 	var l := 1
-	for i in 8:
+	if b[o] >> nb: return -1
+	for i in nb:
 		if b[o] >> i & 1: l += 2
 	if o + l >= b.size(): return -1
 	var n := b[o + l]
@@ -397,7 +402,7 @@ func _recoit_etat(b: PackedByteArray) -> void:
 	silence = 0.0
 	var p := b.decode_u32(1)
 	var taille := b.decode_u32(5)
-	if taille > Etat.MAX or p < pas - 200: return
+	if taille > Etat.MAX or p < pas - 200 or p > 40000: return
 	_etat_recu = {"p": p, "v": b.slice(9, 9 + nb * 2), "d": b.slice(9 + nb * 2).decompress(taille, FileAccess.COMPRESSION_DEFLATE)}
 
 func _recoit_bulle(qui: int, b: PackedByteArray) -> void:
@@ -405,11 +410,16 @@ func _recoit_bulle(qui: int, b: PackedByteArray) -> void:
 	if hote and b[1] != qui: return
 	var a := _acteur(b[1])
 	if a == null or a.num == moi: return
-	var txt := b.slice(3).get_string_from_utf8() if b.size() > 3 else ""
+	var txt := b.slice(3).get_string_from_utf8() if b.size() > 3 and b[2] != 1 else ""
 	var g: String = ["emote", "mot", "danse"][b[2]]
 	if g == "emote" and not Saison.EMOTES.has(txt): return
-	if g == "mot" and hote: return # seuls les habitués parlent, et ils sont chez l'hôte
+	if g == "mot": # seuls les habitués parlent, et ils sont chez l'hôte
+		var l := Habitues.toutes_les_repliques()
+		if hote or b.size() != 5 or b.decode_u16(3) >= l.size(): return
+		txt = l[b.decode_u16(3)]
 	if hote:
+		if temps - float(invites.get(qui, {}).get("bulle", -9.0)) < 0.5: return
+		if invites.has(qui): invites[qui]["bulle"] = temps
 		_env(-1, b, true)
 		for x in c.acteurs:
 			if x.ia is IA: x.ia.entend(a, txt)
@@ -419,7 +429,7 @@ func _recoit_bulle(qui: int, b: PackedByteArray) -> void:
 # ------------------------------------------------------------ invité
 
 func _avance_invite(dt: float) -> void:
-	silence = 0.0 if c.phase == "intro" else silence + dt # pendant le décompte, l'hôte n'a encore rien à dire
+	silence = 0.0 if c.phase == "intro" else silence + minf(dt, 0.25) # au réveil on écoute avant de conclure ; pendant le décompte, l'hôte n'a encore rien à dire
 	_demande -= dt
 	for k in range(_annonces.size() - 1, -1, -1):
 		_annonces[k] += dt
@@ -495,7 +505,7 @@ func _pas_invite() -> void:
 	_un_pas()
 	if q & 128 and c.phase == "jeu":
 		var e := b.decode_u32(o)
-		if hash(Etat.prend(c)) != e and _demande <= 0.0:
+		if Etat.empreinte(c) != e and _demande <= 0.0:
 			_demande = 1.5
 			_env(0, PackedByteArray([68, 0]), true)
 	if trace.is_valid(): trace.call(self)

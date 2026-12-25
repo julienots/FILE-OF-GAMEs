@@ -183,7 +183,7 @@ func _remise() -> void:
 		if a.fixe: continue
 		a.pos = a.depart
 		a.vit = Vector2.ZERO
-		a.actes = {}
+		if a.actes.get("n", "") != "oeuf": a.actes = {}
 		a.hauteur = 0.0
 		if a.vivant: a.pv = maxf(a.pv, a.pv_max * 0.7)
 		if c.visuel and a.vivant: c.fx.retour(a); a.anim("apparition")

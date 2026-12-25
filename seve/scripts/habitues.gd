@@ -75,6 +75,15 @@ const MOTS := {
 
 const EMOTES := {"salut": ["pouce", "coeur"], "ko": ["rire", "feu", "chut"], "mort": ["pleure", "colere", "surpris"], "aide": ["aide"], "merci": ["coeur", "pouce"], "viens": ["pouce"], "gagne": ["rire", "coeur"], "perdu": ["pleure", "pouce"], "but": ["feu", "rire"], "venge": ["colere"], "bravo": ["pouce", "feu", "coeur"], "attend": ["dodo", "question"]}
 
+static var _toutes: Array = []
+static func toutes_les_repliques() -> Array:
+	if _toutes.is_empty():
+		for t: String in MOTS:
+			for q: String in MOTS[t]:
+				for m: String in MOTS[t][q]:
+					if not _toutes.has(m): _toutes.append(m)
+	return _toutes
+
 static func pseudo(h: String) -> String: return TOUS[h][0] if TOUS.has(h) else ""
 static func caractere(h: String) -> Dictionary: return CARACTERES[TOUS[h][2]] if TOUS.has(h) else {}
 static func ton(h: String) -> String: return TOUS[h][4] if TOUS.has(h) else "poli"

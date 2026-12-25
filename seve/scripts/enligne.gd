@@ -67,6 +67,9 @@ func _suis(s: Salon) -> void:
 			if ecran == "reunion": _mot_bas("%s s'en va" % n))
 	s.change.connect(func():
 		if ecran == "cherche" and visible and s.etat == "salon": va("reunion", false)
+		elif ecran == "reunion" and visible and s.etat == "cherche":
+			_motif = "On retrouve le salon"
+			va("cherche", false)
 		elif ecran == "reunion": _maj_reunion())
 
 # ------------------------------------------------------------ accueil
@@ -256,7 +259,8 @@ func _cherche_partie() -> void:
 	_rech.trouve.connect(func(s: Salon):
 		_suis(s)
 		s.change.emit()
-		if s.hote and ecran == "cherche": va("reunion", false))
+		if s.hote and ecran == "cherche": va("reunion", false)
+		elif not s.hote and ecran == "reunion": va("cherche", false)) # deux salons se rejoignent : l'ancien n'existe plus
 	_rech.rate.connect(func(t: String):
 		_refus = t
 		if ecran == "cherche":
@@ -271,8 +275,8 @@ func _code() -> void:
 	_entete("Le code de ton ami")
 	var tc := 84.0
 	dessin(func(d: Control):
-		for i in 5:
-			var r := Rect2(W / 2 + (i - 2.5) * (tc + 14) + 7, 104, tc, 98)
+		for i in Canal.LONG:
+			var r := Rect2(W / 2 + (i - Canal.LONG / 2.0) * (tc + 14) + 7, 104, tc, 98)
 			Style.bloc(d, r, Style.CREME if i < _saisi.length() else Color("1d4a43"), 26, 6, i, false)
 			if i < _saisi.length(): Style.ecrit(d, r.get_center() + Vector2(0, 21), _saisi[i], 60, Color("1d4a43"), 0, null, 1)
 			elif i == _saisi.length(): d.draw_line(r.get_center() + Vector2(-16, 26), r.get_center() + Vector2(16, 26), Style.OR, 6, true))
@@ -283,9 +287,9 @@ func _code() -> void:
 	for i in n:
 		var s := Canal.SIGNES[i]
 		var g := b(s, "", Color("2c7f77") if not s in "23456789" else Color("2f6f9f"), Rect2(W / 2 - (cols * (l + 10) - 10) / 2 + (i % cols) * (l + 10), 230 + (i / cols) * (h + 10), l, h), func():
-			if _saisi.length() < 5:
+			if _saisi.length() < Canal.LONG:
 				_saisi += s
-				if _saisi.length() == 5: _entre_code()
+				if _saisi.length() == Canal.LONG: _entre_code()
 				else: _redessine(), 38)
 		g.rayon = 26
 	var e := b("", "efface", Color("a8574a"), Rect2(W / 2 - (cols * (l + 10) - 10) / 2 + 9 * (l + 10), 230 + 2 * (h + 10), l * 2 + 10, h), func():
@@ -294,7 +298,7 @@ func _code() -> void:
 	e.taille_ico = 54
 	var co := b("Coller le code", "copier", Color("4f7f9a"), Rect2(W / 2 - 170, H - 90, 340, 70), func():
 		_saisi = Canal.propre(DisplayServer.clipboard_get())
-		if _saisi.length() == 5: _entre_code()
+		if _saisi.length() == Canal.LONG: _entre_code()
 		else:
 			_mot_bas("Pas de code dans ce que tu as copié")
 			_saisi = ""
@@ -354,7 +358,7 @@ func _reunion() -> void:
 	q.son = ""
 	q.taille_ico = 40
 	if not s.rapide:
-		var cp := b("Copier", "copier", Color("4f7f9a"), Rect2(W / 2 + 142, 22, 172, 62), func():
+		var cp := b("Copier", "copier", Color("4f7f9a"), Rect2(W / 2 + 26 * Canal.LONG + 12, 22, 172, 62), func():
 			DisplayServer.clipboard_set(s.code)
 			_mot_bas("Code copié"), 25)
 		cp.taille_ico = 34
@@ -490,7 +494,7 @@ func _dessine_salon(x: Control) -> void:
 		Style.ecrit(x, Vector2(W / 2, 58), "Départ dans %d" % maxi(0, ceili(s.attente)), 44, Style.OR, 12, null, 1)
 		Style.ecrit(x, Vector2(W / 2, 92), "On t'a trouvé %d joueur%s, les habitués compléteront" % [n - 1, "s" if n > 2 else ""] if n > 1 else "Les places vides iront aux habitués", 22, Style.CREME, 6, Style.gras(), 1)
 	else:
-		var l := 5 * 52.0
+		var l := Canal.LONG * 52.0
 		Style.ecrit(x, Vector2(W / 2 - l / 2 - 24, 66), "Code du salon", 26, Style.CREME, 7, Style.gras(), 2)
 		for i in s.code.length():
 			var r := Rect2(W / 2 - l / 2 + i * 52, 20, 46, 60)

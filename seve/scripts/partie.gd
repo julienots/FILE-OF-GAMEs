@@ -146,6 +146,7 @@ func _nouvelle(qui: int, quoi: String) -> void:
 		hud.avis("La liaison est tombée : %s. La partie se finit avec des habitués." % quoi, true)
 		Son.jouer("lien_perdu")
 		if is_instance_valid(Salon.actif): Salon.actif.plus_d_hote()
+		_depart() # tombée pendant qu'on attendait tout le monde : on joue quand même
 		return
 	var a := c.acteurs[qui] if qui < c.acteurs.size() else null
 	if a == null or a == c.joueur: return
@@ -233,6 +234,7 @@ func _raison() -> String:
 	return ""
 
 func _fini(r: Dictionary) -> void:
+	if ecran_pause: reprendre()
 	_res = r
 	_etape = "final"
 	_t = 0.0
@@ -248,7 +250,7 @@ func _fini(r: Dictionary) -> void:
 	Son.tension(0.0)
 
 func pauser() -> void:
-	if ecran_pause or _etape in ["final", "fini", "", "attend"]: return
+	if ecran_pause or _etape in ["final", "fini", ""] or _etape == "attend" and _t < 4.0: return
 	Son.jouer("ui_onglet")
 	hud.relache_tout()
 	if not ligne:

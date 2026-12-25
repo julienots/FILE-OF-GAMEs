@@ -1,7 +1,7 @@
 #!/bin/bash
 # reseau.sh nom mode "options communes" "role1 opts" "role2 opts" ... : plusieurs jeux à la fois sur cette machine, puis compare leurs résultats.
 # Il faut un courtier MQTT local sur le port 18830.
-cd "$(dirname "$0")/.."; N=$1; M=$2; O=$3; shift 3; D=$(mktemp -d); C=$(tr -dc A-HJKMNP-Z </dev/urandom | head -c5); i=0
+cd "$(dirname "$0")/.."; N=$1; M=$2; O=$3; shift 3; D=$(mktemp -d); C=$(tr -dc A-HJKMNP-Z </dev/urandom | head -c6); i=0
 for r in "$@"; do read -ra Q <<< "$r"; set -- "${Q[@]}"; R=$1; shift; XDG_DATA_HOME=$D/$i timeout ${MAX:-110} godot --headless --path . res://tests/reseau.tscn -- $R $C $M $D/$i.json $O "$@" > $D/$i.log 2>&1 & i=$((i+1)); sleep 0.3; done; wait
 python3 - $D $i "$N" <<'P'
 import json,sys,os,re

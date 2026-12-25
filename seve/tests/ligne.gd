@@ -53,7 +53,7 @@ func _ready() -> void:
 		v("l'invité arrive", await attends(func(): return Salon.actif.humains().size() == 2, 30))
 		v("et se dit prêt", await attends(func(): return Salon.actif.tous_prets(), 20))
 	else:
-		await attends(func(): return lis("code").length() == 5, 40)
+		await attends(func(): return lis("code").length() == Canal.LONG, 40)
 		await appuie("Rejoindre un ami")
 		await attends(func(): return m.menus.ecran == "code", 4)
 		await att(0.4)

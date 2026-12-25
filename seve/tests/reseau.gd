@@ -1,6 +1,6 @@
 extends Node
 ## Une instance d'une partie en ligne, jouée par un robot. reseau role code mode sortie [options clé=valeur...]
-## role : hote:N (attend N invités), invite, rapide. Options : perte delai gigue sans_udp=1 tls=1 coupe=t1-t2 quitte=t vitesse
+## role : hote:N (attend N invités), invite, rapide. Options : perte delai gigue sans_udp=1 tls=1 coupe=t1-t2 quitte=t dort=t1-t2 (téléphone en veille en pleine partie) coupe_salon=t1-t2 attends=t (l'hôte ne lance pas avant) vitesse
 var role := ""
 var sortie := ""
 var opt := {}
@@ -83,6 +83,14 @@ func _process(dt: float) -> void:
 	if opt.has("coupe"):
 		var q: PackedStringArray = opt.coupe.split("-")
 		Canal.essai["coupe"] = p != null and p._etape == "jeu" and p._t > float(q[0]) and p._t < float(q[1])
+	if opt.has("coupe_salon"):
+		var q: PackedStringArray = opt.coupe_salon.split("-")
+		Canal.essai["coupe"] = t > float(q[0]) and t < float(q[1])
+	if opt.has("dort") and p and p._etape == "jeu" and p._t > float(opt.dort.split("-")[0]):
+		var d := float(opt.dort.split("-")[1]) - float(opt.dort.split("-")[0])
+		opt.erase("dort")
+		note("je dors")
+		OS.create_process("sh", ["-c", "kill -STOP %d; sleep %f; kill -CONT %d" % [OS.get_process_id(), d, OS.get_process_id()]])
 	if opt.has("quitte") and p and p._etape == "jeu" and p._t > float(opt.quitte):
 		note("je pars")
 		Salon.quitter()
@@ -94,7 +102,7 @@ func _process(dt: float) -> void:
 		f.store_string(JSON.stringify(Sauve.p.reprise))
 		f.close()
 		OS.kill(OS.get_process_id())
-	if s and is_instance_valid(s) and s.hote and s.etat == "salon" and not s.rapide and s.humains().size() > int(role.split(":")[1]) and s.peut_lancer() and not _lance:
+	if s and is_instance_valid(s) and s.hote and s.etat == "salon" and not s.rapide and s.humains().size() > int(role.split(":")[1]) and s.peut_lancer() and not _lance and t > float(opt.get("attends", "0")):
 		_lance = true
 		s.lance_partie()
 	if s and is_instance_valid(s) and s.etat == "jeu":

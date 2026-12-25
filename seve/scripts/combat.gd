@@ -327,6 +327,11 @@ func glisse(p: Vector2, d: Vector2, r: float, vole := false) -> Vector2:
 			if ok: break
 	return p
 
+## Passe au-dessus de tout, sans sortir de la carte. À la fin du vol, penser à libre().
+func survole(p: Vector2, d: Vector2, r: float) -> Vector2:
+	var b := arene.taille * 0.5 - Vector2(r, r)
+	return (p + d).clamp(-b, b)
+
 func _pente(f: Callable, p: Vector2) -> Vector2:
 	var h := 0.12
 	var g := Vector2(f.call(p + Vector2(h, 0)) - f.call(p - Vector2(h, 0)), f.call(p + Vector2(0, h)) - f.call(p - Vector2(0, h)))
@@ -879,6 +884,7 @@ func _touche(t: Tir) -> bool:
 			if a.vivant and a != boss:
 				a.etourdi = maxf(a.etourdi, 1.35)
 				a.file.clear()
+				if a.actes.get("n", "") == "oeuf": return true
 				if regles: regles.secoue(a)
 				a.hauteur = 0.0
 				a.actes = {"n": "tire", "t": 0.0, "mene": true, "vers": t.de.pos + t.dir * 1.5, "cocon": true}
@@ -1024,6 +1030,7 @@ func _zones(dt: float) -> void:
 			if visuel: fx.zone_fin(z)
 			zones.remove_at(i)
 			Bestiaire.zone_fin(self, z)
+			if phase == "fin": return
 
 func blesse(a: Acteur, d: float, de: Acteur, sup := false) -> void:
 	if not a.ciblable(): return
@@ -1658,7 +1665,13 @@ func resultat() -> Dictionary:
 	var l: Array = []
 	for a in acteurs:
 		if not a.sec and not a.fixe: l.append({"id": a.id, "nom": a.nom, "equipe": cote(a.equipe), "humain": a.humain, "vrai": a.vrai, "habillage": a.habillage, "stats": a.stats, "habitue": a.habitue, "place": regles.places.get(a, 0) if regles is ModeBrume else 0})
-	return {"gagnant": cote(gagnant), "score": [score[reel(0)], score[reel(1)]] if mode != "brume" else score.duplicate(), "stades": [stades[reel(0)], stades[reel(1)]] if mode != "brume" else stades.duplicate(), "mode": mode, "joueurs": l, "vague": vague, "points": points, "duree": ecoule, "verse": verse, "place": place, "arene": arene.id}
+	return {"gagnant": cote(gagnant), "score": [score[reel(0)], score[reel(1)]] if mode != "brume" else score.duplicate(), "stades": [stades[reel(0)], stades[reel(1)]] if mode != "brume" else stades.duplicate(), "mode": mode, "joueurs": l, "vague": vague, "points": points, "duree": ecoule, "verse": verse, "place": _place_finale(), "arene": arene.id}
+
+## Le rang du joueur en Brume, même si la fin a été sifflée avant qu'on l'ait vue venir.
+func _place_finale() -> int:
+	if not regles is ModeBrume or place > 0 or joueur == null: return place
+	place = regles.places.get(joueur, 1 if gagnant == joueur.equipe else clampi(regles.restants, 2, 6))
+	return place
 
 func son(n: String, p = null, vol := 0.0, h := 1.0) -> void:
 	if visuel and not muet: Son.jouer(n, p, vol, h)

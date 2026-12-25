@@ -104,7 +104,7 @@ func _demarre(r: Dictionary) -> void:
 	_lent = 0.0
 
 func _quitte() -> void:
-	if _occupe: return
+	if _occupe or not _gains.is_empty(): return # trop tard, la partie est déjà comptée
 	if partie.ligne: Salon.quitter()
 	partie.fermer()
 	if partie.regle.mode == "nuit" and not partie.regle.has("chapitre") and partie.c.vague > 0:

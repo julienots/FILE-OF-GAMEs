@@ -1,5 +1,5 @@
 extends Node
-## Un hôte et des invités dans la même machine, réseau abîmé exprès. duo mode invites delai_ms gigue_ms pertes% parties [ecart|coupure|depart|hote|-]
+## Un hôte et des invités dans la même machine, réseau abîmé exprès. duo mode invites delai_ms gigue_ms pertes% parties [ecart|coupure|depart|perdu|hote|flou|-]
 var files := {} ## destinataire -> [[quand, de, octets]]
 var t := 0.0
 var delai := 0.05
@@ -100,6 +100,8 @@ func _joue(mode: String, ni: int, k: int, cas: String) -> int:
 			li.avance(dt)
 			if cas == "ecart" and q == 1 and tour % 500 == 0 and c.phase == "jeu":
 				for x in c.acteurs: x.pos += Vector2(0.4, 0.2); x.pv -= 100
+			if cas == "flou" and q > 0 and av != li.pas: # un téléphone dont les sinus diffèrent au dernier chiffre
+				for x in c.acteurs: x.pos += Vector2(g.randf() - 0.5, g.randf() - 0.5) * 2e-6
 			if c.phase == "jeu" and av == li.pas: bloque += int(q > 0 and t > 2.0)
 			if li.pas != av and c.phase == "jeu" and tour % 2 == 0:
 				var gar := c.joueur.veut
@@ -123,7 +125,7 @@ func _joue(mode: String, ni: int, k: int, cas: String) -> int:
 		if cas == "hote":
 			if cs[q].phase != "fin": faux += 1; print("  jamais fini")
 		elif cas == "perdu" and q == 1: faux += int(cs[q].phase != "fin" or cs[q].lien != null)
-		elif cas == "ecart" and cs[q].gagnant == cs[0].gagnant and cs[q].score == cs[0].score: pass
+		elif cas in ["ecart", "flou"] and cs[q].gagnant == cs[0].gagnant and cs[q].score == cs[0].score: pass
 		elif s != ref:
 			faux += 1
 			print("  écart ", rangs[q], "\n   ", ref.left(300), "\n   ", s.left(300))

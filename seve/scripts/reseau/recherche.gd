@@ -18,7 +18,6 @@ var _ta := 0.0
 var _moi := ""
 var _id := ""
 var _cle: CryptoKey
-var _fil: Thread
 var _voulu := ""
 var _refus := {}
 
@@ -31,8 +30,6 @@ static func neuf(parent: Node, m := "") -> Recherche:
 
 func _ready() -> void:
 	_moi = Canal._hasard.generate_random_bytes(6).hex_encode()
-	_fil = Thread.new()
-	_fil.start(func(): return Crypto.new().generate_rsa(1024))
 	for x: Array in Canal.essai.get("courtiers", Canal.COURTIERS):
 		var m := Mqtt.neuf(x[0], x[1], x[2] if x.size() > 2 else true)
 		m.mandataire = Canal.essai.get("mandataire", "")
@@ -46,15 +43,12 @@ func arrete() -> void:
 	courtiers.clear()
 	queue_free()
 
-func _exit_tree() -> void:
-	if _fil and _fil.is_started(): _fil.wait_to_finish()
-
 func _process(dt: float) -> void:
 	_t += dt
 	_te += dt
 	for m in courtiers: m.avance(dt)
 	if etape == "fini": return
-	if _fil and _fil.is_started() and not _fil.is_alive(): _cle = _fil.wait_to_finish()
+	if _cle == null: _cle = Canal.cle()
 	for k: String in vus.keys():
 		if _t - vus[k].t > 4.0: vus.erase(k)
 	match etape:
@@ -65,7 +59,7 @@ func _process(dt: float) -> void:
 				arrete()
 		"regarde":
 			if _te > 1.6 and _cle:
-				var k := _meilleur()
+				var k := _meilleur() if _refus.size() < 4 else "" # assez frappé aux portes : on ouvre la sienne
 				if k != "": _demande(k)
 				elif _te > 3.4: _ouvre()
 		"demande":

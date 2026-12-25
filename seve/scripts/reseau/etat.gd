@@ -12,6 +12,14 @@ const MAX := 262144
 
 # ------------------------------------------------------------ écrire
 
+static var _gros := false
+## De quoi comparer deux téléphones. Arrondi au soixante-quatrième : leurs sinus peuvent différer au dernier chiffre.
+static func empreinte(c: Combat) -> int:
+	_gros = true
+	var h := hash(prend(c))
+	_gros = false
+	return h
+
 static func prend(c: Combat) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_64(c.rng.state)
@@ -31,12 +39,13 @@ static func prend(c: Combat) -> PackedByteArray:
 		if a.ia is IASec:
 			for n: String in SEC: _met(b, a.ia.get(n))
 		elif a.ia is IARejeton: _met(b, a.ia.t)
+	_met(b, c.boss)
 	for l: Array in [[c.tirs, TIR], [c.zones, ZONE], [c.gouttes, GOUTTE]]:
 		b.put_u16(l[0].size())
 		for x in l[0]:
 			for n: String in l[1]: _met(b, x.get(n))
 	b.put_u16(c.cosses.size())
-	for o in c.cosses: b.put_double(o.t if o.t > 0.0 else 0.0)
+	for o in c.cosses: b.put_double((roundf(o.t * 64.0) if _gros else o.t) if o.t > 0.0 else 0.0)
 	b.put_u16(c.fruits.size())
 	for f in c.fruits:
 		for n in ["genre", "pos", "t", "garde"]: _met(b, f[n])
@@ -44,7 +53,26 @@ static func prend(c: Combat) -> PackedByteArray:
 		for n: String in c.regles.etat(): _met(b, c.regles.get(n))
 	return b.data_array
 
+static func _r(x: float) -> int: return roundi(clampf(x, -1e12, 1e12) * 64.0)
+
 static func _met(b: StreamPeerBuffer, x) -> void:
+	if _gros:
+		match typeof(x):
+			TYPE_FLOAT:
+				b.put_64(_r(x))
+				return
+			TYPE_VECTOR2:
+				b.put_64(_r(x.x))
+				b.put_64(_r(x.y))
+				return
+			TYPE_VECTOR3:
+				for i in 3: b.put_64(_r(x[i]))
+				return
+			TYPE_PACKED_VECTOR2_ARRAY:
+				for p: Vector2 in x:
+					b.put_64(_r(p.x))
+					b.put_64(_r(p.y))
+				return
 	match typeof(x):
 		TYPE_NIL: b.put_u8(0)
 		TYPE_BOOL: b.put_u8(2 if x else 1)
@@ -174,8 +202,15 @@ static func _pose(o: Object, n: String, x, l: Lecture) -> void:
 	elif y == null and x is Vector2: o.set(n, x)
 	else: l.rate = true
 
-## Remet la partie dans l'état donné. Faux si le paquet est abîmé : la partie garde alors ce qu'elle a pu lire.
+## Remet la partie dans l'état donné. Faux si le paquet est abîmé : la partie reste alors comme elle était.
 static func pose(c: Combat, octets: PackedByteArray) -> bool:
+	var avant := prend(c)
+	var ok := _pose_tout(c, octets)
+	if not ok: _pose_tout(c, avant)
+	for a in c.acteurs: a.file.clear()
+	return ok
+
+static func _pose_tout(c: Combat, octets: PackedByteArray) -> bool:
 	if octets.size() < 12 or octets.size() > MAX: return false
 	var l := Lecture.new()
 	l.b.data_array = octets
@@ -209,6 +244,7 @@ static func pose(c: Combat, octets: PackedByteArray) -> bool:
 				a.ia = IARejeton.new(a) if id == "rejeton" else IASec.new(a)
 				l.qui[k] = a
 				neufs[a] = true
+			elif a.id != id or passe == 1 and ordre.has(a): return false
 			var debout := a.vivant
 			for n: String in ACTEUR:
 				var x = l.lit()
@@ -230,8 +266,13 @@ static func pose(c: Combat, octets: PackedByteArray) -> bool:
 					if a.vivant: a.corps.revivre()
 					else: a.corps.mourir()
 	for a in c.acteurs:
+		if not ordre.has(a) and not (a.sec or a.id == "rejeton"): return false # un héros ne s'efface pas
+	for a in c.acteurs:
 		if not ordre.has(a): a.queue_free()
 	c.acteurs = ordre
+	var chef = l.lit()
+	if l.rate: return false
+	c.boss = chef if chef is Acteur else null
 	# tirs, zones, gouttes : on refait la liste, les zones gardent leur image
 	var vues := {}
 	for z in c.zones: vues[z.num] = z
@@ -290,6 +331,7 @@ static func pose(c: Combat, octets: PackedByteArray) -> bool:
 			var x = l.lit()
 			if l.rate: return false
 			_pose(c.regles, n, x, l)
+	if c.regles is ModeBrume and c.joueur: c.place = c.regles.places.get(c.joueur, c.place)
 	c.rng.state = graine
 	c._num = num
 	for e in 2: c._montre_arbre(e)
