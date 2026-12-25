@@ -170,9 +170,11 @@ func _fiche() -> void:
 		Style.barre(c, Rect2(l - lr - 28, 20, lr, 32), 1.0, Color(s.couleur), Color(0, 0, 0, 0.25), 3)
 		Style.ecrit(c, Vector2(l - lr / 2 - 28, 44), r, 21, Color.WHITE, 5, Style.gras(), 1)
 		var y := 176.0
-		var pr := float(s.degats) * int(s.n)
+		# ce que vaut une salve entière : les lunes touchent aussi au retour, le souffle brûle ensuite
+		var pr := float(s.degats) * int(s.n) * (2.0 if s.genre == "lunes" else 1.0) + float(s.get("brulure", 0))
+		var fois: int = {"nuage": 6, "arc": 3}.get(s.genre, 1)
 		for i in 3:
-			var q: Array = [["coeur", "Vie", int(s.pv * f), s.pv / 6300.0, Color("6fe04a")], ["cible", "Coup", int(pr * f) if s.genre != "nuage" else "%d x6" % int(pr * f), pr / 2300.0, Color("ff7a5a")], ["vitesse", "Course", "%.1f" % s.vitesse, (s.vitesse - 3.4) / 1.3, Color("6fc4ff")]][i]
+			var q: Array = [["coeur", "Vie", int(s.pv * f), s.pv / 6300.0, Color("6fe04a")], ["cible", "Coup", int(pr * f) if fois == 1 else "%d x%d" % [int(pr * f), fois], pr * (1.0 + 0.5 * (fois - 1)) / 2300.0, Color("ff7a5a")], ["vitesse", "Course", "%.1f" % s.vitesse, (s.vitesse - 3.4) / 1.3, Color("6fc4ff")]][i]
 			var xx := 34 + i * (l - 60) / 3
 			Style.image(c, q[0], Vector2(xx + 18, y), 36)
 			Style.ecrit(c, Vector2(xx + 44, y - 2), str(q[2]), 26, Color.WHITE, 6)
@@ -254,20 +256,33 @@ func _fiche() -> void:
 	var n := Donnees.ORDRE.size()
 	var lp := 112.0
 	var sc := ScrollContainer.new()
-	sc.position = Vector2(MG - 6, H - 146)
-	sc.size = Vector2(W - MG - MD - 244, 146)
+	# les bouts de la bande se fondent au lieu d'être tranchés
+	var voile := TextureRect.new()
+	var gr := Gradient.new()
+	gr.offsets = PackedFloat32Array([0.0, 0.03, 0.965, 1.0])
+	gr.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+	var gt := GradientTexture1D.new()
+	gt.gradient = gr
+	voile.texture = gt
+	voile.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	voile.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	voile.mouse_filter = MOUSE_FILTER_IGNORE
+	voile.position = Vector2(MG - 26, H - 146)
+	voile.size = Vector2(W - MG - MD - 224, 146)
+	add_child(voile)
+	sc.size = voile.size
 	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	sc.scroll_deadzone = 14
-	add_child(sc)
+	voile.add_child(sc)
 	var bande := Control.new()
-	bande.custom_minimum_size = Vector2(n * (lp + 8) + 16, 146)
+	bande.custom_minimum_size = Vector2(n * (lp + 8) + 56, 146)
 	bande.mouse_filter = MOUSE_FILTER_PASS
 	sc.add_child(bande)
 	for i in n:
 		var o: String = Donnees.ORDRE[i]
 		var ra := Color(Donnees.RARETES[Donnees.HEROS[o].rarete].couleur)
-		var g := Galet.neuf("", "", ra if o == id else ra.darkened(0.5).lerp(Color("2a6058"), 0.4), Rect2(8 + i * (lp + 8), 10, lp, 112), func():
+		var g := Galet.neuf("", "", ra if o == id else ra.darkened(0.5).lerp(Color("2a6058"), 0.4), Rect2(28 + i * (lp + 8), 10, lp, 112), func():
 			choisi = o
 			habit = Sauve.porte(o)
 			if Sauve.possede(o): Son.jouer(o + "_voix_choix")
@@ -389,7 +404,7 @@ func _recompense(x: Control, r: Array, c: Vector2, pris: bool, k := 1.0) -> void
 			Style.image(x, "ambre", c + Vector2(0, -12), 66, m)
 			Style.ecrit(x, c + Vector2(0, 52), str(r[2]), 28, m, 7, null, 1)
 		"cosse":
-			Style.image(x, ["cosse", "cosse1", "cosse2"][int(r[2])], c + Vector2(0, -12), 74, m)
+			Style.cosse(x, int(r[2]), c + Vector2(0, -12), 92, m)
 			Style.ecrit(x, c + Vector2(0, 50), Saison.COSSES[int(r[2])].nom, 17, m, 5, null, 1)
 		"emote":
 			Style.image(x, "e_" + str(r[2]), c + Vector2(0, -12), 70, m)
@@ -466,7 +481,7 @@ func _offre(l: Array, suite: Callable) -> void:
 			ti = "+%d d'ambre" % r[2]
 			if r.size() > 3: so = "%s est déjà avec toi" % Donnees.nom(r[3]) if Donnees.HEROS.has(r[3]) else "Tu avais déjà cette bulle"
 		elif r[1] == "cosse":
-			Style.image(x, ["cosse", "cosse1", "cosse2"][int(r[2])], Vector2.ZERO, 260)
+			Style.cosse(x, int(r[2]), Vector2.ZERO, 330)
 			ti = Saison.COSSES[int(r[2])].nom + (" x%d" % r[3] if r.size() > 3 and int(r[3]) > 1 else "")
 			so = "Elle t'attend dans Cosses"
 		elif r[1] == "emote":

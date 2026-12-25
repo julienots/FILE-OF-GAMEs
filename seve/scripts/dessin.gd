@@ -9,4 +9,6 @@ func _process(dt: float) -> void:
 		t += dt
 		queue_redraw()
 func _draw() -> void:
+	# sans ça, Godot juge la visibilité sur la taille de la zone, souvent nulle : tout disparaît dès que l'origine sort de l'écran
+	RenderingServer.canvas_item_set_custom_rect(get_canvas_item(), false)
 	if f.is_valid(): f.call(self)

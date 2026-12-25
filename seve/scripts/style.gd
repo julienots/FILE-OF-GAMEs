@@ -122,6 +122,12 @@ static func largeur(t: String, taille: int, f: Font = null) -> float:
 static func image(ci: CanvasItem, n: String, c: Vector2, t: float, col := Color.WHITE) -> void:
 	ci.draw_texture_rect(ico(n), Rect2(c - Vector2(t, t) / 2, Vector2(t, t)), false, col)
 
+## Une cosse surprise peinte, telle qu'elle est en 3D.
+static func cosse(ci: CanvasItem, k: int, c: Vector2, t: float, col := Color.WHITE) -> void:
+	var n := "coffre_%d" % k
+	if not _ico.has(n): _ico[n] = load("res://ui/portraits/%s.webp" % n)
+	ci.draw_texture_rect(_ico[n], Rect2(c - Vector2(t, t) / 2, Vector2(t, t)), false, col)
+
 static func barre(ci: CanvasItem, r: Rect2, k: float, col: Color, fond := Color(0.05, 0.12, 0.12, 0.85), bord := 3.0) -> void:
 	ci.draw_style_box(_boite(fond, int(r.size.y / 2 + bord)), r.grow(bord))
 	k = clampf(k, 0.0, 1.0)

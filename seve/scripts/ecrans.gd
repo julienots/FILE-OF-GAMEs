@@ -187,14 +187,15 @@ func _modes() -> void:
 	var n := Donnees.ORDRE_MODES.size()
 	var cols := 4
 	var l := minf(364.0, (W - MG - MD - 3 * 16) / cols)
-	var hh := (H - 112 - 20 - 16) / 2.0
+	var hh := minf(340.0, (H - 112 - 20 - 16) / 2.0)
+	var y0 := 104.0 + maxf(0.0, (H - 148 - 2 * hh) * 0.4)
 	for i in n:
 		var m: String = Donnees.ORDRE_MODES[i]
 		var o: Dictionary = Donnees.MODES[m]
 		var rang := i / cols
 		var nb := cols if rang == 0 else n - cols
 		var x := W / 2 - (nb * (l + 16) - 16) / 2 + (i % cols) * (l + 16)
-		var g := b("", "", Color(o.couleur), Rect2(x, 104 + rang * (hh + 14), l, hh), func():
+		var g := b("", "", Color(o.couleur), Rect2(x, y0 + rang * (hh + 14), l, hh), func():
 			Sauve.p.mode = m
 			Sauve.sauver()
 			va("accueil"))
@@ -333,7 +334,7 @@ func _cosses() -> void:
 			x.draw_texture_rect(FX.tex("doux"), Rect2(l / 2 - 170, 0, 340, 340), false, Color(Color(s.couleur), 0.6))
 			var q := 0.06 * sin(t * 9.0) * maxf(0.0, sin(t * 1.3 + k * 1.7)) if n > 0 else 0.0
 			x.draw_set_transform(Vector2(l / 2, 160), q, Vector2.ONE * (1.0 + 0.015 * sin(t * 2.0 + k)))
-			Style.image(x, ["cosse", "cosse1", "cosse2"][k], Vector2.ZERO, 200)
+			Style.cosse(x, k, Vector2.ZERO, 250)
 			x.draw_set_transform(Vector2.ZERO)
 			Style.ecrit(x, Vector2(l / 2, 296), s.nom, 36, Color.WHITE, 10, null, 1)
 			Style.ecrit(x, Vector2(l / 2, 324), s.txt, 19, Color(1, 1, 1, 0.9), 4, Style.gras(), 1)
@@ -394,7 +395,7 @@ func _chances() -> void:
 	var lig := [["Héros légendaire", "legendaire", Donnees.RARETES.legendaire.couleur], ["Héros épique", "epique", Donnees.RARETES.epique.couleur], ["Héros rare", "rare", Donnees.RARETES.rare.couleur], ["Habillage", "habillage", "9a7bff"], ["Bulle", "emote", "ffcf4a"], ["Ambre", "", "ff9a1f"]]
 	_d(p, func(x: Control):
 		for k in 3:
-			Style.image(x, ["cosse", "cosse1", "cosse2"][k], Vector2(l * (0.5 + k * 0.18), 52), 68)
+			Style.cosse(x, k, Vector2(l * (0.5 + k * 0.18), 52), 84)
 			Style.ecrit(x, Vector2(l * (0.5 + k * 0.18), 110), "%d surprise%s" % [k + 1, "s" if k else ""], 19, Color(1, 1, 1, 0.85), 4, Style.gras(), 1)
 		for i in lig.size():
 			var y := 158.0 + i * 50
@@ -564,7 +565,7 @@ func _passe() -> void:
 	var hh := H - y0
 	var sc := _defile(Rect2(0, y0, W, hh), pas * Saison.PALIERS + 180, hh)
 	var c: Control = sc[1]
-	var hc := (hh - 62) / 2.0
+	var hc := minf(250.0, (hh - 62) / 2.0)
 	_d(c, func(x: Control):
 		Style.ecrit(x, Vector2(MG + 6, hc / 2 + 4), "Libre", 25, Style.CREME, 7)
 		Style.ecrit(x, Vector2(MG + 6, hc + 44 + hc / 2), "D'or", 25, Style.OR, 7)
@@ -699,7 +700,7 @@ func _onglet_profil() -> void:
 		Style.ecrit(x, Vector2(176, 98), Saison.TITRES.get(Sauve.p.titre, "Nouvelle pousse"), 24, Style.OR, 6, Style.gras())
 		Style.ecrit(x, Vector2(176, 132), "%s sur %d dans la forêt" % [_place(_rang()), Habitues.TOUS.size() + 1], 21, Color(1, 1, 1, 0.8), 5, Style.gras())
 		var pa: int = maxi(1, Sauve.compteur("parties"))
-		var st := [["petale", "Pétales", Sauve.total()], ["trophee", "Victoires", Sauve.p.victoires], ["horloge", "Réussite", "%d %%" % int(100.0 * Sauve.compteur("victoires") / pa)], ["crane", "KO", Sauve.compteur("ko")], ["goutte", "Gouttes versées", Sauve.compteur("depot")], ["noix", "Buts", Sauve.compteur("but")], ["couronne", "Couronnes", Sauve.compteur("couronne")], ["lune", "Vague record", Sauve.p.nuit_record], ["brume", "Brumes gagnées", Sauve.compteur("v_brume")], ["heros", "Héros favori", Donnees.nom(fav)]]
+		var st := [["petale", "Pétales", Sauve.total()], ["trophee", "Victoires", Sauve.compteur("victoires")], ["horloge", "Réussite", "%d %%" % int(100.0 * Sauve.compteur("victoires") / pa)], ["crane", "KO", Sauve.compteur("ko")], ["goutte", "Gouttes versées", Sauve.compteur("depot")], ["noix", "Buts", Sauve.compteur("but")], ["couronne", "Couronnes", Sauve.compteur("couronne")], ["lune", "Vague record", Sauve.p.nuit_record], ["brume", "Brumes gagnées", Sauve.compteur("v_brume")], ["heros", "Héros favori", Donnees.nom(fav)]]
 		for i in st.size():
 			var q := Vector2(30 + (i % 2) * (lg / 2 - 16), 186 + (i / 2) * minf(76.0, (hh - 190) / 5))
 			Style.image(x, st[i][0], q + Vector2(24, 18), 44)
