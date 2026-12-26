@@ -166,7 +166,9 @@ func qualite() -> void:
 func eclairer(d: Vector3, col: Vector3, f := 1.0) -> void: _fd = d.normalized(); flash = flash.max(col * f * Etat.r.flash)
 func ambiance(z: String, net := false) -> void:
 	am_v = AMB.get(z, AMB["lande"]); if net: am = am_v.duplicate()
+var _vcam := Vector3.ZERO
 func suivre(cam: Camera3D, dt: float) -> void:
+	var th_: Thor = Jeu.i.thor if Jeu.i else null; _vcam = _vcam.lerp(th_.velocity if th_ and th_.etat == Thor.VOL else Vector3.ZERO, 1.0 - exp(-dt * 6.0)); m_pluie.set_shader_parameter("vcam", _vcam)
 	temps += dt; var c := cam.global_position
 	if c.distance_squared_to(_pos) > 1.5: _pos = c; _maj(c)
 	if mt: mt.set_shader_parameter("cam", c)

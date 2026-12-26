@@ -155,7 +155,7 @@ func _process(dt0: float) -> void:
 		var q: Array = _voiles[k]; q[1] -= dt; if q[1] <= 0.0: _voiles.erase(k)
 		else: u[k] = q[0] * minf(1.0, minf(q[1] * 3.0, (q[2] - q[1]) * 6.0 + 0.2))
 	if j.thor and j.thor.vie < Etat.vie_max() * 0.25 and j.thor.vie > 0.0: u.gris = maxf(u.gris, 0.45)
-	if j.thor and j.thor.etat == Thor.VOL and j.thor.velocity.length() > 50.0 and Etat.r.qualite > 1: u.radial = maxf(u.radial, 0.05)
+	if j.thor and j.thor.etat == Thor.VOL and j.thor.velocity.length() > 50.0 and Etat.r.qualite > 1: u.radial = maxf(u.radial, 0.02)
 	ec.visible = u.radial > 0.002 or u.gris > 0.01 or u.aber > 0.002; if ec.visible: for k in u: ms.set_shader_parameter(k, u[k])
 	c.queue_redraw()
 

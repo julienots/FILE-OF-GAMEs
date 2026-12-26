@@ -31,7 +31,7 @@ func prechauffer(carte: String) -> void:
 		_garde.append(ResourceLoader.load_threaded_get(F[k])); charge.emit(0.85 * (k + 1) / F.size())
 var _garde := []
 func charger(carte: String, titre_ := false) -> void:
-	pret = false; titre = titre_; await prechauffer(carte); vider(); await get_tree().process_frame
+	pret = false; titre = titre_; cam.film = titre_; cam.cible = null; await prechauffer(carte); vider(); await get_tree().process_frame
 	monde = Monde.new(); add_child(monde); monde.charger(carte); charge.emit(0.92); await get_tree().process_frame
 	fx = Fx.new(); add_child(fx); fx.preparer(monde); fx.dens = [0.5, 0.7, 1.0, 1.2, 1.5][int(Etat.r.qualite)]; thor = Thor.new(); add_child(thor); pts = monde.J.points; var d: Dictionary = pts.get("reveil", pts.get("entree", {"p": [0, 0, 0], "yaw": 180})); var p := _p(d); if carte == Etat.s.carte and Etat.s.pos.size() == 3 and not titre: p = Vector3(Etat.s.pos[0], Etat.s.pos[1], Etat.s.pos[2])
 	thor.global_position = Vector3(p.x, maxf(p.y, monde.hp(p)), p.z); thor.preparer(monde, cam); thor.lac = deg_to_rad(d.get("yaw", 180)); thor.vaincu.connect(_vaincu); cam.th = thor; cam.lac = thor.lac; cam.tan_ = -0.12; cam.placer(); film = Film.new(); add_child(film); film.preparer(self); regard = Regard.new(); add_child(regard); regard.preparer(self); monde.tonnerre.connect(Son.tonnerre)

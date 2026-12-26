@@ -311,7 +311,7 @@
    "pas": []
   },
   "vol_avant": {
-   "duree": 1.6,
+   "duree": 2.0,
    "boucle": true,
    "impacts": [],
    "pas": []
@@ -455,6 +455,12 @@
   "genoux": {
    "duree": 3.0,
    "boucle": true,
+   "impacts": [],
+   "pas": []
+  },
+  "vol_frein": {
+   "duree": 0.8,
+   "boucle": false,
    "impacts": [],
    "pas": []
   }

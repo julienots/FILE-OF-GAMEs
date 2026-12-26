@@ -8,13 +8,13 @@ const ATT := { # dégâts, portée, demi-angle, recul, soulèvement, étourdi, a
 	"leg1": [9, 2.9, 1.25, 3.0, 0, 0.12, 3.0, 1.15], "leg2": [9, 2.9, 1.35, 3.0, 0, 0.12, 3.0, 1.15], "leg3": [11, 3.0, 1.2, 4.0, 0, 0.2, 3.5, 1.15], "leg4": [17, 3.2, 1.7, 9.0, 1.5, 0.5, 3.5, 1.1], "poing1": [7, 2.6, 1.1, 2.5, 0, 0.12, 3.2, 1.25], "poing2": [7, 2.6, 1.1, 2.5, 0, 0.12, 3.2, 1.25], "poing3": [13, 2.8, 1.3, 7.0, 2.0, 0.4, 3.8, 1.15],
 	"lourd1": [24, 3.4, 1.3, 7.0, 6.0, 0.7, 4.0, 1.1], "lourd2": [32, 3.8, 1.6, 10.0, 2.0, 0.9, 4.0, 1.1], "air1": [10, 3.2, 1.6, 1.0, 1.5, 0.3, 2.0, 1.15], "air2": [13, 3.2, 1.6, 4.0, 1.0, 0.4, 2.0, 1.1]}
 const COMBOS := {"onde": "Onde de choc", "eclair": "Colonne d'éclair", "projection": "Projection au ciel", "tornade": "Lame de vent", "telefrappe": "Frappe déplacée", "implosion": "Implosion"}
-var etat := AIR; var mo: Monde; var cam: Cam; var corps: Perso; var mj: Mjolnir; var pv: Pouvoirs; var cape: Cape; var main: BoneAttachment3D
+var etat := AIR; var mo: Monde; var cam: Cam; var corps: Perso; var mj: Mjolnir; var pv: Pouvoirs; var cape: Cape; var sillage: Sillage; var main: BoneAttachment3D
 var vie := 100.0; var foudre := 100.0; var ulti := 0.0; var forme := 1; var lac := PI; var stick := Vector2.ZERO; var tenu := {}; var sprint := false; var au_sol := false; var lueur := 0.4; var inv := 0.0; var absorbe := 0.0; var armure_b := 0.0; var combat := 0.0; var refus := true
 var act := {}; var _te := 0.0; var seq := ""; var _ts := 0.0; var _tampon := ""; var _tb := 0.0; var saisi: Ennemi = null; var _saut2 := false; var _vz := 0.0; var _sur := Vector3.ZERO; var _tp := 0.0; var _dd := Vector3.ZERO; var _coll: CollisionShape3D; var prec := 0.0; var _vc := Vector3.ZERO; var _inc := Vector3.ZERO; var _super := false; var cible_vue: Ennemi = null; var _tcv := 0.0; var temps_vol := 0.0; var fdm := 1.0; var touche_t := 0.0; var _cb := 0; var _reg := 0.0; var pesanteur := 1.0; var chute_max := 0.0
 
 func preparer(m: Monde, c: Cam) -> void:
 	mo = m; cam = c; collision_layer = 8; collision_mask = 2; var s := CapsuleShape3D.new(); s.radius = 0.48; s.height = 2.05; _coll = CollisionShape3D.new(); _coll.shape = s; _coll.position.y = 1.06; add_child(_coll); safe_margin = 0.04; floor_max_angle = 0.95; floor_snap_length = 0.35; platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING
-	corps = Perso.new(); add_child(corps); corps.charger("thor", mo.bruit); corps.impact.connect(_impact); corps.pas.connect(_pas); corps.fini.connect(_fini); main = corps.attache("main_d"); mj = Mjolnir.new(); add_child(mj); mj.preparer(self); pv = Pouvoirs.new(); add_child(pv); pv.preparer(self); cape = Cape.new(); add_child(cape); cape.preparer(self)
+	corps = Perso.new(); add_child(corps); corps.charger("thor", mo.bruit); corps.impact.connect(_impact); corps.pas.connect(_pas); corps.fini.connect(_fini); main = corps.attache("main_d"); mj = Mjolnir.new(); add_child(mj); mj.preparer(self); pv = Pouvoirs.new(); add_child(pv); pv.preparer(self); cape = Cape.new(); add_child(cape); cape.preparer(self); sillage = Sillage.new(); add_child(sillage); sillage.preparer(self)
 	vie = minf(float(Etat.s.vie), Etat.vie_max()); foudre = Etat.foudre_max(); vetir(); forme_net(int(Etat.s.forme)); Etat.change.connect(vetir); corps.jouer("idle")
 func vetir() -> void: var c: Color = Etat.ARMURES[Etat.s.armure][3]; corps.param("teinte", Vector3(c.r, c.g, c.b)); vie = minf(vie, Etat.vie_max()); foudre = minf(foudre, Etat.foudre_max())
 func couleur() -> Color: return Etat.COUL_F[forme]
@@ -355,11 +355,15 @@ func _en_vol(d: Vector3, dt: float) -> void:
 	temps_vol += dt; var m := d.length(); if m < 0.2: sprint = false
 	var r := cam.regard(); var v := (r * -stick.y + cam.dt_() * stick.x).limit_length(1.0); if tenu.has("saut"): v.y += 0.9
 	if tenu.has("descendre"): v.y -= 1.0
-	var vm: float = F.rapide[forme] if sprint and m > 0.6 else F.vol[forme]; var k := 2.4 if not sprint else 1.5; velocity = velocity.lerp(v * vm, 1.0 - exp(-dt * k)); var s := velocity.length(); if m > 0.1: _virer(d, 6.0, dt)
+	var vm: float = F.rapide[forme] if sprint and m > 0.6 else F.vol[forme]; var k := 2.4 if not sprint else 1.5; if m < 0.2 and not tenu.has("saut"): k = 3.0
+	velocity = velocity.lerp(v * vm, 1.0 - exp(-dt * k)); var s := velocity.length(); if m > 0.1: _virer(d if s < 9.0 else d * 0.35 + Vector3(velocity.x, 0, velocity.z).normalized(), lerpf(6.0, 4.2, smoothstep(10.0, 50.0, s)), dt)
 	elif cible_vue and combat > 0.0: _virer(cible_vue.global_position - global_position, 4.0, dt)
-	if corps.anim != "decollage": corps.jouer("vol_statique" if s < 7.0 else ("vol_avant" if s < 40.0 else "vol_rapide"), 0.35)
+	_frein -= dt; var hs := Vector2(velocity.x, velocity.z).length()
+	if m < 0.2 and hs > 13.0 and corps.anim in ["vol_avant", "vol_rapide"]: _frein = 0.62; corps.jouer("vol_frein", 0.14, 1.0, true); cam.pousse = -5.0; Son.jouer("esquive", global_position, -3.0, 0.75); Etat.vib(40, 0.4)
+	elif m > 0.3 and _frein > 0.0: _frein = 0.0
+	if corps.anim != "decollage" and _frein <= 0.0: corps.jouer("vol_statique" if s < 6.0 or (velocity.y < 0.0 and hs < 5.0) else ("vol_avant" if s < 38.0 else "vol_rapide"), 0.38)
 	Son.boucle("vol", "vol_boucle", null, -24.0 + clampf(s * 0.3, 0.0, 20.0), 0.85 + clampf(s / 160.0, 0.0, 0.6))
-	if s > 46.0 and not _super: _super = true; Son.jouer("supersonique", null, 1.0); Fx.i.onde(centre(), 12.0, couleur().lerp(Color.WHITE, 0.5), 0.45, 0.2, 0.8, false); Fx.i.secouer(0.5); cam.pousse = 14.0; Etat.vib(130, 0.9)
+	if s > 46.0 and not _super: _super = true; Son.jouer("supersonique", null, 1.0); sillage.choc(velocity); Fx.i.secouer(0.5); cam.pousse = 14.0; Etat.vib(130, 0.9)
 	elif s < 34.0: _super = false
 	if s > 40.0: var p := global_position; var y := p.y - maxf(mo.hp(p), mo.eau); if y < 9.0 and fmod(_reg, 0.12) < dt: Fx.i.gerbe("eau" if mo.mouille(p) > 0.3 else "poussiere", Vector3(p.x, p.y - y, p.z), Vector3.UP, 1.6)
 	if au_sol and temps_vol > 0.4 and (tenu.has("descendre") or velocity.y < -1.0):
@@ -435,11 +439,18 @@ func _bouger(dt: float) -> void:
 func _process(dt: float) -> void:
 	if mo == null: return
 	corps.avancer(dt); _pencher(dt); var c := couleur(); lueur = lerpf(lueur, 0.35 + 0.25 * (forme - 1) * 0.6 + (0.8 if etat == ACTION and act.has("plonge") else 0.0), 1.0 - exp(-dt * 4.0)); corps.param("choc", touche_t * 0.35); var k: float = [0.0, 0.45, 1.3, 1.0, 1.0, 0.8, 1.7][forme] * (1.0 + 0.12 * sin(mo.temps * 9.0)) + (0.75 if mo.nom == "racines" else 0.0); RenderingServer.global_shader_parameter_set("aura_pos", Vector4(global_position.x, global_position.y + 1.4, global_position.z, 7.0 + forme * 1.3 + (6.0 if mo.nom == "racines" else 0.0))); RenderingServer.global_shader_parameter_set("aura_col", Fx.v3(c) * k)
-	mj.suivre(dt); cape.simuler(dt); _tp -= dt
+	mj.suivre(dt); cape.simuler(dt); sillage.suivre(dt); _tp -= dt
 	if forme in [2, 6] and _tp < 0.0 and corps.visible: _tp = randf_range(0.12, 0.5); var o := centre() + Vector3(randf_range(-0.5, 0.5), randf_range(-0.7, 0.9), randf_range(-0.5, 0.5)); var q := sol_sous(global_position + Vector3(randf_range(-2.4, 2.4), 0, randf_range(-2.4, 2.4))); if q.distance_to(o) < 5.0: Fx.i.eclair(o, q, c, 0.05, 0.14, 2); if randf() < 0.35: Son.jouer("arc", q, -14.0)
 func _pencher(dt: float) -> void: # inclinaison du corps : poids dans les virages et en vol
 	var v := velocity; var s := v.length(); var but := Vector3.ZERO
-	if etat == VOL: var r := Vector3(cos(lac), 0, -sin(lac)); but.z = clampf(-v.dot(r) * 0.012, -0.6, 0.6); but.x = clampf(-v.y / maxf(s, 12.0), -0.9, 0.9) * (0.9 if s > 7.0 else 0.0)
+	_rl = lerpf(_rl, angle_difference(_lp, lac) / maxf(dt, 0.004), 1.0 - exp(-dt * 7.0)); _lp = lac
+	if etat == VOL: # couché sur sa trajectoire, il s'incline dans les virages et se redresse pour freiner
+		var g := Vector3(cos(lac), 0, -sin(lac)); var hs := Vector2(v.x, v.z).length(); var w := smoothstep(4.0, 24.0, s) * (1.0 if v.y > 0.0 else smoothstep(3.0, 11.0, hs)); var e := asin(clampf(v.y / maxf(s, 0.1), -1.0, 1.0)); but.x = clampf(PI * 0.5 - e, 0.0, 2.6) * w * 0.94
+		but.z = clampf(-atan(_rl * s / 22.0) * 0.85 - v.dot(g) * 0.010, -1.05, 1.05)
+		if _frein > 0.0: but.x = -0.34 * smoothstep(0.0, 0.3, _frein)
+		elif s < 5.0: but.x += 0.05 * sin(mo.temps * 1.1); but.z += 0.04 * sin(mo.temps * 0.8)
 	elif etat == SOL and s > 4.0: var a := (v - _vc) / maxf(dt, 0.005); var r := Vector3(cos(lac), 0, -sin(lac)); but.z = clampf(-a.dot(r) * 0.006, -0.22, 0.22)
 	elif etat == ACTION and act.has("plonge"): but.x = 0.5
-	_vc = _vc.lerp(v, 1.0 - exp(-dt * 10.0)); _inc = _inc.lerp(but, 1.0 - exp(-dt * 6.0)); corps.basis = Basis(Vector3.UP, lac) * Basis(Vector3.RIGHT, _inc.x) * Basis(Vector3.BACK, _inc.z); corps.position = Vector3.ZERO if etat != VOL else Vector3(0, sin(mo.temps * 1.7) * 0.08, 0)
+	_vc = _vc.lerp(v, 1.0 - exp(-dt * 10.0)); _inc = _inc.lerp(but, 1.0 - exp(-dt * (6.0 if etat != VOL else (7.5 if _frein > 0.0 else 4.5)))); corps.basis = Basis(Vector3.UP, lac) * Basis(Vector3.BACK, _inc.z) * Basis(Vector3.RIGHT, _inc.x)
+	_piv = lerpf(_piv, 1.0 if etat == VOL else 0.0, 1.0 - exp(-dt * 8.0)); var c := Vector3(0, 1.05, 0); corps.position = (c - corps.basis * c) * _piv + Vector3(0, sin(mo.temps * 1.7) * 0.08 * _piv * (1.0 - smoothstep(3.0, 12.0, s)), 0) # il pivote autour du bassin, pas des pieds
+var _rl := 0.0; var _lp := 0.0; var _piv := 0.0; var _frein := 0.0
