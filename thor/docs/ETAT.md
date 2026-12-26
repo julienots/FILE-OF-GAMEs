@@ -1,4 +1,11 @@
-# THOR, LE DERNIER TONNERRE : état de la version 1.0
+# THOR, LE DERNIER TONNERRE : état de la version 1.1
+
+## Version 1.1
+
+- **Caméra figée sur l'écran titre** (signalé sur Galaxy A26) : en entrant par Mode libre ou Continuer, la caméra gardait le cadrage du titre, à 60 m de Thor. Corrigé. Les essais de la 1.0 démarraient directement en partie et ne pouvaient pas le voir ; `tests/parcours` part maintenant du titre, au doigt, et échoue bien sur l'ancien code.
+- **Vol refait** : corps couché sur la trajectoire, marteau tendu devant, inclinaison dans les virages, geste de freinage, caméra plus proche, traînée du marteau, vapeur de la cape, pluie couchée par la vitesse, cône de choc au passage du son.
+- Contrôlé sur le contenu de l'APK 1.1 : parcours libre, histoire, continuer, et 32 contrôles tactiles. Contrôlé dans le projet seulement : intro passée, voyages entre cartes, pouvoirs, gestes, deux tronçons de l'histoire au robot (260 s chacun). L'histoire complète n'a pas été rejouée d'une traite depuis la 1.0.
+- Non contrôlé : fluidité du nouveau vol sur un vrai téléphone, cône de choc en image.
 
 ## Installer l'APK
 1. Copier `THOR-Le-Dernier-Tonnerre.apk` sur le téléphone (câble, Drive ou téléchargement direct).
