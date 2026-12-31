@@ -2,32 +2,25 @@ class_name Fx
 extends RefCounted
 ## One-shot effects: water splashes, ink clouds, muzzle smoke, flares. Each frees itself.
 
-static var _drop_mat: StandardMaterial3D
-static var _smoke_mat: StandardMaterial3D
-static var _ink_mat: StandardMaterial3D
+static var _drop_mat: ShaderMaterial
+static var _smoke_mat: ShaderMaterial
+static var _ink_mat: ShaderMaterial
 static var _curve: CurveTexture
+
+static func sprite(tex: Texture2D, tint: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/spray.gdshader")
+	m.set_shader_parameter("tex", tex)
+	m.set_shader_parameter("tint", tint)
+	m.render_priority = 1 # after the sea, which is a transparent surface in lite mode
+	return m
 
 static func _init_mats() -> void:
 	if _drop_mat:
 		return
-	_drop_mat = StandardMaterial3D.new()
-	_drop_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	_drop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_drop_mat.albedo_texture = preload("res://textures/droplets.png")
-	_drop_mat.albedo_color = Color(0.92, 0.96, 1.0, 0.85)
-	_drop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-	_smoke_mat = StandardMaterial3D.new()
-	_smoke_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	_smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_smoke_mat.albedo_texture = preload("res://textures/spray.png")
-	_smoke_mat.albedo_color = Color(0.55, 0.55, 0.56, 0.45)
-	_smoke_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-	_ink_mat = StandardMaterial3D.new()
-	_ink_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	_ink_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_ink_mat.albedo_texture = preload("res://textures/spray.png")
-	_ink_mat.albedo_color = Color(0.02, 0.015, 0.03, 0.8)
-	_ink_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_drop_mat = sprite(preload("res://textures/droplets.png"), Color(0.8, 0.84, 0.86, 0.8))
+	_smoke_mat = sprite(preload("res://textures/spray.png"), Color(0.55, 0.55, 0.56, 0.45))
+	_ink_mat = sprite(preload("res://textures/spray.png"), Color(0.02, 0.015, 0.03, 0.8))
 	_curve = CurveTexture.new()
 	var c := Curve.new()
 	c.add_point(Vector2(0, 0.3))
@@ -57,6 +50,8 @@ static func _burst(parent: Node, pos: Vector3, mat: Material, amount: int, life:
 	pm.scale_min = 0.6
 	pm.scale_max = 1.6
 	pm.scale_curve = _curve
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
 	p.process_material = pm
 	var q := QuadMesh.new()
 	q.size = Vector2(size, size)
@@ -89,7 +84,7 @@ static func ink(parent: Node, pos: Vector3) -> void:
 
 static func blood(parent: Node, pos: Vector3) -> void:
 	_init_mats()
-	var m := _ink_mat.duplicate() as StandardMaterial3D
-	m.albedo_color = Color(0.35, 0.04, 0.03, 0.55)
+	var m := _ink_mat.duplicate() as ShaderMaterial
+	m.set_shader_parameter("tint", Color(0.35, 0.04, 0.03, 0.55))
 	var y := Ocean.height(pos.x, pos.z)
 	_burst(parent, Vector3(pos.x, y + 0.15, pos.z), m, 26, 3.5, 2.2, Vector3.UP, 85.0, 0.3, 1.2, 0.0, Vector3(1.0, 0.1, 1.0))

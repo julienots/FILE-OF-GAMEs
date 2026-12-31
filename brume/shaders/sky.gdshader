@@ -36,7 +36,7 @@ void sky() {
 	col += vec3(0.25, 0.3, 0.42) * pow(max(md, 0.0), 30.0) * 0.4 * night_amount;
 
 	if (dir.y > 0.0) {
-		vec4 c = cloud_layer(cloud_tex, dir, time_s, cloud_cover, 0.0);
+		vec4 c = cloud_layer(cloud_tex, dir, time_s, cloud_cover, false);
 		col = mix(col, c.rgb, c.a * 0.95);
 	}
 	// horizon haze blends into fog colour, warmer and brighter under the light

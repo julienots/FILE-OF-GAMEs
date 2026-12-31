@@ -27,8 +27,7 @@ func build(q: int) -> void:
 	quality = q
 	terrain_mat = ShaderMaterial.new()
 	terrain_mat.shader = preload("res://shaders/terrain.gdshader")
-	terrain_mat.set_shader_parameter("rock_tex", preload("res://textures/rock_cliff.png"))
-	terrain_mat.set_shader_parameter("rock_nrm", preload("res://textures/rock_cliff_n.png"))
+	terrain_mat.set_shader_parameter("rock_tex", preload("res://textures/rock_pack.png"))
 	terrain_mat.set_shader_parameter("grass_tex", preload("res://textures/grass_detail.png"))
 	var pine := [Conifer.build(true, 1), Conifer.build(false, 1), Conifer.build(true, 2)]
 	var boulder := _boulder_mesh()
@@ -56,7 +55,7 @@ func _grid_spacing(r: float) -> float:
 func _build_island(isl: Dictionary, pine: Array, boulder: Mesh, rock_mat: Material) -> void:
 	var c: Vector2 = isl["pos"]
 	var r: float = isl["r"]
-	var s := _grid_spacing(r) * (0.72 if float(isl["cliff"]) > 0.6 else 1.0) # sheer walls need more columns
+	var s := _grid_spacing(r) * (0.85 if float(isl["cliff"]) > 0.6 else 1.0) # sheer walls need more columns
 	var ext := r * 1.5
 	var n := int(ceil(ext * 2.0 / s)) + 1
 	var x0 := c.x - ext

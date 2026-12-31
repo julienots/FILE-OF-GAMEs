@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b1vm4gjfp30y7"
-path.s3tc="res://.godot/imported/rock_cliff_n.png-b348a7d910959bdc0384a804b49181e6.s3tc.ctex"
-path.etc2="res://.godot/imported/rock_cliff_n.png-b348a7d910959bdc0384a804b49181e6.etc2.ctex"
+uid="uid://dypmx6e5lgk4r"
+path.bptc="res://.godot/imported/rock_pack.png-49cddbd18b0b61616842d55b6fe161e8.bptc.ctex"
+path.astc="res://.godot/imported/rock_pack.png-49cddbd18b0b61616842d55b6fe161e8.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,13 +12,13 @@ metadata={
 
 [deps]
 
-source_file="res://textures/rock_cliff_n.png"
-dest_files=["res://.godot/imported/rock_cliff_n.png-b348a7d910959bdc0384a804b49181e6.s3tc.ctex", "res://.godot/imported/rock_cliff_n.png-b348a7d910959bdc0384a804b49181e6.etc2.ctex"]
+source_file="res://textures/rock_pack.png"
+dest_files=["res://.godot/imported/rock_pack.png-49cddbd18b0b61616842d55b6fe161e8.bptc.ctex", "res://.godot/imported/rock_pack.png-49cddbd18b0b61616842d55b6fe161e8.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -205,6 +205,9 @@ func _build_gameplay() -> void:
 	objective_label.add_theme_font_size_override("font_size", 28)
 	objective_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	objective_label.add_theme_constant_override("shadow_offset_y", 2)
+	objective_label.add_theme_constant_override("shadow_outline_size", 5)
+	objective_label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.03, 0.45))
+	objective_label.add_theme_constant_override("outline_size", 3)
 	root.add_child(objective_label)
 	toast_label = Label.new()
 	toast_label.anchor_left = 0.5
@@ -221,6 +224,9 @@ func _build_gameplay() -> void:
 	toast_label.add_theme_font_size_override("font_size", 34)
 	toast_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
 	toast_label.add_theme_constant_override("shadow_offset_y", 2)
+	toast_label.add_theme_constant_override("shadow_outline_size", 5)
+	toast_label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.03, 0.45))
+	toast_label.add_theme_constant_override("outline_size", 3)
 	toast_label.modulate.a = 0.0
 	toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(toast_label)
@@ -294,14 +300,17 @@ func _build_gameplay() -> void:
 	alert_label.anchor_right = 0.5
 	alert_label.offset_left = -520
 	alert_label.offset_right = 520
-	alert_label.offset_top = 150
+	alert_label.offset_top = 164
 	alert_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	alert_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	alert_label.add_theme_font_override("font", title_font)
-	alert_label.add_theme_font_size_override("font_size", 28)
-	alert_label.add_theme_color_override("font_color", Color(1.0, 0.62, 0.5))
+	alert_label.add_theme_font_size_override("font_size", 32)
+	alert_label.add_theme_color_override("font_color", Color(1.0, 0.7, 0.58))
 	alert_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	alert_label.add_theme_constant_override("shadow_offset_y", 2)
+	alert_label.add_theme_constant_override("shadow_outline_size", 5)
+	alert_label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.03, 0.45))
+	alert_label.add_theme_constant_override("outline_size", 3)
 	alert_label.modulate.a = 0.0
 	alert_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(alert_label)
@@ -370,7 +379,7 @@ func _build_dialogue() -> void:
 
 func _make_menu(title: String) -> Array:
 	var bg := ColorRect.new()
-	bg.color = Color(0.01, 0.02, 0.03, 0.55)
+	bg.color = Color(0.01, 0.02, 0.03, 0.45)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.visible = false
 	menu_layer.add_child(bg)

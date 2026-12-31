@@ -15,3 +15,7 @@
 | 11 | Faible | Corrigé | Yeux bleus luisants (coque de cornée MakeHuman opaque) ; mains grises chromées (canal métal de l'ORM compressé). |
 | 12 | Faible | Corrigé (1.0.3) | Plis de manche : la couche interne du ciré (solidify) avait des poids différents de la couche externe et ressortait au coude. Poids recopiés couche externe → interne + lissage ; vérifié en rendu (faces arrière en magenta : plus rien). |
 | 13 | Faible | Ouvert | Nouvelle eau : +5 % de temps de rendu mesuré sur Vulkan logiciel (compensé par le régulateur ; à confirmer sur téléphone). |
+| 14 | Moyenne | Corrigé (1.1.0) | Aiguilles des sapins noires (NaN) selon les lampes à portée. Cause isolée par variantes de shader : ALPHA_SCISSOR_THRESHOLD ; contrôle automatique BRUME_NAN=1. |
+| 15 | Moyenne | Corrigé (1.1.0) | Carrés blancs à la première utilisation d'une particule (matériau pas encore compilé) ; préchargement dans main.gd `_warm_up_effects`. |
+| 16 | Faible | Ouvert | Face à une falaise plein écran : +8 % de temps de rendu par rapport à la 1.0.3+ (−4 % en mer), mesuré sur Vulkan logiciel avec textures non compressées. À confirmer sur téléphone. |
+| 17 | Faible | Ouvert | Textures compressées ETC2/ASTC de la 1.1 jamais vues sur un vrai GPU de téléphone. |

@@ -113,4 +113,5 @@ png(os.path.join(out, 'foam_sea.png'), foam())
 png(os.path.join(out, 'storm_clouds.png'), clouds())
 a, b = rock()
 png(os.path.join(out, 'rock_cliff.png'), a)
-png(os.path.join(out, 'rock_cliff_n.png'), b)
+# one fetch instead of two in the terrain shader: normal.x, albedo, normal.y
+png(os.path.join(out, 'rock_pack.png'), np.stack([b[..., 0], a[..., 0], b[..., 1]], -1))

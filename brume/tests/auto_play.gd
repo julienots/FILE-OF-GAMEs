@@ -153,9 +153,130 @@ func _look_shots(want: String) -> void:
 		main.hud.visible = OS.get_environment("BRUME_HUD") != ""
 		await _wait(3.5)
 		await _shot("look_" + k)
+		if OS.get_environment("BRUME_BENCH") != "":
+			var t0 := Time.get_ticks_usec()
+			for f in 60:
+				await get_tree().process_frame
+			print("BENCH look_%s %.1f ms" % [k, (Time.get_ticks_usec() - t0) / 60000.0])
+			if OS.get_environment("BRUME_BENCH") == "2":
+				await _ablation(k)
+	get_tree().quit()
+
+## What each part of the picture costs: hide one thing at a time and time 20 frames.
+func _ablation(k: String) -> void:
+	var trees: Array = []
+	var isl: Array = []
+	for n in main.world.find_children("*", "GeometryInstance3D", true, false):
+		if n.layers == 2:
+			trees.append(n)
+		elif n.name.begins_with("Island_"):
+			isl.append(n)
+	var parts := {
+		"mist": [main.weather.mist], "water": [main.water], "trees": trees, "islands": isl, "boat": [main.boat],
+		"world": [main.world],
+	}
+	for p: String in parts:
+		for n in parts[p]:
+			n.visible = false
+		await _timed(k + " without " + p)
+		for n in parts[p]:
+			n.visible = true
+	main.weather.shadows_allowed = false
+	await _timed(k + " without shadows")
+	main.weather.shadows_allowed = true
+
+func _timed(label: String) -> void:
+	for f in 3:
+		await get_tree().process_frame
+	var t := Time.get_ticks_usec()
+	for f in 20:
+		await get_tree().process_frame
+	print("BENCH %s %.1f ms" % [label, (Time.get_ticks_usec() - t) / 20000.0])
+
+## Counts pure black / blown pixels near the Sterne lighthouse over time after each change of lights.
+func _nan_hunt() -> void:
+	main._on_new_game()
+	main.in_sequence = false
+	main.director.enabled = false
+	main.hud.visible = false
+	var w: Node = main.weather
+	w.brume = 0.84
+	w.brume_target = 0.84
+	w.time_of_day = 0.4
+	var d: Dictionary = main.world.docks["sterne"]
+	main.boat.place(d["pos"], d["yaw"])
+	var lh: Node3D = main.world.lighthouses["sterne"]
+	lh.set_lit(true, true)
+	await _wait(1.5)
+	main.boat.place(d["pos"], d["yaw"])
+	var cam := Camera3D.new()
+	cam.fov = 60.0
+	main.add_child(cam)
+	cam.global_position = d["pos"] + Vector3(0, 6, 0)
+	cam.look_at(lh.global_position + Vector3(0, 9, 0))
+	cam.current = true
+	main.rig.set_process(false)
+	var omnis := get_tree().root.find_children("*", "OmniLight3D", true, false)
+	var env: Environment = main.env_node.environment
+	var steps := {
+		"all lights": func(): pass,
+		"no omni": func(): for o in omnis: o.visible = false,
+		"sun scatter": func(): w.set_process(false); env.fog_sun_scatter = 0.12,
+		"omni + scatter": func(): for o in omnis: o.visible = true,
+		"no shadow": func(): main.sun.shadow_enabled = false,
+		"no sky reflection": func(): env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED,
+	}
+	for k: String in steps:
+		steps[k].call()
+		await get_tree().create_timer(4.0).timeout
+		await RenderingServer.frame_post_draw
+		var n := _black_pixels()
+		print("NAN %s black=%d" % [k, n])
+		_check(n < 400, "no NaN-black trees with " + k)
+		if k == "all lights":
+			await _shot("nan_base")
+	print("NAN DONE errors=", errors)
+	get_tree().quit()
+
+func _black_pixels() -> int:
+	var img := get_viewport().get_texture().get_image()
+	var n := 0
+	for y in range(0, img.get_height(), 2):
+		for x in range(0, img.get_width(), 2):
+			var c := img.get_pixel(x, y)
+			if c.r + c.g + c.b < 0.004:
+				n += 1
+	return n
+
+## First frames of a cannon shot, twice (the first use of a particle material is where faults show).
+func _gun_frames() -> void:
+	main._on_new_game()
+	main.in_sequence = false
+	main.director.enabled = false
+	main.hud.visible = false
+	main.weather.time_of_day = 0.38
+	await _wait(1.0)
+	main.boat.place(Vector3(250, 0, 520), 0.3)
+	main.rig.snap()
+	main.rig.orbit(-260, 15)
+	await _wait(1.0)
+	for shot in 2:
+		Fx.smoke(main, main.boat.global_position + Vector3(0, 2, 0), Vector3(0, 0.2, 1), 1.6)
+		for f in 6:
+			await get_tree().process_frame
+			await _shot("gun%d_%d" % [shot, f])
+		await _wait(2.5)
 	get_tree().quit()
 
 func _run() -> void:
+	if OS.get_environment("BRUME_GUN") != "":
+		await _wait(0.5)
+		await _gun_frames()
+		return
+	if OS.get_environment("BRUME_NAN") != "":
+		await _wait(0.5)
+		await _nan_hunt()
+		return
 	if OS.get_environment("BRUME_LOOK") != "":
 		await _wait(0.5)
 		await _look_shots(OS.get_environment("BRUME_LOOK"))

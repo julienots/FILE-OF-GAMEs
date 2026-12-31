@@ -162,12 +162,7 @@ func _make_shoal() -> Dictionary:
 	jumps.process_material = pm
 	var q := QuadMesh.new()
 	q.size = Vector2(0.35, 0.35)
-	var m := StandardMaterial3D.new()
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_texture = preload("res://textures/droplets.png")
-	m.albedo_color = Color(0.92, 0.96, 1.0, 0.75)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	var m := Fx.sprite(preload("res://textures/droplets.png"), Color(0.92, 0.96, 1.0, 0.75))
 	q.material = m
 	jumps.draw_pass_1 = q
 	jumps.visibility_aabb = AABB(Vector3(-10, -2, -10), Vector3(20, 6, 20))

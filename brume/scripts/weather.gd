@@ -45,26 +45,27 @@ func setup(world_env: WorldEnvironment, sun_light: DirectionalLight3D, q: int) -
 
 func _build_rain() -> void:
 	rain = GPUParticles3D.new()
-	rain.amount = [700, 1700, 3200][clampi(quality, 0, 2)]
+	rain.amount = [800, 2200, 3800][clampi(quality, 0, 2)]
 	rain.lifetime = 0.9
 	rain.visibility_aabb = AABB(Vector3(-30, -20, -30), Vector3(60, 40, 60))
 	rain.local_coords = false
+	rain.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(26, 1, 26)
-	pm.direction = Vector3(0.3, -1, 0.12)
-	pm.spread = 3.0
+	pm.direction = Vector3(0.42, -1, 0.2)
+	pm.spread = 2.0
 	pm.initial_velocity_min = 22.0
 	pm.initial_velocity_max = 28.0
 	pm.gravity = Vector3(0, -9.8, 0)
 	rain.process_material = pm
 	var q := QuadMesh.new()
-	q.size = Vector2(0.017, 1.0)
+	q.size = Vector2(0.013, 1.0)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(0.78, 0.84, 0.9, 0.34)
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	m.albedo_color = Color(0.72, 0.78, 0.84, 0.26)
+	m.render_priority = 3 # after the sea and the mist
 	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	m.distance_fade_min_distance = 1.0
 	m.distance_fade_max_distance = 6.0
@@ -130,7 +131,7 @@ func _process(delta: float) -> void:
 		# the shower falls between the lens and the boat, not only on the boat
 		var vc := get_viewport().get_camera_3d()
 		var mid: Vector3 = follow.global_position.lerp(vc.global_position, 0.6) if vc else follow.global_position
-		rain.global_position = Vector3(mid.x - 5.0, follow.global_position.y + 15.0, mid.z - 2.0)
+		rain.global_position = Vector3(mid.x - 7.0, follow.global_position.y + 15.0, mid.z - 2.0)
 		rain.emitting = storm > 0.3
 		rain.amount_ratio = clampf((storm - 0.3) * 2.0, 0.0, 1.0)
 	wetness = move_toward(wetness, smoothstep(0.25, 0.6, storm), delta / 15.0)
@@ -168,7 +169,7 @@ func update_now() -> void:
 	# fair-weather haze, then the slate storm palette takes over with the gloom
 	var fog_col := hor.lerp(Color(0.62, 0.68, 0.72).lerp(Color(0.8, 0.56, 0.42), dusk * 0.7) * lerpf(1.0, 0.1, night), 0.4)
 	var ny := lerpf(1.0, 0.27, night)
-	var warm := Color(1, 1, 1).lerp(Color(1.28, 0.98, 0.8), dusk)
+	var warm := Color(1, 1, 1).lerp(Color(1.7, 0.98, 0.66), dusk)
 	var g := smoothstep(0.0, 0.75, gloom)
 	top = top.lerp(Color(0.12, 0.15, 0.185) * ny * (1.0 - storm * 0.35) * warm, g * 0.94)
 	hor = hor.lerp(Color(0.33, 0.385, 0.43) * ny * (1.0 - storm * 0.35) * warm, g * 0.92)
@@ -198,18 +199,18 @@ func update_now() -> void:
 	# light: always point the DirectionalLight from the key light direction
 	var up := Vector3.UP if absf(key_dir.y) < 0.98 else Vector3.FORWARD
 	sun.look_at_from_position(Vector3.ZERO, -key_dir, up)
-	var key_energy := 1.25 * smoothstep(-0.05, 0.15, elev) if night <= 0.5 else 0.55
+	var key_energy := 1.25 * smoothstep(-0.05, 0.15, elev) if night <= 0.5 else 0.8
 	key_energy *= (1.0 - gloom * 0.32 - storm * 0.2)
 	sun.light_energy = key_energy + _flash * 2.5
 	sun.light_color = key_col if _flash <= 0.0 else key_col.lerp(Color(0.85, 0.9, 1.0), _flash)
 	sun.shadow_enabled = shadows_allowed and quality > 0 and key_energy > 0.15
 
 	env.ambient_light_color = top.lerp(hor, 0.6)
-	env.ambient_light_energy = lerpf(0.95, 2.3, g) * lerpf(1.0, 0.8, night) + _flash * 0.8
+	env.ambient_light_energy = lerpf(0.95, 2.7, g) * lerpf(1.0, 0.8, night) + _flash * 0.8
 	env.fog_light_color = fog_col
-	env.fog_sun_scatter = 0.12 * g
 	env.fog_density = lerpf(0.0006, 0.0038, brume) + storm * 0.0011 + night * 0.0003
 	env.fog_sky_affect = 0.1 + 0.15 * brume
+	env.tonemap_exposure = lerpf(1.0, lerpf(1.22, 1.4, night), g)
 	env.adjustment_saturation = lerpf(1.06, 0.88, g)
 	env.adjustment_contrast = lerpf(1.04, 1.03, g)
 	if _mist_mat:

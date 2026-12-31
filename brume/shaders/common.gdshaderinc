@@ -29,12 +29,13 @@ float atmo_sun_disc(vec3 dir) {
 
 // Cloud layer seen in direction dir (planar projection on a dome): rgb = lit colour, a = opacity.
 // Shared by the sky and by its reflection in the sea. Drifts loop exactly with the 600 s ocean clock.
-vec4 cloud_layer(sampler2D tex, vec3 dir, float t, float cover, float blur) {
+vec4 cloud_layer(sampler2D tex, vec3 dir, float t, float cover, bool mirror) {
 	float y = max(dir.y, 0.0);
 	vec2 uv = dir.xz / (y + 0.16) * 0.12;
 	vec2 drift = vec2(t * (2.0 / 600.0), t * (1.0 / 600.0));
-	float big = textureLod(tex, uv + drift, blur).r;
-	float det = textureLod(tex, uv * 3.0 + vec2(t * (5.0 / 600.0), t * (3.0 / 600.0)), blur).g;
+	float big = textureLod(tex, uv + drift, mirror ? 2.0 : 0.0).r;
+	// the mirrored ceiling is broken up by the waves: the fine layer would not show
+	float det = mirror ? 0.5 : textureLod(tex, uv * 3.0 + vec2(t * (5.0 / 600.0), t * (3.0 / 600.0)), 0.0).g;
 	float dens = big + (det - 0.5) * 0.42;
 	vec3 L = normalize(sun_dir);
 	float sd = max(dot(dir, L), 0.0);

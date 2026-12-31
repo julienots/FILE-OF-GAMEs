@@ -44,3 +44,12 @@ Demande : « Continue ». Choix (mode autonome) : épicéas réalistes à la pla
 Fait : conifer.gd + foliage.gdshader + forêts en chunks LOD ; poids des vêtements recopiés entre couches et lissés. Version 1.0.3.
 Mesures (lavapipe, bruit ±15 ms) : arbres neufs ≈ +2 à +27 ms selon le passage, accepté ; autoplay --bench errors=0, 684 tests verts.
 Reste : test sur vrai téléphone (défaut 1).
+
+## Session 2026-12-31
+Demande : « Rends ce jeu aussi réaliste que lui » (capture d'une démo temps réel de mer d'orage). Version 1.1.0 (code 5).
+Fait : voir CHANGELOG 1.1.0 et CDC_1.2_REALISME.md. Textures : tools/gen_realism.py, tools/gen_spray.py.
+Tests : 816 vérifications vertes ; autoplay --full (dont segment Profondeurs) errors=0 ; scènes de créatures sans erreur de script.
+Outils de rendu (avec --test-run) : BRUME_LOOK=sun,storm,cliff,... (vues fixes), BRUME_BENCH=1|2 (coût, ablation),
+BRUME_NAN=1 (pixels noirs), BRUME_GUN=1 (premières images d'un effet). Sur lavapipe les textures compressées sont
+décodées par le processeur : mesurer sur une copie avec compress/mode=0.
+Reste : essai sur vrai téléphone (défauts 1, 16, 17).

@@ -130,6 +130,7 @@ func _ready() -> void:
 		boat.place(berth["pos"], berth["yaw"])
 	boat.controls_enabled = false
 	rig.snap()
+	await _warm_up_effects()
 	loading_label.queue_free()
 	ready_done = true
 	in_title = true
@@ -137,6 +138,35 @@ func _ready() -> void:
 	hud.fade_to(0.0, 0.6)
 	if _test_mode:
 		_run_test_sequence()
+
+## Draws every one-shot effect once behind the loading screen. Without this the first splash, cannon
+## smoke, ink cloud or shower shows as plain white squares (and stutters) while its shader compiles.
+func _warm_up_effects() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var warm := Node3D.new()
+	add_child(warm)
+	var cam: Camera3D = rig.cam
+	var at := cam.global_position - cam.global_transform.basis.z * 9.0
+	weather.set_process(false)
+	weather.rain.global_position = at + Vector3(0, 6, 0)
+	weather.rain.emitting = true
+	weather.rain.amount_ratio = 1.0
+	var t0 := Time.get_ticks_msec()
+	var frames := 0
+	while frames < 12 or Time.get_ticks_msec() - t0 < 1500:
+		if frames % 6 == 0:
+			Fx.splash(warm, at, 1.0)
+			Fx.smoke(warm, at, Vector3.UP, 1.0)
+			Fx.ink(warm, at)
+			Fx.blood(warm, at)
+		frames += 1
+		await get_tree().process_frame
+	weather.rain.emitting = false
+	weather.rain.restart()
+	weather.rain.emitting = false
+	weather.set_process(true)
+	warm.queue_free()
 
 func _apply_quality_viewport(q: int) -> void:
 	var vp := get_viewport()
@@ -657,6 +687,13 @@ func _drive_aurel(dt: float) -> void:
 	var err := wrapf(want - aurel_boat.yaw, -PI, PI)
 	aurel_boat.steer_input = clampf(-err * 2.0, -1.0, 1.0)
 	aurel_boat.throttle_input = clampf((dist - 9.0) * 0.05, 0.0, 0.35)
+	# keep a boat's length apart: he fends off instead of drifting through Mara's hull
+	var room := 3.6 + 2.8 * boat.hs.z
+	if dist < room and dist > 0.01:
+		var away := Vector3(-to.x, 0.0, -to.z) / dist
+		aurel_boat.throttle_input = 0.0
+		aurel_boat.vel -= away * minf(aurel_boat.vel.dot(away), 0.0)
+		aurel_boat.vel += away * (room - dist) * 2.0 * dt
 	aurel_boat.simulate(dt)
 	aurel_boat.set_lantern(1.0)
 

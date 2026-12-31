@@ -1,5 +1,23 @@
 # Changelog BRUME
 
+## 1.1.0 — 2026-12-31 « Les Profondeurs »
+Réalisme (docs/CDC_1.2_REALISME.md)
+- Mer : houle fine FFT à toutes les échelles, micro-facettes à taille d'écran constante (scintillement jusqu'à
+  l'horizon), Fresnel de mer agitée, nappes de lumière qui dérivent sous les trouées, reflet et ombre de la coque.
+- Écume organique (fini la « toile d'araignée »), moutons et sillage à bords doux.
+- Ciel d'orage partagé avec le reflet de l'eau ; la Brume impose un étalonnage sombre et froid qui s'éclaircit
+  phare après phare. Bancs de brume sur l'eau, pluie visible et inclinée, ponts mouillés, vignettage.
+- Falaises : Corbeaux, Récif, Kerhaven, Phoque, Guet ; Les Dents deviennent de vraies aiguilles. Criques aux quais.
+- Caméra à focale plus longue, cadrée selon la taille du bateau.
+Contenu
+- Économie en couronnes, chantier d'Ysolde, 4 bateaux (modèles Blender), harpon, canon, fusée.
+- Requins-taupes, Mère-Encre, marsouins, méduses-lanternes, épaves, caisses, bancs de poissons, bestiaire.
+Corrections
+- Embruns, éclaboussures et pluie étaient cachés par la mer (ordre de transparence).
+- Carrés blancs et saccade au premier effet : matériaux préchargés derrière l'écran de chargement.
+- Sapins noirs près des lampes : ALPHA_SCISSOR remplacé par discard.
+- La barque d'Aurel ne traverse plus celle de Mara dans le final. Alerte et objectif ne se chevauchent plus.
+
 ## 1.0.3 — 2026-12-18
 - Forêts : vrais épicéas à la place des cônes. Tronc, verticilles de branches pendantes en cartes
   alpha (texture de fronde générée, tools/gen_conifer_tex.py), translucidité quand le soleil passe derrière,

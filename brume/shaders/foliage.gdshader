@@ -34,6 +34,8 @@ void fragment() {
 	ROUGHNESS = 0.82;
 	SPECULAR = 0.05;
 	BACKLIGHT = c * 0.45;
-	ALPHA = a;
-	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
+	// plain discard: ALPHA_SCISSOR_THRESHOLD gave NaN-black trees in some light set-ups (mobile renderer)
+	if (a < alpha_cut) {
+		discard;
+	}
 }

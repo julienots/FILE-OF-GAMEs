@@ -13,10 +13,10 @@ const ISLANDS := [
 	{"id": "recif", "name": "Le Récif", "pos": Vector2(980, -330), "r": 120.0, "h": 44.0, "seed": 53, "cliff": 0.7, "cove": 3.3},
 	{"id": "veuve", "name": "La Veuve", "pos": Vector2(820, 660), "r": 170.0, "h": 40.0, "seed": 67, "cliff": 0.45},
 	{"id": "oeil", "name": "L'Œil", "pos": Vector2(0, -40), "r": 85.0, "h": 18.0, "seed": 79, "cliff": 0.6},
-	{"id": "dents", "name": "Les Dents", "pos": Vector2(420, 260), "r": 55.0, "h": 48.0, "seed": 83, "cliff": 0.9},
+	{"id": "dents", "name": "Les Dents", "pos": Vector2(420, 260), "r": 55.0, "h": 48.0, "seed": 83, "cliff": 0.9, "teeth": 1.0},
 	{"id": "sel", "name": "Îlot du Sel", "pos": Vector2(-420, -180), "r": 60.0, "h": 11.0, "seed": 97, "cliff": 0.3},
-	{"id": "phoque", "name": "Roc du Phoque", "pos": Vector2(560, -820), "r": 48.0, "h": 40.0, "seed": 101, "cliff": 0.9},
-	{"id": "guet", "name": "Le Guet", "pos": Vector2(-1180, 120), "r": 70.0, "h": 46.0, "seed": 103, "cliff": 0.7},
+	{"id": "phoque", "name": "Roc du Phoque", "pos": Vector2(560, -820), "r": 48.0, "h": 40.0, "seed": 101, "cliff": 0.9, "teeth": 0.6},
+	{"id": "guet", "name": "Le Guet", "pos": Vector2(-1180, 120), "r": 70.0, "h": 46.0, "seed": 103, "cliff": 0.7, "teeth": 0.45},
 ]
 
 static var _noise: FastNoiseLite
@@ -73,6 +73,12 @@ static func island_height(isl: Dictionary, x: float, z: float) -> float:
 			cw *= smoothstep(0.35, 0.75, absf(angle_difference(ang, float(isl["cove"]))))
 		var gully := absf(_noise2.get_noise_2d(x * 0.9 + sd * 7.0, z * 0.9 - sd * 3.0))
 		var dc := d + gully * 0.16 + _noise2.get_noise_2d(x * 2.0, z * 2.0 + sd) * 0.02
+		# isolated stacks: channels split the rock into teeth of uneven height
+		var teeth: float = isl.get("teeth", 0.0)
+		if teeth > 0.0:
+			var ch := absf(_noise2.get_noise_2d(x * 0.55 + sd * 3.0, z * 0.55 + sd))
+			dc += teeth * (0.55 * (1.0 - smoothstep(0.0, 0.16, ch)) + 0.35 * maxf(_noise.get_noise_2d(x * 2.2 + sd * 9.0, z * 2.2), -0.2))
+			peak *= lerpf(1.0, clampf(0.75 + 1.5 * _noise.get_noise_2d(x * 1.6 - sd * 5.0, z * 1.6), 0.35, 1.25), teeth)
 		var wall := 1.0 - smoothstep(0.86, 0.98, dc)
 		var tilt := cos(ang - sd) * 0.16 * minf(d, 1.0)
 		var top := peak * (0.62 + 0.3 * core + tilt + n * 0.3)

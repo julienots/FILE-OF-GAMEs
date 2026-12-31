@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode diffuse_burley;
 
-uniform sampler2D rock_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D rock_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_tex : hint_default_white, // R normal.x, G albedo, B normal.y
+	 filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 sand_col : source_color = vec3(0.5, 0.45, 0.37);
 uniform vec3 wet_col : source_color = vec3(0.2, 0.18, 0.15);
@@ -34,16 +34,23 @@ void fragment() {
 	bool xface = abs(gn.x) > abs(gn.z);
 	vec2 vuv = vec2(xface ? wp.z : wp.x, -wp.y);
 	vec2 uvs = mix(uvw, vuv, step(0.32, slope));
-	float r1 = texture(rock_tex, uvs * vec2(0.021, 0.034)).r;
-	float r2 = texture(rock_tex, uvs * 0.11).r;
-	vec3 n1 = texture(rock_nrm, uvs * vec2(0.021, 0.034)).xyz * 2.0 - 1.0;
-	vec3 n2 = texture(rock_nrm, uvs * 0.11).xyz * 2.0 - 1.0;
+	vec3 p1 = texture(rock_tex, uvs * vec2(0.021, 0.034)).rgb;
+	vec3 p2 = vec3(0.5);
+	if (length(VERTEX) < 320.0) {
+		p2 = texture(rock_tex, uvs * 0.11).rgb;
+	}
+	float r1 = p1.g;
+	float r2 = p2.g;
+	vec2 n1 = p1.rb * 2.0 - 1.0;
+	vec2 n2 = p2.rb * 2.0 - 1.0;
 	float rock_n = clamp((r1 - 0.5) * 1.5 + (r2 - 0.5) * 0.9 + 0.5, 0.0, 1.0);
 	vec3 rock = mix(rock_col2, rock_col, rock_n);
 	// beds, and dark water streaks running down the face
 	rock *= 0.86 + 0.14 * sin(wp.y * 0.9 + r1 * 5.0);
-	float run = texture(rock_tex, vec2(dot(wp.xz, hd) * 0.05, wp.y * 0.004)).r;
-	rock *= mix(1.0, 0.62, side * smoothstep(0.52, 0.38, run));
+	if (side > 0.0) {
+		float run = texture(rock_tex, vec2(dot(wp.xz, hd) * 0.05, wp.y * 0.004)).g;
+		rock *= mix(1.0, 0.62, side * smoothstep(0.52, 0.38, run));
+	}
 	vec3 grass = mix(grass_col, grass_col2, smoothstep(0.35, 0.75, g2)) * (0.7 + 0.55 * g1);
 	vec3 sand = sand_col * (0.75 + 0.45 * r2);
 	float wet = 1.0 - smoothstep(0.4, 3.2, h + r2 * 1.2);
@@ -61,7 +68,7 @@ void fragment() {
 	float w2 = max(wet * (1.0 - smoothstep(0.2, 1.0, -h)), wetness * 0.7);
 	ROUGHNESS = mix(0.93, 0.42, w2 * (1.0 - grass_w * 0.7));
 	// world-space normal: rock relief laid on the mapped plane
-	vec2 d = n1.xy * 1.1 + n2.xy * 0.7;
+	vec2 d = n1 * 1.1 + n2 * 0.7;
 	vec3 tx = slope > 0.32 ? (xface ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)) : vec3(1.0, 0.0, 0.0);
 	vec3 ty = slope > 0.32 ? vec3(0.0, -1.0, 0.0) : vec3(0.0, 0.0, 1.0);
 	vec3 nn = normalize(gn + (tx * d.x + ty * d.y) * mix(0.25, 0.95, rock_w));
