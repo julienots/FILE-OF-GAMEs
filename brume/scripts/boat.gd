@@ -152,6 +152,30 @@ func _build_hull() -> void:
 	lantern_light.position = lpos + Vector3(0, 0.12, 0)
 	add_child(lantern_light)
 
+var _wet := -1.0
+var _wet_mats: Array = [] # [material, base roughness, base albedo]
+
+## Rain and spray: the deck darkens and turns glossy.
+func set_wetness(w: float) -> void:
+	if absf(w - _wet) < 0.03:
+		return
+	_wet = w
+	if _wet_mats.is_empty():
+		for n in _model.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			for i in mi.mesh.get_surface_count():
+				var m := mi.get_active_material(i) as BaseMaterial3D
+				if m == null:
+					continue
+				var d := m.duplicate() as BaseMaterial3D
+				mi.set_surface_override_material(i, d)
+				_wet_mats.append([d, d.roughness, d.albedo_color])
+	for e: Array in _wet_mats:
+		var m2: BaseMaterial3D = e[0]
+		m2.roughness = float(e[1]) * lerpf(1.0, 0.5, w)
+		var c: Color = e[2]
+		m2.albedo_color = Color(c.r, c.g, c.b, c.a) * Color(1, 1, 1).lerp(Color(0.72, 0.73, 0.75), w)
+
 func _build_fittings() -> void:
 	if _fleet:
 		_build_fleet_fittings()

@@ -15,7 +15,7 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/wake.gdshader")
-	m.set_shader_parameter("foam_cells", preload("res://textures/foam_cells.png"))
+	m.set_shader_parameter("foam_cells", preload("res://textures/foam_sea.png"))
 	m.render_priority = 1
 	material_override = m
 	top_level = true

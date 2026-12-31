@@ -102,7 +102,64 @@ func _check(cond: bool, msg: String) -> void:
 		errors += 1
 		printerr("CHECK FAILED: ", msg)
 
+## Realism look-dev: BRUME_LOOK="chase,sun,cliff,..." (or "all") renders fixed views without the HUD.
+func _look_shots(want: String) -> void:
+	main._on_new_game()
+	main.in_sequence = false
+	main.director.enabled = false
+	Game.add_coins(20000)
+	# name: boat, position, yaw, camera orbit (px), hour, brume, storm, speed
+	var toward := func(w: Object, a: float) -> float:
+		var ang: float = (w.time_of_day - 0.25) * TAU
+		return atan2(cos(ang) * 0.8, 0.45 + cos(ang) * 0.1) + a
+	var views := {
+		"sun": ["vigie", Vector3(250, 0, 520), 0.25, Vector2(0, 0), 0.34, 1.0, 0.25, 0.8],
+		"away": ["vigie", Vector3(250, 0, 520), 2.6, Vector2(0, 0), 0.34, 1.0, 0.0, 0.8],
+		"storm": ["vigie", Vector3(250, 0, 520), 0.4, Vector2(0, 0), 0.4, 1.0, 1.0, 0.7],
+		"skiff": ["sterne", Vector3(250, 0, 520), 0.6, Vector2(-160, -20), 0.36, 1.0, 0.0, 1.0],
+		"side": ["dogue", Vector3(250, 0, 520), 1.2, Vector2(-240, -45), 0.36, 1.0, 0.1, 0.9],
+		"clear": ["goeland", Vector3(250, 0, 520), 0.8, Vector2(-120, 0), 0.4, 0.0, 0.0, 1.0],
+		"dusk": ["vigie", Vector3(250, 0, 520), 0.3, Vector2(60, -10), 0.72, 0.6, 0.0, 0.6],
+		"night": ["dogue", Vector3(250, 0, 520), 3.0, Vector2(0, 0), 0.95, 0.8, 0.0, 0.6],
+		"cliff": ["vigie", Vector3(-600, 0, -420), 0.0, Vector2(0, 0), 0.4, 1.0, 0.0, 0.6],
+		"teeth": ["dogue", Vector3(520, 0, 420), 0.0, Vector2(0, 0), 0.42, 0.5, 0.0, 0.6],
+	}
+	var target := {"cliff": Vector3(-880, 0, -560), "teeth": Vector3(420, 0, 260)}
+	for k: String in views:
+		if want != "all" and not want.split(",").has(k):
+			continue
+		var v: Array = views[k]
+		if main.boat.boat_id != v[0]:
+			main.shipyard_buy(v[0]) if not Game.owns(v[0]) else main.shipyard_select(v[0])
+			await _wait(0.3)
+		var w: Node = main.weather
+		w.time_of_day = v[4]
+		w.brume = v[5]
+		w.brume_target = v[5]
+		w.storm = v[6]
+		w.forced_storm = v[6]
+		w.wetness = smoothstep(0.25, 0.6, float(v[6]))
+		var yaw: float = toward.call(w, v[2])
+		if target.has(k):
+			var d: Vector3 = target[k] - v[1]
+			yaw = atan2(d.x, d.z)
+		main.boat.controls_enabled = true
+		main.boat.place(v[1], yaw)
+		main.hud.throttle.value = v[7]
+		main.rig.orbit_yaw = 0.0
+		main.rig.orbit_pitch = 0.24
+		main.rig.orbit(v[3].x, v[3].y)
+		main.rig.snap()
+		main.hud.visible = OS.get_environment("BRUME_HUD") != ""
+		await _wait(3.5)
+		await _shot("look_" + k)
+	get_tree().quit()
+
 func _run() -> void:
+	if OS.get_environment("BRUME_LOOK") != "":
+		await _wait(0.5)
+		await _look_shots(OS.get_environment("BRUME_LOOK"))
+		return
 	await _wait(3.0)
 	await _shot("01_title")
 	main._on_new_game()

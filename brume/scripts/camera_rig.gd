@@ -5,7 +5,7 @@ extends Node3D
 var target: Node3D
 var cam: Camera3D
 var orbit_yaw := 0.0 # relative to boat heading
-var orbit_pitch := 0.32
+var orbit_pitch := 0.24
 var distance := 9.5
 var min_dist := 4.5
 var max_dist := 22.0
@@ -21,7 +21,7 @@ var _cine_blend := 0.0
 
 func _ready() -> void:
 	cam = Camera3D.new()
-	cam.fov = 62.0
+	cam.fov = 52.0
 	cam.near = 0.1
 	cam.far = 4000.0
 	add_child(cam)
@@ -53,8 +53,10 @@ func _compute(blend: float) -> void:
 	var tp := target.global_position
 	var h := _heading + PI + orbit_yaw
 	var dir := Vector3(sin(h) * cos(orbit_pitch), sin(orbit_pitch), cos(h) * cos(orbit_pitch))
-	var look := tp + Vector3(0, 1.6, 0)
-	var desired := look + dir * distance
+	# bigger boats are filmed from further back; the lens is long, like a chase boat's camera
+	var sc := lerpf(1.0, float((target.get("hs") as Vector3).z), 0.62) if target.get("hs") != null else 1.0
+	var look := tp + Vector3(0, 1.75 * sc, 0)
+	var desired := look + dir * distance * sc
 	# keep above the water surface and terrain
 	var wh := Ocean.height(desired.x, desired.z) + 0.8
 	var th := Terrain.height(desired.x, desired.z) + 1.5
@@ -73,7 +75,7 @@ func _process(delta: float) -> void:
 	var spd: float = float(target.get("speed"))
 	if _idle > 3.5 and spd > 1.5:
 		orbit_yaw = lerp_angle(orbit_yaw, 0.0, clampf(dt * 0.6, 0.0, 1.0))
-		orbit_pitch = lerpf(orbit_pitch, 0.3, clampf(dt * 0.5, 0.0, 1.0))
+		orbit_pitch = lerpf(orbit_pitch, 0.24, clampf(dt * 0.5, 0.0, 1.0))
 	_compute(clampf(dt * 6.0, 0.0, 1.0))
 	var p := _pos
 	var l := _look
@@ -90,4 +92,4 @@ func _process(delta: float) -> void:
 	if p.distance_to(l) > 0.01:
 		cam.look_at(l, Vector3.UP)
 	# subtle FOV breathing with speed
-	cam.fov = lerpf(cam.fov, 60.0 + clampf(spd, 0.0, 12.0) * 0.6, clampf(dt * 2.0, 0.0, 1.0))
+	cam.fov = lerpf(cam.fov, 52.0 + clampf(spd, 0.0, 12.0) * 0.55, clampf(dt * 2.0, 0.0, 1.0))

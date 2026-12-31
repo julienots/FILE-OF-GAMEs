@@ -27,15 +27,15 @@ func build(q: int) -> void:
 	quality = q
 	terrain_mat = ShaderMaterial.new()
 	terrain_mat.shader = preload("res://shaders/terrain.gdshader")
-	terrain_mat.set_shader_parameter("rock_tex", preload("res://textures/rock_detail.png"))
-	terrain_mat.set_shader_parameter("rock_nrm", preload("res://textures/rock_normal.png"))
+	terrain_mat.set_shader_parameter("rock_tex", preload("res://textures/rock_cliff.png"))
+	terrain_mat.set_shader_parameter("rock_nrm", preload("res://textures/rock_cliff_n.png"))
 	terrain_mat.set_shader_parameter("grass_tex", preload("res://textures/grass_detail.png"))
 	var pine := [Conifer.build(true, 1), Conifer.build(false, 1), Conifer.build(true, 2)]
 	var boulder := _boulder_mesh()
 	var rock_mat := StandardMaterial3D.new()
 	rock_mat.vertex_color_use_as_albedo = true
 	rock_mat.vertex_color_is_srgb = true
-	rock_mat.albedo_texture = preload("res://textures/rock_detail.png")
+	rock_mat.albedo_texture = preload("res://textures/rock_cliff.png")
 	rock_mat.uv1_triplanar = true
 	rock_mat.uv1_scale = Vector3(0.5, 0.5, 0.5)
 	rock_mat.roughness = 0.95
@@ -56,7 +56,7 @@ func _grid_spacing(r: float) -> float:
 func _build_island(isl: Dictionary, pine: Array, boulder: Mesh, rock_mat: Material) -> void:
 	var c: Vector2 = isl["pos"]
 	var r: float = isl["r"]
-	var s := _grid_spacing(r)
+	var s := _grid_spacing(r) * (0.72 if float(isl["cliff"]) > 0.6 else 1.0) # sheer walls need more columns
 	var ext := r * 1.5
 	var n := int(ceil(ext * 2.0 / s)) + 1
 	var x0 := c.x - ext
@@ -178,6 +178,7 @@ func _add_forest(c: Vector2, xfs: Array[Transform3D], cols: Array[Color], pine: 
 			hi.position = Vector3(c.x, 0, c.y) + centre
 			hi.visibility_range_end = near_end
 			hi.visibility_range_end_margin = 15.0
+			hi.layers = 2
 			add_child(hi)
 			var lo := _multimesh(pine[1], sx, sc)
 			lo.position = hi.position
@@ -185,6 +186,7 @@ func _add_forest(c: Vector2, xfs: Array[Transform3D], cols: Array[Color], pine: 
 			lo.visibility_range_begin_margin = 15.0
 			lo.visibility_range_end = 900.0
 			lo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			lo.layers = 2
 			add_child(lo)
 
 func _excluded(x: float, z: float) -> bool:
@@ -315,6 +317,7 @@ func _build_dock(id: String, isl: Dictionary, angle: float) -> void:
 	# small lantern on dock end (always lit, helps find the berth at night)
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color(1.0, 0.7, 0.4)
+	lamp.light_cull_mask = 0xFFFFF & ~2
 	lamp.light_energy = 1.2
 	lamp.omni_range = 9.0
 	lamp.distance_fade_enabled = true
@@ -385,6 +388,7 @@ func _build_home_port() -> void:
 			Geo.box(st, Vector3(0.8, 0.8, 0.1), Color(0.1, 0.12, 0.14), Transform3D(b, base + b * Vector3(wx, 2.2, dpt * 0.5 + 0.03)))
 		if lit_window:
 			var wl := OmniLight3D.new()
+			wl.light_cull_mask = 0xFFFFF & ~2
 			wl.light_color = Color(1.0, 0.72, 0.42)
 			wl.light_energy = 0.9
 			wl.omni_range = 7.0

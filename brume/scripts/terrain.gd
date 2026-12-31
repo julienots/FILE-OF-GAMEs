@@ -8,15 +8,15 @@ const SEABED := -26.0
 const ISLANDS := [
 	{"id": "vesper", "name": "Port-Vesper", "pos": Vector2(-120, 1040), "r": 210.0, "h": 34.0, "seed": 11, "cliff": 0.3},
 	{"id": "sterne", "name": "Île Basse", "pos": Vector2(-700, 330), "r": 150.0, "h": 22.0, "seed": 23, "cliff": 0.2},
-	{"id": "corbeaux", "name": "Île aux Corbeaux", "pos": Vector2(-880, -560), "r": 190.0, "h": 62.0, "seed": 37, "cliff": 0.85},
-	{"id": "kerhaven", "name": "Kerhaven", "pos": Vector2(120, -1060), "r": 230.0, "h": 48.0, "seed": 41, "cliff": 0.55},
-	{"id": "recif", "name": "Le Récif", "pos": Vector2(980, -330), "r": 120.0, "h": 26.0, "seed": 53, "cliff": 0.7},
+	{"id": "corbeaux", "name": "Île aux Corbeaux", "pos": Vector2(-880, -560), "r": 190.0, "h": 96.0, "seed": 37, "cliff": 0.85, "cove": 0.9},
+	{"id": "kerhaven", "name": "Kerhaven", "pos": Vector2(120, -1060), "r": 230.0, "h": 58.0, "seed": 41, "cliff": 0.55, "cove": 1.6},
+	{"id": "recif", "name": "Le Récif", "pos": Vector2(980, -330), "r": 120.0, "h": 44.0, "seed": 53, "cliff": 0.7, "cove": 3.3},
 	{"id": "veuve", "name": "La Veuve", "pos": Vector2(820, 660), "r": 170.0, "h": 40.0, "seed": 67, "cliff": 0.45},
 	{"id": "oeil", "name": "L'Œil", "pos": Vector2(0, -40), "r": 85.0, "h": 18.0, "seed": 79, "cliff": 0.6},
-	{"id": "dents", "name": "Les Dents", "pos": Vector2(420, 260), "r": 55.0, "h": 14.0, "seed": 83, "cliff": 0.9},
+	{"id": "dents", "name": "Les Dents", "pos": Vector2(420, 260), "r": 55.0, "h": 48.0, "seed": 83, "cliff": 0.9},
 	{"id": "sel", "name": "Îlot du Sel", "pos": Vector2(-420, -180), "r": 60.0, "h": 11.0, "seed": 97, "cliff": 0.3},
-	{"id": "phoque", "name": "Roc du Phoque", "pos": Vector2(560, -820), "r": 48.0, "h": 16.0, "seed": 101, "cliff": 0.9},
-	{"id": "guet", "name": "Le Guet", "pos": Vector2(-1180, 120), "r": 70.0, "h": 20.0, "seed": 103, "cliff": 0.7},
+	{"id": "phoque", "name": "Roc du Phoque", "pos": Vector2(560, -820), "r": 48.0, "h": 40.0, "seed": 101, "cliff": 0.9},
+	{"id": "guet", "name": "Le Guet", "pos": Vector2(-1180, 120), "r": 70.0, "h": 46.0, "seed": 103, "cliff": 0.7},
 ]
 
 static var _noise: FastNoiseLite
@@ -65,6 +65,19 @@ static func island_height(isl: Dictionary, x: float, z: float) -> float:
 	var n := _noise.get_noise_2d(x + sd * 100.0, z - sd * 50.0)
 	h += n * peak * 0.35 * dome
 	h += _noise2.get_noise_2d(x * 1.7, z * 1.7 + sd) * 1.2 * shelf
+	# sea cliffs: a broken plateau dropping sheer into the water, with buttresses and gullies;
+	# a cove stays open where the dock lands
+	var cw := smoothstep(0.5, 0.7, cliff)
+	if cw > 0.0 and d < 1.05:
+		if isl.has("cove"):
+			cw *= smoothstep(0.35, 0.75, absf(angle_difference(ang, float(isl["cove"]))))
+		var gully := absf(_noise2.get_noise_2d(x * 0.9 + sd * 7.0, z * 0.9 - sd * 3.0))
+		var dc := d + gully * 0.16 + _noise2.get_noise_2d(x * 2.0, z * 2.0 + sd) * 0.02
+		var wall := 1.0 - smoothstep(0.86, 0.98, dc)
+		var tilt := cos(ang - sd) * 0.16 * minf(d, 1.0)
+		var top := peak * (0.62 + 0.3 * core + tilt + n * 0.3)
+		var ledge := peak * 0.12 * (1.0 - smoothstep(0.93, 1.0, dc))
+		h = lerpf(h, maxf(minf(h, 0.6 + shelf), maxf(ledge, 0.0) * (1.0 - wall) + top * wall), cw * shelf)
 	return h
 
 static func height(x: float, z: float) -> float:

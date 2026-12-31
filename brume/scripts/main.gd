@@ -44,6 +44,7 @@ func _ready() -> void:
 		q = 0 # GLES fallback devices are weak: lowest settings
 	_apply_quality_viewport(q)
 	_build_environment(q)
+	_build_grade()
 	hud = preload("res://scripts/hud.gd").new()
 	hud.main = self
 	add_child(hud)
@@ -143,6 +144,7 @@ func _apply_quality_viewport(q: int) -> void:
 	# MSAA is nearly free on tile-based phone GPUs; FXAA is an extra full-screen pass, so only on high
 	vp.msaa_3d = Viewport.MSAA_DISABLED if q == 0 else Viewport.MSAA_2X
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 2 else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.use_debanding = true # the dark mist gradients band badly in 8 bits
 	vp.mesh_lod_threshold = [4.0, 2.0, 1.0][q]
 	governor = preload("res://scripts/perf_governor.gd").new()
 	governor.name = "PerfGovernor"
@@ -168,7 +170,7 @@ func _build_environment(q: int) -> void:
 	var sky := Sky.new()
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = preload("res://shaders/sky.gdshader")
-	sky_mat.set_shader_parameter("cloud_tex", preload("res://textures/clouds.png"))
+	sky_mat.set_shader_parameter("cloud_tex", preload("res://textures/storm_clouds.png"))
 	sky.sky_material = sky_mat
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -179,9 +181,9 @@ func _build_environment(q: int) -> void:
 	env.tonemap_exposure = 1.0
 	env.tonemap_white = 6.0
 	env.glow_enabled = q > 0
-	env.glow_intensity = 0.55
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.1
+	env.glow_intensity = 0.7
+	env.glow_bloom = 0.02
+	env.glow_hdr_threshold = 1.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
@@ -204,17 +206,30 @@ func _build_environment(q: int) -> void:
 	add_child(weather)
 	weather.setup(env_node, sun, q)
 
+## Lens vignette under the HUD.
+func _build_grade() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 0
+	var r := ColorRect.new()
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/vignette.gdshader")
+	r.material = m
+	layer.add_child(r)
+	add_child(layer)
+
 func _build_sea(q: int) -> void:
 	water = preload("res://scripts/water.gd").new()
 	water.name = "Ocean"
 	water_mat = ShaderMaterial.new()
 	# the full shader copies the screen for refraction; lower qualities use the lite variant (alpha shallows)
 	water_mat.shader = preload("res://shaders/water.gdshader") if q == 2 else preload("res://shaders/water_lite.gdshader")
-	water_mat.set_shader_parameter("normal_a", preload("res://textures/water_normal_a.png"))
-	water_mat.set_shader_parameter("normal_b", preload("res://textures/water_normal_b.png"))
-	water_mat.set_shader_parameter("foam_tex", preload("res://textures/foam.png"))
-	water_mat.set_shader_parameter("foam_cells", preload("res://textures/foam_cells.png"))
-	water_mat.set_shader_parameter("cloud_tex", preload("res://textures/clouds.png"))
+	water_mat.set_shader_parameter("normal_a", preload("res://textures/sea_a.png"))
+	water_mat.set_shader_parameter("normal_b", preload("res://textures/sea_b.png"))
+	water_mat.set_shader_parameter("foam_tex", preload("res://textures/foam_sea.png"))
+	water_mat.set_shader_parameter("foam_cells", preload("res://textures/foam_sea.png"))
+	water_mat.set_shader_parameter("cloud_tex", preload("res://textures/storm_clouds.png"))
 	water_mat.set_shader_parameter("use_refraction", 1.0 if q > 0 else 0.0)
 	water_mat.set_shader_parameter("quality", q)
 	water.material_override = water_mat
@@ -274,6 +289,7 @@ func _process(delta: float) -> void:
 	var night: float = weather.night_amount()
 	boat.set_lantern(clampf(night * 1.4 + weather.storm * 0.6, 0.0, 1.0))
 	world.set_night_lights(night > 0.35)
+	boat.set_wetness(maxf(weather.wetness, 0.25))
 	if in_title:
 		_title_camera(dt)
 		return

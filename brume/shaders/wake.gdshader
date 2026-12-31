@@ -12,19 +12,16 @@ void vertex() {
 void fragment() {
 	float edge = 1.0 - abs(UV.x * 2.0 - 1.0); // 0 at the sides, 1 in the middle
 	float life = COLOR.a; // 1 = fresh, 0 = dissolved
-	float cell_a = texture(foam_cells, wxz * 0.38 + vec2(ocean_time * (4.0 / 600.0), 0.0)).r;
-	float cell_b = texture(foam_cells, wxz * 0.83 + vec2(0.31, 0.31 - ocean_time * (7.0 / 600.0))).r;
+	float cell_a = texture(foam_cells, wxz * 0.17 + vec2(ocean_time * (2.0 / 600.0), 0.0)).r;
+	float cell_b = texture(foam_cells, wxz * 0.41 + vec2(0.31, 0.31 - ocean_time * (4.0 / 600.0))).r;
 	float patch_n = texture(foam_cells, wxz * 0.11).b;
-	float bubbles = clamp(cell_a * 0.65 + cell_b * 0.5, 0.0, 1.0);
+	float bubbles = cell_a * 0.6 + cell_b * 0.4;
 	// two diverging wake arms of broken foam, faint bubbly water between them
 	float e = edge + (patch_n - 0.5) * 0.12;
 	float arms = exp(-pow((e - 0.2) / 0.1, 2.0));
 	float trail = smoothstep(0.35, 1.0, edge);
 	float c = (arms * 0.75 + trail * 0.2) * life * (0.45 + 0.45 * patch_n);
-	float t = 0.8 - 0.79 * c;
-	float foam = smoothstep(t - 0.06, t + 0.06, bubbles) * smoothstep(0.0, 0.08, c);
-	float day = mix(1.0, 0.15, night_amount);
-	vec3 col = vec3(0.9, 0.95, 0.96) * (sun_color.rgb * 0.45 + sky_top.rgb * 0.45 + 0.2) * day;
-	ALBEDO = col;
+	float foam = smoothstep(-0.05, 0.3, bubbles - (1.0 - c)) * smoothstep(0.0, 0.1, c);
+	ALBEDO = vec3(0.7, 0.75, 0.77) * (sun_color.rgb * 0.45 * mix(1.0, 0.55, gloom) + sky_horizon.rgb * 0.5 + sky_top.rgb * 0.35);
 	ALPHA = clamp(foam * (0.35 + 0.55 * life) + trail * life * 0.06, 0.0, 0.85) * smoothstep(0.0, 0.1, edge);
 }

@@ -32,7 +32,7 @@ void fragment() {
 	vec3 c = tx.rgb * (0.25 + 0.85 * COLOR.rgb);
 	ALBEDO = c;
 	ROUGHNESS = 0.82;
-	SPECULAR = 0.25;
+	SPECULAR = 0.05;
 	BACKLIGHT = c * 0.45;
 	ALPHA = a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
